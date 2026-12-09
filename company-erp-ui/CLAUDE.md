@@ -63,7 +63,15 @@ You are an expert in TypeScript, Angular, and scalable web application developme
   `<button>`, `<input>`, `<select>`, `<textarea>` or `<table>`, never imports `@angular/cdk`, `@angular/aria` or an icon package, and never deep-imports the library
   folders. If something is missing, add it to the library first. `npm run lint` enforces all of this.
 - **Reactive Forms**, not Signal Forms: the specification mandates them. Build shared controls on the common `ControlValueAccessor` base so Signal Forms can be adopted later.
-- **Tokens only.** No colour, font-size, shadow or z-index literals outside `src/app/theme` and `src/app/shared`; use `var(--erp-*)`.
+- **Tokens only.** No colour, font-size, shadow or z-index literal outside `src/app/theme`, not even in `src/app/shared`; use `var(--erp-*)`. A component that needs a knob gets a tier 3 token in `src/app/theme/tokens`.
+  Change a brand or status colour by editing its seed in `tokens/_brand.scss` and running `node tools/derive-tones.mjs --write`; `npm run test:tools` audits WCAG AA in both themes.
+- **The theme engine** (`ThemeService`, `@erp/theme`) is for settings screens and the shell only. Components never inject it; they read tokens. `shared` may not import `@erp/theme` or any application code: it receives what it needs through injection tokens
+  (`PERMISSION_CHECKER`, `UI_TEXT`).
+- **Buttons.** React with `(action)`, which fires only when the button is usable. Use the named action buttons (`erp-save-button`, ...) for the standard actions; their look lives in `ACTION_PRESETS`. Repeated buttons (a row's "Edit") take a `label`.
+- **Icons** are a closed set: add one line to `ICONS` in `src/app/shared/components/icon/icons.ts`. Do not import the icon package anywhere else.
+- **Adding a component** is not done until it has: an entry in the UI kit (`src/app/features/dev/ui-kit`), a unit test, an axe check (`expectNoAxeViolations` from `src/testing/axe`), tokens instead of literals, and green lint, tests and build. The checklist is in `docs/ui-library.md`.
+- **Colour contrast and layout cannot be judged in jsdom.** For visual work open `/dev/ui-kit` (`npm start`) in light, dark and compact at desktop, tablet and phone widths, and run axe in the page (procedure in `docs/ui-library.md`).
+- `src/testing` holds helpers for specs only; it is excluded from the application build.
 - **Areas and imports.** `shared` knows nothing of the app; `core` may use `shared`; `layout` may use `core` and `shared`; a feature may use all of those but never another feature.
   Use the aliases `@erp/ui`, `@erp/core`, `@erp/layout`, `@erp/theme`. `npm run lint:boundaries` checks it.
 - **Reading a resource.** `value()` of a `resource` or `httpResource` in its error state throws. Guard it with `hasValue()` (see `system-status.ts`).

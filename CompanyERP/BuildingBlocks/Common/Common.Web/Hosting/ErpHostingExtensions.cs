@@ -5,6 +5,7 @@ using CompanyERP.Common.Web.Http;
 using CompanyERP.Common.Web.Http.InternalApi;
 using CompanyERP.Common.Web.OpenApi;
 using CompanyERP.Observability;
+using CompanyERP.SharedKernel.Requests;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.Extensions.Configuration;
@@ -34,6 +35,8 @@ public static class ErpHostingExtensions
     {
         services.AddSingleton(service);
         services.AddSingleton(TimeProvider.System);
+        services.AddHttpContextAccessor();
+        services.AddScoped<IRequestInfo, HttpRequestInfo>();
         services.AddErpForwardedHeaders(configuration);
         services.AddErpProblemDetails();
         services.AddErpHealthChecks();

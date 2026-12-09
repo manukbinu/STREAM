@@ -1,0 +1,33 @@
+@if (!hidden()) {
+  <button
+    class="button"
+    [type]="type()"
+    [disabled]="disabled()"
+    [attr.aria-disabled]="loading() || blocked() ? 'true' : null"
+    [attr.aria-busy]="loading() ? 'true' : null"
+    [attr.aria-pressed]="pressed() === undefined ? null : pressed()"
+    [attr.aria-label]="label() ?? null"
+    [attr.aria-describedby]="blocked() ? hintId : null"
+    [attr.title]="blocked() ? text.noPermission : null"
+    [attr.data-variant]="variant()"
+    [attr.data-size]="size()"
+    [attr.data-icon-only]="iconOnly() ? '' : null"
+    [attr.data-icon-end]="iconPosition() === 'end' ? '' : null"
+    [attr.data-loading]="loading() ? '' : null"
+    [attr.data-blocked]="blocked() ? '' : null"
+    (click)="onClick($event)"
+  >
+    @if (icon(); as name) {
+      <erp-icon class="icon" [name]="name" [size]="iconSize()" />
+    }
+    @if (!iconOnly()) {
+      <span class="label"><ng-content /></span>
+    }
+    @if (loading()) {
+      <erp-spinner class="spinner" tone="inherit" label="" [size]="spinnerSize()" />
+    }
+    @if (blocked()) {
+      <span class="hint" [id]="hintId">{{ text.noPermission }}</span>
+    }
+  </button>
+}

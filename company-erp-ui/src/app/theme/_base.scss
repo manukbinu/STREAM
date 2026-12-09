@@ -1,0 +1,54 @@
+// Document-level styles: the few element rules every page needs. Everything else is a component's own business.
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  // The Typography menu sets --erp-text-scale; browser zoom and the user's default font size still apply on top.
+  font-size: calc(100% * var(--erp-text-scale));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--erp-font-family);
+  font-size: var(--erp-font-size-base);
+  line-height: var(--erp-line-height);
+  letter-spacing: var(--erp-letter-spacing);
+  color: var(--erp-color-text);
+  background: var(--erp-color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+// A component that sets `display` would otherwise defeat the `hidden` attribute.
+[hidden] {
+  display: none !important;
+}
+
+// `:where` keeps these at zero specificity so any component can restyle them without a fight.
+:where(a) {
+  color: var(--erp-color-link);
+}
+
+:where(code, kbd, samp, pre) {
+  font-family: var(--erp-font-family-mono);
+}
+
+// One focus indicator for the whole application. It is an outline, not a shadow, so it survives Windows high-contrast mode.
+:where(:focus-visible) {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: var(--erp-focus-ring-offset);
+}
+
+@media print {
+  body {
+    min-height: 0;
+    background: none;
+  }
+}

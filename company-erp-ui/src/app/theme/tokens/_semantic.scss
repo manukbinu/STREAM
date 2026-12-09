@@ -1,0 +1,141 @@
+// Tier 2, semantic tokens: what a colour is for ("surface", "text", "primary"), per theme.
+//
+// Everything that is derived from another token (hover tints, subtle backgrounds) is declared in the same rule as the colours it
+// is derived from. A custom property is resolved where it is declared, so a derived token declared once on :root would keep the
+// page's light colours inside an element that has its own `data-theme="dark"`. Declaring it here lets any element scope a theme.
+//
+// Rules for the three selectors below:
+//   :root, [data-theme='light']   the default, and any element that asks for light
+//   [data-theme='dark']           any element that asks for dark (the engine sets it on <html>)
+//   @media (prefers-color-scheme) dark when nothing, not even the boot script, has chosen: a safety net, not the main path
+
+@use 'sass:map';
+@use 'brand';
+
+/// The tones of one hue for one mode. The brand colour prefers the engine's seed tones, so a user-chosen colour wins and the
+/// built-in colour is the fallback; status colours are fixed.
+@mixin -hue($name, $mode) {
+  $tones: map.get(brand.$tones, $name, $mode);
+
+  @each $tone, $suffix in (fill: '', hover: '-hover', active: '-active', text: '-text') {
+    $value: map.get($tones, $tone);
+    @if $name == primary {
+      --erp-color-#{$name}#{$suffix}: var(--erp-seed-#{$name}-#{$mode}-#{$tone}, #{$value});
+    } @else {
+      --erp-color-#{$name}#{$suffix}: #{$value};
+    }
+  }
+
+  @if $name == primary {
+    --erp-color-on-#{$name}: var(--erp-seed-#{$name}-#{$mode}-on, #{map.get($tones, on)});
+  } @else {
+    --erp-color-on-#{$name}: #{map.get($tones, on)};
+  }
+
+  // A tint of the hue over the surface (alerts, selected rows, badges) and a border that goes with it.
+  --erp-color-#{$name}-subtle: color-mix(in srgb, var(--erp-color-#{$name}) 12%, var(--erp-color-surface));
+  --erp-color-#{$name}-border: color-mix(in srgb, var(--erp-color-#{$name}) 40%, var(--erp-color-surface));
+}
+
+@mixin -hues($mode) {
+  @each $name in (primary, success, warning, danger, info) {
+    @include -hue($name, $mode);
+  }
+}
+
+@mixin light {
+  color-scheme: light;
+
+  --erp-color-bg: var(--erp-neutral-50);
+  --erp-color-surface: var(--erp-neutral-0);
+  --erp-color-surface-raised: var(--erp-neutral-0);
+  --erp-color-surface-sunken: var(--erp-neutral-100);
+  --erp-color-surface-hover: color-mix(in srgb, var(--erp-color-text) 6%, var(--erp-color-surface));
+  --erp-color-surface-active: color-mix(in srgb, var(--erp-color-text) 12%, var(--erp-color-surface));
+  --erp-color-overlay: rgb(12 18 32 / 50%);
+
+  --erp-color-text: var(--erp-neutral-900);
+  --erp-color-text-muted: var(--erp-neutral-600);
+  --erp-color-text-disabled: var(--erp-neutral-400);
+  --erp-color-text-inverse: var(--erp-neutral-0);
+
+  --erp-color-border: var(--erp-neutral-200);
+  --erp-color-border-strong: var(--erp-neutral-500);
+
+  --erp-color-disabled-bg: var(--erp-neutral-100);
+  --erp-color-disabled-border: var(--erp-neutral-200);
+
+  @include -hues(light);
+
+  --erp-color-link: var(--erp-color-primary-text);
+  --erp-color-focus-ring: var(--erp-color-primary-text);
+
+  --erp-shadow-1: 0 1px 2px rgb(12 18 32 / 6%);
+  --erp-shadow-2: 0 2px 4px rgb(12 18 32 / 8%), 0 1px 2px rgb(12 18 32 / 5%);
+  --erp-shadow-3: 0 6px 16px rgb(12 18 32 / 10%), 0 2px 4px rgb(12 18 32 / 6%);
+  --erp-shadow-4: 0 16px 40px rgb(12 18 32 / 16%), 0 4px 8px rgb(12 18 32 / 8%);
+
+  // Component tokens that are only colours. A Layout or Navbar option later overrides these, not the semantic tokens.
+  --erp-card-bg: var(--erp-color-surface);
+  --erp-card-border-color: var(--erp-color-border);
+}
+
+@mixin dark {
+  color-scheme: dark;
+
+  --erp-color-bg: var(--erp-neutral-950);
+  --erp-color-surface: var(--erp-neutral-900);
+  --erp-color-surface-raised: var(--erp-neutral-850);
+  --erp-color-surface-sunken: var(--erp-neutral-1000);
+  --erp-color-surface-hover: color-mix(in srgb, var(--erp-color-text) 8%, var(--erp-color-surface));
+  --erp-color-surface-active: color-mix(in srgb, var(--erp-color-text) 14%, var(--erp-color-surface));
+  --erp-color-overlay: rgb(0 0 0 / 60%);
+
+  --erp-color-text: var(--erp-neutral-50);
+  --erp-color-text-muted: var(--erp-neutral-400);
+  --erp-color-text-disabled: var(--erp-neutral-600);
+  --erp-color-text-inverse: var(--erp-neutral-900);
+
+  --erp-color-border: var(--erp-neutral-800);
+  --erp-color-border-strong: var(--erp-neutral-500);
+
+  --erp-color-disabled-bg: var(--erp-neutral-850);
+  --erp-color-disabled-border: var(--erp-neutral-800);
+
+  @include -hues(dark);
+
+  --erp-color-link: var(--erp-color-primary-text);
+  --erp-color-focus-ring: var(--erp-color-primary-text);
+
+  --erp-shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
+  --erp-shadow-2: 0 2px 4px rgb(0 0 0 / 45%), 0 1px 2px rgb(0 0 0 / 30%);
+  --erp-shadow-3: 0 6px 16px rgb(0 0 0 / 50%), 0 2px 4px rgb(0 0 0 / 35%);
+  --erp-shadow-4: 0 16px 40px rgb(0 0 0 / 60%), 0 4px 8px rgb(0 0 0 / 40%);
+
+  --erp-card-bg: var(--erp-color-surface);
+  --erp-card-border-color: var(--erp-color-border);
+}
+
+:root,
+[data-theme='light'] {
+  @include light;
+}
+
+[data-theme='dark'] {
+  @include dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    @include dark;
+  }
+}
+
+// Printing is always on white paper: force the light tokens, whatever the screen theme is.
+@media print {
+  :root,
+  :root:not([data-theme]),
+  [data-theme] {
+    @include light;
+  }
+}

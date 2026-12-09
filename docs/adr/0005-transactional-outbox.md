@@ -1,6 +1,6 @@
 # 0005. Transactional outbox instead of a message broker
 
-Status: Accepted (2026-12-09). Built in Stage 2 (writer, dispatcher), Stage 7 (hardening).
+Status: Accepted (2026-12-09). Built in Stage 2 (writer, dispatcher), Stage 7 (hardening). The batch format is refined by [0012](0012-activity-events-are-raw-json-judged-one-by-one.md).
 
 ## Context
 

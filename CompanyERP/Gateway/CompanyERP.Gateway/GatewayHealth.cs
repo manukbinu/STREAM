@@ -1,4 +1,4 @@
-using CompanyERP.Common.Web.Health;
+using CompanyERP.Contracts;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace CompanyERP.Gateway;

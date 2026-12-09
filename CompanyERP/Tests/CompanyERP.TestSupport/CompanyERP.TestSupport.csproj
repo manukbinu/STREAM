@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../BuildingBlocks/Common/Common.Infrastructure/CompanyERP.Common.Infrastructure.csproj" />
+    <ProjectReference Include="../../Services/IdentityService/Identity.Infrastructure/CompanyERP.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="../../Services/AdministrationService/Administration.Infrastructure/CompanyERP.Administration.Infrastructure.csproj" />
+    <ProjectReference Include="../../Services/AuditService/Audit.Infrastructure/CompanyERP.Audit.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

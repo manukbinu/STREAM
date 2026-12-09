@@ -10,13 +10,14 @@ npm install
 npm start          # http://localhost:4200, proxies /api to the gateway (https://localhost:7100)
 ```
 
-The backend must be running for data to appear: `scripts/dev/run-all.sh` from the repository root starts everything.
+The backend must be running for data to appear: `scripts/dev/run-all.sh` from the repository root starts everything. The UI kit does not need it: open <http://localhost:4200/dev/ui-kit>
+(development builds only) to see every shared component in light, dark and compact, and to try the theme engine.
 
 ## Check
 
 ```bash
 npm run lint                # eslint + stylelint + import boundaries
-npm run test:tools          # proves the lint rules themselves
+npm run test:tools          # proves the lint rules themselves and audits the design tokens (WCAG AA, light and dark)
 npm test -- --watch=false   # unit tests
 npm run build
 ```
@@ -31,6 +32,8 @@ src/app/
   features/   one folder per screen area; never imports another feature
   theme/      design tokens and the theme engine                                 (@erp/theme)
 ```
+
+How the design system works, and how to add a component, is in [`docs/ui-library.md`](../docs/ui-library.md).
 
 **Reusable UI is built once, in `shared`.** A feature never writes its own button, input, select, textarea or table, never imports the CDK, Aria or an
 icon package, and never uses literal colours, font sizes, shadows or z-indexes. Lint fails the build if it does; see [`CLAUDE.md`](CLAUDE.md) for the full rules.

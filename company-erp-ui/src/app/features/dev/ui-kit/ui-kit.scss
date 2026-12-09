@@ -1,0 +1,258 @@
+:host {
+  display: block;
+}
+
+.kit {
+  display: grid;
+  // `minmax(0, 1fr)`, not the default `auto`: the single column must never grow wider than the screen to fit its widest content.
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-space-6);
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: var(--erp-space-6) var(--erp-space-4) var(--erp-space-16);
+}
+
+.kit__title {
+  margin: 0;
+  font-size: var(--erp-font-size-3xl);
+  line-height: var(--erp-line-height-tight);
+}
+
+.kit__lead {
+  max-width: 48rem;
+  margin: var(--erp-space-2) 0 0;
+  color: var(--erp-color-text-muted);
+}
+
+.kit__label {
+  margin: var(--erp-space-6) 0 var(--erp-space-3);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.kit__text {
+  margin: 0 0 var(--erp-space-4);
+}
+
+// The toolbar stays in view so the theme can be changed while looking at any section.
+.kit__toolbar {
+  position: sticky;
+  top: var(--erp-space-2);
+  z-index: var(--erp-z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-3) var(--erp-space-8);
+  padding: var(--erp-space-3) var(--erp-space-4);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-color-surface-raised);
+  box-shadow: var(--erp-shadow-2);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-2);
+}
+
+.group__label {
+  margin-inline-end: var(--erp-space-1);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-3);
+
+  & + & {
+    margin-top: var(--erp-space-4);
+  }
+}
+
+.stack {
+  display: grid;
+  gap: var(--erp-space-3);
+}
+
+// --- side by side -----------------------------------------------------------------------------------------------------------
+
+.scenes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--erp-space-4);
+}
+
+// A region with its own data-theme and data-density re-derives every token, so it paints its own surface.
+.scene {
+  display: grid;
+  align-content: start;
+  gap: var(--erp-space-4);
+  padding: var(--erp-space-4);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-color-bg);
+  color: var(--erp-color-text);
+}
+
+.scene__name {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.sample {
+  display: grid;
+  gap: var(--erp-space-4);
+}
+
+// --- colours, type, icons ---------------------------------------------------------------------------------------------------
+
+.swatch-groups {
+  display: grid;
+  gap: var(--erp-space-5);
+}
+
+.swatch-group__name {
+  margin: 0 0 var(--erp-space-2);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--erp-space-3);
+}
+
+.swatch {
+  display: grid;
+  gap: var(--erp-space-1);
+}
+
+.swatch__color {
+  height: var(--erp-space-10);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-md);
+}
+
+.swatch__name {
+  font-family: var(--erp-font-family-mono);
+  font-size: var(--erp-font-size-xs);
+}
+
+.type-scale__line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--erp-space-4);
+  margin: 0 0 var(--erp-space-2);
+  line-height: var(--erp-line-height-tight);
+}
+
+.type-scale__name {
+  width: var(--erp-space-10);
+  color: var(--erp-color-text-muted);
+  font-family: var(--erp-font-family-mono);
+  font-size: var(--erp-font-size-xs);
+}
+
+.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--erp-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.icons__item {
+  display: grid;
+  justify-items: center;
+  gap: var(--erp-space-2);
+  padding: var(--erp-space-3);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-md);
+}
+
+.icons__name {
+  font-family: var(--erp-font-family-mono);
+  font-size: var(--erp-font-size-xs);
+}
+
+// --- buttons, actions, permissions ------------------------------------------------------------------------------------------
+
+.matrix {
+  display: grid;
+  grid-template-columns: max-content repeat(3, max-content);
+  align-items: center;
+  gap: var(--erp-space-3) var(--erp-space-4);
+  overflow-x: auto;
+}
+
+.matrix__label {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--erp-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actions__item {
+  display: grid;
+  justify-items: start;
+  gap: var(--erp-space-2);
+}
+
+.actions__tag,
+.demo__caption {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
+}
+
+.demo {
+  display: grid;
+  align-content: start;
+  gap: var(--erp-space-2);
+  min-width: min(100%, 14rem);
+  min-height: var(--erp-space-16);
+}
+
+.demo__caption {
+  max-width: 18rem;
+  margin: 0;
+}
+
+// --- cards, spinners --------------------------------------------------------------------------------------------------------
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: var(--erp-space-4);
+}
+
+.flush {
+  margin: 0;
+  padding: var(--erp-space-4);
+  background: var(--erp-color-surface-sunken);
+  border-radius: 0 0 var(--erp-card-radius) var(--erp-card-radius);
+}
+
+.inherit {
+  color: var(--erp-color-danger-text);
+}

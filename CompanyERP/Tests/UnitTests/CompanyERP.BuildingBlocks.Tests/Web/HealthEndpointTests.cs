@@ -1,6 +1,7 @@
 using System.Net;
 using CompanyERP.BuildingBlocks.Tests.TestSupport;
 using CompanyERP.Common.Web.Health;
+using CompanyERP.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;

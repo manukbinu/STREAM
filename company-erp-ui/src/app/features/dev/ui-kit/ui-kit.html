@@ -1,0 +1,213 @@
+<main class="kit">
+  <header class="kit__header">
+    <h1 class="kit__title">UI kit</h1>
+    <p class="kit__lead">
+      Every shared component in every variant and state, drawn from the same design tokens the application uses. Use the toolbar to
+      change the theme, density and brand colour of the whole page; "Side by side" shows them all at once.
+    </p>
+  </header>
+
+  <div class="kit__toolbar" role="toolbar" aria-label="Appearance">
+    <div class="group" role="group" aria-label="Theme">
+      <span class="group__label">Theme</span>
+      <erp-button size="sm" icon="sun" [pressed]="theme.mode() === 'light'" (action)="setMode('light')">Light</erp-button>
+      <erp-button size="sm" icon="moon" [pressed]="theme.mode() === 'dark'" (action)="setMode('dark')">Dark</erp-button>
+      <erp-button size="sm" icon="monitor" [pressed]="theme.mode() === 'system'" (action)="setMode('system')">System</erp-button>
+    </div>
+
+    <div class="group" role="group" aria-label="Density">
+      <span class="group__label">Density</span>
+      <erp-button size="sm" [pressed]="theme.density() === 'comfortable'" (action)="setDensity('comfortable')">Comfortable</erp-button>
+      <erp-button size="sm" [pressed]="theme.density() === 'compact'" (action)="setDensity('compact')">Compact</erp-button>
+    </div>
+
+    <div class="group" role="group" aria-label="Brand colour">
+      <span class="group__label">Brand</span>
+      @for (preset of brandPresets; track preset.id) {
+        <erp-button size="sm" [pressed]="isBrand(preset.seed)" (action)="theme.setPrimarySeed(preset.seed)">{{ preset.name }}</erp-button>
+      }
+    </div>
+
+    <div class="group">
+      <erp-action-button preset="reset" size="sm" (action)="theme.reset()">Reset appearance</erp-action-button>
+    </div>
+  </div>
+
+  <erp-card heading="Side by side" subheading="Each region pins its own theme and density. The brand colour above applies to all of them.">
+    <div class="scenes">
+      @for (scene of scenes; track scene.name) {
+        <section class="scene" [attr.data-theme]="scene.theme" [attr.data-density]="scene.density" [attr.aria-label]="scene.name">
+          <p class="scene__name">{{ scene.name }}</p>
+          <ng-container *ngTemplateOutlet="sample" />
+        </section>
+      }
+    </div>
+  </erp-card>
+
+  <erp-card heading="Colours" subheading="Semantic tokens: what a colour is for, not what it looks like. Components use these and nothing else.">
+    <div class="swatch-groups">
+      @for (group of colorGroups; track group.name) {
+        <div>
+          <p class="swatch-group__name">{{ group.name }}</p>
+          <div class="swatches">
+            @for (token of group.tokens; track token) {
+              <div class="swatch">
+                <span class="swatch__color" [style.background]="'var(--erp-color-' + token + ')'"></span>
+                <span class="swatch__name">{{ token }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </erp-card>
+
+  <erp-card heading="Typography" subheading="A rem-based scale: it follows the browser's font size and the Typography setting.">
+    <div class="type-scale">
+      @for (size of textSizes; track size) {
+        <p class="type-scale__line" [style.font-size]="'var(--erp-font-size-' + size + ')'">
+          <span class="type-scale__name">{{ size }}</span> Operations that run the company
+        </p>
+      }
+    </div>
+  </erp-card>
+
+  <erp-card heading="Icons" subheading="A closed set, added by name as components need them.">
+    <ul class="icons">
+      @for (name of icons; track name) {
+        <li class="icons__item">
+          <erp-icon [name]="name" size="lg" />
+          <span class="icons__name">{{ name }}</span>
+        </li>
+      }
+    </ul>
+  </erp-card>
+
+  <erp-card heading="Buttons" subheading="erp-button: five variants, three sizes. Features never write a native button.">
+    <div class="matrix">
+      @for (variant of variants; track variant) {
+        <span class="matrix__label">{{ variant }}</span>
+        @for (size of sizes; track size) {
+          <erp-button [variant]="variant" [size]="size" icon="plus">{{ variant }} {{ size }}</erp-button>
+        }
+      }
+    </div>
+
+    <p class="kit__label">States</p>
+    <div class="row">
+      <erp-button variant="primary">Default</erp-button>
+      <erp-button variant="primary" disabled>Disabled</erp-button>
+      <erp-button variant="primary" [loading]="saving()" icon="save" (action)="simulateSave()">Press me to load</erp-button>
+      <erp-button variant="primary" icon="arrow-left" iconPosition="end">Icon at the end</erp-button>
+      <erp-button [pressed]="false">Toggle off</erp-button>
+      <erp-button [pressed]="true">Toggle on</erp-button>
+    </div>
+
+    <p class="kit__label">Icon only (erp-icon-button: the label is the accessible name)</p>
+    <div class="row">
+      <erp-icon-button icon="pencil" label="Edit" />
+      <erp-icon-button icon="trash-2" label="Delete" variant="danger" />
+      <erp-icon-button icon="refresh-cw" label="Refresh" variant="secondary" />
+      <erp-icon-button icon="plus" label="Add" variant="primary" />
+      <erp-icon-button icon="printer" label="Print" size="sm" />
+      <erp-icon-button icon="download" label="Export" size="lg" />
+    </div>
+  </erp-card>
+
+  <erp-card heading="Standard actions" subheading="One preset per action in ACTION_PRESETS, shown here through erp-action-button. Each also exists as a named component.">
+    <ul class="actions">
+      @for (name of actions; track name) {
+        <li class="actions__item">
+          <erp-action-button [preset]="name" (action)="note('Pressed ' + name)" />
+          <code class="actions__tag">&lt;erp-{{ name }}-button&gt;</code>
+        </li>
+      }
+    </ul>
+    <p class="kit__label" aria-live="polite">Recent presses: {{ notes().length ? notes().join(', ') : 'none yet' }}</p>
+  </erp-card>
+
+  <erp-card heading="Permissions" subheading="A button needs a permission code and hides, or switches off, when the user lacks it. The application provides the checker.">
+    <div class="row">
+      <erp-button [pressed]="allowed()" (action)="allowed.set(!allowed())">The user may delete</erp-button>
+    </div>
+    <div class="row">
+      <div class="demo">
+        <erp-delete-button [permission]="restricted" />
+        <p class="demo__caption">Hidden when denied (the default policy)</p>
+      </div>
+      <div class="demo">
+        <erp-delete-button [permission]="restricted" whenDenied="disable" />
+        <p class="demo__caption">Inert when denied: still there, with the reason for screen readers and on hover</p>
+      </div>
+    </div>
+  </erp-card>
+
+  <erp-card heading="Cards" subheading="Border, radius, shadow and padding come from the --erp-card-* tokens.">
+    <div class="cards">
+      <erp-card heading="With everything" subheading="Heading, actions and footer" [headingLevel]="3">
+        <erp-icon-button erpCardActions icon="pencil" label="Edit company" />
+        <p class="kit__text">The content of the card goes here.</p>
+        <erp-form-actions erpCardFooter>
+          <erp-cancel-button size="sm" />
+          <erp-save-button size="sm" />
+        </erp-form-actions>
+      </erp-card>
+      <erp-card>
+        <p class="kit__text">A card without a heading, just a surface for content.</p>
+      </erp-card>
+      <erp-card heading="No padding" subheading="For content with its own edges" padding="none" [headingLevel]="3">
+        <p class="flush">Full-bleed content, such as a table.</p>
+      </erp-card>
+    </div>
+  </erp-card>
+
+  <erp-card heading="Alerts" subheading="Colour is never the only signal: every tone has its own icon. Warnings and errors are announced as they appear.">
+    <div class="stack">
+      <erp-alert tone="info" heading="Information">Your changes are saved automatically.</erp-alert>
+      <erp-alert tone="success" heading="Saved">The company was created.</erp-alert>
+      <erp-alert tone="warning" heading="Read-only">You can view this branch but not change it.</erp-alert>
+      <erp-alert tone="danger" heading="Something went wrong">The company could not be saved. Try again in a moment.</erp-alert>
+      @if (noticeVisible()) {
+        <erp-alert dismissible (dismissed)="noticeVisible.set(false)">A notice that can be dismissed; the page decides what dismissing does.</erp-alert>
+      } @else {
+        <erp-button size="sm" (action)="noticeVisible.set(true)">Bring the notice back</erp-button>
+      }
+    </div>
+  </erp-card>
+
+  <erp-card heading="Spinners" subheading="Indeterminate; they pulse instead of turning when the system asks for reduced motion.">
+    <div class="row">
+      <erp-spinner size="sm" />
+      <erp-spinner size="md" />
+      <erp-spinner size="lg" />
+      <erp-spinner size="xl" />
+      <erp-spinner tone="muted" />
+      <span class="inherit"><erp-spinner tone="inherit" /></span>
+    </div>
+  </erp-card>
+</main>
+
+<!-- One sample of the library, drawn once for each theme and density in "Side by side". -->
+<ng-template #sample>
+  <div class="sample">
+    <div class="row">
+      <erp-button variant="primary" icon="save">Primary</erp-button>
+      <erp-button>Secondary</erp-button>
+      <erp-button variant="ghost">Ghost</erp-button>
+      <erp-button variant="danger">Danger</erp-button>
+      <erp-button variant="success">Success</erp-button>
+      <erp-button disabled>Disabled</erp-button>
+      <erp-button variant="primary" loading>Loading</erp-button>
+      <erp-icon-button icon="pencil" label="Edit" />
+    </div>
+    <erp-alert tone="info" heading="Information">A notice that belongs to the page.</erp-alert>
+    <erp-alert tone="danger" heading="Error">Something could not be saved.</erp-alert>
+    <erp-card heading="Card" subheading="Surface, border and text" [headingLevel]="3">
+      <p class="kit__text">Body text in the current theme, with <a href="#sample-link">a link</a>.</p>
+      <erp-form-actions erpCardFooter>
+        <erp-cancel-button />
+        <erp-save-button />
+      </erp-form-actions>
+    </erp-card>
+  </div>
+</ng-template>

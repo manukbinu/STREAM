@@ -25,12 +25,20 @@ const outsideTheLibrary = [
   },
 ];
 
-/** The library must not depend on application code; it receives what it needs through injection tokens. */
+/**
+ * The library must not depend on application code; it receives what it needs through injection tokens. The relative-path
+ * pattern is a regular expression on purpose: a glob such as `**\/core` would also match `@angular/core`.
+ */
 const insideTheLibrary = [
   {
-    group: ['**/core', '**/core/**', '**/layout', '**/layout/**', '**/features', '**/features/**', '@erp/core', '@erp/layout', '@erp/ui'],
+    regex: '^\\.\\.?/(.*/)?(core|layout|features)(/|$)',
     message:
-      'The shared library must not depend on application code (core, layout, features) or import itself through @erp/ui. Receive what you need through an injection token.',
+      'The shared library must not depend on application code (core, layout, features). Receive what you need through an injection token.',
+  },
+  {
+    group: ['@erp/core', '@erp/layout', '@erp/theme', '@erp/ui'],
+    message:
+      'The shared library must not depend on application code or the theme engine, nor import itself through @erp/ui. Components read design tokens (CSS) and receive anything else through an injection token.',
   },
 ];
 

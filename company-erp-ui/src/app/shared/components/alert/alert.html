@@ -1,0 +1,12 @@
+<div class="alert" [attr.role]="role()" [attr.data-tone]="tone()">
+  <erp-icon class="icon" [name]="icon()" size="lg" />
+  <div class="body">
+    @if (heading()) {
+      <p class="heading">{{ heading() }}</p>
+    }
+    <div class="content"><ng-content /></div>
+  </div>
+  @if (dismissible()) {
+    <erp-icon-button class="dismiss" icon="x" size="sm" [label]="text.dismiss" (action)="dismissed.emit()" />
+  }
+</div>

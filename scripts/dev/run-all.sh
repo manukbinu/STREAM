@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Builds the backend, then starts the gateway, the three services and the Angular dev server in the background.
+# Checks that PostgreSQL is up and set up, builds the backend, applies any pending migrations, then starts the gateway, the three
+# services and the Angular dev server in the background.
 # Logs: .run/logs/<name>.log   Process ids: .run/pids/<name>.pid   Stop with scripts/dev/stop-all.sh
+#
+# First time on a machine:  brew services start postgresql@17  then  scripts/db/setup-local.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -10,8 +13,22 @@ PID_DIR="$RUN_DIR/pids"
 SERVICES="$ROOT/CompanyERP/Services"
 mkdir -p "$LOG_DIR" "$PID_DIR"
 
+echo "Checking PostgreSQL..."
+if ! pg_isready -q 2>/dev/null; then
+  echo "PostgreSQL is not accepting connections. Start it with:  brew services start postgresql@17" >&2
+  exit 1
+fi
+# The services keep their connection strings in user-secrets, written by scripts/db/setup-local.sh.
+if ! dotnet user-secrets list --project "$SERVICES/IdentityService/Identity.API" 2>/dev/null | grep -q "ConnectionStrings:Identity"; then
+  echo "The databases are not set up on this machine yet. Run once:  scripts/db/setup-local.sh" >&2
+  exit 1
+fi
+
 echo "Building the backend..."
 dotnet build "$ROOT/CompanyERP/CompanyERP.slnx" -nologo -v q
+
+echo "Applying database migrations (safe to repeat)..."
+"$ROOT/scripts/db/migrate.sh" dev
 
 # start <name> <working directory> <command...>
 start() {
@@ -55,7 +72,7 @@ for _ in $(seq 1 60); do
     echo
     echo
     echo "Ready."
-    echo "  App:      http://localhost:4200"
+    echo "  App:      http://localhost:4200   (UI kit: http://localhost:4200/dev/ui-kit)"
     echo "  Gateway:  https://localhost:7100/api/v1/system/status"
     echo "  Swagger:  https://localhost:7101/swagger  (7102 administration, 7103 audit)"
     echo "  Logs:     $LOG_DIR"

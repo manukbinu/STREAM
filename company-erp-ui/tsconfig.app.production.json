@@ -1,0 +1,12 @@
+/* Production builds leave the developer pages (the UI kit) out entirely: they are not compiled, so nothing about them is shipped
+   or checked against the production budgets. Development builds, the tests and lint still cover them.
+   angular.json swaps dev.routes.ts for dev.routes.production.ts in the same configuration. */
+{
+  "extends": "./tsconfig.app.json",
+  "exclude": [
+    "src/**/*.spec.ts",
+    "src/testing/**",
+    "src/app/features/dev/ui-kit/**",
+    "src/app/features/dev/dev.routes.ts"
+  ]
+}

@@ -50,7 +50,14 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/features/dev/dev.routes.ts",
+                  "with": "src/app/features/dev/dev.routes.production.ts"
+                }
+              ],
+              "tsConfig": "tsconfig.app.production.json"
             },
             "development": {
               "optimization": false,

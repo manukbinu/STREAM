@@ -1,0 +1,83 @@
+using CompanyERP.SharedKernel.Results;
+
+namespace CompanyERP.SharedKernel.Entities;
+
+public interface ISoftDeletable
+{
+    bool IsDeleted { get; }
+
+    DateTimeOffset? DeletedAt { get; }
+
+    long? DeletedBy { get; }
+}
+
+/// <summary>
+/// Base of every table in the platform. It carries the eight standard columns (<c>id</c>, <c>created_by</c>, <c>created_at</c>,
+/// <c>modified_by</c>, <c>modified_at</c>, <c>deleted_by</c>, <c>deleted_at</c>, <c>is_deleted</c>), so a new table cannot leave
+/// them out. Application code never sets them: the persistence layer stamps them on save (see <c>ErpSaveChangesInterceptor</c>).
+/// All timestamps are UTC.
+/// </summary>
+public abstract class AuditableEntity : Entity, ISoftDeletable
+{
+    public long CreatedBy { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public long? ModifiedBy { get; private set; }
+
+    public DateTimeOffset? ModifiedAt { get; private set; }
+
+    public long? DeletedBy { get; private set; }
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public bool IsDeleted { get; private set; }
+
+    /// <summary>Called by the persistence layer when the row is inserted.</summary>
+    public void MarkCreated(long userId, DateTimeOffset now)
+    {
+        CreatedBy = userId;
+        CreatedAt = now;
+    }
+
+    /// <summary>Called by the persistence layer when the row is updated.</summary>
+    public void MarkModified(long userId, DateTimeOffset now)
+    {
+        ModifiedBy = userId;
+        ModifiedAt = now;
+    }
+
+    /// <summary>Called by the persistence layer when the row is "deleted": the row stays, flagged.</summary>
+    public void MarkDeleted(long userId, DateTimeOffset now)
+    {
+        IsDeleted = true;
+        DeletedBy = userId;
+        DeletedAt = now;
+    }
+
+    /// <summary>
+    /// Brings a soft-deleted row back, unless a business rule forbids it (override <see cref="CanBeRestored"/>). The persistence
+    /// layer notices the change and records who restored it and when. Load a deleted row with <c>IncludeDeleted()</c> first.
+    /// </summary>
+    public Result Restore()
+    {
+        if (!IsDeleted)
+        {
+            return Result.Success();
+        }
+
+        var allowed = CanBeRestored();
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
+
+        IsDeleted = false;
+        DeletedBy = null;
+        DeletedAt = null;
+        return Result.Success();
+    }
+
+    /// <summary>Business rule hook: return a failure to forbid restoring this kind of record (or this particular one).</summary>
+    protected virtual Result CanBeRestored() => Result.Success();
+}

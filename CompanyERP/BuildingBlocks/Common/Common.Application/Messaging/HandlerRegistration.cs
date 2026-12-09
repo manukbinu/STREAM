@@ -1,4 +1,5 @@
 using System.Reflection;
+using CompanyERP.Common.Application.Persistence;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -34,15 +35,26 @@ public static class HandlerRegistration
     private static bool IsHandlerInterface(Type type) =>
         type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IHandler<,>);
 
+    /// <summary>Resolving a handler yields Logging(Validation(Transaction(handler))); the transaction layer applies to commands only.</summary>
     private static object Decorate(IServiceProvider provider, Type implementation, Type handlerInterface)
     {
         var typeArguments = handlerInterface.GetGenericArguments();
         var handler = provider.GetRequiredService(implementation);
 
-        var validating = ActivatorUtilities.CreateInstance(
-            provider, typeof(ValidationHandlerDecorator<,>).MakeGenericType(typeArguments), handler);
+        var isCommand = typeof(ICommand<>).MakeGenericType(typeArguments[1]).IsAssignableFrom(typeArguments[0]);
+        var unitOfWork = isCommand ? provider.GetService<IUnitOfWork>() : null;
+
+        var current = handler;
+        if (unitOfWork is not null)
+        {
+            current = ActivatorUtilities.CreateInstance(
+                provider, typeof(TransactionHandlerDecorator<,>).MakeGenericType(typeArguments), current);
+        }
+
+        current = ActivatorUtilities.CreateInstance(
+            provider, typeof(ValidationHandlerDecorator<,>).MakeGenericType(typeArguments), current);
 
         return ActivatorUtilities.CreateInstance(
-            provider, typeof(LoggingHandlerDecorator<,>).MakeGenericType(typeArguments), validating);
+            provider, typeof(LoggingHandlerDecorator<,>).MakeGenericType(typeArguments), current);
     }
 }

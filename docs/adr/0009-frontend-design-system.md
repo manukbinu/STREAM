@@ -1,6 +1,6 @@
 # 0009. Own design system; shared components only
 
-Status: Accepted (2026-12-09). Rules built in Stage 1; components from Stage 2.
+Status: Accepted (2026-12-09). Rules built in Stage 1; tokens, theme engine and first components in Stage 2 (details in [0013](0013-design-tokens-and-the-theme-engine.md)).
 
 ## Context
 

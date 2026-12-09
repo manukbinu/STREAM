@@ -521,3 +521,20 @@ Exact patch versions are locked in `Directory.Packages.props` and `package-lock.
 - **Two things need you:** trusting the HTTPS development certificate (macOS asks for your password; I will give you the one-line command), and a GitHub repository if and when you want the code pushed.
 - Secrets never enter the repository; `docs/configuration.md` lists every required key with placeholder values.
 - Architectural decisions are recorded as short ADRs under `docs/adr/` as they are made.
+
+---
+
+## Appendix: changes made while building
+
+The plan above is kept as approved. These are the places where building a stage taught something and the result differs, each with its reason (decision records in `adr/`).
+
+| Stage | Plan said | Built | Why |
+|---|---|---|---|
+| 2 | `id BIGINT` identity columns | A per-schema HiLo sequence (`id_hilo`, from 1000, step 10); `activity_logs` keeps an identity column | The activity event is written in the same `SaveChanges` and must carry the real id; see [0011](adr/0011-ids-from-a-per-schema-hilo-sequence.md) |
+| 2 | Typed event batches | Events travel as raw JSON; the receiver validates each and answers per event, matched by position | One malformed event must not condemn its neighbours; see [0012](adr/0012-activity-events-are-raw-json-judged-one-by-one.md) |
+| 2 | Integration tests reset the databases with Respawn | The persistence tests truncate the tables of their own scratch schema; the service tests create uniquely named rows and reset nothing | The seeded data and the other schemas are never touched, no extra dependency is needed, and the real databases are still used |
+| 2 | Theme engine core: light and dark | Also density and a brand colour with a guaranteed-readable palette | Light, dark and compact are the plan's own definition of done for a component; the brand colour proves the token design before Stages 4 and 8 depend on it ([0013](adr/0013-design-tokens-and-the-theme-engine.md)) |
+| 2 | `erp-button-group`, `erp-menu-button`, `erp-row-actions` with the action buttons | Not built yet | They need the menu and the table (Stages 4 and 5) |
+| 2 | Action presets carry shortcut and confirmation | Label, icon, variant, type, icon-only | The shortcut directive and `ConfirmService` do not exist yet; added with the things that read them |
+| 2 | CDK and Aria in the Stage 2 dependencies | Not installed yet | No Stage 2 component needs them; lint already confines them to `shared` |
+| 2 | Shared library may use style literals (Stage 1 lint) | The library is held to the token-only rule too | A theme change must never miss a component |

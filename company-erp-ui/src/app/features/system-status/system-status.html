@@ -1,15 +1,15 @@
 <main class="status">
   <header class="status__header">
     <h1 class="status__title">Company ERP</h1>
-    <p class="status__subtitle">Platform foundation (Stage 1)</p>
+    <p class="status__subtitle">Platform status</p>
   </header>
 
   @if (status.error()) {
-    <p class="status__notice" data-state="unhealthy" role="alert">
-      The gateway cannot be reached. Start the platform with <code>scripts/dev/run-all.sh</code>; this page updates by itself.
-    </p>
+    <erp-alert tone="danger" heading="The gateway cannot be reached">
+      Start the platform with <code>scripts/dev/run-all.sh</code>; this page updates by itself.
+    </erp-alert>
   } @else if (report(); as current) {
-    <section class="status__panel" aria-labelledby="status-overall">
+    <erp-card>
       <h2 id="status-overall" class="status__overall" [attr.data-state]="current.status | lowercase" aria-live="polite">
         Platform: {{ current.status }}
       </h2>
@@ -24,8 +24,16 @@
           </li>
         }
       </ul>
-    </section>
+
+      <erp-refresh-button erpCardFooter size="sm" [loading]="status.isLoading()" (action)="status.reload()" />
+    </erp-card>
   } @else {
-    <p class="status__notice" role="status">Checking the platform...</p>
+    <erp-card>
+      <p class="status__checking" role="status"><erp-spinner label="" size="sm" /> Checking the platform...</p>
+    </erp-card>
+  }
+
+  @if (showDevLinks) {
+    <p class="status__dev">Development only: <a routerLink="/dev/ui-kit">open the UI kit</a>.</p>
   }
 </main>

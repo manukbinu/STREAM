@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <PropertyGroup>
+    <UserSecretsId>5596b6f6-4545-48ef-996e-9bbd405c6dd6</UserSecretsId>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="../Audit.Application/CompanyERP.Audit.Application.csproj" />
     <ProjectReference Include="../Audit.Infrastructure/CompanyERP.Audit.Infrastructure.csproj" />

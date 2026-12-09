@@ -1,6 +1,6 @@
 # Architecture
 
-This describes what exists after **Stage 1**, and the shape the later stages fill in. The full plan is `implementation-plan.md`; the reasons
+This describes what exists after **Stage 2**, and the shape the later stages fill in. The full plan is `implementation-plan.md`; the reasons
 behind each choice are in `adr/`.
 
 ## The system
@@ -18,7 +18,7 @@ Gateway (YARP, :7100)   the only public entry point
 
 Service-to-service traffic uses a separate loopback-only port per service (:7201 to :7203) with an internal API key.
 
-Databases (Stage 2):  mainDB (schemas identity, administration)   activitylog (schema activity)
+Databases:  mainDB (schemas identity, administration)   activitylog (schema activity)     see database.md
 ```
 
 | Process | Responsibility |
@@ -45,10 +45,10 @@ Public URLs are grouped by **module**, not by service, so an endpoint can move b
 
 | Project | What it gives every service |
 |---|---|
-| `SharedKernel` | `Result<T>` and `Error`, paging types, `DomainException`, `ICurrentUser`, the system identity |
-| `Contracts` | Header names, service names, internal path prefixes. Records and constants only. |
-| `Common.Application` | `IHandler<,>`, validation and logging decorators, one-line registration |
-| `Common.Infrastructure` | Empty until Stage 2 (base DbContext, audit interceptors, outbox) |
+| `SharedKernel` | `Result<T>` and `Error`, paging types, `DomainException`, `ICurrentUser`, the system identity, `AuditableEntity`, the three-state `OrgContext`, `IActivityRecorder` |
+| `Contracts` | Header names, service names, internal path prefixes, the activity event contract. Records and constants only. |
+| `Common.Application` | `IHandler<,>`, validation, transaction and logging decorators, one-line registration |
+| `Common.Infrastructure` | `ErpDbContext` (the eight audit columns, soft delete, ids, `xmin` concurrency, company/branch filters), the save interceptor (org write guard, audit stamping, activity capture), the transactional outbox and its dispatcher, migration helpers |
 | `Common.Web` | Error contract, correlation id, security headers, forwarded headers, internal-endpoint guard, health, OpenAPI, API versioning, `ErpControllerBase` |
 | `Observability` | Serilog setup and request logging |
 
@@ -85,11 +85,31 @@ A service listens on two ports. Requests are classified by the port they arrive 
 - `/health/**` and `/internal/**` exist only on the loopback internal port; `/internal/**` also needs `X-Internal-Api-Key` (two keys may be active, for rotation).
 - The internal port serves nothing else. The gateway has no route to `/internal/**`.
 
+## Data and the activity log
+
+Each service owns one schema and reaches it through its own least-privilege role. A change to an entity writes the entity row **and** an activity event to the service's outbox in one transaction; a background dispatcher delivers events
+to the Audit service's internal endpoint, which stores them in the separate `activitylog` database. If the Audit service is down, business carries on and nothing is lost. The full picture, the privileges and the tests that prove each claim are in
+[`database.md`](database.md).
+
+## The front end
+
+Angular 22, standalone, zoneless, signals. Everything visual comes from one place:
+
+```
+src/app/theme/    design tokens (3 tiers) and the theme engine           @erp/theme
+src/app/shared/   the component library: every reusable erp-* component  @erp/ui
+src/app/core/     authentication, authorization, API clients             @erp/core   (Stage 3)
+src/app/layout/   the application shell                                  @erp/layout (Stage 4)
+src/app/features/ screens; never import each other
+```
+
+A component reads design tokens and never contains a colour, size or shadow of its own, so the theme engine can restyle the whole interface by setting `data-theme`, `data-density` and a few custom properties on `<html>`.
+Lint enforces the rules. The living reference is the UI kit at `/dev/ui-kit` (development builds only). How it works, and how to add a component: [`ui-library.md`](ui-library.md).
+
 ## What is not built yet
 
 | Stage | Adds |
 |---|---|
-| 2 | PostgreSQL roles and databases, base entities, audit columns and soft delete, outbox, first shared UI components and design tokens |
 | 3 | Authentication, JWT, refresh tokens, the permission evaluator |
-| 4 | Login page, application shell, theming basics |
-| 5 to 9 | Administration module, RBAC screens, activity log, personalization, hardening and the client demo |
+| 4 | Login page, application shell, the Settings module's first menus, more shared components |
+| 5 to 9 | Administration module, RBAC screens, activity log screen, full personalization, hardening and the client demo |

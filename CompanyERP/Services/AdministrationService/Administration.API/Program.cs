@@ -10,7 +10,7 @@ return ErpLogging.Run(ServiceNames.Administration, () =>
 
     builder.AddErpDefaults(new ErpServiceInfo(ServiceNames.Administration, "Administration service"));
     builder.Services.AddAdministrationApplication();
-    builder.Services.AddAdministrationInfrastructure();
+    builder.Services.AddAdministrationInfrastructure(builder.Configuration);
 
     var app = builder.Build();
 

@@ -1,0 +1,168 @@
+@use '../../styles/mixins';
+
+:host {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.button {
+  // The colours of the variant and the size of the control, as private variables. Everything else reads tokens.
+  --_bg: var(--erp-color-surface);
+  --_bg-hover: var(--erp-color-surface-hover);
+  --_bg-active: var(--erp-color-surface-active);
+  --_fg: var(--erp-color-text);
+  --_border: var(--erp-color-border-strong);
+  --_height: var(--erp-control-height-md);
+  --_padding: var(--erp-control-padding-x-md);
+  --_font-size: var(--erp-control-font-size-md);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--erp-button-gap);
+  min-width: var(--_height);
+  height: var(--_height);
+  padding: 0 var(--_padding);
+  border: var(--erp-button-border-width) solid var(--_border);
+  border-radius: var(--erp-button-radius);
+  background: var(--_bg);
+  color: var(--_fg);
+  box-shadow: var(--erp-button-shadow);
+  font: inherit;
+  font-size: var(--_font-size);
+  font-weight: var(--erp-button-font-weight);
+  line-height: var(--erp-line-height-none);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--erp-duration-fast) var(--erp-easing),
+    border-color var(--erp-duration-fast) var(--erp-easing);
+
+  &[data-icon-end] {
+    flex-direction: row-reverse;
+  }
+
+  &[data-icon-only] {
+    padding: 0;
+  }
+}
+
+// --- sizes ------------------------------------------------------------------------------------------------------------------
+
+.button[data-size='sm'] {
+  --_height: var(--erp-control-height-sm);
+  --_padding: var(--erp-control-padding-x-sm);
+  --_font-size: var(--erp-control-font-size-sm);
+}
+
+.button[data-size='lg'] {
+  --_height: var(--erp-control-height-lg);
+  --_padding: var(--erp-control-padding-x-lg);
+  --_font-size: var(--erp-control-font-size-lg);
+}
+
+// --- variants ---------------------------------------------------------------------------------------------------------------
+// Filled variants have a transparent border: the fill shows through it, and Windows high-contrast mode still draws it.
+
+.button[data-variant='primary'] {
+  --_bg: var(--erp-color-primary);
+  --_bg-hover: var(--erp-color-primary-hover);
+  --_bg-active: var(--erp-color-primary-active);
+  --_fg: var(--erp-color-on-primary);
+  --_border: transparent;
+}
+
+.button[data-variant='danger'] {
+  --_bg: var(--erp-color-danger);
+  --_bg-hover: var(--erp-color-danger-hover);
+  --_bg-active: var(--erp-color-danger-active);
+  --_fg: var(--erp-color-on-danger);
+  --_border: transparent;
+}
+
+.button[data-variant='success'] {
+  --_bg: var(--erp-color-success);
+  --_bg-hover: var(--erp-color-success-hover);
+  --_bg-active: var(--erp-color-success-active);
+  --_fg: var(--erp-color-on-success);
+  --_border: transparent;
+}
+
+.button[data-variant='ghost'] {
+  --_bg: transparent;
+  --_border: transparent;
+}
+
+// --- states -----------------------------------------------------------------------------------------------------------------
+
+.button:hover {
+  background: var(--_bg-hover);
+}
+
+.button:active {
+  background: var(--_bg-active);
+}
+
+// A toggle that is on.
+.button[aria-pressed='true'] {
+  --_bg: var(--erp-color-primary-subtle);
+  --_bg-hover: var(--erp-color-primary-subtle);
+  --_bg-active: var(--erp-color-primary-subtle);
+  --_fg: var(--erp-color-primary-text);
+  --_border: var(--erp-color-primary-border);
+}
+
+// Work in progress: the button keeps its look, width and focus, and shows a spinner in place of its content. The content is made
+// transparent, not hidden: `visibility: hidden` would remove it from the accessibility tree and leave the button without a name.
+.button[data-loading] {
+  cursor: progress;
+
+  .icon,
+  .label {
+    opacity: 0;
+  }
+}
+
+// Unavailable, whether natively disabled or switched off for lack of permission.
+.button:disabled,
+.button[data-blocked] {
+  --_bg: var(--erp-color-disabled-bg);
+  --_fg: var(--erp-color-text-disabled);
+  --_border: var(--erp-color-disabled-border);
+
+  cursor: not-allowed;
+}
+
+.button[data-variant='ghost']:disabled,
+.button[data-variant='ghost'][data-blocked] {
+  --_bg: transparent;
+  --_border: transparent;
+}
+
+.button:disabled:hover,
+.button:disabled:active,
+.button[data-blocked]:hover,
+.button[data-blocked]:active {
+  background: var(--_bg);
+}
+
+.spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.hint {
+  @include mixins.visually-hidden;
+}
+
+@media (forced-colors: active) {
+  .button:disabled,
+  .button[data-blocked] {
+    color: graytext;
+    border-color: graytext;
+  }
+}

@@ -1,0 +1,114 @@
+// Tier 1, scales: typography, spacing, shape, layers and motion. They do not change with the theme or the density, so they are
+// declared once on :root.
+//
+// Sizes are in rem so that the user's text scale (`--erp-text-scale`, set by the Typography menu in a later stage) and the
+// browser's own font size both apply everywhere.
+
+:root {
+  // Typography
+  --erp-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --erp-font-family-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --erp-text-scale: 1;
+
+  --erp-font-size-xs: 0.75rem;
+  --erp-font-size-sm: 0.875rem;
+  --erp-font-size-base: 1rem;
+  --erp-font-size-lg: 1.125rem;
+  --erp-font-size-xl: 1.25rem;
+  --erp-font-size-2xl: 1.5rem;
+  --erp-font-size-3xl: 1.875rem;
+
+  --erp-font-weight-regular: 400;
+  --erp-font-weight-medium: 500;
+  --erp-font-weight-semibold: 600;
+  --erp-font-weight-bold: 700;
+
+  --erp-line-height-none: 1;
+  --erp-line-height-tight: 1.25;
+  --erp-line-height: 1.5;
+  --erp-line-height-relaxed: 1.65;
+
+  --erp-letter-spacing-tight: -0.01em;
+  --erp-letter-spacing: 0;
+  --erp-letter-spacing-wide: 0.04em;
+
+  // Spacing
+  --erp-space-0: 0;
+  --erp-space-1: 0.25rem;
+  --erp-space-2: 0.5rem;
+  --erp-space-3: 0.75rem;
+  --erp-space-4: 1rem;
+  --erp-space-5: 1.25rem;
+  --erp-space-6: 1.5rem;
+  --erp-space-8: 2rem;
+  --erp-space-10: 2.5rem;
+  --erp-space-12: 3rem;
+  --erp-space-16: 4rem;
+
+  // Shape. `--erp-radius-scale` is the one knob the Layout menu will turn: 0 is square, 1 is the default, 1.5 is soft.
+  --erp-radius-scale: 1;
+  --erp-radius-sm: calc(0.25rem * var(--erp-radius-scale));
+  --erp-radius-md: calc(0.5rem * var(--erp-radius-scale));
+  --erp-radius-lg: calc(0.75rem * var(--erp-radius-scale));
+  --erp-radius-xl: calc(1rem * var(--erp-radius-scale));
+  --erp-radius-full: 9999px;
+
+  --erp-border-width: 1px;
+  --erp-border-width-strong: 2px;
+  --erp-focus-ring-width: 2px;
+  --erp-focus-ring-offset: 2px;
+
+  // Icons
+  --erp-icon-size-sm: 1rem;
+  --erp-icon-size-md: 1.25rem;
+  --erp-icon-size-lg: 1.5rem;
+  --erp-icon-size-xl: 2rem;
+  --erp-icon-stroke-width: 2;
+
+  // Layers
+  --erp-z-base: 0;
+  --erp-z-sticky: 100;
+  --erp-z-dropdown: 1000;
+  --erp-z-overlay: 1100;
+  --erp-z-dialog: 1200;
+  --erp-z-toast: 1300;
+  --erp-z-tooltip: 1400;
+
+  // Components (tier 3): plain values and aliases that follow neither the theme nor the density. What does follow them is in
+  // tokens/_semantic.scss (colours) and tokens/_density.scss (sizes). A Layout option changes a component by changing one of these.
+  --erp-button-gap: var(--erp-space-2);
+  --erp-button-radius: var(--erp-radius-md);
+  --erp-button-font-weight: var(--erp-font-weight-medium);
+  --erp-button-border-width: var(--erp-border-width);
+  --erp-button-shadow: none;
+
+  --erp-card-radius: var(--erp-radius-lg);
+  --erp-card-border-width: var(--erp-border-width);
+  --erp-card-shadow: none;
+  --erp-card-title-size: var(--erp-font-size-lg);
+  --erp-card-title-weight: var(--erp-font-weight-semibold);
+
+  --erp-alert-radius: var(--erp-radius-md);
+  --erp-alert-border-width: var(--erp-border-width);
+
+  --erp-spinner-size-sm: 1rem;
+  --erp-spinner-size-md: 1.5rem;
+  --erp-spinner-size-lg: 2.5rem;
+  --erp-spinner-size-xl: 3.5rem;
+  --erp-spinner-stroke-width: 4;
+  --erp-spinner-duration: 0.8s;
+
+  // Motion. Users who ask for reduced motion get instant transitions without any component having to remember to check.
+  --erp-duration-fast: 120ms;
+  --erp-duration-base: 200ms;
+  --erp-duration-slow: 320ms;
+  --erp-easing: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --erp-duration-fast: 0.01ms;
+    --erp-duration-base: 0.01ms;
+    --erp-duration-slow: 0.01ms;
+  }
+}

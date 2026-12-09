@@ -1,0 +1,15 @@
+<div class="card" [attr.data-padding]="padding()">
+  @if (heading()) {
+    <div class="header">
+      <div class="titles">
+        <div class="title" role="heading" [attr.aria-level]="headingLevel()">{{ heading() }}</div>
+        @if (subheading()) {
+          <p class="subtitle">{{ subheading() }}</p>
+        }
+      </div>
+      <div class="actions"><ng-content select="[erpCardActions]" /></div>
+    </div>
+  }
+  <div class="body"><ng-content /></div>
+  <div class="footer"><ng-content select="[erpCardFooter]" /></div>
+</div>

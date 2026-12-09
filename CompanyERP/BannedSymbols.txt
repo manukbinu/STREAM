@@ -6,3 +6,7 @@ P:System.DateTime.UtcNow;Use an injected TimeProvider (GetUtcNow) so time is tes
 P:System.DateTime.Today;Use an injected TimeProvider.
 P:System.DateTimeOffset.Now;Use an injected TimeProvider (GetUtcNow). All timestamps are UTC.
 P:System.DateTimeOffset.UtcNow;Use an injected TimeProvider (GetUtcNow) so time is testable.
+
+// Query filters: soft delete, company and branch isolation are separate named filters. Lifting all of them at once would
+// silently remove tenant isolation, so only named lifting is allowed (see IncludeDeleted()).
+M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.IgnoreQueryFilters``1(System.Linq.IQueryable{``0});Lifts every query filter, company and branch isolation included. Use IncludeDeleted() or IgnoreQueryFilters with explicit filter names.

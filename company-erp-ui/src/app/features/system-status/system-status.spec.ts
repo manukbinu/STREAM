@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, vi } from 'vitest';
 import { SystemStatusPage } from './system-status';
 import type { SystemStatus } from './system-status.model';
@@ -21,7 +22,7 @@ describe('SystemStatusPage', () => {
   afterEach(() => vi.useRealTimers());
 
   function render() {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
 
     const fixture = TestBed.createComponent(SystemStatusPage);
     // First change detection starts the resource's request. Do not await stability here: Angular counts an in-flight

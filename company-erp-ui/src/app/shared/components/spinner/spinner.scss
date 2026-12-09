@@ -1,0 +1,70 @@
+:host {
+  display: inline-flex;
+  flex: none;
+  width: var(--erp-spinner-size-md);
+  height: var(--erp-spinner-size-md);
+  color: var(--erp-color-primary-text);
+}
+
+:host([data-size='sm']) {
+  width: var(--erp-spinner-size-sm);
+  height: var(--erp-spinner-size-sm);
+}
+
+:host([data-size='lg']) {
+  width: var(--erp-spinner-size-lg);
+  height: var(--erp-spinner-size-lg);
+}
+
+:host([data-size='xl']) {
+  width: var(--erp-spinner-size-xl);
+  height: var(--erp-spinner-size-xl);
+}
+
+:host([data-tone='muted']) {
+  color: var(--erp-color-text-muted);
+}
+
+:host([data-tone='inherit']) {
+  color: inherit;
+}
+
+svg {
+  width: 100%;
+  height: 100%;
+  animation: turn var(--erp-spinner-duration) linear infinite;
+}
+
+circle {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: var(--erp-spinner-stroke-width);
+}
+
+.track {
+  opacity: 0.2;
+}
+
+.arc {
+  stroke-linecap: round;
+  stroke-dasharray: 60 200;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// Reduced motion keeps a calm sign of life instead of a spinning one: the person still sees that something is happening.
+@media (prefers-reduced-motion: reduce) {
+  svg {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}

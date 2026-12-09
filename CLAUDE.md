@@ -12,9 +12,10 @@ Angular 22 + .NET 10 + PostgreSQL, microservices with Clean Architecture, built 
   alerts, page layouts) is an `erp-*` component in `company-erp-ui/src/app/shared`, imported from `@erp/ui`. A feature never writes a native
   `<button>`, `<input>`, `<select>`, `<textarea>` or `<table>`, and never imports `@angular/cdk`, `@angular/aria` or an icon package. Lint enforces
   this. If a feature needs something the library lacks, add it to the library first.
-- **Design tokens only.** No colour, font size, shadow or z-index literals outside `src/app/theme` and `src/app/shared`.
+- **Design tokens only.** No colour, font size, shadow or z-index literal outside `src/app/theme`, not even in `src/app/shared`: components read `var(--erp-*)`. Change a brand or status colour by editing its seed and running `node tools/derive-tones.mjs --write` in `company-erp-ui`, never by hand.
 - **Every database table** has the eight audit columns (`id`, `created_by`, `created_at`, `modified_by`, `modified_at`, `deleted_by`, `deleted_at`,
-  `is_deleted`) and soft delete. Time comes from an injected `TimeProvider`, never `DateTime.UtcNow`.
+  `is_deleted`) and soft delete, from `AuditableEntity` and `ErpDbContext`; ids come from the schema's HiLo sequence. Time comes from an injected `TimeProvider`, never `DateTime.UtcNow`.
+  Queries never use the parameterless `IgnoreQueryFilters()`. Services connect as their own least-privilege role and never migrate themselves (`scripts/db/migrate.sh`).
 - **No secrets in the repository.** Secrets come from user-secrets or environment variables. Angular receives none.
 - **Backend authorization is the authority.** The UI hides what a user cannot do; the API still refuses it.
 - **Results, not exceptions,** for expected failures. One error contract for every service (RFC 9457 problem details with a stable `code`).
@@ -22,6 +23,8 @@ Angular 22 + .NET 10 + PostgreSQL, microservices with Clean Architecture, built 
 ## Commands
 
 ```bash
+scripts/db/setup-local.sh              # once: roles, databases, schemas, user-secrets (needs PostgreSQL: brew services start postgresql@17)
+scripts/db/migrate.sh                  # apply migrations and seeds to mainDB, activitylog and the *_test databases
 scripts/dev/run-all.sh                 # start everything (logs in .run/logs)
 scripts/dev/stop-all.sh                # stop everything
 scripts/test-all.sh                    # all tests and lint
@@ -32,6 +35,7 @@ cd CompanyERP && dotnet test --project Tests/UnitTests/CompanyERP.Architecture.T
 
 cd company-erp-ui && npm start         # dev server, proxies /api to the gateway
 cd company-erp-ui && npm run lint      # eslint + stylelint + import boundaries
+cd company-erp-ui && npm run test:tools   # proves the lint rules and audits the design tokens (WCAG AA in light and dark)
 cd company-erp-ui && npm test -- --watch=false
 ```
 
@@ -49,4 +53,4 @@ cd company-erp-ui && npm test -- --watch=false
 
 ## Where to look
 
-`docs/architecture.md` (design), `docs/configuration.md` (settings and secrets), `docs/runbook-local.md` (run it), `docs/adr/` (why).
+`docs/architecture.md` (design), `docs/database.md` (data and the activity log), `docs/ui-library.md` (design system: tokens, theme engine, components), `docs/configuration.md` (settings and secrets), `docs/runbook-local.md` (run it), `docs/adr/` (why).

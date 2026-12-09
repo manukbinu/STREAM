@@ -11,7 +11,9 @@ internal sealed record ProjectInfo(
     IReadOnlyList<PackageRef> Packages,
     IReadOnlyList<string> FrameworkReferences)
 {
-    public bool IsTest => Name.EndsWith("Tests", StringComparison.Ordinal);
+    public bool IsTest =>
+        Name.EndsWith("Tests", StringComparison.Ordinal)
+        || Path.Contains($"{System.IO.Path.DirectorySeparatorChar}Tests{System.IO.Path.DirectorySeparatorChar}", StringComparison.Ordinal);
 }
 
 /// <summary>Reads the real solution and project files, so architecture rules hold even for layers that contain no code yet.</summary>

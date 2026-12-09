@@ -1,0 +1,21 @@
+// Tier 1, primitives: raw values with no meaning attached. Nothing outside src/app/theme refers to these directly; the semantic
+// tier (tokens/_semantic.scss) gives them roles such as "surface" and "text".
+
+:root {
+  // Neutral scale, a cool blue-grey. 500 is the lightest step that still reads as text on white (4.3:1) and the darkest step
+  // that still separates a control's border from a dark surface; 600 and up carry body and muted text on light surfaces.
+  --erp-neutral-0: #ffffff;
+  --erp-neutral-50: #f6f8fb;
+  --erp-neutral-100: #eef2f7;
+  --erp-neutral-200: #e1e7f0;
+  --erp-neutral-300: #cbd5e3;
+  --erp-neutral-400: #9aa8c0;
+  --erp-neutral-500: #6b7a94;
+  --erp-neutral-600: #4d5b75;
+  --erp-neutral-700: #364259;
+  --erp-neutral-800: #26324a;
+  --erp-neutral-850: #1a2438;
+  --erp-neutral-900: #131b2c;
+  --erp-neutral-950: #0c1220;
+  --erp-neutral-1000: #070b14;
+}

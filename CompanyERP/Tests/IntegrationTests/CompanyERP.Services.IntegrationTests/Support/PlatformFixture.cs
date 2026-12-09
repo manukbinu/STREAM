@@ -1,14 +1,24 @@
 namespace CompanyERP.Services.IntegrationTests.Support;
 
 /// <summary>
-/// The whole backend in one process: Identity, Administration and Audit as real hosts, plus a gateway whose proxy and health
-/// probes reach them. Public ports are 7101 to 7103 and internal ports 7201 to 7203, exactly as in the default configuration.
+/// The whole backend in one process: Identity, Administration and Audit as real hosts on the real test databases, a gateway whose
+/// proxy and health probes reach them, and the services' outboxes wired to the Audit service's internal endpoint. Public ports are
+/// 7101 to 7103 and internal ports 7201 to 7203, exactly as in the default configuration.
 /// </summary>
 public sealed class PlatformFixture : IAsyncLifetime
 {
-    public ServiceFactory<IdentityApi> Identity { get; } = new();
+    public PlatformFixture()
+    {
+        Identity = new ServiceFactory<IdentityApi> { OutboxDestination = AuditDestination };
+        Administration = new ServiceFactory<AdministrationApi> { OutboxDestination = AuditDestination };
+    }
 
-    public ServiceFactory<AdministrationApi> Administration { get; } = new();
+    /// <summary>Flip it to simulate the Audit service being down.</summary>
+    public OutageSwitch AuditOutage { get; } = new();
+
+    public ServiceFactory<IdentityApi> Identity { get; }
+
+    public ServiceFactory<AdministrationApi> Administration { get; }
 
     public ServiceFactory<AuditApi> Audit { get; } = new();
 
@@ -19,6 +29,11 @@ public sealed class PlatformFixture : IAsyncLifetime
         Gateway = CreateGateway();
         return ValueTask.CompletedTask;
     }
+
+    private SwitchedHandler AuditDestination() => new(AuditOutage)
+    {
+        InnerHandler = new InProcessRoutingHandler(new Dictionary<int, HttpMessageHandler> { [7203] = Audit.Server.CreateHandler() }),
+    };
 
     /// <summary>A gateway wired to the running services, optionally leaving some services out to simulate them being down.</summary>
     public GatewayFactory CreateGateway(IReadOnlyDictionary<string, string>? settings = null, params string[] servicesDown)

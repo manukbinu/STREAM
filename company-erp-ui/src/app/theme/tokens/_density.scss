@@ -1,0 +1,47 @@
+// Tier 2 and 3, sizes that follow the density: the heights and paddings of controls, and the component tokens built on them.
+// They are declared on every element that can set `data-density`, so a compact region inside a comfortable page (or the other
+// way round) gets its own values. Density is its own selector family, separate from the theme, so a scoped theme never resets
+// the density of the page it sits in.
+//
+//   comfortable   the default
+//   compact       denser tables and forms for people who work in the application all day
+
+@mixin -sizes($density) {
+  @if $density == compact {
+    --erp-control-height-sm: 1.75rem;
+    --erp-control-height-md: 2.125rem;
+    --erp-control-height-lg: 2.5rem;
+    --erp-control-padding-x-sm: var(--erp-space-2);
+    --erp-control-padding-x-md: var(--erp-space-3);
+    --erp-control-padding-x-lg: var(--erp-space-4);
+
+    --erp-card-padding: var(--erp-space-4);
+    --erp-alert-padding: var(--erp-space-3);
+    --erp-form-actions-gap: var(--erp-space-2);
+  } @else {
+    --erp-control-height-sm: 2rem;
+    --erp-control-height-md: 2.5rem;
+    --erp-control-height-lg: 3rem;
+    --erp-control-padding-x-sm: var(--erp-space-3);
+    --erp-control-padding-x-md: var(--erp-space-4);
+    --erp-control-padding-x-lg: var(--erp-space-5);
+
+    --erp-card-padding: var(--erp-space-6);
+    --erp-alert-padding: var(--erp-space-4);
+    --erp-form-actions-gap: var(--erp-space-3);
+  }
+
+  // Controls of one size line up, whatever they are: buttons, inputs and selects share these.
+  --erp-control-font-size-sm: var(--erp-font-size-sm);
+  --erp-control-font-size-md: var(--erp-font-size-sm);
+  --erp-control-font-size-lg: var(--erp-font-size-base);
+}
+
+:root,
+[data-density='comfortable'] {
+  @include -sizes(comfortable);
+}
+
+[data-density='compact'] {
+  @include -sizes(compact);
+}

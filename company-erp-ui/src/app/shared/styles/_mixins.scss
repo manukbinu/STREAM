@@ -1,0 +1,15 @@
+// Mixins shared by the library's component stylesheets. They contain no values of their own: sizes, colours and timings come
+// from the design tokens, so nothing here can drift from the theme.
+
+/// Hides an element from sight but not from assistive technology.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

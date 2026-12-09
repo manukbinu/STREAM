@@ -1,0 +1,27 @@
+:host {
+  display: inline-flex;
+  flex: none;
+  width: var(--erp-icon-size-md);
+  height: var(--erp-icon-size-md);
+}
+
+:host([data-size='sm']) {
+  width: var(--erp-icon-size-sm);
+  height: var(--erp-icon-size-sm);
+}
+
+:host([data-size='lg']) {
+  width: var(--erp-icon-size-lg);
+  height: var(--erp-icon-size-lg);
+}
+
+:host([data-size='xl']) {
+  width: var(--erp-icon-size-xl);
+  height: var(--erp-icon-size-xl);
+}
+
+svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--erp-icon-stroke-width);
+}

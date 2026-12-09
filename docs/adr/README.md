@@ -15,5 +15,8 @@ which stage implements it; a decision can be accepted before it is built.
 | [0008](0008-package-and-version-management.md) | Central package management and version pinning | Stage 1 |
 | [0009](0009-frontend-design-system.md) | Own design system; shared components only | Stage 1 (rules), Stage 2 on |
 | [0010](0010-api-conventions.md) | URL versioning, one error contract, OpenAPI per version | Stage 1 |
+| [0011](0011-ids-from-a-per-schema-hilo-sequence.md) | Ids from a per-schema HiLo sequence (refines 0004) | Stage 2 |
+| [0012](0012-activity-events-are-raw-json-judged-one-by-one.md) | Activity events travel as raw JSON; the receiver judges each (refines 0005) | Stage 2 |
+| [0013](0013-design-tokens-and-the-theme-engine.md) | Design tokens, the theme engine and the brand colour guarantee (builds on 0009) | Stage 2 |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

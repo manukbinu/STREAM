@@ -1,6 +1,6 @@
 # 0004. Eight audit columns on every table; soft delete
 
-Status: Accepted (2026-12-09). Built in Stage 2.
+Status: Accepted (2026-12-09). Built in Stage 2. How `id` is generated is refined by [0011](0011-ids-from-a-per-schema-hilo-sequence.md).
 
 ## Context
 

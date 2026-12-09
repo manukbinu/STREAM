@@ -10,15 +10,6 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace CompanyERP.Common.Web.Health;
 
-public static class HealthTags
-{
-    /// <summary>The process is up. Cheap; never touches a dependency.</summary>
-    public const string Live = "live";
-
-    /// <summary>The service can do useful work: its dependencies (database, downstream services) respond.</summary>
-    public const string Ready = "ready";
-}
-
 public sealed record HealthCheckPayload(string Name, string Status, double DurationMs, string? Description);
 
 public sealed record HealthPayload(string Status, double TotalDurationMs, IReadOnlyList<HealthCheckPayload>? Checks);

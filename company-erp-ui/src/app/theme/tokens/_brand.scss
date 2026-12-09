@@ -1,0 +1,41 @@
+// The built-in brand and status colours, as the tones the interface needs on each surface:
+//
+//   fill    the solid colour (buttons, selected states); at least 3.5:1 against the surface
+//   hover   the fill when hovered; active when pressed
+//   on      the label on fill, hover and active: white or ink, at least 4.5:1 on all three
+//   text    the colour as text or an icon on the surface or on a tint of itself: at least 4.5:1 on both
+//
+// These are not chosen by hand. They are what `deriveBrandTones` (src/app/theme/color.ts) returns for each seed on the light
+// and dark surfaces, and tools/theme-tokens.test.mjs fails if a value here ever differs from that function. To change a colour,
+// change its seed and run `node tools/derive-tones.mjs --write`.
+//
+// Only `primary` can be re-seeded by users (Stage 4 and 8). The theme engine writes the same five tones for a chosen colour as
+// `--erp-seed-primary-<mode>-<tone>` on <html>, and the semantic tokens prefer them over these defaults.
+
+$tones: (
+  primary: (
+    seed: #2563eb,
+    light: (fill: #2563eb, hover: #2159d4, active: #1e51c1, on: #ffffff, text: #2460e4),
+    dark: (fill: #2c68ec, hover: #285ed4, active: #2455c2, on: #ffffff, text: #5a89f0),
+  ),
+  success: (
+    seed: #15803d,
+    light: (fill: #15803d, hover: #137337, active: #116932, on: #ffffff, text: #147b3b),
+    dark: (fill: #1a8341, hover: #17763b, active: #156b35, on: #ffffff, text: #4a9d69),
+  ),
+  warning: (
+    seed: #d97706,
+    light: (fill: #ce7106, hover: #d37f1f, active: #d78b33, on: #0c1220, text: #a35905),
+    dark: (fill: #d97706, hover: #dd851f, active: #e08f33, on: #0c1220, text: #d97706),
+  ),
+  danger: (
+    seed: #dc2626,
+    light: (fill: #dc2626, hover: #c62222, active: #b41f1f, on: #ffffff, text: #ca2323),
+    dark: (fill: #dc2626, hover: #c62222, active: #b41f1f, on: #ffffff, text: #e55b5b),
+  ),
+  info: (
+    seed: #0369a1,
+    light: (fill: #0369a1, hover: #035f91, active: #025684, on: #ffffff, text: #0369a1),
+    dark: (fill: #1c78aa, hover: #196c99, active: #17628b, on: #ffffff, text: #4c94bc),
+  ),
+);

@@ -62,12 +62,16 @@
   <Folder Name="/Services/IdentityService/Identity.Infrastructure/">
     <Project Path="Services/IdentityService/Identity.Infrastructure/CompanyERP.Identity.Infrastructure.csproj" />
   </Folder>
-  <Folder Name="/Tests/" />
+  <Folder Name="/Tests/">
+    <Project Path="Tests/CompanyERP.TestSupport/CompanyERP.TestSupport.csproj" />
+  </Folder>
   <Folder Name="/Tests/IntegrationTests/">
+    <Project Path="Tests/IntegrationTests/CompanyERP.Persistence.Tests/CompanyERP.Persistence.Tests.csproj" />
     <Project Path="Tests/IntegrationTests/CompanyERP.Services.IntegrationTests/CompanyERP.Services.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/Tests/UnitTests/">
     <Project Path="Tests/UnitTests/CompanyERP.Architecture.Tests/CompanyERP.Architecture.Tests.csproj" />
+    <Project Path="Tests/UnitTests/CompanyERP.Audit.Tests/CompanyERP.Audit.Tests.csproj" />
     <Project Path="Tests/UnitTests/CompanyERP.BuildingBlocks.Tests/CompanyERP.BuildingBlocks.Tests.csproj" />
   </Folder>
   <Folder Name="/Tools/">

@@ -101,3 +101,33 @@ test('the library may not depend on application code', async () => {
   );
   assert.ok(ruleIds(messages).includes('no-restricted-imports'), JSON.stringify(messages));
 });
+
+test('the library may import Angular itself (a glob for "core" once matched @angular/core)', async () => {
+  const messages = await lint(
+    "import { Component } from '@angular/core';\nimport { TestBed } from '@angular/core/testing';\nexport const x = [Component, TestBed];\n",
+    'src/app/shared/components/button/button.ts',
+  );
+  assert.ok(!ruleIds(messages).includes('no-restricted-imports'), JSON.stringify(messages));
+});
+
+for (const [specifier, what] of [
+  ['@erp/core', 'the application core'],
+  ['@erp/layout', 'the layout'],
+  ['@erp/theme', 'the theme engine'],
+  ['@erp/ui', 'itself through its public alias'],
+  ['../../features/system-status/system-status', 'a feature'],
+  ['../layout/shell', 'the layout'],
+]) {
+  test(`the library may not import ${what} ('${specifier}')`, async () => {
+    const messages = await lint(`import * as x from '${specifier}';\nexport const y = x;\n`, 'src/app/shared/components/button/button.ts');
+    assert.ok(ruleIds(messages).includes('no-restricted-imports'), JSON.stringify(messages));
+  });
+}
+
+test('the library may import its own folders with relative paths', async () => {
+  const messages = await lint(
+    "import { Icon } from '../icon/icon';\nimport { UI_TEXT } from '../../ui-text';\nexport const x = [Icon, UI_TEXT];\n",
+    'src/app/shared/components/button/button.ts',
+  );
+  assert.ok(!ruleIds(messages).includes('no-restricted-imports'), JSON.stringify(messages));
+});

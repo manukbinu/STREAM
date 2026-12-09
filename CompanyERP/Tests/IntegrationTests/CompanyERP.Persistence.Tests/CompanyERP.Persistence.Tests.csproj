@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../CompanyERP.TestSupport/CompanyERP.TestSupport.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Common/Common.Infrastructure/CompanyERP.Common.Infrastructure.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Common/Common.Application/CompanyERP.Common.Application.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/SharedKernel/CompanyERP.SharedKernel.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Contracts/CompanyERP.Contracts.csproj" />
+    <ProjectReference Include="../../../Services/IdentityService/Identity.Infrastructure/CompanyERP.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="../../../Services/AdministrationService/Administration.Infrastructure/CompanyERP.Administration.Infrastructure.csproj" />
+    <ProjectReference Include="../../../Services/AuditService/Audit.Infrastructure/CompanyERP.Audit.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Shouldly" />
+  </ItemGroup>
+
+</Project>

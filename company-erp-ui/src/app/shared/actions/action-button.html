@@ -1,0 +1,15 @@
+<erp-button
+  [variant]="definition().variant"
+  [type]="definition().type"
+  [icon]="definition().icon"
+  [iconOnly]="definition().iconOnly ?? false"
+  [label]="accessibleName()"
+  [size]="size()"
+  [loading]="loading()"
+  [disabled]="disabled()"
+  [permission]="permission()"
+  [whenDenied]="whenDenied()"
+  (action)="action.emit($event)"
+>
+  <ng-content>{{ definition().label }}</ng-content>
+</erp-button>

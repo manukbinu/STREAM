@@ -52,9 +52,33 @@ test('design tokens are accepted', async () => {
   assert.deepEqual(await lint(code, FEATURE), []);
 });
 
-for (const folder of ['src/app/theme/_tokens.scss', 'src/app/shared/components/button/button.scss']) {
-  test(`literals are allowed in ${folder.split('/').slice(0, 3).join('/')}`, async () => {
-    const warnings = await lint('a { color: #ff0000; font-size: 14px; box-shadow: 0 1px 2px black; z-index: 10; }', folder);
-    assert.deepEqual(warnings, []);
+test('literals are allowed in the theme, where the tokens are defined', async () => {
+  const warnings = await lint('a { color: #ff0000; font-size: 14px; box-shadow: 0 1px 2px black; z-index: 10; }', 'src/app/theme/_tokens.scss');
+  assert.deepEqual(warnings, []);
+});
+
+// The shared library is held to the same rule as every feature: a component reads tokens and never contains a literal, so a
+// theme change can never miss it.
+for (const [name, code] of rejectedInFeatures) {
+  test(`${name} is rejected in a shared component stylesheet too`, async () => {
+    const warnings = await lint(code, 'src/app/shared/components/button/button.scss');
+    assert.ok(warnings.length > 0, `expected a warning for: ${code}`);
   });
 }
+
+test('what a component legitimately needs is accepted in the shared library', async () => {
+  const code = [
+    'a {',
+    '  color: var(--erp-color-text);',
+    '  background: transparent;',
+    '  border: 1px solid currentcolor;',
+    '  line-height: var(--erp-line-height-none);',
+    '  font-size: inherit;',
+    '  z-index: auto;',
+    '  box-shadow: none;',
+    '}',
+    '@media (forced-colors: active) { a { color: graytext; } }',
+  ].join('\n');
+
+  assert.deepEqual(await lint(code, 'src/app/shared/components/button/button.scss'), []);
+});

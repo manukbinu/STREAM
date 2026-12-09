@@ -10,7 +10,7 @@ return ErpLogging.Run(ServiceNames.Identity, () =>
 
     builder.AddErpDefaults(new ErpServiceInfo(ServiceNames.Identity, "Identity service"));
     builder.Services.AddIdentityApplication();
-    builder.Services.AddIdentityInfrastructure();
+    builder.Services.AddIdentityInfrastructure(builder.Configuration);
 
     var app = builder.Build();
 

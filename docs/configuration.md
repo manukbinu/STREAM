@@ -8,11 +8,11 @@ Later sources win. The environment comes from `ASPNETCORE_ENVIRONMENT`.
 | Environment | Used for | Notes |
 |---|---|---|
 | `Development` | Your machine | Debug logging, rolling log files, Swagger UI, the developer HTTPS certificate, the gateway accepts the services' developer certificate |
-| `Testing` | Automated tests and a shared test server | Warning-level logging, Swagger UI on, uses the `*_test` databases from Stage 2 |
+| `Testing` | Automated tests and a shared test server | Warning-level logging, Swagger UI on. The tests use the `*_test` databases |
 | `Production` | The real server | No Swagger, no diagnostic endpoints, JSON logs, HSTS, a real certificate is required |
 
-**Never put a secret in a committed file.** Locally, use `dotnet user-secrets` (Stage 2 adds `scripts/dev/setup-secrets.sh`); on a server, use environment
-variables with `__` for nesting, for example `Internal__ApiKeys__0`. Angular receives no secrets and no connection strings.
+**Never put a secret in a committed file.** Locally, `scripts/db/setup-local.sh` stores every connection string and key in `dotnet user-secrets`, outside the repository; on a server, use environment
+variables with `__` for nesting, for example `ConnectionStrings__Identity`. Angular receives no secrets and no connection strings.
 
 ## Settings
 
@@ -39,6 +39,35 @@ Gateway only:
 | `Downstream:Services:{name}:HealthUrl` | `http://localhost:720x/health/ready` | Readiness probes behind `/health/ready` and `/api/v1/system/status` |
 | `ReverseProxy:Routes` / `Clusters` | see `appsettings.json` | YARP routing table and the address of each service |
 | `ReverseProxy:Clusters:{name}:HttpClient:DangerousAcceptAnyServerCertificate` | `true` in Development only | Lets the gateway call a service that uses the developer certificate. Never set elsewhere |
+
+## Database and outbox settings (Stage 2)
+
+Connection strings and keys are secrets: user-secrets in Development (written by `scripts/db/setup-local.sh`), environment variables elsewhere. Each process holds only what it needs.
+
+| Key | Process | Meaning |
+|---|---|---|
+| `ConnectionStrings:Identity` | Identity | `mainDB` as `erp_identity_app` |
+| `ConnectionStrings:Administration` | Administration | `mainDB` as `erp_administration_app` |
+| `ConnectionStrings:Audit` | Audit | `activitylog` as `erp_activity_app` (insert and select only) |
+| `ConnectionStrings:MainOwner`, `ConnectionStrings:ActivityOwner` | `DbMigrator` only | The owner roles that may change structure. Never given to a service. `--test` appends `_test` to the database names |
+| `Internal:ApiKeys:0` | Audit | The key its internal endpoint accepts (at least 32 characters; a second key allows rotation) |
+| `Outbox:Destinations:audit:ApiKey` | Identity, Administration | The same key, sent as `X-Internal-Api-Key` |
+| `Outbox:Destinations:audit:BaseUrl` | Identity, Administration | The Audit service's internal address. Default `http://localhost:7203` (in `appsettings.json`) |
+
+Outbox behaviour, under `Outbox:` in Identity and Administration. The defaults are right for development; change them in an environment file or environment variables, not in code.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Enabled` | `true` | Runs the dispatcher. The automated tests turn it off and drive it by hand |
+| `PollInterval` | 2 s | How often the dispatcher looks for work |
+| `BatchSize` | 50 | Events per request |
+| `Lease` | 1 min | How long a claimed event is reserved; if the process dies mid-delivery it is retried after this |
+| `MaxRejections` | 5 | Rejections after which an event is parked (kept, alerted on, re-queueable) |
+| `RejectionBackoff` | 30 s | Wait after a rejection, multiplied by the rejections so far |
+| `MaxOutageBackoff` | 60 s | Longest pause when the Audit service is unreachable (it doubles from 2 s). An outage never counts against an event |
+| `LagWarningThreshold` | 5 min | Age of the oldest undelivered event beyond which health reports *Degraded* |
+| `RetentionDays` | 14 | Delivered events are physically deleted after this |
+| `Destinations:{name}:Path` / `Timeout` | `/internal/v1/activity-events` / 10 s | Where and how long to wait |
 
 Startup validation: a missing or malformed value (`Internal:Port`, a key that is too short, a bad proxy address, a rate-limit of zero) stops the process
 with a message naming the setting, rather than failing on the first request.

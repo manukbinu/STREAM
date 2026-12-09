@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../CompanyERP.TestSupport/CompanyERP.TestSupport.csproj" />
     <ProjectReference Include="../../../Services/IdentityService/Identity.API/CompanyERP.Identity.API.csproj" />
     <ProjectReference Include="../../../Services/AdministrationService/Administration.API/CompanyERP.Administration.API.csproj" />
     <ProjectReference Include="../../../Services/AuditService/Audit.API/CompanyERP.Audit.API.csproj" />
