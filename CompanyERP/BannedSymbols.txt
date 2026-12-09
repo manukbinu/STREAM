@@ -1,0 +1,8 @@
+// Banned APIs (Microsoft.CodeAnalysis.BannedApiAnalyzers). One entry per line: <doc-comment-id>;<message>
+// Time must always come from an injected TimeProvider so it is UTC, testable and consistent everywhere.
+
+P:System.DateTime.Now;Use an injected TimeProvider (GetUtcNow). All timestamps are UTC.
+P:System.DateTime.UtcNow;Use an injected TimeProvider (GetUtcNow) so time is testable.
+P:System.DateTime.Today;Use an injected TimeProvider.
+P:System.DateTimeOffset.Now;Use an injected TimeProvider (GetUtcNow). All timestamps are UTC.
+P:System.DateTimeOffset.UtcNow;Use an injected TimeProvider (GetUtcNow) so time is testable.

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../Common.Application/CompanyERP.Common.Application.csproj" />
+    <ProjectReference Include="../../SharedKernel/CompanyERP.SharedKernel.csproj" />
+    <ProjectReference Include="../../Contracts/CompanyERP.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

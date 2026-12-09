@@ -1,0 +1,95 @@
+# Architecture
+
+This describes what exists after **Stage 1**, and the shape the later stages fill in. The full plan is `implementation-plan.md`; the reasons
+behind each choice are in `adr/`.
+
+## The system
+
+```
+Browser (Angular 22)
+   |  /api/v1/**        access token in the Authorization header; refresh token in an HttpOnly cookie (Stage 3)
+   v
+Gateway (YARP, :7100)   the only public entry point
+   |-- /api/v1/auth, /me, /administration/{users,roles,permissions}    --> Identity        :7101
+   |-- /api/v1/administration/{companies,branches}, /settings, /public --> Administration  :7102
+   |-- /api/v1/administration/activity-logs                           --> Audit           :7103
+   |-- /api/v1/system/{identity,administration,audit}/**              --> the named service (diagnostics)
+   '-- /api/v1/system/status, /health/*                               answered by the gateway itself
+
+Service-to-service traffic uses a separate loopback-only port per service (:7201 to :7203) with an internal API key.
+
+Databases (Stage 2):  mainDB (schemas identity, administration)   activitylog (schema activity)
+```
+
+| Process | Responsibility |
+|---|---|
+| **Gateway** | Routing, TLS, rate limiting, security headers, correlation ids. Knows no business logic. |
+| **Identity** | Users, credentials, sessions, roles, the permission catalog and evaluator, signing keys. Needs no other service to log a user in. |
+| **Administration** | Companies, branches, settings, appearance and personalization. |
+| **Audit** | Receives and serves the activity log from its own database. |
+
+Public URLs are grouped by **module**, not by service, so an endpoint can move between services without the Angular app noticing.
+
+## Inside a service (Clean Architecture)
+
+| Project | Contains | May reference |
+|---|---|---|
+| `*.Domain` | Entities, value objects, domain rules and exceptions | `SharedKernel` only |
+| `*.Application` | Commands, queries, handlers, validators, DTOs | its Domain, `Common.Application`, `SharedKernel`, `Contracts` |
+| `*.Infrastructure` | EF Core, outbox, technical services | its Application, `Common.Infrastructure` |
+| `*.API` | Controllers, wiring, middleware, OpenAPI | Application, Infrastructure, `Common.Web`, `Observability` |
+
+`CompanyERP.Architecture.Tests` reads the project files and fails the build when a reference breaks these rules, including between services.
+
+## Building blocks
+
+| Project | What it gives every service |
+|---|---|
+| `SharedKernel` | `Result<T>` and `Error`, paging types, `DomainException`, `ICurrentUser`, the system identity |
+| `Contracts` | Header names, service names, internal path prefixes. Records and constants only. |
+| `Common.Application` | `IHandler<,>`, validation and logging decorators, one-line registration |
+| `Common.Infrastructure` | Empty until Stage 2 (base DbContext, audit interceptors, outbox) |
+| `Common.Web` | Error contract, correlation id, security headers, forwarded headers, internal-endpoint guard, health, OpenAPI, API versioning, `ErpControllerBase` |
+| `Observability` | Serilog setup and request logging |
+
+## A request, end to end
+
+1. **Gateway:** rate limit, security headers, a correlation id is created (or a well-formed incoming one kept), YARP forwards to the owning service
+   and adds `X-Forwarded-*`.
+2. **Service pipeline:** forwarded headers (trusted from loopback and configured proxies only), correlation id, exception handler, status-code pages,
+   security headers, request log, internal-surface guard, routing, controller.
+3. **Controller:** calls one handler. Validation and logging wrap it. The handler returns a `Result`.
+4. **Response:** success is the resource (or a `PagedResult<T>` for lists). Failure is an RFC 9457 problem document.
+
+### The error contract
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "code": "validation_failed",
+  "errors": { "name": ["Name is required."], "address.postalCode": ["Postal code is required."] },
+  "traceId": "00-...",
+  "correlationId": "7f3a..."
+}
+```
+
+`code` is stable and machine-readable (the Angular app switches on it). `errors` keys are camelCase paths that match Angular form control names, and `""`
+means a form-level error. Unexpected failures return a generic message plus the correlation id; stack traces and framework wording never leave the server.
+
+## Public and internal surfaces
+
+A service listens on two ports. Requests are classified by the port they arrive on, not by headers a client could forge:
+
+- `/health/**` and `/internal/**` exist only on the loopback internal port; `/internal/**` also needs `X-Internal-Api-Key` (two keys may be active, for rotation).
+- The internal port serves nothing else. The gateway has no route to `/internal/**`.
+
+## What is not built yet
+
+| Stage | Adds |
+|---|---|
+| 2 | PostgreSQL roles and databases, base entities, audit columns and soft delete, outbox, first shared UI components and design tokens |
+| 3 | Authentication, JWT, refresh tokens, the permission evaluator |
+| 4 | Login page, application shell, theming basics |
+| 5 to 9 | Administration module, RBAC screens, activity log, personalization, hardening and the client demo |

@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "identity",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd CompanyERP/Services/IdentityService/Identity.API && ASPNETCORE_ENVIRONMENT=Development exec dotnet bin/Debug/net10.0/CompanyERP.Identity.API.dll"],
+      "port": 7201
+    },
+    {
+      "name": "administration",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd CompanyERP/Services/AdministrationService/Administration.API && ASPNETCORE_ENVIRONMENT=Development exec dotnet bin/Debug/net10.0/CompanyERP.Administration.API.dll"],
+      "port": 7202
+    },
+    {
+      "name": "audit",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd CompanyERP/Services/AuditService/Audit.API && ASPNETCORE_ENVIRONMENT=Development exec dotnet bin/Debug/net10.0/CompanyERP.Audit.API.dll"],
+      "port": 7203
+    },
+    {
+      "name": "gateway",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd CompanyERP/Gateway/CompanyERP.Gateway && ASPNETCORE_ENVIRONMENT=Development exec dotnet bin/Debug/net10.0/CompanyERP.Gateway.dll"],
+      "port": 7100
+    },
+    {
+      "name": "ui",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd company-erp-ui && exec ./node_modules/.bin/ng serve"],
+      "port": 4200
+    }
+  ]
+}

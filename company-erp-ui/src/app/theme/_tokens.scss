@@ -1,0 +1,46 @@
+// Design tokens, Stage 1 placeholder.
+//
+// Stage 2 replaces this file with the full three-tier token system (primitive -> semantic -> component) and the theme
+// engine that rewrites these values at run time. Until then it holds just enough for the foundation page.
+//
+// Outside src/app/theme and src/app/shared, styles may only reference tokens (var(--erp-*)); stylelint enforces it.
+
+:root {
+  --erp-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --erp-font-size-base: 1rem;
+  --erp-font-size-sm: 0.875rem;
+  --erp-font-size-lg: 1.25rem;
+  --erp-font-size-xl: 1.75rem;
+  --erp-line-height: 1.5;
+
+  --erp-space-1: 0.25rem;
+  --erp-space-2: 0.5rem;
+  --erp-space-3: 0.75rem;
+  --erp-space-4: 1rem;
+  --erp-space-6: 1.5rem;
+  --erp-space-8: 2rem;
+
+  --erp-radius-md: 0.5rem;
+
+  --erp-color-bg: #f6f7f9;
+  --erp-color-surface: #ffffff;
+  --erp-color-text: #1b2430;
+  --erp-color-text-muted: #4f5b6b;
+  --erp-color-border: #d5dbe3;
+  --erp-color-success: #176b41;
+  --erp-color-danger: #b42318;
+  --erp-color-warning: #8a5a00;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --erp-color-bg: #0f141a;
+    --erp-color-surface: #18202a;
+    --erp-color-text: #e6eaf0;
+    --erp-color-text-muted: #a3afbf;
+    --erp-color-border: #2b3644;
+    --erp-color-success: #4cc38a;
+    --erp-color-danger: #ff8a80;
+    --erp-color-warning: #e3b341;
+  }
+}

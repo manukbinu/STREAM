@@ -1,0 +1,42 @@
+# --- .NET ---
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.log
+logs/
+.run/
+coverage/
+
+# --- Angular / Node ---
+node_modules/
+.angular/
+dist/
+out-tsc/
+playwright-report/
+test-results/
+.eslintcache
+
+# --- Secrets and local config (never commit) ---
+secrets.json
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+appsettings.*.local.json
+appsettings.Local.json
+
+# --- Local uploads / generated assets ---
+CompanyERP/**/storage/
+App_Data/
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+*.swp
+
+# --- Claude Code local settings ---
+.claude/settings.local.json

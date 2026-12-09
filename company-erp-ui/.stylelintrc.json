@@ -1,0 +1,25 @@
+{
+  "customSyntax": "postcss-scss",
+  "rules": {
+    "color-no-hex": true,
+    "color-named": "never",
+    "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix"],
+    "declaration-property-value-disallowed-list": {
+      "/^(font-size|line-height|letter-spacing)$/": ["/^(?!var\\(|calc\\(|inherit$|unset$|initial$|normal$|0$).+/"],
+      "font-family": ["/^(?!var\\(|inherit$|unset$|initial$).+/"],
+      "/^(box-shadow|text-shadow)$/": ["/^(?!var\\(|none$|inherit$|unset$|initial$).+/"],
+      "z-index": ["/^(?!var\\(|auto$|inherit$|unset$|initial$).+/"]
+    }
+  },
+  "overrides": [
+    {
+      "files": ["src/app/theme/**/*.scss", "src/app/shared/**/*.scss"],
+      "rules": {
+        "color-no-hex": null,
+        "color-named": null,
+        "function-disallowed-list": null,
+        "declaration-property-value-disallowed-list": null
+      }
+    }
+  ]
+}

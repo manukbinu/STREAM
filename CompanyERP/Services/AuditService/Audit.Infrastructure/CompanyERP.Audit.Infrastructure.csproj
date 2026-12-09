@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../Audit.Application/CompanyERP.Audit.Application.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Common/Common.Infrastructure/CompanyERP.Common.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

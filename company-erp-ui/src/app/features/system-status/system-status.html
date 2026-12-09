@@ -1,0 +1,31 @@
+<main class="status">
+  <header class="status__header">
+    <h1 class="status__title">Company ERP</h1>
+    <p class="status__subtitle">Platform foundation (Stage 1)</p>
+  </header>
+
+  @if (status.error()) {
+    <p class="status__notice" data-state="unhealthy" role="alert">
+      The gateway cannot be reached. Start the platform with <code>scripts/dev/run-all.sh</code>; this page updates by itself.
+    </p>
+  } @else if (report(); as current) {
+    <section class="status__panel" aria-labelledby="status-overall">
+      <h2 id="status-overall" class="status__overall" [attr.data-state]="current.status | lowercase" aria-live="polite">
+        Platform: {{ current.status }}
+      </h2>
+
+      <ul class="status__list">
+        @for (service of current.services; track service.name) {
+          <li class="status__item" [attr.data-state]="service.status | lowercase">
+            <span class="status__dot" aria-hidden="true"></span>
+            <span class="status__name">{{ service.name }}</span>
+            <span class="status__state">{{ service.status }}</span>
+            <span class="status__time">{{ service.durationMs | number: '1.0-0' }} ms</span>
+          </li>
+        }
+      </ul>
+    </section>
+  } @else {
+    <p class="status__notice" role="status">Checking the platform...</p>
+  }
+</main>

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../Services/IdentityService/Identity.API/CompanyERP.Identity.API.csproj" />
+    <ProjectReference Include="../../../Services/AdministrationService/Administration.API/CompanyERP.Administration.API.csproj" />
+    <ProjectReference Include="../../../Services/AuditService/Audit.API/CompanyERP.Audit.API.csproj" />
+    <ProjectReference Include="../../../Gateway/CompanyERP.Gateway/CompanyERP.Gateway.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Common/Common.Web/CompanyERP.Common.Web.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Contracts/CompanyERP.Contracts.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/SharedKernel/CompanyERP.SharedKernel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Shouldly" />
+  </ItemGroup>
+
+</Project>

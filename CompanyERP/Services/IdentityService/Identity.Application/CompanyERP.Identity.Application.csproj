@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../Identity.Domain/CompanyERP.Identity.Domain.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Common/Common.Application/CompanyERP.Common.Application.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/SharedKernel/CompanyERP.SharedKernel.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Contracts/CompanyERP.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

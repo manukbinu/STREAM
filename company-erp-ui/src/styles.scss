@@ -1,0 +1,21 @@
+@use './app/theme/tokens';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--erp-font-family);
+  font-size: var(--erp-font-size-base);
+  line-height: var(--erp-line-height);
+  color: var(--erp-color-text);
+  background: var(--erp-color-bg);
+}

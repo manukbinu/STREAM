@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/SharedKernel/CompanyERP.SharedKernel.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Contracts/CompanyERP.Contracts.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Common/Common.Application/CompanyERP.Common.Application.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Common/Common.Infrastructure/CompanyERP.Common.Infrastructure.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Observability/CompanyERP.Observability.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Common/Common.Web/CompanyERP.Common.Web.csproj" />
+    <ProjectReference Include="../../../Services/IdentityService/Identity.Domain/CompanyERP.Identity.Domain.csproj" />
+    <ProjectReference Include="../../../Services/IdentityService/Identity.Application/CompanyERP.Identity.Application.csproj" />
+    <ProjectReference Include="../../../Services/IdentityService/Identity.Infrastructure/CompanyERP.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="../../../Services/IdentityService/Identity.API/CompanyERP.Identity.API.csproj" />
+    <ProjectReference Include="../../../Services/AdministrationService/Administration.Domain/CompanyERP.Administration.Domain.csproj" />
+    <ProjectReference Include="../../../Services/AdministrationService/Administration.Application/CompanyERP.Administration.Application.csproj" />
+    <ProjectReference Include="../../../Services/AdministrationService/Administration.Infrastructure/CompanyERP.Administration.Infrastructure.csproj" />
+    <ProjectReference Include="../../../Services/AdministrationService/Administration.API/CompanyERP.Administration.API.csproj" />
+    <ProjectReference Include="../../../Services/AuditService/Audit.Domain/CompanyERP.Audit.Domain.csproj" />
+    <ProjectReference Include="../../../Services/AuditService/Audit.Application/CompanyERP.Audit.Application.csproj" />
+    <ProjectReference Include="../../../Services/AuditService/Audit.Infrastructure/CompanyERP.Audit.Infrastructure.csproj" />
+    <ProjectReference Include="../../../Services/AuditService/Audit.API/CompanyERP.Audit.API.csproj" />
+    <ProjectReference Include="../../../Gateway/CompanyERP.Gateway/CompanyERP.Gateway.csproj" />
+    <ProjectReference Include="../../../Tools/CompanyERP.DbMigrator/CompanyERP.DbMigrator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Shouldly" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="../Audit.Application/CompanyERP.Audit.Application.csproj" />
+    <ProjectReference Include="../Audit.Infrastructure/CompanyERP.Audit.Infrastructure.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Common/Common.Web/CompanyERP.Common.Web.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Observability/CompanyERP.Observability.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Contracts/CompanyERP.Contracts.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/SharedKernel/CompanyERP.SharedKernel.csproj" />
+  </ItemGroup>
+
+</Project>

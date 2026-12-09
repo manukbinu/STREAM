@@ -1,0 +1,52 @@
+# Company ERP: working agreement
+
+Angular 22 + .NET 10 + PostgreSQL, microservices with Clean Architecture, built in stages. The approved plan is
+`docs/implementation-plan.md`; read it, and `docs/architecture.md`, before changing anything structural.
+
+## Rules that always apply
+
+- **Stage gates.** Work on one stage at a time, verify it, report, and wait for the go-ahead. Do not start a later stage, or any business
+  module beyond Administration and Settings, without explicit approval. Do not invent business rules; ask.
+- **One git branch.** Commit and push on `main` only. Never create a branch per push, stage or feature. Commit only when asked.
+- **Shared components only.** Every reusable UI element (Save, Cancel, Delete and every other action button, inputs, selects, tables, dialogs, cards,
+  alerts, page layouts) is an `erp-*` component in `company-erp-ui/src/app/shared`, imported from `@erp/ui`. A feature never writes a native
+  `<button>`, `<input>`, `<select>`, `<textarea>` or `<table>`, and never imports `@angular/cdk`, `@angular/aria` or an icon package. Lint enforces
+  this. If a feature needs something the library lacks, add it to the library first.
+- **Design tokens only.** No colour, font size, shadow or z-index literals outside `src/app/theme` and `src/app/shared`.
+- **Every database table** has the eight audit columns (`id`, `created_by`, `created_at`, `modified_by`, `modified_at`, `deleted_by`, `deleted_at`,
+  `is_deleted`) and soft delete. Time comes from an injected `TimeProvider`, never `DateTime.UtcNow`.
+- **No secrets in the repository.** Secrets come from user-secrets or environment variables. Angular receives none.
+- **Backend authorization is the authority.** The UI hides what a user cannot do; the API still refuses it.
+- **Results, not exceptions,** for expected failures. One error contract for every service (RFC 9457 problem details with a stable `code`).
+
+## Commands
+
+```bash
+scripts/dev/run-all.sh                 # start everything (logs in .run/logs)
+scripts/dev/stop-all.sh                # stop everything
+scripts/test-all.sh                    # all tests and lint
+
+cd CompanyERP && dotnet build CompanyERP.slnx
+cd CompanyERP && dotnet test --solution CompanyERP.slnx     # xunit v3 on Microsoft.Testing.Platform
+cd CompanyERP && dotnet test --project Tests/UnitTests/CompanyERP.Architecture.Tests/CompanyERP.Architecture.Tests.csproj
+
+cd company-erp-ui && npm start         # dev server, proxies /api to the gateway
+cd company-erp-ui && npm run lint      # eslint + stylelint + import boundaries
+cd company-erp-ui && npm test -- --watch=false
+```
+
+## Conventions
+
+- .NET: file-scoped namespaces, nullable on, warnings are errors. Package versions live only in `CompanyERP/Directory.Packages.props` and Microsoft
+  packages stay on the 10.0.x line (.NET 11 is already on NuGet). Each service has Domain, Application, Infrastructure and API projects; the
+  allowed references are enforced by `CompanyERP.Architecture.Tests`, so a new project must be added to its rules.
+- Handlers: one `IHandler<TRequest, TResponse>` per command or query, registered with `AddHandlersFromAssembly`; controllers derive from
+  `ErpControllerBase` and return `FromResult(...)`.
+- Public URLs are `/api/v1/<module>/<resource>`, grouped by module, not by service. The gateway decides which service answers.
+- Angular: standalone, zoneless, signals, Reactive Forms (the specification requires them), Vitest. File names follow the 2025 style guide
+  (`button.ts`, not `button.component.ts`). Feature code never reaches into another feature.
+- Ports: gateway 7100; services 7101 to 7103 public and 7201 to 7203 internal (loopback only); Angular 4200. macOS reserves 5000 and 7000.
+
+## Where to look
+
+`docs/architecture.md` (design), `docs/configuration.md` (settings and secrets), `docs/runbook-local.md` (run it), `docs/adr/` (why).

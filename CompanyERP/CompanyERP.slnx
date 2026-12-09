@@ -1,0 +1,76 @@
+<Solution>
+  <Folder Name="/BuildingBlocks/" />
+  <Folder Name="/BuildingBlocks/Common/" />
+  <Folder Name="/BuildingBlocks/Common/Common.Application/">
+    <Project Path="BuildingBlocks/Common/Common.Application/CompanyERP.Common.Application.csproj" />
+  </Folder>
+  <Folder Name="/BuildingBlocks/Common/Common.Infrastructure/">
+    <Project Path="BuildingBlocks/Common/Common.Infrastructure/CompanyERP.Common.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/BuildingBlocks/Common/Common.Web/">
+    <Project Path="BuildingBlocks/Common/Common.Web/CompanyERP.Common.Web.csproj" />
+  </Folder>
+  <Folder Name="/BuildingBlocks/Contracts/">
+    <Project Path="BuildingBlocks/Contracts/CompanyERP.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/BuildingBlocks/Observability/">
+    <Project Path="BuildingBlocks/Observability/CompanyERP.Observability.csproj" />
+  </Folder>
+  <Folder Name="/BuildingBlocks/SharedKernel/">
+    <Project Path="BuildingBlocks/SharedKernel/CompanyERP.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/Gateway/">
+    <Project Path="Gateway/CompanyERP.Gateway/CompanyERP.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/Services/" />
+  <Folder Name="/Services/AdministrationService/" />
+  <Folder Name="/Services/AdministrationService/Administration.API/">
+    <Project Path="Services/AdministrationService/Administration.API/CompanyERP.Administration.API.csproj" />
+  </Folder>
+  <Folder Name="/Services/AdministrationService/Administration.Application/">
+    <Project Path="Services/AdministrationService/Administration.Application/CompanyERP.Administration.Application.csproj" />
+  </Folder>
+  <Folder Name="/Services/AdministrationService/Administration.Domain/">
+    <Project Path="Services/AdministrationService/Administration.Domain/CompanyERP.Administration.Domain.csproj" />
+  </Folder>
+  <Folder Name="/Services/AdministrationService/Administration.Infrastructure/">
+    <Project Path="Services/AdministrationService/Administration.Infrastructure/CompanyERP.Administration.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Services/AuditService/" />
+  <Folder Name="/Services/AuditService/Audit.API/">
+    <Project Path="Services/AuditService/Audit.API/CompanyERP.Audit.API.csproj" />
+  </Folder>
+  <Folder Name="/Services/AuditService/Audit.Application/">
+    <Project Path="Services/AuditService/Audit.Application/CompanyERP.Audit.Application.csproj" />
+  </Folder>
+  <Folder Name="/Services/AuditService/Audit.Domain/">
+    <Project Path="Services/AuditService/Audit.Domain/CompanyERP.Audit.Domain.csproj" />
+  </Folder>
+  <Folder Name="/Services/AuditService/Audit.Infrastructure/">
+    <Project Path="Services/AuditService/Audit.Infrastructure/CompanyERP.Audit.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Services/IdentityService/" />
+  <Folder Name="/Services/IdentityService/Identity.API/">
+    <Project Path="Services/IdentityService/Identity.API/CompanyERP.Identity.API.csproj" />
+  </Folder>
+  <Folder Name="/Services/IdentityService/Identity.Application/">
+    <Project Path="Services/IdentityService/Identity.Application/CompanyERP.Identity.Application.csproj" />
+  </Folder>
+  <Folder Name="/Services/IdentityService/Identity.Domain/">
+    <Project Path="Services/IdentityService/Identity.Domain/CompanyERP.Identity.Domain.csproj" />
+  </Folder>
+  <Folder Name="/Services/IdentityService/Identity.Infrastructure/">
+    <Project Path="Services/IdentityService/Identity.Infrastructure/CompanyERP.Identity.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Tests/" />
+  <Folder Name="/Tests/IntegrationTests/">
+    <Project Path="Tests/IntegrationTests/CompanyERP.Services.IntegrationTests/CompanyERP.Services.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/UnitTests/">
+    <Project Path="Tests/UnitTests/CompanyERP.Architecture.Tests/CompanyERP.Architecture.Tests.csproj" />
+    <Project Path="Tests/UnitTests/CompanyERP.BuildingBlocks.Tests/CompanyERP.BuildingBlocks.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="Tools/CompanyERP.DbMigrator/CompanyERP.DbMigrator.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Services/IdentityService/Identity.Infrastructure/CompanyERP.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="../../Services/AdministrationService/Administration.Infrastructure/CompanyERP.Administration.Infrastructure.csproj" />
+    <ProjectReference Include="../../Services/AuditService/Audit.Infrastructure/CompanyERP.Audit.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
