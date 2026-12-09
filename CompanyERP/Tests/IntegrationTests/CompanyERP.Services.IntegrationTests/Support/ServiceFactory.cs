@@ -1,5 +1,6 @@
 using System.Globalization;
 using CompanyERP.Common.Infrastructure.Outbox;
+using CompanyERP.Common.Web.Security;
 using CompanyERP.TestSupport;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -23,6 +24,18 @@ public sealed class ServiceFactory<TMarker> : WebApplicationFactory<TMarker>
     /// <summary>When set, the service's outbox is delivered to this handler instead of a real network address.</summary>
     public Func<HttpMessageHandler>? OutboxDestination { get; init; }
 
+    /// <summary>When set, the service reaches Identity (its keys, its snapshots, its change feed) through this handler.</summary>
+    public Func<HttpMessageHandler>? IdentityDestination { get; init; }
+
+    /// <summary>Settings that replace the test defaults, for a test about one of them.</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>A clock the test controls, to make tokens expire and windows pass without waiting.</summary>
+    public TimeProvider? Time { get; init; }
+
+    /// <summary>More services for the test host, for example a controller that exists only to be protected.</summary>
+    public Action<IServiceCollection>? ConfigureTestHost { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Brings mainDB_test and activitylog_test up to date once per test run (and explains what to do if they do not exist).
@@ -38,18 +51,52 @@ public sealed class ServiceFactory<TMarker> : WebApplicationFactory<TMarker>
 
         builder.UseSetting("Outbox:Enabled", "false");
         builder.UseSetting("Outbox:Destinations:audit:ApiKey", InternalKey);
+        builder.UseSetting("Maintenance:Enabled", "false"); // a test that moves the clock must not purge data other tests are using
         builder.UseSetting("Outbox:LagWarningThreshold", "365.00:00:00"); // a queue nobody drains in a test is not a lag worth reporting
+
+        // Authentication. Identity signs with a key made for this run; the others read its public keys over the in-memory "network".
+        builder.UseSetting("Jwt:SigningKeys:0:PrivateKeyPem", TestSigningKey.Pem);
+        builder.UseSetting("Identity:InternalApiKey", InternalKey);
+        builder.UseSetting("Identity:ChangePollInterval", "00:00:00.200");
+        builder.UseSetting("Identity:FailClosedAfter", "00:00:06");
+        builder.UseSetting("Auth:PasswordHashIterations", "1000"); // fast; the strength of the real setting is not what these tests are about
+        builder.UseSetting("Auth:Cookie:Secure", "false");
+        builder.UseSetting("Auth:RateLimits:Login:PermitLimit", "100000");
+        builder.UseSetting("Auth:RateLimits:Refresh:PermitLimit", "100000");
+
+        foreach (var (key, value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
 
         builder.ConfigureTestServices(services =>
         {
             services.AddTransient<IStartupFilter, LocalPortStartupFilter>();
 
-            if (OutboxDestination is { } destination)
+            if (Time is not null)
             {
-                services.AddHttpClient(HttpOutboxTransport.ClientName).ConfigurePrimaryHttpMessageHandler(destination);
+                services.AddSingleton(Time);
+            }
+
+            ConfigureTestHost?.Invoke(services);
+
+            if (OutboxDestination is { } outbox)
+            {
+                services.AddHttpClient(HttpOutboxTransport.ClientName).ConfigurePrimaryHttpMessageHandler(outbox);
+            }
+
+            if (IdentityDestination is { } identity)
+            {
+                services.AddHttpClient(IdentityClients.Name).ConfigurePrimaryHttpMessageHandler(identity);
             }
         });
     }
+}
+
+/// <summary>The name of the HTTP client every service uses to reach Identity.</summary>
+internal static class IdentityClients
+{
+    public const string Name = "identity-internal";
 }
 
 /// <summary>

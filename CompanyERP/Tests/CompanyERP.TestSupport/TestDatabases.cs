@@ -76,7 +76,7 @@ public static class TestDatabases
             await using var provider = services.BuildServiceProvider();
             var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("TestDatabases");
 
-            await IdentityDatabase.MigrateAndSeedAsync(provider, logger);
+            await IdentityDatabase.MigrateAndSeedAsync(provider, logger, seedAdministrator: false);
             await AdministrationDatabase.MigrateAndSeedAsync(provider, logger);
             await AuditDatabase.MigrateAndSeedAsync(provider, logger);
         }

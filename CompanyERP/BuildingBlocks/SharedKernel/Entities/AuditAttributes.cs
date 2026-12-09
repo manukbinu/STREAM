@@ -7,6 +7,14 @@ namespace CompanyERP.SharedKernel.Entities;
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class SensitiveDataAttribute : Attribute;
 
+/// <summary>
+/// Marks a property that changes as a side effect of normal operation and says nothing a reader of the activity log needs: a failed-login
+/// counter, a last-seen time, a value derived from another column. Like <see cref="SensitiveDataAttribute"/> it is left out of the captured
+/// values, and a change that touches only such properties produces no event at all. Use it for noise; use Sensitive for secrets.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class OperationalDataAttribute : Attribute;
+
 /// <summary>Excludes an entity type from automatic activity capture (the outbox itself, the activity log itself).</summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class NotAuditedAttribute : Attribute;

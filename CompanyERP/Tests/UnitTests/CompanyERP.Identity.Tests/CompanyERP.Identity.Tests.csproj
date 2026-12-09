@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../Services/IdentityService/Identity.Domain/CompanyERP.Identity.Domain.csproj" />
+    <ProjectReference Include="../../../Services/IdentityService/Identity.Application/CompanyERP.Identity.Application.csproj" />
+    <ProjectReference Include="../../../Services/IdentityService/Identity.Infrastructure/CompanyERP.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Contracts/CompanyERP.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Shouldly" />
+  </ItemGroup>
+
+</Project>

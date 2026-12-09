@@ -15,6 +15,15 @@ public static class ErpHeaders
     /// <summary>Version of the caller's permission snapshot; the client re-fetches permissions when it changes.</summary>
     public const string AuthzVersion = "X-Authz-Version";
 
+    /// <summary>
+    /// Sent by the Angular app on the requests that use the refresh cookie (sign-in, refresh, sign-out). A browser cannot add a custom header to
+    /// a cross-site request without the server's permission, so its presence proves the request came from the application itself.
+    /// </summary>
+    public const string Client = "X-Erp-Client";
+
+    /// <summary>The value of <see cref="Client"/> that the web application sends.</summary>
+    public const string ClientWeb = "web";
+
     /// <summary>Service-to-service credential for internal endpoints.</summary>
     public const string InternalApiKey = "X-Internal-Api-Key";
 }

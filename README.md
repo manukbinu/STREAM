@@ -17,10 +17,10 @@ It is built in stages, and each stage is reviewed before the next one starts. Th
 
 ## Current stage
 
-**Stage 2 – Database design and foundation: built, awaiting review.** PostgreSQL has the roles, the `mainDB` and `activitylog` databases and their schemas; every table carries the eight audit columns with soft delete;
-company and branch scope is enforced by the data layer; a change in a service is written to an outbox in the same transaction and delivered to the Audit service, which stores it in the separate, append-only activity log.
-On the front end there are now design tokens (light, dark, compact), a theme engine with a safe brand colour, and the first shared components, shown in a UI kit. There is no login yet; that is Stage 3.
-The previous stage, 1 (architecture and skeleton), is in the first commit. 302 .NET tests, 229 Angular tests and 76 lint-and-token checks pass.
+**Stage 3 – Authentication, JWT and the authorization engine: built, awaiting review.** The backend can now sign people in (username or email), keep them signed in with a rotating refresh token that detects theft, change their password and sign them out. Every service checks the same
+signed access tokens against Identity's published keys. The permission catalog, the evaluator and the per-user security snapshot are in; a change made in Identity reaches the other services in about two seconds, a service that hears nothing from Identity for three minutes refuses requests rather than guess,
+and an endpoint that declares no access rule is refused. Sign-in, sign-out, failures, password changes and stolen tokens are written to the activity log, with no secret in it. There is no login page yet (that is Stage 4); the first administrator signs in through the API, see [`docs/runbook-local.md`](docs/runbook-local.md).
+The decisions are [`docs/adr/0018`](docs/adr/0018-access-tokens-and-signing-keys.md) to [`0021`](docs/adr/0021-propagating-permission-changes.md). Stages 1 and 2 are in the first two commits. 475 .NET tests pass (a release build has no warnings); the Angular app was not changed by this stage.
 
 ## Quick start
 

@@ -32,7 +32,7 @@ public static class OpenApiSetup
             return app;
         }
 
-        app.MapOpenApi().WithDocumentPerVersion();
+        app.MapOpenApi().WithDocumentPerVersion().AllowAnonymous(); // development and testing only; no user data
 
         // Only v1 exists. When a v2 appears, enumerate IApiVersionDescriptionProvider here to add one entry per version.
         app.UseSwaggerUI(options =>

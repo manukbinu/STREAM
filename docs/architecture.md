@@ -7,7 +7,7 @@ behind each choice are in `adr/`.
 
 ```
 Browser (Angular 22)
-   |  /api/v1/**        access token in the Authorization header; refresh token in an HttpOnly cookie (Stage 3)
+   |  /api/v1/**        access token in the Authorization header; refresh token in an HttpOnly cookie
    v
 Gateway (YARP, :7100)   the only public entry point
    |-- /api/v1/auth, /me, /administration/{users,roles,permissions}    --> Identity        :7101
@@ -57,7 +57,7 @@ Public URLs are grouped by **module**, not by service, so an endpoint can move b
 1. **Gateway:** rate limit, security headers, a correlation id is created (or a well-formed incoming one kept), YARP forwards to the owning service
    and adds `X-Forwarded-*`.
 2. **Service pipeline:** forwarded headers (trusted from loopback and configured proxies only), correlation id, exception handler, status-code pages,
-   security headers, request log, internal-surface guard, routing, controller.
+   security headers, request log, internal-surface guard, routing, authentication (the access token, then the user's security snapshot), the permissions version header, authorization (the rule the endpoint declares), controller.
 3. **Controller:** calls one handler. Validation and logging wrap it. The handler returns a `Result`.
 4. **Response:** success is the resource (or a `PagedResult<T>` for lists). Failure is an RFC 9457 problem document.
 
@@ -85,6 +85,28 @@ A service listens on two ports. Requests are classified by the port they arrive 
 - `/health/**` and `/internal/**` exist only on the loopback internal port; `/internal/**` also needs `X-Internal-Api-Key` (two keys may be active, for rotation).
 - The internal port serves nothing else. The gateway has no route to `/internal/**`.
 
+## Authentication and authorization
+
+Identity signs people in and decides what they may do; every other service only enforces. The details and the reasons are in [0018](adr/0018-access-tokens-and-signing-keys.md) to [0021](adr/0021-propagating-permission-changes.md).
+
+```
+sign in  -->  Identity: checks the password, opens a session, returns
+              an access token (10 min, ES256 JWT: user id + session id)  and  a refresh cookie (HttpOnly, rotating)
+
+any request  -->  service: verifies the token against Identity's published public keys
+                          fetches the user's security snapshot (cached, kept fresh by the change feed)
+                          refuses if the account is off or the session ended
+                          checks the endpoint's declared rule:  [HasPermission] / [Authorize] / [AllowAnonymous] / [InternalEndpoint]
+                          nothing declared  -->  refused
+
+a change in Identity (role, grant, deny, switch off, sign out)  -->  authz_changes row, same transaction
+every service polls the feed every 2 s  -->  drops that user's snapshot  -->  the next request sees the change
+Identity unreachable for 3 min  -->  services answer 503 rather than trust what they remember
+```
+
+Tokens carry no permissions, so a change never waits for a token to expire. The permission catalog is described once per module, in code (`Contracts/Authorization`), and stored as data; one pure function evaluates it. Failures are problem documents with a stable `auth.*` code,
+which the Angular app switches on (the list is in [0019](adr/0019-sessions-refresh-tokens-and-sign-in.md) and [0021](adr/0021-propagating-permission-changes.md)).
+
 ## Data and the activity log
 
 Each service owns one schema and reaches it through its own least-privilege role. A change to an entity writes the entity row **and** an activity event to the service's outbox in one transaction; a background dispatcher delivers events
@@ -98,7 +120,7 @@ Angular 22, standalone, zoneless, signals. Everything visual comes from one plac
 ```
 src/app/theme/    design tokens (3 tiers) and the theme engine           @erp/theme
 src/app/shared/   the component library: every reusable erp-* component  @erp/ui
-src/app/core/     authentication, authorization, API clients             @erp/core   (Stage 3)
+src/app/core/     authentication, authorization, API clients             @erp/core   (Stage 4)
 src/app/layout/   the application shell                                  @erp/layout (Stage 4)
 src/app/features/ screens; never import each other
 ```
@@ -110,6 +132,5 @@ Lint enforces the rules. The living reference is the UI kit at `/dev/ui-kit` (de
 
 | Stage | Adds |
 |---|---|
-| 3 | Authentication, JWT, refresh tokens, the permission evaluator |
 | 4 | Login page, application shell, the Settings module's first menus, more shared components |
 | 5 to 9 | Administration module, RBAC screens, activity log screen, full personalization, hardening and the client demo |

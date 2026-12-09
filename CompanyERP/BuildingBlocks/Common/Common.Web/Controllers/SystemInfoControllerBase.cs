@@ -1,5 +1,6 @@
 using System.Reflection;
 using CompanyERP.Common.Web.Hosting;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
@@ -22,6 +23,7 @@ public abstract class SystemInfoControllerBase(ErpServiceInfo service, IHostEnvi
     : ErpControllerBase
 {
     [HttpGet("info")]
+    [AllowAnonymous] // a diagnostic that exists only outside Production and says nothing about anyone
     [NonProductionOnly]
     [ProducesResponseType<SystemInfoResponse>(StatusCodes.Status200OK)]
     public IActionResult Info()

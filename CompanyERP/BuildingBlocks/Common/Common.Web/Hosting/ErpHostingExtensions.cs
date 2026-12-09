@@ -4,7 +4,9 @@ using CompanyERP.Common.Web.Health;
 using CompanyERP.Common.Web.Http;
 using CompanyERP.Common.Web.Http.InternalApi;
 using CompanyERP.Common.Web.OpenApi;
+using CompanyERP.Common.Web.Security;
 using CompanyERP.Observability;
+using CompanyERP.SharedKernel.Identity;
 using CompanyERP.SharedKernel.Requests;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.Formatters;
@@ -37,6 +39,9 @@ public static class ErpHostingExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddHttpContextAccessor();
         services.AddScoped<IRequestInfo, HttpRequestInfo>();
+        services.AddScoped<HttpCurrentUser>();
+        services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<HttpCurrentUser>());
+        services.AddScoped<IActingUserScope>(provider => provider.GetRequiredService<HttpCurrentUser>());
         services.AddErpForwardedHeaders(configuration);
         services.AddErpProblemDetails();
         services.AddErpHealthChecks();
@@ -93,12 +98,15 @@ public static class ErpHostingExtensions
         return app;
     }
 
-    /// <summary>Core pipeline, then the internal-surface guard, then routing.</summary>
-    public static WebApplication UseErpServicePipeline(this WebApplication app)
+    /// <summary>Core pipeline, then the internal-surface guard, routing, and security (authentication, the permissions version header, authorization).</summary>
+    /// <param name="beforeSecurity">Middleware that must run after routing but before authentication, such as a rate limiter.</param>
+    public static WebApplication UseErpServicePipeline(this WebApplication app, Action<WebApplication>? beforeSecurity = null)
     {
         app.UseErpCorePipeline();
         app.UseMiddleware<InternalApiGuardMiddleware>();
         app.UseRouting();
+        beforeSecurity?.Invoke(app);
+        app.UseErpSecurity();
         return app;
     }
 

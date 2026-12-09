@@ -14,7 +14,7 @@ namespace CompanyERP.Common.Infrastructure.Persistence.Interceptors;
 /// <summary>
 /// Turns audited changes into activity events and queues them in the outbox. The old and new values are flat JSON objects keyed by
 /// property name: changed properties only on update, every property on create, delete (old) and restore (new). Audit columns,
-/// shadow properties such as <c>xmin</c>, and properties marked <see cref="SensitiveDataAttribute"/> are never included.
+/// shadow properties such as <c>xmin</c>, and properties marked <see cref="SensitiveDataAttribute"/> or <see cref="OperationalDataAttribute"/> are never included.
 /// </summary>
 internal sealed class ActivityCapturer(ActivityEventFactory factory)
 {
@@ -188,7 +188,8 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                 Section = scope?.Section,
                 Sensitive = type
                     .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                    .Where(property => property.GetCustomAttribute<SensitiveDataAttribute>(inherit: true) is not null)
+                    .Where(property => property.GetCustomAttribute<SensitiveDataAttribute>(inherit: true) is not null
+                        || property.GetCustomAttribute<OperationalDataAttribute>(inherit: true) is not null)
                     .Select(property => property.Name)
                     .ToHashSet(StringComparer.Ordinal),
             };

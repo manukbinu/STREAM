@@ -40,10 +40,24 @@ Services never migrate themselves: the `DbMigrator` tool does, with the owner cr
 
 | Table | Holds |
 |---|---|
-| `identity.users` | Users. Only the system user (`id` 1, `system`, cannot sign in) is seeded; the real columns arrive with Stage 3 |
+| `identity.users` | Users. The system user (`id` 1, `system`, cannot sign in) is seeded; Stage 3 added the credential and lockout columns (below) |
 | `identity.outbox_messages`, `administration.outbox_messages` | Events waiting to be delivered to the Audit service |
 | `activity.activity_logs` | The activity log (written only by the Audit service) |
 | `<schema>.__ef_migrations_history` | EF Core's own record of applied migrations |
+
+## What Stage 3 added to the `identity` schema
+
+| Table | Holds |
+|---|---|
+| `users` (extended) | Normalised username and email (unique, case-insensitive), password hash (never logged or audited), must-change flag, failed-login count, lockout end, last sign-in |
+| `user_sessions` | One per sign-in: persistent or not, address and browser, last seen, expiry, when and why it ended |
+| `refresh_tokens` | Only the SHA-256 of each token, its session, the token it replaced (`parent_id`), expiry, when spent |
+| `roles`, `user_roles` | Roles (the protected `system-administrator`) and who holds them |
+| `permission_nodes`, `permission_actions`, `permission_entries` | The catalog: the module, section, menu and page tree, the verbs, and which verbs exist on which page. Synchronised from the manifests by the migrator |
+| `role_grants`, `user_permission_rules` | What a role grants at a node for one verb or all; what a person is directly granted or denied (the evaluator's inputs) |
+| `authz_changes` | The change feed: which user or role changed, stamped by PostgreSQL with the id of the transaction that wrote it (`pg_current_xact_id()`). Purged after a day |
+
+The housekeeping that keeps `authz_changes`, spent `refresh_tokens` and ended `user_sessions` from growing for ever runs hourly inside Identity (physical deletes of operational rows; the activity log is the durable record of who signed in and out). A migration backfills the normalised username of existing rows.
 
 ## The eight standard columns
 
@@ -116,6 +130,8 @@ Monthly partitioning is deferred on purpose (plan, section 2.3).
 | Stale edits conflict | `ConcurrencyTests` |
 | Scrubbing, per-event validation, idempotent storage | `ActivityPayloadScrubberTests`, `IngestionTests` |
 | A change in Identity or Administration reaches `activitylog`; redelivery stores nothing twice; an outage loses nothing; a wrong key is an outage, not a rejection; a malformed event is rejected alone | `ActivityPipelineTests` |
+| Sign-in, failure, theft, password change and sign-out reach the log, and no password, token or hash is anywhere in it | `AuthenticationActivityTests` |
+| The housekeeping deletes only what is old, in the right order, as the application role | `IdentityMaintenanceTests` |
 
 These run against the real `mainDB_test` and `activitylog_test`, brought up to date automatically before the run. There is no mock of PostgreSQL anywhere: the schema, the privileges and the trigger are the point.
 

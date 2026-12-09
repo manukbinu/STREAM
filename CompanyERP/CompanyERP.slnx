@@ -72,6 +72,7 @@
   <Folder Name="/Tests/UnitTests/">
     <Project Path="Tests/UnitTests/CompanyERP.Architecture.Tests/CompanyERP.Architecture.Tests.csproj" />
     <Project Path="Tests/UnitTests/CompanyERP.Audit.Tests/CompanyERP.Audit.Tests.csproj" />
+    <Project Path="Tests/UnitTests/CompanyERP.Identity.Tests/CompanyERP.Identity.Tests.csproj" />
     <Project Path="Tests/UnitTests/CompanyERP.BuildingBlocks.Tests/CompanyERP.BuildingBlocks.Tests.csproj" />
   </Folder>
   <Folder Name="/Tools/">

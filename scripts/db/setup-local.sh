@@ -2,10 +2,13 @@
 # One-time local database setup (safe to repeat). It:
 #   1. creates the roles, the databases mainDB and activitylog, their schemas and grants, and the same for the *_test databases
 #      (scripts/db/bootstrap.sql, idempotent, never drops anything),
-#   2. generates fresh random passwords for the five roles and a fresh internal API key for the Audit service,
-#   3. stores all of them in dotnet user-secrets (outside the repository) so the services and the migrator can find them.
+#   2. generates fresh random passwords for the five roles, the internal API keys of the Audit and Identity services, and the key Identity
+#      signs access tokens with (an ECDSA P-256 private key),
+#   3. stores all of them in dotnet user-secrets (outside the repository) so the services and the migrator can find them,
+#   4. on the first run only, generates the password of the initial administrator and shows it once (the account must change it at first
+#      sign-in; later runs leave it alone, because the account already exists).
 #
-# Re-running it rotates the passwords and the key: restart the services afterwards.
+# Re-running it rotates the passwords, the keys and the signing key (everyone is signed out): restart the services afterwards.
 # Local PostgreSQL trusts localhost connections, so the passwords are not checked here; they matter once the server enforces
 # scram-sha-256, which a production server must.
 #
@@ -31,6 +34,8 @@ ADMINISTRATION_APP_PW="$(secret)"
 ACTIVITY_OWNER_PW="$(secret)"
 ACTIVITY_APP_PW="$(secret)"
 AUDIT_INTERNAL_KEY="$(openssl rand -hex 24)"   # 48 characters; the services require at least 32
+IDENTITY_INTERNAL_KEY="$(openssl rand -hex 24)"
+JWT_SIGNING_KEY="$(openssl ecparam -name prime256v1 -genkey -noout)"
 
 echo "Creating roles, databases, schemas and grants..."
 for suffix in "" "_test"; do
@@ -63,8 +68,27 @@ set_secret "$ADMINISTRATION_API" "Outbox:Destinations:audit:ApiKey" "$AUDIT_INTE
 set_secret "$AUDIT_API" "ConnectionStrings:Audit" "$(connection activitylog erp_activity_app "$ACTIVITY_APP_PW")"
 set_secret "$AUDIT_API" "Internal:ApiKeys:0" "$AUDIT_INTERNAL_KEY"
 
+# Identity signs access tokens and serves its public keys and security snapshots to the other services on its internal port.
+set_secret "$IDENTITY_API" "Jwt:SigningKeys:0:PrivateKeyPem" "$JWT_SIGNING_KEY"
+set_secret "$IDENTITY_API" "Internal:ApiKeys:0" "$IDENTITY_INTERNAL_KEY"
+set_secret "$ADMINISTRATION_API" "Identity:InternalApiKey" "$IDENTITY_INTERNAL_KEY"
+set_secret "$AUDIT_API" "Identity:InternalApiKey" "$IDENTITY_INTERNAL_KEY"
+
 set_secret "$MIGRATOR" "ConnectionStrings:MainOwner" "$(connection mainDB erp_main_owner "$MAIN_OWNER_PW")"
 set_secret "$MIGRATOR" "ConnectionStrings:ActivityOwner" "$(connection activitylog erp_activity_owner "$ACTIVITY_OWNER_PW")"
 
+# The initial administrator's password is generated only once: the account is created with it by the first migration and must change it at
+# first sign-in. Re-running this script must not replace a value that is already in use.
+if dotnet user-secrets list --project "$ROOT/$MIGRATOR" 2>/dev/null | grep -q '^Bootstrap:AdminPassword'; then
+  ADMIN_PASSWORD_NOTE="The initial administrator's password is unchanged (it is in the DbMigrator's user-secrets, key Bootstrap:AdminPassword)."
+else
+  BOOTSTRAP_ADMIN_PW="$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-18)"
+  set_secret "$MIGRATOR" "Bootstrap:AdminPassword" "$BOOTSTRAP_ADMIN_PW"
+  ADMIN_PASSWORD_NOTE="Initial administrator  username: admin   password: $BOOTSTRAP_ADMIN_PW
+  (shown once; it is also in the DbMigrator's user-secrets as Bootstrap:AdminPassword; the account must change it at first sign-in)"
+fi
+
 echo
-echo "Done. Next: scripts/db/migrate.sh   (creates the tables), then restart the services."
+echo "$ADMIN_PASSWORD_NOTE"
+echo
+echo "Done. Next: scripts/db/migrate.sh   (creates the tables and the administrator), then restart the services."

@@ -72,6 +72,43 @@ Outbox behaviour, under `Outbox:` in Identity and Administration. The defaults a
 Startup validation: a missing or malformed value (`Internal:Port`, a key that is too short, a bad proxy address, a rate-limit of zero) stops the process
 with a message naming the setting, rather than failing on the first request.
 
+## Authentication and authorization settings (Stage 3)
+
+**Secrets** (user-secrets in Development, written by `scripts/db/setup-local.sh`; environment variables elsewhere):
+
+| Key | Process | Meaning |
+|---|---|---|
+| `Jwt:SigningKeys:0:PrivateKeyPem` | Identity | An ECDSA P-256 private key in PEM form. The first key signs; later keys are retired keys that stay published. Environment variable form: `Jwt__SigningKeys__0__PrivateKeyPem` |
+| `Internal:ApiKeys:0` | Identity | The key its internal endpoints (keys, snapshots, change feed) accept |
+| `Identity:InternalApiKey` | Administration, Audit | The same value, sent to Identity |
+| `Bootstrap:AdminPassword` | `DbMigrator` | The first administrator's initial password. Used once, when the account is created; the account must change it at first sign-in. Read it back with `dotnet user-secrets list --project CompanyERP/Tools/CompanyERP.DbMigrator` |
+
+**Settings** (committed defaults are right for development):
+
+| Key | Default | Process | Meaning |
+|---|---|---|---|
+| `Jwt:Issuer` / `Audience` | `company-erp` / `company-erp-api` | all | Must be the same everywhere |
+| `Jwt:ClockSkewSeconds` | 30 | all | How far two clocks may differ before a token is refused |
+| `Identity:BaseUrl` | `http://localhost:7201` | Administration, Audit | Identity's internal address |
+| `Identity:ChangePollInterval` | 2 s | Administration, Audit | How often the change feed is polled |
+| `Identity:SnapshotTtl` | 5 min | Administration, Audit | The longest a cached snapshot is used (a safety net) |
+| `Identity:FailClosedAfter` | 3 min | Administration, Audit | Silence from the feed after which requests are refused (503) instead of trusting what is remembered |
+| `Identity:RequestTimeout` | 5 s | Administration, Audit | Per request to Identity |
+| `Auth:AccessTokenLifetime` | 10 min | Identity | |
+| `Auth:SessionIdleTimeout` / `SessionAbsoluteLifetime` | 8 h / 24 h | Identity | Without "remember me" |
+| `Auth:RememberMeWindow` / `RememberMeAbsoluteLifetime` | 30 d / 90 d | Identity | With "remember me" |
+| `Auth:RefreshReuseLeeway` | 10 s | Identity | A spent refresh token shown again within this long is a duplicate request; later it is theft and ends the session |
+| `Auth:MaxFailedLogins` / `LockoutDuration` | 5 / 15 min | Identity | |
+| `Auth:MinimumPasswordLength` / `MaximumPasswordLength` | 10 / 128 | Identity | |
+| `Auth:PasswordHashIterations` | 210000 | Identity | Raise over time; older hashes are upgraded at the next sign-in |
+| `Auth:AllowedOrigins` | `http://localhost:4200`, `https://localhost:7100` | Identity | Origins the web application is served from; the cookie-carrying requests from any other are refused |
+| `Auth:Cookie:Name` / `Secure` / `Path` | `erp_refresh` / `true` / `/api/v1/auth` | Identity | `Secure` is `false` in `appsettings.Development.json` only |
+| `Auth:RateLimits:Login` / `Refresh` | 10 and 60 per minute per address | Identity | `PermitLimit` and `WindowSeconds` |
+| `Bootstrap:AdminUsername` / `AdminDisplayName` / `AdminEmail` | `admin` / `Administrator` / none | `DbMigrator` | |
+| `Maintenance:Enabled` | `true` | Identity | The hourly housekeeping. The tests turn it off |
+
+Startup validation: Identity refuses to start without a valid signing key, naming the setting; a service that cannot reach Identity starts, reports *not ready* on its `security` check and refuses requests until the change feed is heard.
+
 ## HTTPS in development
 
 The ASP.NET Core developer certificate secures the gateway and the services. macOS asks for your password once:

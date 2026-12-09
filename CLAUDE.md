@@ -17,7 +17,8 @@ Angular 22 + .NET 10 + PostgreSQL, microservices with Clean Architecture, built 
   `is_deleted`) and soft delete, from `AuditableEntity` and `ErpDbContext`; ids come from the schema's HiLo sequence. Time comes from an injected `TimeProvider`, never `DateTime.UtcNow`.
   Queries never use the parameterless `IgnoreQueryFilters()`. Services connect as their own least-privilege role and never migrate themselves (`scripts/db/migrate.sh`).
 - **No secrets in the repository.** Secrets come from user-secrets or environment variables. Angular receives none.
-- **Backend authorization is the authority.** The UI hides what a user cannot do; the API still refuses it.
+- **Backend authorization is the authority.** The UI hides what a user cannot do; the API still refuses it. Every endpoint declares its access rule: `[HasPermission(PermissionCodes...)]`, `[Authorize]`, `[AllowAnonymous]`, or `[InternalEndpoint]` on a controller routed under `internal/`;
+  an endpoint that declares nothing is refused at run time and fails an architecture test. A module's permissions are one manifest in `Contracts/Authorization` plus its `PermissionCodes` constants (`docs/adr/0020`). Tokens carry no permissions (`docs/adr/0018`, `0021`).
 - **Results, not exceptions,** for expected failures. One error contract for every service (RFC 9457 problem details with a stable `code`).
 
 ## Commands

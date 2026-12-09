@@ -1,4 +1,5 @@
 using CompanyERP.Common.Application.Messaging;
+using CompanyERP.Identity.Application.Security;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CompanyERP.Identity.Application;
@@ -6,6 +7,9 @@ namespace CompanyERP.Identity.Application;
 public static class DependencyInjection
 {
     /// <summary>Registers every handler and validator of the Identity service, wrapped in the standard decorators.</summary>
-    public static IServiceCollection AddIdentityApplication(this IServiceCollection services) =>
-        services.AddHandlersFromAssembly(AssemblyReference.Assembly);
+    public static IServiceCollection AddIdentityApplication(this IServiceCollection services)
+    {
+        services.AddScoped<SecuritySnapshotBuilder>();
+        return services.AddHandlersFromAssembly(AssemblyReference.Assembly);
+    }
 }

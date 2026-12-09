@@ -3,7 +3,8 @@ using CompanyERP.Services.IntegrationTests.Support;
 namespace CompanyERP.Services.IntegrationTests;
 
 /// <summary>The real gateway in front of the three real services, all in one process.</summary>
-public sealed class GatewayTests(PlatformFixture platform) : IClassFixture<PlatformFixture>
+[Collection(SharedPlatform.Name)]
+public sealed class GatewayTests(PlatformFixture platform)
 {
     [Theory]
     [InlineData("identity")]

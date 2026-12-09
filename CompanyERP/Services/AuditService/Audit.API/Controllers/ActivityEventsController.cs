@@ -2,6 +2,7 @@ using Asp.Versioning;
 using CompanyERP.Audit.Application.Ingestion;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Common.Web.Controllers;
+using CompanyERP.Common.Web.Security;
 using CompanyERP.Contracts.Activity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,6 +14,7 @@ namespace CompanyERP.Audit.API.Controllers;
 /// </summary>
 [ApiVersion("1.0")]
 [ApiExplorerSettings(IgnoreApi = true)]
+[InternalEndpoint]
 [Route("internal/v{version:apiVersion}/activity-events")]
 public sealed class ActivityEventsController(IHandler<IngestActivityEventsCommand, ActivityEventBatchResult> handler)
     : ErpControllerBase

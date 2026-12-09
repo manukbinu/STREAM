@@ -34,17 +34,18 @@ public static class HealthSetup
     {
         includeDetails ??= static _ => true;
 
+        // Probes carry no user. They exist only on the internal port, which the guard in front of the router protects.
         endpoints.MapHealthChecks($"{InternalPaths.HealthPrefix}/live", new HealthCheckOptions
         {
             Predicate = registration => registration.Tags.Contains(HealthTags.Live),
             ResponseWriter = (context, report) => Write(context, report, includeDetails(context)),
-        });
+        }).AllowAnonymous();
 
         endpoints.MapHealthChecks($"{InternalPaths.HealthPrefix}/ready", new HealthCheckOptions
         {
             Predicate = registration => registration.Tags.Contains(HealthTags.Ready),
             ResponseWriter = (context, report) => Write(context, report, includeDetails(context)),
-        });
+        }).AllowAnonymous();
 
         return endpoints;
     }

@@ -52,6 +52,7 @@ public static class SystemScopeReasons
     public const string ActivityRecorder = "activity-recorder";
     public const string AuditIngestion = "audit-ingestion";
     public const string HealthCheck = "health-check";
+    public const string Maintenance = "maintenance";
 
     public static IReadOnlySet<string> Allowed { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -60,6 +61,7 @@ public static class SystemScopeReasons
         ActivityRecorder,
         AuditIngestion,
         HealthCheck,
+        Maintenance,
     };
 }
 

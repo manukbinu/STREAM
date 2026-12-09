@@ -5,4 +5,16 @@
     <ProjectReference Include="../../../BuildingBlocks/Common/Common.Infrastructure/CompanyERP.Common.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="CompanyERP.Identity.Tests" />
+    <InternalsVisibleTo Include="CompanyERP.Services.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Password hashing (the hasher only, not the ASP.NET Core Identity stores) and creating signed access tokens. -->
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <PackageReference Include="Microsoft.IdentityModel.Tokens" />
+  </ItemGroup>
+
 </Project>

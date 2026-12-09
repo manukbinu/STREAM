@@ -1,0 +1,118 @@
+using CompanyERP.Common.Application.Messaging;
+using CompanyERP.Contracts.Security;
+using CompanyERP.Identity.Application.Abstractions;
+using CompanyERP.Identity.Application.Authentication;
+using CompanyERP.Identity.Domain.Authorization.Evaluation;
+using CompanyERP.SharedKernel.Identity;
+using CompanyERP.SharedKernel.Results;
+using Microsoft.EntityFrameworkCore;
+
+namespace CompanyERP.Identity.Application.Security;
+
+/// <summary>Builds a user's security snapshot from the database with the one evaluator. What Identity enforces for itself and what it tells every other service.</summary>
+internal sealed class SecuritySnapshotBuilder(IIdentityDb db, IAuthzChangeFeed feed, AuthSettings settings, TimeProvider time)
+{
+    /// <returns>The snapshot, or null if there is no such user (never existed, or deleted).</returns>
+    public async Task<SecuritySnapshot?> BuildAsync(long userId, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(candidate => candidate.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return null;
+        }
+
+        var now = time.GetUtcNow();
+
+        // Roles are only those that are switched on: an inactive role grants nothing.
+        var roles = await (
+            from assignment in db.UserRoles
+            join role in db.Roles on assignment.RoleId equals role.Id
+            where assignment.UserId == userId && role.IsActive
+            select new { role.Id, role.Code }).ToListAsync(cancellationToken);
+        var roleIds = roles.Select(role => role.Id).ToList();
+
+        var version = await feed.VersionAsync(userId, roleIds, cancellationToken);
+
+        // Sessions ended long enough ago that none of their access tokens can still be valid no longer need to travel.
+        var cutoff = now - settings.RevokedSessionMemory;
+        var revoked = await db.UserSessions.AsNoTracking()
+            .Where(session => session.UserId == userId && session.RevokedAt != null && session.RevokedAt > cutoff)
+            .Select(session => session.Id)
+            .ToListAsync(cancellationToken);
+
+        // The account may act at all only if it is active and a real person's. Otherwise nothing is allowed, whatever the roles say.
+        var mayAct = user.IsActive && !user.IsSystem;
+        IReadOnlyList<string> permissions = [];
+
+        if (mayAct)
+        {
+            var nodes = await db.PermissionNodes.AsNoTracking()
+                .Select(node => new CatalogNodeInfo(node.Id, node.ParentId, node.Type, node.Code, node.IsActive))
+                .ToListAsync(cancellationToken);
+
+            var catalog = await (
+                from entry in db.PermissionEntries
+                join action in db.PermissionActions on entry.ActionId equals action.Id
+                select new CatalogPermissionInfo(entry.PageNodeId, action.Code, entry.Code, entry.IsActive)).ToListAsync(cancellationToken);
+
+            var roleGrants = await (
+                from grant in db.RoleGrants
+                join role in db.Roles on grant.RoleId equals role.Id
+                join action in db.PermissionActions on grant.ActionId equals action.Id
+                where roleIds.Contains(grant.RoleId)
+                select new RoleGrantInfo(role.Code, grant.NodeId, action.Code)).ToListAsync(cancellationToken);
+
+            var userRules = await (
+                from rule in db.UserPermissionRules
+                join action in db.PermissionActions on rule.ActionId equals action.Id
+                where rule.UserId == userId
+                select new UserRuleInfo(rule.NodeId, action.Code, rule.Effect)).ToListAsync(cancellationToken);
+
+            permissions = PermissionEvaluator.Evaluate(new PermissionCatalogView(nodes, catalog), roleGrants, userRules).AllowedCodes;
+        }
+
+        return new SecuritySnapshot(user.Id, user.Username, user.DisplayName, mayAct, user.MustChangePassword, version, permissions, revoked);
+    }
+}
+
+/// <summary>A user's security snapshot, for the other services (internal endpoint).</summary>
+public sealed record GetSecuritySnapshotQuery(long UserId) : IQuery<SecuritySnapshot>;
+
+internal sealed class GetSecuritySnapshotHandler(SecuritySnapshotBuilder builder) : IHandler<GetSecuritySnapshotQuery, SecuritySnapshot>
+{
+    public async Task<Result<SecuritySnapshot>> HandleAsync(GetSecuritySnapshotQuery request, CancellationToken cancellationToken)
+    {
+        var snapshot = await builder.BuildAsync(request.UserId, cancellationToken);
+        return snapshot is null ? Error.NotFound("user.not_found", "There is no such user.") : snapshot;
+    }
+}
+
+/// <summary>What changed since a cursor, for the other services' pollers (internal endpoint).</summary>
+public sealed record GetAuthzChangesQuery(long? After) : IQuery<AuthzChanges>;
+
+internal sealed class GetAuthzChangesHandler(IAuthzChangeFeed feed) : IHandler<GetAuthzChangesQuery, AuthzChanges>
+{
+    public async Task<Result<AuthzChanges>> HandleAsync(GetAuthzChangesQuery request, CancellationToken cancellationToken) =>
+        await feed.ReadAsync(request.After, cancellationToken);
+}
+
+/// <summary>The signed-in user's own permissions and the version of them, for the application's menus and buttons.</summary>
+public sealed record MyPermissions(long Version, IReadOnlyList<string> Permissions);
+
+public sealed record GetMyPermissionsQuery : IQuery<MyPermissions>;
+
+internal sealed class GetMyPermissionsHandler(SecuritySnapshotBuilder builder, ICurrentUser currentUser) : IHandler<GetMyPermissionsQuery, MyPermissions>
+{
+    public async Task<Result<MyPermissions>> HandleAsync(GetMyPermissionsQuery request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+        {
+            return Error.Unauthorized("auth.not_signed_in", "You are not signed in.");
+        }
+
+        var snapshot = await builder.BuildAsync(userId, cancellationToken);
+        return snapshot is null
+            ? Error.Unauthorized("auth.not_signed_in", "You are not signed in.")
+            : new MyPermissions(snapshot.Version, snapshot.Permissions);
+    }
+}

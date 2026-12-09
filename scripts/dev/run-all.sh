@@ -2,9 +2,18 @@
 # Checks that PostgreSQL is up and set up, builds the backend, applies any pending migrations, then starts the gateway, the three
 # services and the Angular dev server in the background.
 # Logs: .run/logs/<name>.log   Process ids: .run/pids/<name>.pid   Stop with scripts/dev/stop-all.sh
+# Option: --no-ui starts the backend only (no Angular dev server).
 #
 # First time on a machine:  brew services start postgresql@17  then  scripts/db/setup-local.sh
 set -euo pipefail
+
+WITH_UI=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-ui) WITH_UI=0 ;;
+    *) echo "Unknown option: $arg  (the only option is --no-ui: start the backend without the Angular dev server)" >&2; exit 2 ;;
+  esac
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RUN_DIR="$ROOT/.run"
@@ -62,7 +71,9 @@ dotnet_app identity       "$SERVICES/IdentityService/Identity.API"             C
 dotnet_app administration "$SERVICES/AdministrationService/Administration.API" CompanyERP.Administration.API
 dotnet_app audit          "$SERVICES/AuditService/Audit.API"                   CompanyERP.Audit.API
 dotnet_app gateway        "$ROOT/CompanyERP/Gateway/CompanyERP.Gateway"        CompanyERP.Gateway
-start ui "$ROOT/company-erp-ui" ./node_modules/.bin/ng serve
+if [[ "$WITH_UI" == 1 ]]; then
+  start ui "$ROOT/company-erp-ui" ./node_modules/.bin/ng serve
+fi
 
 echo "Waiting for the platform to become healthy..."
 for _ in $(seq 1 60); do
@@ -72,9 +83,13 @@ for _ in $(seq 1 60); do
     echo
     echo
     echo "Ready."
-    echo "  App:      http://localhost:4200   (UI kit: http://localhost:4200/dev/ui-kit)"
+    if [[ "$WITH_UI" == 1 ]]; then
+      echo "  App:      http://localhost:4200   (UI kit: http://localhost:4200/dev/ui-kit)"
+    fi
     echo "  Gateway:  https://localhost:7100/api/v1/system/status"
     echo "  Swagger:  https://localhost:7101/swagger  (7102 administration, 7103 audit)"
+    echo "  Sign in:  user 'admin'. Its initial password is in the migrator's user-secrets (it must be changed at first sign-in):"
+    echo "            dotnet user-secrets list --project CompanyERP/Tools/CompanyERP.DbMigrator"
     echo "  Logs:     $LOG_DIR"
     exit 0
   fi

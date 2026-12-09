@@ -9,7 +9,7 @@ namespace CompanyERP.Services.IntegrationTests;
 /// What every backend service must do from its very first commit, run against the real <c>Program</c> of each one:
 /// the standard error contract, versioned routes, OpenAPI, correlation, security headers and the public/internal split.
 /// </summary>
-public abstract class ServiceSmokeTests<TMarker>(ServiceFactory<TMarker> factory, string service) : IClassFixture<ServiceFactory<TMarker>>
+public abstract class ServiceSmokeTests<TMarker>(ServiceFactory<TMarker> factory, string service)
     where TMarker : class
 {
     private int InternalPort => factory.Services.GetRequiredService<IOptions<InternalApiOptions>>().Value.Port;
@@ -158,11 +158,15 @@ public abstract class ServiceSmokeTests<TMarker>(ServiceFactory<TMarker> factory
     }
 }
 
-public sealed class IdentityServiceTests(ServiceFactory<IdentityApi> factory)
-    : ServiceSmokeTests<IdentityApi>(factory, "identity");
+// The services are hosted together so that each can reach Identity (its keys, snapshots and change feed), as it does in a real deployment.
+[Collection(SharedPlatform.Name)]
+public sealed class IdentityServiceTests(PlatformFixture platform)
+    : ServiceSmokeTests<IdentityApi>(platform.Identity, "identity");
 
-public sealed class AdministrationServiceTests(ServiceFactory<AdministrationApi> factory)
-    : ServiceSmokeTests<AdministrationApi>(factory, "administration");
+[Collection(SharedPlatform.Name)]
+public sealed class AdministrationServiceTests(PlatformFixture platform)
+    : ServiceSmokeTests<AdministrationApi>(platform.Administration, "administration");
 
-public sealed class AuditServiceTests(ServiceFactory<AuditApi> factory)
-    : ServiceSmokeTests<AuditApi>(factory, "audit");
+[Collection(SharedPlatform.Name)]
+public sealed class AuditServiceTests(PlatformFixture platform)
+    : ServiceSmokeTests<AuditApi>(platform.Audit, "audit");

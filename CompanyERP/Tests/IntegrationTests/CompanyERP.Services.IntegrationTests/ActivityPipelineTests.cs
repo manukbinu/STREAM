@@ -21,13 +21,19 @@ namespace CompanyERP.Services.IntegrationTests;
 /// (mainDB_test), delivered to the real Audit ingestion endpoint, and stored in the separate activitylog_test database.
 /// The Audit service is reached through its internal port, with its API key, exactly as in production.
 /// </summary>
-public sealed class ActivityPipelineTests(PlatformFixture platform) : IClassFixture<PlatformFixture>
+[Collection(SharedPlatform.Name)]
+public sealed class ActivityPipelineTests(PlatformFixture platform) : IAsyncLifetime
 {
     private sealed record LogRow(
         string ActivityType, string? ModuleName, string? SectionName, string EntityName, string RecordId, long? UserId, string? Username,
         string Description, string? OldValues, string? NewValues, string SourceService, long CreatedBy);
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    // Each test starts from an empty queue: what other tests left behind must not be counted, or delay a test's own events past a batch.
+    public async ValueTask InitializeAsync() => await platform.FlushOutboxesAsync();
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     private static string UniqueName(string prefix) => $"{prefix}-{Guid.NewGuid():N}";
 
@@ -273,18 +279,27 @@ public sealed class ActivityPipelineTests(PlatformFixture platform) : IClassFixt
             await db.SaveChangesAsync(Ct);
         }
 
-        var summary = await IdentityDispatcher().DispatchOnceAsync(Ct);
+        try
+        {
+            var summary = await IdentityDispatcher().DispatchOnceAsync(Ct);
 
-        summary.Rejected.ShouldBeGreaterThanOrEqualTo(1);
-        (await LogRowsAsync("User", goodId.ToString(CultureInfo.InvariantCulture))).ShouldHaveSingleItem("the good event was not held back by the bad one");
+            summary.Rejected.ShouldBeGreaterThanOrEqualTo(1);
+            (await LogRowsAsync("User", goodId.ToString(CultureInfo.InvariantCulture))).ShouldHaveSingleItem("the good event was not held back by the bad one");
 
-        await using var reader = platform.Identity.Services.CreateAsyncScope();
-        reader.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.HealthCheck);
-        var stored = await reader.ServiceProvider.GetRequiredService<IdentityDbContext>().Set<OutboxMessage>().AsNoTracking().SingleAsync(m => m.EventId == poison.EventId, Ct);
-        stored.Attempts.ShouldBe(1, "only the malformed event counts a rejection");
-        stored.Status.ShouldBe(OutboxStatus.Pending);
-        stored.LastError.ShouldNotBeNull().ShouldContain("malformed");
-        stored.LastError.ShouldNotContain("System.");
+            await using var reader = platform.Identity.Services.CreateAsyncScope();
+            reader.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.HealthCheck);
+            var stored = await reader.ServiceProvider.GetRequiredService<IdentityDbContext>().Set<OutboxMessage>().AsNoTracking().SingleAsync(m => m.EventId == poison.EventId, Ct);
+            stored.Attempts.ShouldBe(1, "only the malformed event counts a rejection");
+            stored.Status.ShouldBe(OutboxStatus.Pending);
+            stored.LastError.ShouldNotBeNull().ShouldContain("malformed");
+            stored.LastError.ShouldNotContain("System.");
+        }
+        finally
+        {
+            // A message nobody can deliver is retried by every later run until it is parked, and a parked message turns the health check
+            // Degraded for everyone. This one only exists to be rejected.
+            await OutboxResidue.DeleteAsync(poison.EventId);
+        }
     }
 
     [Fact]

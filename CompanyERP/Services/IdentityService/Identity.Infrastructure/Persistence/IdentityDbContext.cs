@@ -1,5 +1,6 @@
 using CompanyERP.Common.Infrastructure.Persistence;
 using CompanyERP.Identity.Application.Abstractions;
+using CompanyERP.Identity.Domain.Authorization;
 using CompanyERP.Identity.Domain.Users;
 using CompanyERP.SharedKernel.Entities;
 using CompanyERP.SharedKernel.Organization;
@@ -13,6 +14,39 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     protected override string Schema => DatabaseSchemas.Identity;
 
     public DbSet<User> Users => Set<User>();
+
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<Role> Roles => Set<Role>();
+
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+
+    public DbSet<PermissionAction> PermissionActions => Set<PermissionAction>();
+
+    public DbSet<PermissionNode> PermissionNodes => Set<PermissionNode>();
+
+    public DbSet<PermissionEntry> PermissionEntries => Set<PermissionEntry>();
+
+    public DbSet<RoleGrant> RoleGrants => Set<RoleGrant>();
+
+    public DbSet<UserPermissionRule> UserPermissionRules => Set<UserPermissionRule>();
+
+    public DbSet<AuthzChange> AuthzChanges => Set<AuthzChange>();
+
+    // Every save notes, in the same transaction, which users and roles it may have changed the permissions of (see AuthzChangeRecorder).
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        AuthzChangeRecorder.Record(this);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        AuthzChangeRecorder.Record(this);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -18,5 +18,9 @@ which stage implements it; a decision can be accepted before it is built.
 | [0011](0011-ids-from-a-per-schema-hilo-sequence.md) | Ids from a per-schema HiLo sequence (refines 0004) | Stage 2 |
 | [0012](0012-activity-events-are-raw-json-judged-one-by-one.md) | Activity events travel as raw JSON; the receiver judges each (refines 0005) | Stage 2 |
 | [0013](0013-design-tokens-and-the-theme-engine.md) | Design tokens, the theme engine and the brand colour guarantee (builds on 0009) | Stage 2 |
+| [0018](0018-access-tokens-and-signing-keys.md) | Access tokens: ES256, `at+jwt`, two claims, ten minutes; one signer, published keys (refines 0006) | Stage 3 |
+| [0019](0019-sessions-refresh-tokens-and-sign-in.md) | Sessions, rotating refresh tokens with theft detection, the cookie, lockout, the password gate | Stage 3 |
+| [0020](0020-the-permission-catalog-and-the-evaluator-as-built.md) | The permission catalog as manifests and the evaluator as built (refines 0006) | Stage 3 (screens in Stage 6) |
+| [0021](0021-propagating-permission-changes.md) | Snapshot, change feed with a cursor that cannot skip, fail-closed, deny by default (refines 0006) | Stage 3 |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.
