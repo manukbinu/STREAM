@@ -57,7 +57,7 @@ internal sealed partial class GlobalExceptionHandler(
         DomainException domain => (StatusCodes.Status422UnprocessableEntity, domain.Code, "The operation is not allowed.", domain.Message),
         ConcurrencyConflictException => (StatusCodes.Status409Conflict, "conflict.stale_record", "The record was changed by someone else. Reload it and try again.", null),
         OrgScopeViolationException => (StatusCodes.Status403Forbidden, "org.scope_violation", "You cannot access data outside your company or branch.", null),
-        OrgContextNotSetException => (StatusCodes.Status400BadRequest, "org.context_required", "Select a company to continue.", null),
+        OrgContextNotSetException => (StatusCodes.Status400BadRequest, "org.context_required", "Select the company, branch and financial period you are working in to continue.", null),
         BadHttpRequestException bad => (bad.StatusCode, "bad_request", "The request is malformed.", null),
         _ => (
             StatusCodes.Status500InternalServerError,

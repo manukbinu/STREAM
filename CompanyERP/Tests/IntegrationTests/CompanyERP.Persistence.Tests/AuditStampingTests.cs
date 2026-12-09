@@ -196,7 +196,7 @@ public sealed class AuditStampingTests(PersistenceFixture fixture) : IAsyncLifet
 
         await using var scope = fixture.NewScope(org => org.SetSystem(SystemScopeReasons.Migrator));
         var db = PersistenceFixture.Db(scope);
-        var customer = new Customer { Name = "c", CompanyId = 1 };
+        var customer = new Customer { Name = "c" }.InCompany(1);
         db.Customers.Add(customer);
         await db.SaveChangesAsync(Ct);
 

@@ -43,6 +43,7 @@ public static class PersistenceRegistration
         services.TryAddScoped<IRequestInfo, NullRequestInfo>();
         services.TryAddScoped<ErpSaveChangesInterceptor>();
         services.TryAddScoped<IActivityRecorder, ActivityRecorder<TContext>>();
+        services.TryAddScoped<IFinancialPeriodLookup, EfFinancialPeriodLookup<TContext>>();
         services.TryAddScoped<IUnitOfWork>(provider => provider.GetRequiredService<TContext>());
 
         services.AddDbContext<TContext>((provider, builder) => builder

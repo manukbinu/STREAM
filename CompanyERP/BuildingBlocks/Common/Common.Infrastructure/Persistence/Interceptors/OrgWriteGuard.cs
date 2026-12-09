@@ -6,14 +6,16 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 namespace CompanyERP.Common.Infrastructure.Persistence.Interceptors;
 
 /// <summary>
-/// The write side of company and branch isolation. Query filters only protect reads, so every write is checked here:
+/// The write side of company, branch and financial period isolation. Query filters only protect reads, so every write is checked here:
 /// <list type="bullet">
-/// <item>a new row is stamped with the active company, and with the active branch when there is one;</item>
-/// <item>a new row that already names another company or branch is refused;</item>
-/// <item>an existing row of another company can neither be changed nor deleted, and company and branch can never be edited.</item>
+/// <item>a new row is stamped with the active company, and, where it has them, with the selected branch and the selected financial period,
+/// which must therefore have been selected;</item>
+/// <item>a new row that already names another company, branch or period is refused;</item>
+/// <item>an existing row of another company, or of a branch the user may not use, can neither be changed nor deleted, and company, branch and
+/// period can never be edited: a row never moves.</item>
 /// </list>
-/// Company and branch are therefore never taken from a request body. System scope (background jobs with a stated reason) is
-/// exempt; an unset context is an error.
+/// Company, branch and period are therefore never taken from a request body. System scope (background jobs with a stated reason) is exempt,
+/// but must name them itself; an unset context is an error. Whether the period accepts the write at all is <see cref="PeriodWriteGuard"/>'s question.
 /// </summary>
 internal static class OrgWriteGuard
 {
@@ -24,9 +26,16 @@ internal static class OrgWriteGuard
             return;
         }
 
+        var entityName = entry.Entity.GetType().Name;
+
         switch (org.Kind)
         {
             case OrgScopeKind.System:
+                if (entry.State == EntityState.Added)
+                {
+                    RequireNamed(entry, entityName);
+                }
+
                 return;
 
             case OrgScopeKind.Unset:
@@ -34,61 +43,120 @@ internal static class OrgWriteGuard
         }
 
         var companyId = org.CompanyId!.Value;
-        var company = entry.Property(nameof(ICompanyScoped.CompanyId));
-        var entityName = entry.Entity.GetType().Name;
 
         if (entry.State == EntityState.Added)
         {
-            var named = (long)company.CurrentValue!;
-            if (named == 0)
-            {
-                company.CurrentValue = companyId;
-            }
-            else if (named != companyId)
-            {
-                throw new OrgScopeViolationException($"A new {entityName} names company {named}, but the active company is {companyId}.");
-            }
-
-            if (entry.Entity is IBranchScoped && org.BranchId is { } activeBranch)
-            {
-                var branch = entry.Property(nameof(IBranchScoped.BranchId));
-                var namedBranch = (long?)branch.CurrentValue;
-                if (namedBranch is null)
-                {
-                    branch.CurrentValue = activeBranch;
-                }
-                else if (namedBranch != activeBranch)
-                {
-                    throw new OrgScopeViolationException($"A new {entityName} names branch {namedBranch}, but the active branch is {activeBranch}.");
-                }
-            }
-
+            Stamp(entry, org, companyId, entityName);
             return;
         }
 
+        CheckExisting(entry, org, companyId, entityName);
+    }
+
+    /// <summary>A background job has no working context to stamp from, so what it creates must say where it belongs.</summary>
+    private static void RequireNamed(EntityEntry<AuditableEntity> entry, string entityName)
+    {
+        RequireNamedValue(entry, nameof(ICompanyScoped.CompanyId), "company", entityName);
+
+        if (entry.Entity is IBranchScoped)
+        {
+            RequireNamedValue(entry, nameof(IBranchScoped.BranchId), "branch", entityName);
+        }
+
+        if (entry.Entity is IFinancialPeriodScoped)
+        {
+            RequireNamedValue(entry, nameof(IFinancialPeriodScoped.FinancialPeriodId), "financial period", entityName);
+        }
+    }
+
+    private static void RequireNamedValue(EntityEntry<AuditableEntity> entry, string property, string what, string entityName)
+    {
+        if ((long)entry.Property(property).CurrentValue! == 0)
+        {
+            throw new OrgScopeViolationException($"A background job must name the {what} of a new {entityName}.");
+        }
+    }
+
+    private static void Stamp(EntityEntry<AuditableEntity> entry, IOrgContext org, long companyId, string entityName)
+    {
+        StampValue(entry, nameof(ICompanyScoped.CompanyId), companyId, "company", entityName);
+
+        if (entry.Entity is IBranchScoped)
+        {
+            var branchId = org.BranchId ?? throw new OrgContextNotSetException($"Select a branch before creating a {entityName}.");
+            StampValue(entry, nameof(IBranchScoped.BranchId), branchId, "branch", entityName);
+        }
+
+        if (entry.Entity is IFinancialPeriodScoped)
+        {
+            var periodId = org.FinancialPeriodId ?? throw new OrgContextNotSetException($"Select a financial period before creating a {entityName}.");
+            StampValue(entry, nameof(IFinancialPeriodScoped.FinancialPeriodId), periodId, "financial period", entityName);
+        }
+    }
+
+    private static void StampValue(EntityEntry<AuditableEntity> entry, string property, long active, string what, string entityName)
+    {
+        var member = entry.Property(property);
+        var named = (long)member.CurrentValue!;
+
+        if (named == 0)
+        {
+            member.CurrentValue = active;
+        }
+        else if (named != active)
+        {
+            throw new OrgScopeViolationException($"A new {entityName} names {what} {named}, but the active {what} is {active}.");
+        }
+    }
+
+    private static void CheckExisting(EntityEntry<AuditableEntity> entry, IOrgContext org, long companyId, string entityName)
+    {
         // Modified or deleted: the row must already belong to the active company, and its ownership must not move.
+        var company = entry.Property(nameof(ICompanyScoped.CompanyId));
         if ((long)company.OriginalValue! != companyId)
         {
             throw new OrgScopeViolationException($"{entityName} {entry.Entity.Id} belongs to another company.");
         }
 
-        if (company.IsModified && !Equals(company.OriginalValue, company.CurrentValue))
-        {
-            throw new OrgScopeViolationException($"The company of {entityName} {entry.Entity.Id} cannot be changed.");
-        }
+        RequireUnchanged(entry, nameof(ICompanyScoped.CompanyId), "company", entityName);
 
         if (entry.Entity is IBranchScoped)
         {
-            var branch = entry.Property(nameof(IBranchScoped.BranchId));
-            if (branch.IsModified && !Equals(branch.OriginalValue, branch.CurrentValue))
-            {
-                throw new OrgScopeViolationException($"The branch of {entityName} {entry.Entity.Id} cannot be changed.");
-            }
+            RequireUnchanged(entry, nameof(IBranchScoped.BranchId), "branch", entityName);
 
-            if (org.BranchId is { } activeBranch && (long?)branch.OriginalValue is { } rowBranch && rowBranch != activeBranch)
+            var rowBranch = (long)entry.Property(nameof(IBranchScoped.BranchId)).OriginalValue!;
+            if (org.BranchId is { } selected)
             {
-                throw new OrgScopeViolationException($"{entityName} {entry.Entity.Id} belongs to another branch.");
+                if (rowBranch != selected)
+                {
+                    throw new OrgScopeViolationException($"{entityName} {entry.Entity.Id} belongs to another branch.");
+                }
             }
+            else
+            {
+                var access = org.BranchAccess
+                    ?? throw new OrgContextNotSetException("No branch is selected and the branches you may use are not set, so branch data cannot be changed.");
+                if (!access.Allows(rowBranch))
+                {
+                    throw new OrgScopeViolationException($"{entityName} {entry.Entity.Id} belongs to a branch you may not use.");
+                }
+            }
+        }
+
+        // The period is the row's own, whatever period is selected now: a correction to an old record does not need the header to be moved.
+        // Whether that period is still open is the period guard's question.
+        if (entry.Entity is IFinancialPeriodScoped)
+        {
+            RequireUnchanged(entry, nameof(IFinancialPeriodScoped.FinancialPeriodId), "financial period", entityName);
+        }
+    }
+
+    private static void RequireUnchanged(EntityEntry<AuditableEntity> entry, string property, string what, string entityName)
+    {
+        var member = entry.Property(property);
+        if (member.IsModified && !Equals(member.OriginalValue, member.CurrentValue))
+        {
+            throw new OrgScopeViolationException($"The {what} of {entityName} {entry.Entity.Id} cannot be changed.");
         }
     }
 }

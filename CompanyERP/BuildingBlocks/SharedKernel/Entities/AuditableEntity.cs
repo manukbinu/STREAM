@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CompanyERP.SharedKernel.Results;
 
 namespace CompanyERP.SharedKernel.Entities;
@@ -80,4 +81,58 @@ public abstract class AuditableEntity : Entity, ISoftDeletable
 
     /// <summary>Business rule hook: return a failure to forbid restoring this kind of record (or this particular one).</summary>
     protected virtual Result CanBeRestored() => Result.Success();
+
+    // ---- Named activities ------------------------------------------------------------------------------------------------
+
+    private List<RaisedActivity>? _raised;
+
+    /// <summary>Whether the entity has raised an activity that has not been written yet.</summary>
+    public bool HasRaisedActivities => _raised is { Count: > 0 };
+
+    /// <summary>
+    /// Raises a named activity (<c>Close</c>, <c>Lock</c>, <c>Approve</c>): one entry in the activity log, written in the same save as the change
+    /// that goes with it. The method that changes a status calls this, so the change and its entry cannot be separated; mark the status
+    /// property <see cref="RecordedByActivityAttribute"/> so the generic update does not record it a second time.
+    /// </summary>
+    /// <param name="activityType">One of the well-known activity names.</param>
+    /// <param name="description">What happened, in a sentence a person can read.</param>
+    /// <param name="oldValues">What changed, before: an object whose properties become the flat JSON of the entry.</param>
+    /// <param name="newValues">What changed, after.</param>
+    /// <param name="details">Anything else worth keeping with the entry, such as the reason for a reopening.</param>
+    /// <param name="financialPeriodId">The financial period the activity is about, when it is about one.</param>
+    protected void Raise(
+        string activityType,
+        string description,
+        object? oldValues = null,
+        object? newValues = null,
+        object? details = null,
+        long? financialPeriodId = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(activityType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+
+        (_raised ??= []).Add(new RaisedActivity(
+            activityType,
+            description,
+            ToElement(oldValues),
+            ToElement(newValues),
+            ToElement(details),
+            financialPeriodId));
+    }
+
+    /// <summary>Called by the persistence layer when the entity is saved: hands over what was raised, and forgets it.</summary>
+    public IReadOnlyList<RaisedActivity> TakeRaisedActivities()
+    {
+        if (_raised is not { Count: > 0 })
+        {
+            return [];
+        }
+
+        var taken = _raised;
+        _raised = null;
+        return taken;
+    }
+
+    private static JsonElement? ToElement(object? value) =>
+        value is null ? null : JsonSerializer.SerializeToElement(value, RaisedActivity.Json);
 }

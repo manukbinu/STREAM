@@ -80,13 +80,26 @@ Every table carries them, from one base class (`AuditableEntity`) and one EF con
 - **Names.** Physical names are snake_case (`created_by`); the C# properties keep the specification's names (`CreatedBy`).
 - **Time.** Always UTC, always from an injected `TimeProvider`. `DateTime.UtcNow` and `DateTimeOffset.UtcNow` are banned by an analyzer.
 
-## Company and branch scope
+## Company, branch and financial period scope (Stage 3B)
 
-Business entities carry `company_id` and `branch_id`, and `Company` and `Branch` named query filters apply them to every read from the request's `OrgContext`.
-Writes are guarded too: `SaveChanges` stamps the scope from the context and refuses any attempt to change it.
+A table takes the base entity that matches what it is, and the platform does the rest: `CompanyEntity` (company data), `BranchEntity` (made in a branch), `FinancialPeriodEntity` (posted to a period), `BranchFinancialPeriodEntity` (both: transactions), or plain `AuditableEntity` (global master,
+security and technical data, which carry none of these columns). Nobody declares `company_id`, `branch_id` or `financial_period_id` by hand, and an architecture rule refuses it. The reasons are [ADR 0016](adr/0016-working-context.md) and [ADR 0022](adr/0022-the-working-context-foundation-as-built.md).
 
-The context has three states, so a forgotten context fails loudly instead of returning nothing or everything: **unset** (reading it throws), **scoped** (a company, optionally a branch),
-and **system**, which needs a reason from a short allow-list (`SystemScopeReasons`: the outbox dispatcher, the migrator, the activity recorder, audit ingestion and health checks).
+| What the convention gives a scoped table | |
+|---|---|
+| `company_id` | `BIGINT NOT NULL`, indexed. Filtered on every read (the `Company` filter) |
+| `branch_id` | `BIGINT NOT NULL`. Foreign key `(branch_id, company_id)` to the branch table `(id, company_id)`, delete restricted, indexed. Filtered on every read (the `Branch` filter): the selected branch, or with none selected the branches the user may use |
+| `financial_period_id` | `BIGINT NOT NULL`. Foreign key `(financial_period_id, company_id)` to the period table `(id, company_id)`, delete restricted, indexed. Never filters a read: a document can refer to a record of another period |
+
+Because `company_id` is in both keys, a row's company, branch and period cannot contradict each other, whatever wrote the row, raw SQL included. The tables they refer to are named by the service's DbContext (Administration's own `branches` and `financial_periods`; another service's replica of them).
+`activity.activity_logs` keeps the three as plain nullable columns with no keys: the log lives in its own database and records what was.
+
+The context has three states, so a forgotten context fails loudly instead of returning nothing or everything: **unset** (reading it throws), **scoped** (a company, and the branch and financial period the user selected, with the branches they may use) and **system**, which needs a reason from a short
+allow-list (`SystemScopeReasons`) and must name the company, branch and period of everything it creates.
+
+**Writes** are guarded on every save: a new row is stamped from the working context (which must therefore contain a branch and a period where the table needs them), a row that names another company, branch or period is refused, and no row ever moves. **A period-scoped row is written only while its
+period is open and only on a date inside it**: the period is read `FOR SHARE` in the writing transaction, so closing a period waits for writes already under way and nothing is written after it. Everything but properties marked `[SettlementData]` is frozen with a closed period.
+Refusals are `period.not_open`, `period.closed`, `period.locked` and `period.date_out_of_range`; a command that posts implements `IPostsToPeriod` and gets the same answer before its handler runs.
 
 ## From a change to the activity log
 
@@ -129,6 +142,11 @@ Monthly partitioning is deferred on purpose (plan, section 2.3).
 | Outage versus rejection, parking, leases, purge | `OutboxDispatcherTests` |
 | Stale edits conflict | `ConcurrencyTests` |
 | Scrubbing, per-event validation, idempotent storage | `ActivityPayloadScrubberTests`, `IngestionTests` |
+| Every scope column is `BIGINT NOT NULL` and indexed, under a composite key to the table it refers to, beside a `company_id`; the activity log's columns are plain; the database refuses a row whose company, branch and period disagree | `ScopeColumnConventionTests`, `PeriodGuardTests` |
+| Reads and writes are isolated by company and branch; a user with no branch selected sees only their branches; an unstated access is refused | `OrgScopeTests` |
+| A period-scoped write needs an open period and a date inside it; frozen rows; a close waits for a write in flight and a write waits for a close in progress (two connections) | `PeriodGuardTests`, `PostingGuardTests`, `PeriodRulesTests` |
+| An entry carries the period of the record it is about and no other; a status an entity changes raises exactly one named entry | `PeriodActivityTests`, `ActivityPipelineTests` |
+| Nobody hand-writes a scope column; period-scoped entities state their date | `ScopeRules` |
 | A change in Identity or Administration reaches `activitylog`; redelivery stores nothing twice; an outage loses nothing; a wrong key is an outage, not a rejection; a malformed event is rejected alone | `ActivityPipelineTests` |
 | Sign-in, failure, theft, password change and sign-out reach the log, and no password, token or hash is anywhere in it | `AuthenticationActivityTests` |
 | The housekeeping deletes only what is old, in the right order, as the application role | `IdentityMaintenanceTests` |

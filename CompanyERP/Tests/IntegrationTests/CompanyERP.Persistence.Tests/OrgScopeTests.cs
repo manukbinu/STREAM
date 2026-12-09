@@ -26,27 +26,34 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
         return false;
     }
 
-    /// <summary>Two companies, two customers each; company 1 also has tickets in branch 10, in branch 11 and company-wide.</summary>
+    /// <summary>Two companies, two customers each; company 1 has branches 10 and 11, company 2 has branch 20, each with a ticket.</summary>
     private async Task<(long Own, long Foreign)> SeedAsync()
     {
+        await fixture.AddBranchesAsync((1, 10), (1, 11), (2, 20));
+
         await using var scope = fixture.NewScope(org => org.SetSystem(SystemScopeReasons.Migrator));
         var db = PersistenceFixture.Db(scope);
 
-        var own = new Customer { Name = "own", CompanyId = 1 };
-        var foreign = new Customer { Name = "foreign", CompanyId = 2 };
-        db.Customers.AddRange(own, foreign, new Customer { Name = "own-2", CompanyId = 1 }, new Customer { Name = "foreign-2", CompanyId = 2 });
+        var own = new Customer { Name = "own" }.InCompany(1);
+        var foreign = new Customer { Name = "foreign" }.InCompany(2);
+        db.Customers.AddRange(own, foreign, new Customer { Name = "own-2" }.InCompany(1), new Customer { Name = "foreign-2" }.InCompany(2));
 
         db.Tickets.AddRange(
-            new Ticket { Subject = "branch-10", CompanyId = 1, BranchId = 10 },
-            new Ticket { Subject = "branch-11", CompanyId = 1, BranchId = 11 },
-            new Ticket { Subject = "company-wide", CompanyId = 1, BranchId = null },
-            new Ticket { Subject = "other-company", CompanyId = 2, BranchId = 10 });
+            new Ticket { Subject = "branch-10" }.In(1, 10),
+            new Ticket { Subject = "branch-11" }.In(1, 11),
+            new Ticket { Subject = "other-company" }.In(2, 20));
 
         await db.SaveChangesAsync(Ct);
         return (own.Id, foreign.Id);
     }
 
-    // ---- Reads ------------------------------------------------------------------------------------------------------------
+    private async Task<List<string>> TicketsSeenAsync(Action<OrgContext> org)
+    {
+        await using var scope = fixture.NewScope(org);
+        return await PersistenceFixture.Db(scope).Tickets.Select(t => t.Subject).OrderBy(s => s).ToListAsync(Ct);
+    }
+
+    // ---- Reads: company ---------------------------------------------------------------------------------------------------
 
     [Fact]
     public async Task Reading_company_data_with_no_context_set_fails_loudly()
@@ -73,13 +80,14 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task System_scope_sees_every_company()
+    public async Task System_scope_sees_every_company_and_every_branch()
     {
         await SeedAsync();
 
         await using var scope = fixture.NewScope(org => org.SetSystem(SystemScopeReasons.HealthCheck));
 
         (await PersistenceFixture.Db(scope).Customers.CountAsync(Ct)).ShouldBe(4);
+        (await PersistenceFixture.Db(scope).Tickets.CountAsync(Ct)).ShouldBe(3);
     }
 
     [Fact]
@@ -101,19 +109,57 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
         visible.ShouldNotContain(foreign, "another company's row stays hidden even when deleted rows are included");
     }
 
+    // ---- Reads: branch ----------------------------------------------------------------------------------------------------
+
     [Fact]
-    public async Task Branch_scope_shows_that_branch_and_company_wide_rows_but_never_another_branch()
+    public async Task A_selected_branch_shows_only_that_branch()
     {
         await SeedAsync();
 
-        await using var branch10 = fixture.NewScope(org => org.SetScoped(1, branchId: 10));
-        await using var allBranches = fixture.NewScope(org => org.SetScoped(1, branchId: null));
+        (await TicketsSeenAsync(org => org.SetScoped(1, branchId: 10))).ShouldBe(["branch-10"]);
+        (await TicketsSeenAsync(org => org.SetScoped(1, branchId: 11, branches: BranchAccess.Only([10, 11])))).ShouldBe(["branch-11"]);
+    }
 
-        (await PersistenceFixture.Db(branch10).Tickets.Select(t => t.Subject).OrderBy(s => s).ToListAsync(Ct))
-            .ShouldBe(["branch-10", "company-wide"]);
+    [Fact]
+    public async Task With_no_branch_selected_a_user_sees_only_the_branches_they_may_use()
+    {
+        await SeedAsync();
 
-        (await PersistenceFixture.Db(allBranches).Tickets.Select(t => t.Subject).OrderBy(s => s).ToListAsync(Ct))
-            .ShouldBe(["branch-10", "branch-11", "company-wide"]);
+        (await TicketsSeenAsync(org => org.SetScoped(1, branches: BranchAccess.Only([10])))).ShouldBe(["branch-10"]);
+        (await TicketsSeenAsync(org => org.SetScoped(1, branches: BranchAccess.Only([11, 10])))).ShouldBe(["branch-10", "branch-11"]);
+        (await TicketsSeenAsync(org => org.SetScoped(1, branches: BranchAccess.All))).ShouldBe(["branch-10", "branch-11"]);
+        (await TicketsSeenAsync(org => org.SetScoped(1, branches: BranchAccess.None))).ShouldBeEmpty("a user with no branch sees no branch data");
+    }
+
+    [Fact]
+    public async Task A_branch_of_another_company_is_never_visible_even_with_access_to_every_branch()
+    {
+        await SeedAsync();
+
+        (await TicketsSeenAsync(org => org.SetScoped(2, branches: BranchAccess.All))).ShouldBe(["other-company"]);
+        (await TicketsSeenAsync(org => org.SetScoped(1, branches: BranchAccess.Only([20])))).ShouldBeEmpty("branch 20 belongs to company 2, whatever the access list says");
+    }
+
+    [Fact]
+    public async Task With_no_branch_selected_and_no_access_stated_branch_data_is_refused_not_guessed()
+    {
+        await SeedAsync();
+
+        await using var scope = fixture.NewScope(org => org.SetScoped(1));
+
+        var failure = await Should.ThrowAsync<Exception>(async () => await PersistenceFixture.Db(scope).Tickets.ToListAsync(Ct));
+
+        IsOrgContextNotSet(failure).ShouldBeTrue("returning everything would leak and returning nothing would hide the problem");
+    }
+
+    [Fact]
+    public async Task Company_data_needs_no_branch_at_all()
+    {
+        await SeedAsync();
+
+        await using var scope = fixture.NewScope(org => org.SetScoped(1));
+
+        (await PersistenceFixture.Db(scope).Customers.CountAsync(Ct)).ShouldBe(2);
     }
 
     // ---- Writes -----------------------------------------------------------------------------------------------------------
@@ -121,6 +167,8 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task A_new_row_is_stamped_with_the_active_company_and_branch()
     {
+        await fixture.AddBranchesAsync((1, 10));
+
         await using var scope = fixture.NewScope(org => org.SetScoped(1, branchId: 10));
         var db = PersistenceFixture.Db(scope);
         var customer = new Customer { Name = "new" };
@@ -140,19 +188,33 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
     {
         await using var scope = fixture.NewScope(org => org.SetScoped(1));
         var db = PersistenceFixture.Db(scope);
-        db.Customers.Add(new Customer { Name = "smuggled", CompanyId = 2 });
+        db.Customers.Add(new Customer { Name = "smuggled" }.InCompany(2));
 
         await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
     }
 
     [Fact]
-    public async Task A_new_row_naming_another_branch_than_the_active_one_is_refused()
+    public async Task A_new_row_naming_another_branch_than_the_selected_one_is_refused()
     {
+        await fixture.AddBranchesAsync((1, 10), (1, 11));
+
         await using var scope = fixture.NewScope(org => org.SetScoped(1, branchId: 10));
         var db = PersistenceFixture.Db(scope);
-        db.Tickets.Add(new Ticket { Subject = "x", BranchId = 11 });
+        db.Tickets.Add(new Ticket { Subject = "x" }.In(1, 11));
 
         await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_new_branch_row_needs_a_selected_branch_even_when_the_user_may_use_every_branch()
+    {
+        await fixture.AddBranchesAsync((1, 10));
+
+        await using var scope = fixture.NewScope(org => org.SetScoped(1, branches: BranchAccess.All));
+        var db = PersistenceFixture.Db(scope);
+        db.Tickets.Add(new Ticket { Subject = "which branch?" });
+
+        await Should.ThrowAsync<OrgContextNotSetException>(() => db.SaveChangesAsync(Ct));
     }
 
     [Fact]
@@ -160,7 +222,7 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
     {
         await using var scope = fixture.NewScope();
         var db = PersistenceFixture.Db(scope);
-        db.Customers.Add(new Customer { Name = "orphan", CompanyId = 1 });
+        db.Customers.Add(new Customer { Name = "orphan" }.InCompany(1));
 
         await Should.ThrowAsync<OrgContextNotSetException>(() => db.SaveChangesAsync(Ct));
     }
@@ -174,13 +236,13 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
         var db = PersistenceFixture.Db(scope);
 
         // A stub that points at a row of company 2, as a forged request might.
-        var stub = new Customer { Name = "hijacked", CompanyId = 2 }.WithId(foreign);
+        var stub = new Customer { Name = "hijacked" }.InCompany(2).WithId(foreign);
         db.Attach(stub).State = EntityState.Modified;
 
         await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
 
         db.ChangeTracker.Clear();
-        var forgedDelete = new Customer { Name = "x", CompanyId = 2 }.WithId(foreign);
+        var forgedDelete = new Customer { Name = "x" }.InCompany(2).WithId(foreign);
         db.Attach(forgedDelete);
         db.Customers.Remove(forgedDelete);
 
@@ -196,7 +258,74 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
         var db = PersistenceFixture.Db(scope);
         var customer = await db.Customers.SingleAsync(c => c.Id == own, Ct);
 
-        customer.CompanyId = 2;
+        db.Entry(customer).Property(nameof(Customer.CompanyId)).CurrentValue = 2L;
+
+        await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_row_of_a_branch_the_user_may_not_use_can_neither_be_changed_nor_deleted()
+    {
+        await SeedAsync();
+
+        // With no branch selected, the list of branches the user may use decides.
+        await using (var scope = fixture.NewScope(org => org.SetSystem(SystemScopeReasons.HealthCheck)))
+        {
+            var ids = await PersistenceFixture.Db(scope).Tickets.Where(t => t.Subject == "branch-11").Select(t => t.Id).ToListAsync(Ct);
+            ids.Count.ShouldBe(1);
+        }
+
+        await using var other = fixture.NewScope(org => org.SetScoped(1, branches: BranchAccess.Only([10, 11])));
+        var otherDb = PersistenceFixture.Db(other);
+        var ticket = await otherDb.Tickets.SingleAsync(t => t.Subject == "branch-11", Ct);
+
+        // The same row, seen by someone who may use branch 10 only (a stub, as a forged request would send it).
+        await using var narrow = fixture.NewScope(org => org.SetScoped(1, branches: BranchAccess.Only([10])));
+        var narrowDb = PersistenceFixture.Db(narrow);
+        var stub = new Ticket { Subject = "hijacked" }.In(1, 11);
+        typeof(Ticket).GetProperty(nameof(Ticket.Id))!.SetValue(stub, ticket.Id);
+        narrowDb.Attach(stub).State = EntityState.Modified;
+
+        await Should.ThrowAsync<OrgScopeViolationException>(() => narrowDb.SaveChangesAsync(Ct));
+
+        narrowDb.ChangeTracker.Clear();
+        narrowDb.Attach(stub);
+        narrowDb.Tickets.Remove(stub);
+
+        await Should.ThrowAsync<OrgScopeViolationException>(() => narrowDb.SaveChangesAsync(Ct));
+
+        // With a branch selected, the selected branch decides: the ticket of branch 11 is not branch 10's to change.
+        await using var selected = fixture.NewScope(org => org.SetScoped(1, branchId: 10));
+        var selectedDb = PersistenceFixture.Db(selected);
+        selectedDb.Attach(stub).State = EntityState.Modified;
+
+        await Should.ThrowAsync<OrgScopeViolationException>(() => selectedDb.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_branch_row_can_be_changed_by_a_user_who_may_use_its_branch_with_none_selected()
+    {
+        await SeedAsync();
+
+        await using var scope = fixture.NewScope(org => org.SetScoped(1, branches: BranchAccess.Only([10])));
+        var db = PersistenceFixture.Db(scope);
+        var ticket = await db.Tickets.SingleAsync(t => t.Subject == "branch-10", Ct);
+
+        ticket.Subject = "renamed";
+
+        (await db.SaveChangesAsync(Ct)).ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task The_branch_of_an_existing_row_can_never_be_edited()
+    {
+        await SeedAsync();
+
+        await using var scope = fixture.NewScope(org => org.SetScoped(1, branches: BranchAccess.All));
+        var db = PersistenceFixture.Db(scope);
+        var ticket = await db.Tickets.SingleAsync(t => t.Subject == "branch-10", Ct);
+
+        db.Entry(ticket).Property(nameof(Ticket.BranchId)).CurrentValue = 11L;
 
         await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
     }
@@ -206,9 +335,27 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
     {
         await using var scope = fixture.NewScope(org => org.SetSystem(SystemScopeReasons.Migrator));
         var db = PersistenceFixture.Db(scope);
-        db.Customers.AddRange(new Customer { Name = "a", CompanyId = 1 }, new Customer { Name = "b", CompanyId = 2 });
+        db.Customers.AddRange(new Customer { Name = "a" }.InCompany(1), new Customer { Name = "b" }.InCompany(2));
 
         (await db.SaveChangesAsync(Ct)).ShouldBeGreaterThanOrEqualTo(2);
+    }
+
+    [Fact]
+    public async Task A_background_job_must_name_where_what_it_creates_belongs()
+    {
+        await fixture.AddBranchesAsync((1, 10));
+
+        await using var scope = fixture.NewScope(org => org.SetSystem(SystemScopeReasons.Migrator));
+        var db = PersistenceFixture.Db(scope);
+
+        db.Customers.Add(new Customer { Name = "whose?" });
+        var noCompany = await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
+        noCompany.Message.ShouldContain("company");
+
+        db.ChangeTracker.Clear();
+        db.Tickets.Add(new Ticket { Subject = "where?" }.In(1, 0));
+        var noBranch = await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
+        noBranch.Message.ShouldContain("branch");
     }
 
     // ---- The context itself -----------------------------------------------------------------------------------------------
@@ -232,11 +379,45 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
         context.Kind.ShouldBe(OrgScopeKind.Unset);
 
         context.SetSystem(SystemScopeReasons.Migrator);
-        context.SetScoped(5, 6);
+        context.SetScoped(5, 6, 7, BranchAccess.Only([6, 8]));
 
         context.Kind.ShouldBe(OrgScopeKind.Scoped);
         context.CompanyId.ShouldBe(5);
         context.BranchId.ShouldBe(6);
+        context.FinancialPeriodId.ShouldBe(7);
+        context.BranchAccess!.Allows(8).ShouldBeTrue();
         context.SystemReason.ShouldBeNull();
+
+        context.SetSystem(SystemScopeReasons.HealthCheck);
+        context.FinancialPeriodId.ShouldBeNull("a system scope carries nothing of the previous working context");
+        context.BranchAccess.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_selected_branch_must_be_one_the_user_may_use()
+    {
+        var context = new OrgContext();
+
+        Should.Throw<ArgumentException>(() => context.SetScoped(1, branchId: 11, branches: BranchAccess.Only([10])));
+        Should.Throw<ArgumentException>(() => context.SetScoped(1, branchId: 10, branches: BranchAccess.None));
+
+        context.SetScoped(1, branchId: 10, branches: BranchAccess.All);
+        context.BranchId.ShouldBe(10);
+    }
+
+    [Fact]
+    public void Branch_access_is_a_set_of_ids_or_everything_or_nothing()
+    {
+        BranchAccess.All.Allows(long.MaxValue).ShouldBeTrue("every branch, including ones created later");
+        BranchAccess.All.IsAll.ShouldBeTrue();
+
+        BranchAccess.None.Allows(1).ShouldBeFalse();
+        BranchAccess.Only([]).ShouldBeSameAs(BranchAccess.None);
+
+        var some = BranchAccess.Only([30, 10, 20, 10]);
+        some.ToArray().ShouldBe([10, 20, 30], "sorted, without duplicates");
+        some.Allows(20).ShouldBeTrue();
+        some.Allows(25).ShouldBeFalse();
+        some.IsAll.ShouldBeFalse();
     }
 }

@@ -26,6 +26,12 @@ public sealed record ActivityEvent
 
     public long? BranchId { get; init; }
 
+    /// <summary>
+    /// The financial period the entry belongs to: the period of the record that changed, the year or period that was opened or closed, or the
+    /// new context of a context change. Absent when it does not apply (a change to a company or a user).
+    /// </summary>
+    public long? FinancialPeriodId { get; init; }
+
     /// <summary>One of <see cref="ActivityTypes"/>.</summary>
     public required string ActivityType { get; init; }
 

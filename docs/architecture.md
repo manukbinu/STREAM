@@ -45,10 +45,10 @@ Public URLs are grouped by **module**, not by service, so an endpoint can move b
 
 | Project | What it gives every service |
 |---|---|
-| `SharedKernel` | `Result<T>` and `Error`, paging types, `DomainException`, `ICurrentUser`, the system identity, `AuditableEntity`, the three-state `OrgContext`, `IActivityRecorder` |
+| `SharedKernel` | `Result<T>` and `Error`, paging types, `DomainException`, `ICurrentUser`, the system identity, `AuditableEntity` and the company, branch and financial period base entities, the three-state `OrgContext` with the user's branch access, the posting rules of a financial period, `IActivityRecorder` |
 | `Contracts` | Header names, service names, internal path prefixes, the activity event contract. Records and constants only. |
-| `Common.Application` | `IHandler<,>`, validation, transaction and logging decorators, one-line registration |
-| `Common.Infrastructure` | `ErpDbContext` (the eight audit columns, soft delete, ids, `xmin` concurrency, company/branch filters), the save interceptor (org write guard, audit stamping, activity capture), the transactional outbox and its dispatcher, migration helpers |
+| `Common.Application` | `IHandler<,>`, validation, transaction, posting-guard and logging decorators, one-line registration |
+| `Common.Infrastructure` | `ErpDbContext` (the eight audit columns, soft delete, ids, `xmin` concurrency, company/branch filters, the scope columns and their composite keys), the save interceptor (org write guard, audit stamping, the financial period guard, activity capture), the transactional outbox and its dispatcher, migration helpers |
 | `Common.Web` | Error contract, correlation id, security headers, forwarded headers, internal-endpoint guard, health, OpenAPI, API versioning, `ErpControllerBase` |
 | `Observability` | Serilog setup and request logging |
 

@@ -19,6 +19,9 @@ namespace CompanyERP.Common.Infrastructure.Persistence;
 /// <item>the eight audit columns with their exact types, and an <c>xmin</c> concurrency token (stale edits are detected);</item>
 /// <item>ids from a per-schema sequence that starts at 1000 and is handed out in blocks;</item>
 /// <item>soft-delete, company and branch <b>named</b> query filters;</item>
+/// <item>for company, branch and financial period scoped entities: the <c>company_id</c>, <c>branch_id</c> and <c>financial_period_id</c>
+/// columns (<c>BIGINT NOT NULL</c>, indexed), and composite foreign keys that make "this branch and this period belong to this company" a
+/// guarantee of the database;</item>
 /// <item>the outbox table, unless a context opts out.</item>
 /// </list>
 /// A derived context sets its default schema, registers its entities and calls <c>base.OnModelCreating</c> last.
@@ -54,6 +57,20 @@ public abstract class ErpDbContext : DbContext, IUnitOfWork
     /// <summary>Whether changes to audited entities are captured as activity events (needs the outbox).</summary>
     internal bool CapturesActivity => HasOutbox;
 
+    /// <summary>
+    /// The entity whose table the <c>branch_id</c> of branch-scoped rows refers to: Administration's own branches, or another service's replica of them.
+    /// A model with a branch-scoped entity and no answer here does not start. Its key <c>(id, company_id)</c> is added for you.
+    /// </summary>
+    protected virtual Type? BranchEntityType => null;
+
+    /// <summary>
+    /// The entity (it implements <see cref="IFinancialPeriodRecord"/>) whose table the <c>financial_period_id</c> of period-scoped rows refers to, and
+    /// which the posting checks read: Administration's own periods, or another service's replica of them.
+    /// </summary>
+    protected virtual Type? FinancialPeriodEntityType => null;
+
+    internal Type? PeriodEntityType => FinancialPeriodEntityType;
+
     public bool HasActiveTransaction => Database.CurrentTransaction is not null;
 
     public async Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
@@ -73,6 +90,24 @@ public abstract class ErpDbContext : DbContext, IUnitOfWork
     };
 
     private long? FilterBranchId => _orgContext.BranchId;
+
+    private bool FilterAllBranches => _orgContext.Kind == OrgScopeKind.Scoped && _orgContext.BranchAccess is { IsAll: true };
+
+    // The branches a query may see when none is selected. Not stated is refused, not guessed: guessing "all" would leak and guessing "none"
+    // would hide the data without saying why. Evaluated even when a branch is selected, so it only complains when it would matter.
+    private long[] FilterAssignedBranches
+    {
+        get
+        {
+            if (_orgContext.Kind != OrgScopeKind.Scoped || _orgContext.BranchId is not null)
+            {
+                return [];
+            }
+
+            return (_orgContext.BranchAccess
+                ?? throw new OrgContextNotSetException("No branch is selected and the branches you may use are not set, so branch data cannot be read.")).ToArray();
+        }
+    }
 
     // ---- Saving ----------------------------------------------------------------------------------------------------------
 
@@ -119,6 +154,8 @@ public abstract class ErpDbContext : DbContext, IUnitOfWork
                 .IncrementsBy(PersistenceConstants.IdBlockSize);
         }
 
+        ConfigureReferencedTables(modelBuilder);
+
         var auditable = modelBuilder.Model.GetEntityTypes()
             .Where(entityType => typeof(AuditableEntity).IsAssignableFrom(entityType.ClrType))
             .ToList();
@@ -158,13 +195,74 @@ public abstract class ErpDbContext : DbContext, IUnitOfWork
 
         if (typeof(ICompanyScoped).IsAssignableFrom(clrType))
         {
+            builder.Property(nameof(ICompanyScoped.CompanyId)).HasColumnType("bigint").IsRequired();
+            builder.HasIndex(nameof(ICompanyScoped.CompanyId));
             CompanyFilterMethod.MakeGenericMethod(clrType).Invoke(this, [modelBuilder]);
         }
 
         if (typeof(IBranchScoped).IsAssignableFrom(clrType))
         {
+            builder.Property(nameof(IBranchScoped.BranchId)).HasColumnType("bigint").IsRequired();
+            ReferenceScopeTable(modelBuilder, clrType, BranchEntityType, nameof(IBranchScoped.BranchId), "branch", nameof(BranchEntityType));
             BranchFilterMethod.MakeGenericMethod(clrType).Invoke(this, [modelBuilder]);
         }
+
+        // The financial period never filters a read: a document can refer to one in another period. It is where new records go.
+        if (typeof(IFinancialPeriodScoped).IsAssignableFrom(clrType))
+        {
+            builder.Property(nameof(IFinancialPeriodScoped.FinancialPeriodId)).HasColumnType("bigint").IsRequired();
+            ReferenceScopeTable(modelBuilder, clrType, FinancialPeriodEntityType, nameof(IFinancialPeriodScoped.FinancialPeriodId), "financial period", nameof(FinancialPeriodEntityType));
+        }
+    }
+
+    /// <summary>
+    /// The tables the scope columns refer to need <c>(id, company_id)</c> as a key, so a foreign key on both columns can say that a row's branch
+    /// and period belong to the row's own company. The period table also fixes how its status is stored, because the posting checks read it.
+    /// </summary>
+    private void ConfigureReferencedTables(ModelBuilder modelBuilder)
+    {
+        if (BranchEntityType is { } branch)
+        {
+            RequireCompanyScoped(branch, nameof(BranchEntityType));
+            modelBuilder.Entity(branch).HasAlternateKey(nameof(Entity.Id), nameof(ICompanyScoped.CompanyId));
+        }
+
+        if (FinancialPeriodEntityType is { } period)
+        {
+            RequireCompanyScoped(period, nameof(FinancialPeriodEntityType));
+            if (!typeof(IFinancialPeriodRecord).IsAssignableFrom(period))
+            {
+                throw new InvalidOperationException($"{period.Name} is named as the financial period table of {GetType().Name} but does not implement {nameof(IFinancialPeriodRecord)}.");
+            }
+
+            var entity = modelBuilder.Entity(period);
+            entity.HasAlternateKey(nameof(Entity.Id), nameof(ICompanyScoped.CompanyId));
+            entity.Property(nameof(IFinancialPeriodRecord.Status)).HasConversion<string>().HasMaxLength(16).IsRequired();
+        }
+    }
+
+    private void RequireCompanyScoped(Type table, string member)
+    {
+        if (!typeof(AuditableEntity).IsAssignableFrom(table) || !typeof(ICompanyScoped).IsAssignableFrom(table))
+        {
+            throw new InvalidOperationException($"{table.Name}, named by {GetType().Name}.{member}, must be a company-scoped entity (derive from CompanyEntity).");
+        }
+    }
+
+    private void ReferenceScopeTable(ModelBuilder modelBuilder, Type dependent, Type? principal, string column, string what, string member)
+    {
+        if (principal is null)
+        {
+            throw new InvalidOperationException($"{dependent.Name} is {what}-scoped, but {GetType().Name} names no {what} table. Override {member} to say which entity it is.");
+        }
+
+        // (column, company_id) -> (id, company_id): the database itself refuses a row whose company, branch and period disagree.
+        modelBuilder.Entity(dependent)
+            .HasOne(principal)
+            .WithMany()
+            .HasForeignKey(column, nameof(ICompanyScoped.CompanyId))
+            .HasPrincipalKey(nameof(Entity.Id), nameof(ICompanyScoped.CompanyId))
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     // These lambdas mention members of the context itself. EF evaluates such members for the context instance that runs the
@@ -173,11 +271,16 @@ public abstract class ErpDbContext : DbContext, IUnitOfWork
         where TEntity : class, ICompanyScoped =>
         modelBuilder.Entity<TEntity>().HasQueryFilter(ErpFilters.Company, entity => OrgBypass || entity.CompanyId == FilterCompanyId);
 
+    // The selected branch, or with none selected only the branches the user may use. (A user with access to every branch passes the check
+    // for every row; a user with none sees nothing.)
     private void ApplyBranchFilter<TEntity>(ModelBuilder modelBuilder)
         where TEntity : class, IBranchScoped =>
         modelBuilder.Entity<TEntity>().HasQueryFilter(
             ErpFilters.Branch,
-            entity => OrgBypass || FilterBranchId == null || entity.BranchId == null || entity.BranchId == FilterBranchId);
+            entity => OrgBypass
+                || (FilterBranchId != null
+                    ? entity.BranchId == FilterBranchId
+                    : FilterAllBranches || FilterAssignedBranches.Contains(entity.BranchId)));
 
     private sealed class EfTransaction(IDbContextTransaction transaction) : IUnitOfWorkTransaction
     {

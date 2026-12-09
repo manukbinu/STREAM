@@ -65,6 +65,8 @@ public sealed class IngestionTests
 
         public JsonElement? NewValues { get; set; }
 
+        public long? FinancialPeriodId { get; set; }
+
         public ActivityEvent Build() => new()
         {
             EventId = EventId,
@@ -78,6 +80,7 @@ public sealed class IngestionTests
             RecordId = "1001",
             OldValues = OldValues,
             NewValues = NewValues,
+            FinancialPeriodId = FinancialPeriodId,
         };
     }
 
@@ -117,6 +120,16 @@ public sealed class IngestionTests
         stored.EventId.ShouldBe(activity.EventId);
         stored.UserId.ShouldBe(42);
         stored.ActivityDateTime.ShouldBe(activity.OccurredAt);
+    }
+
+    [Fact]
+    public async Task The_financial_period_an_event_belongs_to_is_stored_with_it_and_its_absence_is_fine()
+    {
+        var (handler, store, _) = Create();
+
+        await IngestAsync(handler, Event(e => e.FinancialPeriodId = 1052), Event());
+
+        store.Stored.Select(log => log.FinancialPeriodId).ShouldBe([1052L, null]);
     }
 
     [Fact]
@@ -275,6 +288,8 @@ public sealed class IngestionTests
             ["no description"] = Event(e => e.ActionDescription = ""),
             ["description too long"] = Event(e => e.ActionDescription = new string('d', 1001)),
             ["type too long"] = Event(e => e.ActivityType = new string('t', 65)),
+            ["period id zero"] = Event(e => e.FinancialPeriodId = 0),
+            ["period id negative"] = Event(e => e.FinancialPeriodId = -5),
             ["payload too large"] = Event(e => e.NewValues = JsonDocument.Parse($$"""{ "x": "{{new string('p', 70_000)}}" }""").RootElement.Clone()),
         };
 

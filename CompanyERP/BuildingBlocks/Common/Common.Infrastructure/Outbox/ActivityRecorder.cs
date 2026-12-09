@@ -59,7 +59,8 @@ public sealed class ActivityRecorder<TContext>(
             activity.UserId,
             activity.Username,
             activity.CompanyId,
-            activity.BranchId);
+            activity.BranchId,
+            activity.FinancialPeriodId);
 
         return OutboxMessage.Create(
             evt.EventId,

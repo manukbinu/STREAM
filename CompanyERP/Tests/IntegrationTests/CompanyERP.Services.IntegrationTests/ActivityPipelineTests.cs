@@ -355,4 +355,38 @@ public sealed class ActivityPipelineTests(PlatformFixture platform) : IAsyncLife
         entry.ActivityType.ShouldBe(ActivityTypes.ModifySettings);
         entry.ModuleName.ShouldBe("Settings");
     }
+
+    [Fact]
+    public async Task The_financial_period_an_activity_is_about_travels_through_the_outbox_into_the_activity_log()
+    {
+        var about = UniqueName("december");
+        var without = UniqueName("settings");
+        var period = Random.Shared.NextInt64(10_000_000, 99_999_999);
+
+        await using (var scope = platform.Administration.Services.CreateAsyncScope())
+        {
+            var recorder = scope.ServiceProvider.GetRequiredService<IActivityRecorder>();
+            await recorder.RecordAsync(
+                new ActivityRecord("ClosePeriod", $"Closed period ({about})", "Administration", "Basic", "PeriodCheck", about, CompanyId: 1, BranchId: 10, FinancialPeriodId: period),
+                Ct);
+            await recorder.RecordAsync(
+                new ActivityRecord(ActivityTypes.ModifySettings, $"Changed a setting ({without})", "Settings", "Basic", "PeriodCheck", without),
+                Ct);
+        }
+
+        await NewDispatcher<AdministrationDbContext>(platform.Administration.Services).DispatchOnceAsync(Ct);
+
+        (await PeriodOfAsync("PeriodCheck", about)).ShouldBe(period);
+        (await PeriodOfAsync("PeriodCheck", without)).ShouldBeNull("an entry that is not about a period carries none");
+    }
+
+    private static async Task<long?> PeriodOfAsync(string entityName, string recordId)
+    {
+        await using var connection = new NpgsqlConnection(TestDatabases.ActivityOwner);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("SELECT financial_period_id FROM activity.activity_logs WHERE entity_name = @entity AND record_id = @record", connection);
+        command.Parameters.AddWithValue("entity", entityName);
+        command.Parameters.AddWithValue("record", recordId);
+        return await command.ExecuteScalarAsync(Ct) is long id ? id : null;
+    }
 }

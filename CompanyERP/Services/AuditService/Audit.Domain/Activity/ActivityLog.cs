@@ -28,6 +28,12 @@ public sealed class ActivityLog : AuditableEntity
 
     public long? BranchId { get; private set; }
 
+    /// <summary>
+    /// The financial period the entry belongs to: that of the record that changed, of the year or period that was opened or closed, or the new
+    /// context of a context change. Empty when it does not apply. No foreign key: the log lives in its own database and records what was.
+    /// </summary>
+    public long? FinancialPeriodId { get; private set; }
+
     public string ActivityType { get; private set; } = string.Empty;
 
     public string? ModuleName { get; private set; }

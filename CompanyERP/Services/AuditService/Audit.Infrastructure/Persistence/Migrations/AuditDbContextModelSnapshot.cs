@@ -101,6 +101,10 @@ namespace CompanyERP.Audit.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
+                    b.Property<long?>("FinancialPeriodId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("financial_period_id");
+
                     b.Property<string>("IpAddress")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -182,6 +186,11 @@ namespace CompanyERP.Audit.Infrastructure.Persistence.Migrations
                     b.HasIndex("ActivityType", "ActivityDateTime")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_activity_logs_type");
+
+                    b.HasIndex("FinancialPeriodId", "ActivityDateTime")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_activity_logs_period")
+                        .HasFilter("financial_period_id IS NOT NULL");
 
                     b.HasIndex("SourceService", "EventId")
                         .IsUnique()

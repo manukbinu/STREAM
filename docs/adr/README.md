@@ -24,5 +24,6 @@ which stage implements it; a decision can be accepted before it is built.
 | [0019](0019-sessions-refresh-tokens-and-sign-in.md) | Sessions, rotating refresh tokens with theft detection, the cookie, lockout, the password gate | Stage 3 |
 | [0020](0020-the-permission-catalog-and-the-evaluator-as-built.md) | The permission catalog as manifests and the evaluator as built (refines 0006) | Stage 3 (screens in Stage 6) |
 | [0021](0021-propagating-permission-changes.md) | Snapshot, change feed with a cursor that cannot skip, fail-closed, deny by default (refines 0006) | Stage 3 |
+| [0022](0022-the-working-context-foundation-as-built.md) | The working-context foundation as built: branch access, the period table, the share lock, named activities (refines 0016) | Stage 3B |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

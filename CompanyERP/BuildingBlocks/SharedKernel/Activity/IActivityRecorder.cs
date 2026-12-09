@@ -12,6 +12,10 @@ namespace CompanyERP.SharedKernel.Activity;
 /// <param name="Username">Override of the actor's name, with <paramref name="UserId"/>.</param>
 /// <param name="CompanyId">Override of the company in effect.</param>
 /// <param name="BranchId">Override of the branch in effect.</param>
+/// <param name="FinancialPeriodId">
+/// The financial period the activity is about (a period was closed, the working period changed). Left out when the activity does not belong
+/// to one: the period selected in the header says nothing about, for instance, a change to a user.
+/// </param>
 public sealed record ActivityRecord(
     string ActivityType,
     string ActionDescription,
@@ -25,7 +29,8 @@ public sealed record ActivityRecord(
     long? UserId = null,
     string? Username = null,
     long? CompanyId = null,
-    long? BranchId = null);
+    long? BranchId = null,
+    long? FinancialPeriodId = null);
 
 /// <summary>
 /// Writes explicit activity events to the service's outbox. Never put passwords, tokens or other secrets in a record.

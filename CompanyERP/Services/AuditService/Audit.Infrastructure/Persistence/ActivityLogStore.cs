@@ -17,11 +17,11 @@ internal sealed class ActivityLogStore(AuditDbContext context, TimeProvider time
 {
     private const string InsertSql = $"""
         INSERT INTO {DatabaseSchemas.Activity}.activity_logs (
-            event_id, source_service, user_id, username, company_id, branch_id, activity_type, module_name, section_name,
+            event_id, source_service, user_id, username, company_id, branch_id, financial_period_id, activity_type, module_name, section_name,
             entity_name, record_id, action_description, old_values, new_values, activity_date_time, ip_address,
             browser_information, device_information, request_id, correlation_id, additional_metadata, created_by, created_at)
         VALUES (
-            @event_id, @source_service, @user_id, @username, @company_id, @branch_id, @activity_type, @module_name, @section_name,
+            @event_id, @source_service, @user_id, @username, @company_id, @branch_id, @financial_period_id, @activity_type, @module_name, @section_name,
             @entity_name, @record_id, @action_description, @old_values, @new_values, @activity_date_time, @ip_address,
             @browser_information, @device_information, @request_id, @correlation_id, @additional_metadata, @created_by, @created_at)
         ON CONFLICT (source_service, event_id) DO NOTHING
@@ -50,6 +50,7 @@ internal sealed class ActivityLogStore(AuditDbContext context, TimeProvider time
             command.Parameters.AddWithValue("username", (object?)log.Username ?? DBNull.Value);
             command.Parameters.AddWithValue("company_id", (object?)log.CompanyId ?? DBNull.Value);
             command.Parameters.AddWithValue("branch_id", (object?)log.BranchId ?? DBNull.Value);
+            command.Parameters.AddWithValue("financial_period_id", (object?)log.FinancialPeriodId ?? DBNull.Value);
             command.Parameters.AddWithValue("activity_type", log.ActivityType);
             command.Parameters.AddWithValue("module_name", (object?)log.ModuleName ?? DBNull.Value);
             command.Parameters.AddWithValue("section_name", (object?)log.SectionName ?? DBNull.Value);

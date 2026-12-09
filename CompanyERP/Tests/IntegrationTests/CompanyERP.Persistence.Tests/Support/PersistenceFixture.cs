@@ -90,15 +90,50 @@ public sealed class PersistenceFixture : IAsyncLifetime
     public OutboxDispatcher<TestDbContext> NewDispatcher() =>
         new(Services.GetRequiredService<IServiceScopeFactory>(), Transport, Options.Create(Outbox), Time, NullLogger<OutboxDispatcher<TestDbContext>>.Instance);
 
+    /// <summary>Forgets the activity events queued so far, so a test sees only what it caused (seeding queues events of its own).</summary>
+    public async Task ClearOutboxAsync()
+    {
+        await using var scope = NewScope(org => org.SetSystem(SystemScopeReasons.Migrator));
+        await Db(scope).Database.ExecuteSqlRawAsync($"TRUNCATE {TestDbContext.SchemaName}.outbox_messages");
+    }
+
+    /// <summary>Adds branches (company, branch id) the way a migration or seed would: in system scope, naming where each belongs.</summary>
+    public async Task AddBranchesAsync(params (long CompanyId, long BranchId)[] branches)
+    {
+        await using var scope = NewScope(org => org.SetSystem(SystemScopeReasons.Migrator));
+        var db = Db(scope);
+        db.Branches.AddRange(branches.Select(b => TestBranch.Create(b.CompanyId, b.BranchId)));
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>Adds a financial period (a month of 2026 by default) in the given state.</summary>
+    public async Task AddPeriodAsync(
+        long companyId,
+        long periodId,
+        FinancialPeriodStatus status = FinancialPeriodStatus.Open,
+        bool active = true,
+        DateOnly? start = null,
+        DateOnly? end = null)
+    {
+        await using var scope = NewScope(org => org.SetSystem(SystemScopeReasons.Migrator));
+        var db = Db(scope);
+        db.Periods.Add(TestFinancialPeriod.Create(
+            companyId, periodId, $"Period {periodId}", start ?? new DateOnly(2026, 12, 1), end ?? new DateOnly(2026, 12, 31), status, active));
+        await db.SaveChangesAsync(Ct);
+    }
+
     /// <summary>Clears all test data and puts the clock, user and request back to their starting state. Call at the start of every test.</summary>
     public async Task ResetAsync()
     {
         await using var scope = NewScope(org => org.SetSystem(SystemScopeReasons.Migrator));
         var database = Db(scope).Database;
 
+        // One statement, so the tables that refer to each other can be emptied together.
         await database.ExecuteSqlRawAsync(
             $"TRUNCATE {TestDbContext.SchemaName}.notes, {TestDbContext.SchemaName}.pinned_notes, {TestDbContext.SchemaName}.scratches, " +
-            $"{TestDbContext.SchemaName}.customers, {TestDbContext.SchemaName}.tickets, {TestDbContext.SchemaName}.outbox_messages");
+            $"{TestDbContext.SchemaName}.customers, {TestDbContext.SchemaName}.tickets, {TestDbContext.SchemaName}.receipt_lines, " +
+            $"{TestDbContext.SchemaName}.receipts, {TestDbContext.SchemaName}.vouchers, {TestDbContext.SchemaName}.financial_periods, " +
+            $"{TestDbContext.SchemaName}.branches, {TestDbContext.SchemaName}.outbox_messages");
 
         Time.Set(Start);
         User.SignOut();

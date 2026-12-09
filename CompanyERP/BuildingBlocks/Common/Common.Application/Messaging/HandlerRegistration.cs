@@ -35,7 +35,10 @@ public static class HandlerRegistration
     private static bool IsHandlerInterface(Type type) =>
         type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IHandler<,>);
 
-    /// <summary>Resolving a handler yields Logging(Validation(Transaction(handler))); the transaction layer applies to commands only.</summary>
+    /// <summary>
+    /// Resolving a handler yields Logging(Validation(Transaction(handler))); the transaction layer applies to commands only. A command that
+    /// posts to a financial period (<see cref="IPostsToPeriod"/>) also gets the posting guard, after validation and before the transaction opens.
+    /// </summary>
     private static object Decorate(IServiceProvider provider, Type implementation, Type handlerInterface)
     {
         var typeArguments = handlerInterface.GetGenericArguments();
@@ -49,6 +52,12 @@ public static class HandlerRegistration
         {
             current = ActivatorUtilities.CreateInstance(
                 provider, typeof(TransactionHandlerDecorator<,>).MakeGenericType(typeArguments), current);
+        }
+
+        if (typeof(IPostsToPeriod).IsAssignableFrom(typeArguments[0]))
+        {
+            current = ActivatorUtilities.CreateInstance(
+                provider, typeof(PostingGuardHandlerDecorator<,>).MakeGenericType(typeArguments), current);
         }
 
         current = ActivatorUtilities.CreateInstance(

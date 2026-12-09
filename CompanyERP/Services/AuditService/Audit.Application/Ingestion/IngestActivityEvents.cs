@@ -43,6 +43,7 @@ public sealed class ActivityEventValidator : AbstractValidator<ActivityEvent>
         RuleFor(e => e.OccurredAt)
             .Must(at => at != default).WithMessage("occurredAt is required.")
             .Must(at => at <= timeProvider.GetUtcNow().AddMinutes(5)).WithMessage("occurredAt is in the future.");
+        RuleFor(e => e.FinancialPeriodId).GreaterThan(0).When(e => e.FinancialPeriodId is not null).WithMessage("financialPeriodId must be a positive id.");
         RuleFor(e => e.ActivityType).NotEmpty().MaximumLength(64);
         RuleFor(e => e.ActionDescription).NotEmpty().MaximumLength(1000);
         RuleFor(e => e.Username).MaximumLength(200);
@@ -154,6 +155,7 @@ public sealed class IngestActivityEventsHandler(
         e.Username,
         e.CompanyId,
         e.BranchId,
+        e.FinancialPeriodId,
         e.ActivityType,
         e.ModuleName,
         e.SectionName,

@@ -14,27 +14,22 @@ namespace CompanyERP.Common.Infrastructure.Persistence.Interceptors;
 /// <summary>
 /// Turns audited changes into activity events and queues them in the outbox. The old and new values are flat JSON objects keyed by
 /// property name: changed properties only on update, every property on create, delete (old) and restore (new). Audit columns,
-/// shadow properties such as <c>xmin</c>, and properties marked <see cref="SensitiveDataAttribute"/> or <see cref="OperationalDataAttribute"/> are never included.
+/// shadow properties such as <c>xmin</c>, and properties marked <see cref="SensitiveDataAttribute"/> or <see cref="OperationalDataAttribute"/> are never included;
+/// properties marked <see cref="RecordedByActivityAttribute"/> are left out of updates, because a named activity the entity raises records them.
+/// An entry carries the financial period of the record it is about, when the record belongs to one.
 /// </summary>
 internal sealed class ActivityCapturer(ActivityEventFactory factory)
 {
     private const int MaxChangedPropertiesInDescription = 8;
 
-    private static readonly HashSet<string> NeverCaptured = new(StringComparer.Ordinal)
-    {
-        nameof(Entity.Id),
-        nameof(AuditableEntity.CreatedBy),
-        nameof(AuditableEntity.CreatedAt),
-        nameof(AuditableEntity.ModifiedBy),
-        nameof(AuditableEntity.ModifiedAt),
-        nameof(AuditableEntity.DeletedBy),
-        nameof(AuditableEntity.DeletedAt),
-        nameof(AuditableEntity.IsDeleted),
-    };
-
     private static readonly ConcurrentDictionary<Type, EntityAuditInfo> Infos = new();
 
-    public void Capture(DbContext context, IReadOnlyList<TrackedChange> changes, long userId, DateTimeOffset now)
+    public void Capture(
+        DbContext context,
+        IReadOnlyList<TrackedChange> changes,
+        IReadOnlyList<AuditableEntity> raising,
+        long userId,
+        DateTimeOffset now)
     {
         foreach (var change in changes)
         {
@@ -45,7 +40,7 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                 continue;
             }
 
-            var values = Describe(change, info);
+            var values = Describe(change, info, raisedItself: raising.Contains(entity));
             if (values.IsEmpty)
             {
                 continue; // an "update" that changed nothing worth recording
@@ -66,19 +61,78 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                 newValues: values.New,
                 metadata: JsonSerializer.SerializeToElement(new { label }, ActivityJson.Options),
                 companyId: (entity as ICompanyScoped)?.CompanyId,
-                branchId: (entity as IBranchScoped)?.BranchId);
+                branchId: (entity as IBranchScoped)?.BranchId,
+                financialPeriodId: (entity as IFinancialPeriodScoped)?.FinancialPeriodId);
 
-            var message = OutboxMessage.Create(
-                activity.EventId,
-                OutboxDestinations.Audit,
-                OutboxMessageTypes.ActivityRecorded,
-                JsonSerializer.Serialize(activity, ActivityJson.Options),
-                activity.OccurredAt);
-
-            // The audit stamper has already run, so stamp this new row too; it is saved in the same SaveChanges.
-            message.MarkCreated(userId, now);
-            context.Set<OutboxMessage>().Add(message);
+            Queue(context, activity, userId, now);
         }
+
+        // What entities raised themselves (Close, Lock, Approve): one entry each, whether or not a column changed.
+        foreach (var entity in raising)
+        {
+            var info = Infos.GetOrAdd(entity.GetType(), EntityAuditInfo.For);
+            var raised = entity.TakeRaisedActivities();
+            if (!info.Audited)
+            {
+                continue;
+            }
+
+            var label = (entity as IHasAuditLabel)?.AuditLabel ?? $"#{entity.Id.ToString(CultureInfo.InvariantCulture)}";
+
+            foreach (var activity in raised)
+            {
+                var evt = factory.Create(
+                    activityType: activity.ActivityType,
+                    description: activity.Description,
+                    now: now,
+                    moduleName: info.Module,
+                    sectionName: info.Section,
+                    entityName: entity.GetType().Name,
+                    recordId: entity.Id.ToString(CultureInfo.InvariantCulture),
+                    oldValues: activity.OldValues,
+                    newValues: activity.NewValues,
+                    metadata: WithLabel(label, activity.Details),
+                    companyId: (entity as ICompanyScoped)?.CompanyId,
+                    branchId: (entity as IBranchScoped)?.BranchId,
+                    financialPeriodId: activity.FinancialPeriodId ?? (entity as IFinancialPeriodScoped)?.FinancialPeriodId);
+
+                Queue(context, evt, userId, now);
+            }
+        }
+    }
+
+    private static void Queue(DbContext context, ActivityEvent activity, long userId, DateTimeOffset now)
+    {
+        var message = OutboxMessage.Create(
+            activity.EventId,
+            OutboxDestinations.Audit,
+            OutboxMessageTypes.ActivityRecorded,
+            JsonSerializer.Serialize(activity, ActivityJson.Options),
+            activity.OccurredAt);
+
+        // The audit stamper has already run, so stamp this new row too; it is saved in the same SaveChanges.
+        message.MarkCreated(userId, now);
+        context.Set<OutboxMessage>().Add(message);
+    }
+
+    /// <summary>The record's label, with whatever else the entity said about the activity (a reason, say) beside it.</summary>
+    private static JsonElement WithLabel(string label, JsonElement? details)
+    {
+        var merged = new JsonObject { ["label"] = label };
+
+        if (details is { ValueKind: JsonValueKind.Object } given)
+        {
+            foreach (var property in given.EnumerateObject())
+            {
+                merged[property.Name] = JsonNode.Parse(property.Value.GetRawText());
+            }
+        }
+        else if (details is { } other)
+        {
+            merged["details"] = JsonNode.Parse(other.GetRawText());
+        }
+
+        return JsonSerializer.SerializeToElement(merged);
     }
 
     private static string TypeOf(ChangeKind kind) => kind switch
@@ -109,7 +163,7 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
         return text;
     }
 
-    private static CapturedValues Describe(TrackedChange change, EntityAuditInfo info)
+    private static CapturedValues Describe(TrackedChange change, EntityAuditInfo info, bool raisedItself)
     {
         JsonObject? oldValues = null;
         JsonObject? newValues = null;
@@ -118,7 +172,14 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
         foreach (var property in change.Entry.Properties)
         {
             var metadata = property.Metadata;
-            if (metadata.IsShadowProperty() || NeverCaptured.Contains(metadata.Name) || info.Sensitive.Contains(metadata.Name))
+            if (metadata.IsShadowProperty() || AuditColumns.Names.Contains(metadata.Name) || info.Sensitive.Contains(metadata.Name))
+            {
+                continue;
+            }
+
+            // A status the entity records with a named activity: the activity is its entry, so the update leaves it out.
+            // (Only when the entity did raise it: a status changed any other way must not vanish from the log.)
+            if (change.Kind == ChangeKind.Update && raisedItself && info.RecordedByActivity.Contains(metadata.Name))
             {
                 continue;
             }
@@ -177,6 +238,8 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
 
         public HashSet<string> Sensitive { get; private init; } = [];
 
+        public HashSet<string> RecordedByActivity { get; private init; } = [];
+
         public static EntityAuditInfo For(Type type)
         {
             var scope = type.GetCustomAttribute<ActivityScopeAttribute>(inherit: true);
@@ -190,6 +253,11 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                     .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                     .Where(property => property.GetCustomAttribute<SensitiveDataAttribute>(inherit: true) is not null
                         || property.GetCustomAttribute<OperationalDataAttribute>(inherit: true) is not null)
+                    .Select(property => property.Name)
+                    .ToHashSet(StringComparer.Ordinal),
+                RecordedByActivity = type
+                    .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                    .Where(property => property.GetCustomAttribute<RecordedByActivityAttribute>(inherit: true) is not null)
                     .Select(property => property.Name)
                     .ToHashSet(StringComparer.Ordinal),
             };

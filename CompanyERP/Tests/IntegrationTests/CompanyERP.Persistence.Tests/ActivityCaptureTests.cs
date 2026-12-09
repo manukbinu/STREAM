@@ -193,6 +193,8 @@ public sealed class ActivityCaptureTests(PersistenceFixture fixture) : IAsyncLif
     [Fact]
     public async Task A_company_scoped_record_names_its_own_company_in_the_event()
     {
+        await fixture.AddBranchesAsync((7, 70));
+
         await using (var scope = fixture.NewScope(org => org.SetScoped(7, branchId: 70)))
         {
             var db = PersistenceFixture.Db(scope);
@@ -200,9 +202,10 @@ public sealed class ActivityCaptureTests(PersistenceFixture fixture) : IAsyncLif
             await db.SaveChangesAsync(Ct);
         }
 
-        var created = (await EventsAsync()).ShouldHaveSingleItem();
+        var created = (await EventsAsync()).Where(e => e.EntityName == nameof(Ticket)).ShouldHaveSingleItem();
         created.CompanyId.ShouldBe(7);
         created.BranchId.ShouldBe(70);
+        created.FinancialPeriodId.ShouldBeNull("a branch record belongs to no period");
     }
 
     [Fact]

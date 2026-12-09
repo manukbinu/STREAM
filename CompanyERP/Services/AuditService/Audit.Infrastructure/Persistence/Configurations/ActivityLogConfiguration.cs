@@ -40,6 +40,12 @@ internal sealed class ActivityLogConfiguration : IEntityTypeConfiguration<Activi
         builder.HasIndex(log => new { log.ActivityDateTime, log.Id }).IsDescending(true, true).HasDatabaseName("ix_activity_logs_time");
         builder.HasIndex(log => new { log.UserId, log.ActivityDateTime }).IsDescending(false, true).HasDatabaseName("ix_activity_logs_user");
         builder.HasIndex(log => new { log.CompanyId, log.BranchId, log.ActivityDateTime }).IsDescending(false, false, true).HasDatabaseName("ix_activity_logs_org");
+
+        // Most entries belong to no period, so the index holds only those that do: "show me everything of December 2026".
+        builder.HasIndex(log => new { log.FinancialPeriodId, log.ActivityDateTime })
+            .IsDescending(false, true)
+            .HasFilter("financial_period_id IS NOT NULL")
+            .HasDatabaseName("ix_activity_logs_period");
         builder.HasIndex(log => new { log.EntityName, log.RecordId, log.ActivityDateTime }).IsDescending(false, false, true).HasDatabaseName("ix_activity_logs_record");
         builder.HasIndex(log => new { log.ModuleName, log.SectionName, log.ActivityDateTime }).IsDescending(false, false, true).HasDatabaseName("ix_activity_logs_module");
         builder.HasIndex(log => new { log.ActivityType, log.ActivityDateTime }).IsDescending(false, true).HasDatabaseName("ix_activity_logs_type");

@@ -37,7 +37,8 @@ internal sealed class ActivityEventFactory(
         long? userId = null,
         string? username = null,
         long? companyId = null,
-        long? branchId = null)
+        long? branchId = null,
+        long? financialPeriodId = null)
     {
         long? actorId;
         string? actorName;
@@ -69,6 +70,9 @@ internal sealed class ActivityEventFactory(
             Username = actorName,
             CompanyId = companyId ?? (scoped ? orgContext.CompanyId : null),
             BranchId = branchId ?? (scoped ? orgContext.BranchId : null),
+
+            // Only when the activity is about a period. The period selected in the header says nothing about, for example, a change to a user.
+            FinancialPeriodId = financialPeriodId,
             ActivityType = activityType,
             ModuleName = moduleName,
             SectionName = sectionName,

@@ -17,10 +17,14 @@ It is built in stages, and each stage is reviewed before the next one starts. Th
 
 ## Current stage
 
-**Stage 3 – Authentication, JWT and the authorization engine: built, awaiting review.** The backend can now sign people in (username or email), keep them signed in with a rotating refresh token that detects theft, change their password and sign them out. Every service checks the same
-signed access tokens against Identity's published keys. The permission catalog, the evaluator and the per-user security snapshot are in; a change made in Identity reaches the other services in about two seconds, a service that hears nothing from Identity for three minutes refuses requests rather than guess,
-and an endpoint that declares no access rule is refused. Sign-in, sign-out, failures, password changes and stolen tokens are written to the activity log, with no secret in it. There is no login page yet (that is Stage 4); the first administrator signs in through the API, see [`docs/runbook-local.md`](docs/runbook-local.md).
-The decisions are [`docs/adr/0018`](docs/adr/0018-access-tokens-and-signing-keys.md) to [`0021`](docs/adr/0021-propagating-permission-changes.md). Stages 1 and 2 are in the first two commits. 475 .NET tests pass (a release build has no warnings); the Angular app was not changed by this stage.
+**Stage 3B – Working-context foundation: built, awaiting review.** Backend only. A table now takes the base entity that matches what it is (company, branch, financial period, or both), and the platform adds its columns, composite keys, indexes, stamping and write guards, so a row's company,
+branch and period cannot disagree, even through raw SQL. A user with no branch selected sees only their own branches. A row of a financial period is written only while the period is open and only on a date inside it; closing a period waits for writes already under way, and nothing
+is written after it. A status an entity changes itself writes exactly one named entry to the activity log, which now carries the financial period it is about. There are no screens yet: the checks are proved on a sample transactional table, on real PostgreSQL. The decisions are
+[`docs/adr/0016`](docs/adr/0016-working-context.md) and [`0022`](docs/adr/0022-the-working-context-foundation-as-built.md).
+
+Stage 3 (authentication, JWT and the authorization engine) is committed: sign-in, rotating refresh tokens, the permission catalog and evaluator, a change feed that reaches every service in about two seconds, deny by default ([`docs/adr/0018`](docs/adr/0018-access-tokens-and-signing-keys.md) to
+[`0021`](docs/adr/0021-propagating-permission-changes.md)). There is no login page yet (that is Stage 4); the first administrator signs in through the API, see [`docs/runbook-local.md`](docs/runbook-local.md). Stages 1 and 2 are in the first two commits. 565 .NET tests pass (a release build has no
+warnings); the Angular app was not changed by either stage.
 
 ## Quick start
 

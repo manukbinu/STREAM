@@ -15,6 +15,22 @@ public sealed class SensitiveDataAttribute : Attribute;
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class OperationalDataAttribute : Attribute;
 
+/// <summary>
+/// Marks a property of a period-scoped record that may still change after its financial period has closed: the amount paid against an
+/// invoice, say. A save that changes only such properties is not refused because of the period; any other change to the row is, because
+/// everything else on a posted record is frozen with its period.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class SettlementDataAttribute : Attribute;
+
+/// <summary>
+/// Marks a property whose changes are written to the activity log by a named activity the entity raises itself (<c>Close()</c> raises
+/// "CloseFinancialPeriod"), so the generic "Updated ..." entry leaves it out and one action makes exactly one entry. A status can then never
+/// change without its own entry, because the entity's method is what changes it and what raises it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class RecordedByActivityAttribute : Attribute;
+
 /// <summary>Excludes an entity type from automatic activity capture (the outbox itself, the activity log itself).</summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class NotAuditedAttribute : Attribute;

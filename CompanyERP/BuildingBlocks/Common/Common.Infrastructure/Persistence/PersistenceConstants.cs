@@ -9,7 +9,7 @@ public static class ErpFilters
     /// <summary>Limits company-scoped rows to the active company.</summary>
     public const string Company = "Company";
 
-    /// <summary>Limits branch-scoped rows to the active branch (company-wide rows stay visible).</summary>
+    /// <summary>Limits branch-scoped rows to the selected branch, or with none selected to the branches the user may use.</summary>
     public const string Branch = "Branch";
 }
 

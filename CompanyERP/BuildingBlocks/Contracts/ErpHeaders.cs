@@ -12,6 +12,12 @@ public static class ErpHeaders
     /// <summary>The branch the user is currently working in. Validated against the user's scope on every request.</summary>
     public const string BranchId = "X-Branch-Id";
 
+    /// <summary>
+    /// The financial period new transactions are posted to. The year is found from it, so the working context is these three values. Validated
+    /// against the company's periods on every request.
+    /// </summary>
+    public const string FinancialPeriodId = "X-Financial-Period-Id";
+
     /// <summary>Version of the caller's permission snapshot; the client re-fetches permissions when it changes.</summary>
     public const string AuthzVersion = "X-Authz-Version";
 

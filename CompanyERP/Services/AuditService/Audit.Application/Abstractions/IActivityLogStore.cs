@@ -8,6 +8,7 @@ public sealed record NewActivityLog(
     string? Username,
     long? CompanyId,
     long? BranchId,
+    long? FinancialPeriodId,
     string ActivityType,
     string? ModuleName,
     string? SectionName,
