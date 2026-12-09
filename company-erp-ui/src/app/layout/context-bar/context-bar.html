@@ -53,7 +53,7 @@
         size="sm"
         icon="calendar-days"
         ariaLabel="Financial year"
-        placeholder="No financial year"
+        [placeholder]="yearPlaceholder()"
         emptyText="This company has no financial year yet"
         [options]="years()"
         [disabled]="years().length === 0"
@@ -65,7 +65,7 @@
         size="sm"
         icon="calendar"
         ariaLabel="Financial period"
-        [placeholder]="noOpenPeriod() ? 'No open period' : 'No period'"
+        [placeholder]="periodPlaceholder()"
         emptyText="This year has no periods yet"
         [options]="periods()"
         [disabled]="periods().length === 0"
@@ -73,14 +73,18 @@
         (ngModelChange)="choose('period', $event)"
       />
       @if (periodBadge(); as badge) {
-        <erp-status-badge [tone]="badge.tone" [label]="badge.label" />
+        <erp-status-badge [tone]="badge.tone" [label]="badge.label" [icon]="badge.icon" />
+      }
+      </div>
+      <!-- On a phone the selects are not there, so the button is followed by where the period stands, in the same drawing and word. -->
+      @if (periodBadge(); as badge) {
+        <erp-status-badge class="summary-badge" [tone]="badge.tone" [label]="badge.label" [icon]="badge.icon" />
       }
       @if (period(); as current) {
         @if (current.status === 'closed' || current.status === 'locked') {
           <span class="visually-hidden">This period is {{ current.status }}: new transactions cannot be posted in it.</span>
         }
       }
-      </div>
     }
   }
 </div>

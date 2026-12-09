@@ -16,7 +16,7 @@ namespace CompanyERP.Common.Infrastructure.Persistence.Interceptors;
 /// property name: changed properties only on update, every property on create, delete (old) and restore (new). Audit columns,
 /// shadow properties such as <c>xmin</c>, and properties marked <see cref="SensitiveDataAttribute"/> or <see cref="OperationalDataAttribute"/> are never included;
 /// properties marked <see cref="RecordedByActivityAttribute"/> are left out of updates, because a named activity the entity raises records them.
-/// An entry carries the financial period of the record it is about, when the record belongs to one.
+/// An entry carries the financial period of the record it is about, when the record belongs to one, or is one.
 /// </summary>
 internal sealed class ActivityCapturer(ActivityEventFactory factory)
 {
@@ -62,7 +62,7 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                 metadata: JsonSerializer.SerializeToElement(new { label }, ActivityJson.Options),
                 companyId: (entity as ICompanyScoped)?.CompanyId,
                 branchId: (entity as IBranchScoped)?.BranchId,
-                financialPeriodId: (entity as IFinancialPeriodScoped)?.FinancialPeriodId);
+                financialPeriodId: PeriodOf(entity));
 
             Queue(context, activity, userId, now);
         }
@@ -94,12 +94,20 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                     metadata: WithLabel(label, activity.Details),
                     companyId: (entity as ICompanyScoped)?.CompanyId,
                     branchId: (entity as IBranchScoped)?.BranchId,
-                    financialPeriodId: activity.FinancialPeriodId ?? (entity as IFinancialPeriodScoped)?.FinancialPeriodId);
+                    financialPeriodId: activity.FinancialPeriodId ?? PeriodOf(entity));
 
                 Queue(context, evt, userId, now);
             }
         }
     }
+
+    /// <summary>The period an entry is about: the period a record belongs to, or, for the financial period table itself, the period the record is.</summary>
+    private static long? PeriodOf(AuditableEntity entity) => entity switch
+    {
+        IFinancialPeriodScoped scoped => scoped.FinancialPeriodId,
+        IFinancialPeriodRecord => entity.Id,
+        _ => null,
+    };
 
     private static void Queue(DbContext context, ActivityEvent activity, long userId, DateTimeOffset now)
     {

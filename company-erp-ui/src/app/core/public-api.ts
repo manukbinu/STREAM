@@ -31,6 +31,8 @@ export {
   type PeriodOption,
   type PeriodStatus,
 } from './context/context-models';
+export { PERIOD_STATUSES, periodStatusPresentation, readPeriodStatus, type StatusPresentation } from './context/period-status';
+export { isSelectable, proposePeriod, todayOf } from './context/period-proposal';
 export {
   WorkingContextApi,
   type ContextChoice,
@@ -38,6 +40,7 @@ export {
   type ContextPart,
   type ContextRef,
   type PeriodRef,
+  type PeriodStatusWire,
   type WorkingContextResponse,
 } from './context/working-context-api';
 export { CONTEXT_STORAGE, WorkingContextStore, type ContextChangeResult, type ContextStorage } from './context/working-context-store';

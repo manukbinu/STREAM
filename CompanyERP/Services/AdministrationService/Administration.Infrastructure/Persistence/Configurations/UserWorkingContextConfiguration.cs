@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Domain.Branches;
 using CompanyERP.Administration.Domain.Companies;
+using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.WorkingContexts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -17,9 +18,6 @@ internal sealed class UserWorkingContextConfiguration : IEntityTypeConfiguration
         builder.Property(context => context.WorkingCompanyId).IsRequired();
         builder.Property(context => context.UsedAt).HasColumnType("timestamp with time zone").IsRequired();
 
-        // The period table arrives with Stage 5B, and the key to it with it. Until then the column is a plain nullable number (and always null).
-        builder.Property(context => context.LastFinancialPeriodId);
-
         builder.HasOne<Company>().WithMany().HasForeignKey(context => context.WorkingCompanyId).OnDelete(DeleteBehavior.Restrict);
 
         // The remembered branch is a branch of the remembered company: the database refuses any other, whatever wrote the row. With no branch remembered the
@@ -28,6 +26,13 @@ internal sealed class UserWorkingContextConfiguration : IEntityTypeConfiguration
             .WithMany()
             .HasForeignKey(context => new { context.LastBranchId, context.WorkingCompanyId })
             .HasPrincipalKey(branch => new { branch.Id, branch.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // The remembered period is a period of the remembered company, in the same way: the database refuses any other, and with none remembered the key is not checked.
+        builder.HasOne<FinancialPeriod>()
+            .WithMany()
+            .HasForeignKey(context => new { context.LastFinancialPeriodId, context.WorkingCompanyId })
+            .HasPrincipalKey(period => new { period.Id, period.CompanyId })
             .OnDelete(DeleteBehavior.Restrict);
 
         // One live row per person and company. Reading a person's rows finds them by user, so the key starts with it.

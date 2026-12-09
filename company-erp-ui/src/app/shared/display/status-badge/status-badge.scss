@@ -39,3 +39,10 @@
   border-radius: var(--erp-radius-full);
   background: currentcolor;
 }
+
+// A drawing in place of the dot: the same colour as the words, so it is as readable as they are.
+.icon {
+  --erp-icon-size-sm: var(--erp-badge-icon-size);
+
+  flex: none;
+}

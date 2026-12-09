@@ -61,8 +61,9 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test('says what is wrong in each state, and says it as text', async ({ page }) => {
       await expect(bar(page, 'No company yet')).toContainText('No company yet');
-      await expect(bar(page, 'Closed period').getByText('Closed', { exact: true })).toBeVisible();
-      await expect(bar(page, 'Locked period').getByText('Locked', { exact: true })).toBeVisible();
+      // The phone button repeats the status, hidden at this width: it is the one that is drawn that counts.
+      await expect(bar(page, 'Closed period').getByText('Closed', { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(bar(page, 'Locked period').getByText('Locked', { exact: true }).filter({ visible: true })).toBeVisible();
       await expect(bar(page, 'No branch assigned').getByRole('combobox', { name: /^Branch/ })).toBeDisabled();
       await expect(bar(page, 'No financial year').getByRole('combobox', { name: /^Financial year/ })).toBeDisabled();
       await expect(bar(page, 'No open period').getByRole('combobox', { name: /^Financial period/ })).toContainText('No open period');

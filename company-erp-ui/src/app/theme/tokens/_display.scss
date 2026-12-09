@@ -19,10 +19,11 @@
   --erp-avatar-font-weight: var(--erp-font-weight-semibold);
   --erp-avatar-border-width: var(--erp-border-width);
 
-  // Status badge: a flat pill with a dot and a label.
+  // Status badge: a flat pill with a dot (or a drawing, for a status that has a shape of its own) and a label.
   --erp-badge-padding-x: var(--erp-space-2);
   --erp-badge-gap: calc(var(--erp-space-1) * 1.5);
   --erp-badge-dot-size: 0.4375rem;
+  --erp-badge-icon-size: 0.875rem;
   --erp-badge-font-size: var(--erp-font-size-xs);
   --erp-badge-font-weight: var(--erp-font-weight-semibold);
   --erp-badge-border-width: var(--erp-border-width);

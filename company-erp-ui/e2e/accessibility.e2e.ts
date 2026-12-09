@@ -24,7 +24,7 @@ test.describe('no accessibility violations, with colour contrast', () => {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await signIn(page, USERS.administrator);
 
-      for (const path of ['/', '/settings/theme', '/settings/typography', '/administration/companies', '/administration/branches', '/administration/users', '/administration/roles', '/nowhere']) {
+      for (const path of ['/', '/settings/theme', '/settings/typography', '/administration/companies', '/administration/branches', '/administration/users', '/administration/roles', '/administration/financial-years', '/administration/financial-periods', '/nowhere']) {
         await page.goto(path);
         await expect(page.getByRole('main')).toBeVisible();
         expect(await violations(page), path).toEqual([]);

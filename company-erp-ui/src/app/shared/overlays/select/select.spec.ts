@@ -718,6 +718,19 @@ describe('Select', () => {
       expect(trigger().getAttribute('aria-required')).toBe('true');
     });
 
+    it('does not mark a read-only field as required: there is nothing in it to fill in, as with the other controls', async () => {
+      const { control, host, fixture } = await render();
+      control.addValidators(Validators.required);
+      control.updateValueAndValidity();
+      fixture.detectChanges();
+      expect(document.querySelector('erp-select .mark')).not.toBeNull();
+
+      host.readonly.set(true);
+      fixture.detectChanges();
+
+      expect(document.querySelector('erp-select .mark')).toBeNull();
+    });
+
     it('shows the message of an error once the control is touched, and not before', async () => {
       const { control, fixture } = await render();
       control.addValidators(Validators.required);

@@ -16,9 +16,11 @@ using Microsoft.EntityFrameworkCore;
 namespace CompanyERP.Administration.Application.WorkingContexts;
 
 /// <summary>
-/// The person chooses the company, and the branch, they work in. What they may choose is judged against their scope; what they choose is remembered (per
-/// person and company), so the next sign-in, on any device, starts there; and when it is not what they had, one <c>ChangeWorkingContext</c> entry is written
-/// to the activity log saying from what, to what. A branch left out is settled by the same rule as at sign-in. A financial period is refused until Stage 5B.
+/// The person chooses the company, the branch and the financial period they work in. What they may choose is judged against their scope (the company and the branch) and
+/// against the company's calendar (the period: one of its periods that is switched on and is not a draft, in a year that is too; a Closed or Locked one may be chosen, to
+/// read); what they choose is remembered (per person and company), so the next sign-in, on any device, starts there; and when it is not what they had, one entry is written
+/// to the activity log saying from what, to what: <c>ChangeActiveCompany</c> if the company changed, else <c>ChangeActiveBranch</c> if the branch did, else
+/// <c>ChangeActiveFinancialPeriod</c>. A branch or period left out is settled by the same rule as at sign-in.
 /// <para>
 /// Not an <see cref="ICommand{TResponse}"/>: the first two choices of a person in a company can race to create their row, the database refuses the loser, and
 /// that would end a transaction the handler could not then carry on in. Each attempt is one save, which is atomic by itself (the row and the log entry go
@@ -44,7 +46,7 @@ internal sealed class SetWorkingContextHandler(
     IActivityRecorder activity,
     TimeProvider time) : IHandler<SetWorkingContextCommand, WorkingContext>
 {
-    /// <summary>A description holds the names of up to four things; each is cut short here so the sentence stays well inside what the activity log accepts.</summary>
+    /// <summary>A description holds the names of up to six things; each is cut short here so the sentence stays well inside what the activity log accepts.</summary>
     private const int MaxNameInDescription = 100;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -56,7 +58,7 @@ internal sealed class SetWorkingContextHandler(
             return CommonErrors.NotSignedIn;
         }
 
-        // What they may choose, judged against their scope, in the order of the codes: the company, then the branch, then the period.
+        // What they may choose, judged against their scope, in the order of the codes: the company, then the branch, then (against the company's calendar) the period.
         var scope = snapshot.Scope;
         if (!scope.CanUseCompany(command.CompanyId))
         {
@@ -66,12 +68,6 @@ internal sealed class SetWorkingContextHandler(
         if (command.BranchId is { } stated && !scope.CanUseBranch(command.CompanyId, stated))
         {
             return WorkingContextSupport.BranchNotAuthorized;
-        }
-
-        if (command.FinancialPeriodId is not null)
-        {
-            // Periods are Stage 5B. Until then no period can be chosen, whichever id is sent.
-            return PeriodRules.Unavailable();
         }
 
         Result<WorkingContext>? outcome = null;
@@ -109,6 +105,24 @@ internal sealed class SetWorkingContextHandler(
             }
         }
 
+        // A period they named has to be one of this company's that can be chosen; one they did not is settled as at sign-in (and none at all, if the company has none).
+        var selectable = await WorkingContextSupport.LoadSelectablePeriodsAsync(db, command.CompanyId, cancellationToken);
+        SelectablePeriod? period;
+        if (command.FinancialPeriodId is { } named)
+        {
+            period = selectable.FirstOrDefault(candidate => candidate.Id == named);
+            if (period is null)
+            {
+                return PeriodRules.Unavailable();
+            }
+        }
+        else
+        {
+            var rememberedPeriod = remembered.FirstOrDefault(candidate => candidate.CompanyId == command.CompanyId)?.FinancialPeriodId;
+            var today = selectable.Count == 0 ? default : await WorkingContextSupport.TodayAsync(db, command.CompanyId, time, cancellationToken);
+            period = WorkingContextResolver.ResolvePeriod(selectable, rememberedPeriod, today) is { } settled ? selectable.First(candidate => candidate.Id == settled) : null;
+        }
+
         // What they had: the choice they made last, in whatever company. Nothing, if they never made one. Taken as a plain copy, because when the choice is in
         // the same company it is the very row that is about to be changed, and "from" must still say what it was.
         var latest = rows.OrderByDescending(row => row.UsedAt).ThenByDescending(row => row.Id).FirstOrDefault();
@@ -116,10 +130,13 @@ internal sealed class SetWorkingContextHandler(
         var changed = previous is null
             || previous.CompanyId != company.Id
             || previous.BranchId != branch?.Id
-            || previous.FinancialPeriodId is not null;
+            || previous.FinancialPeriodId != period?.Id;
 
-        var missing = branch is null ? new[] { MissingContext.Branch } : [];
-        var result = new WorkingContext(new CurrentContext(company, branch, null, null), missing, companies);
+        var settledContext = new ResolvedContext(company.Id, branch?.Id, period?.Id, PeriodsAvailable: selectable.Count > 0);
+        var result = new WorkingContext(
+            new CurrentContext(company, branch, period is null ? null : WorkingContextSupport.YearRefOf(period), period is null ? null : WorkingContextSupport.ToRef(period)),
+            settledContext.Missing,
+            companies);
 
         // They chose what they already had, so there is nothing to remember (the row is already the latest there is) and nothing to say. Choosing it again, and
         // again, writes nothing, which is also what keeps several windows choosing at once from fighting over one row.
@@ -132,25 +149,33 @@ internal sealed class SetWorkingContextHandler(
         var row = rows.FirstOrDefault(candidate => candidate.WorkingCompanyId == company.Id);
         if (row is null)
         {
-            row = UserWorkingContext.Create(snapshot.UserId, company.Id, branch?.Id, financialPeriodId: null, now);
+            row = UserWorkingContext.Create(snapshot.UserId, company.Id, branch?.Id, period?.Id, now);
             db.UserWorkingContexts.Add(row);
         }
         else
         {
-            row.Remember(branch?.Id, financialPeriodId: null, now);
+            row.Remember(branch?.Id, period?.Id, now);
         }
 
-        activity.Stage(await DescribeAsync(previous, row, company, branch, cancellationToken));
+        activity.Stage(await DescribeAsync(previous, row, company, branch, period, cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
 
         return result;
     }
 
     /// <summary>The one entry the choice makes in the activity log: what they had, what they chose, and the names of both.</summary>
-    private async Task<ActivityRecord> DescribeAsync(RememberedContext? previous, UserWorkingContext chosen, ContextRef company, ContextRef? branch, CancellationToken cancellationToken)
+    private async Task<ActivityRecord> DescribeAsync(
+        RememberedContext? previous,
+        UserWorkingContext chosen,
+        ContextRef company,
+        ContextRef? branch,
+        SelectablePeriod? period,
+        CancellationToken cancellationToken)
     {
         string? previousCompany = null;
         string? previousBranch = null;
+        string? previousPeriod = null;
+        string? previousYear = null;
         if (previous is not null)
         {
             previousCompany = await db.CompaniesIncludingDeleted().Where(candidate => candidate.Id == previous.CompanyId).Select(candidate => candidate.Name).FirstOrDefaultAsync(cancellationToken)
@@ -161,37 +186,74 @@ internal sealed class SetWorkingContextHandler(
                 previousBranch = await db.BranchesOf(previous.CompanyId).Where(candidate => candidate.Id == previousBranchId).Select(candidate => candidate.Name).FirstOrDefaultAsync(cancellationToken)
                     ?? $"branch {previousBranchId.ToString(CultureInfo.InvariantCulture)}";
             }
+
+            if (previous.FinancialPeriodId is { } previousPeriodId)
+            {
+                var named = await db.FinancialPeriodsOf(previous.CompanyId)
+                    .Where(candidate => candidate.Id == previousPeriodId)
+                    .Select(candidate => new { candidate.Name, candidate.FinancialYearId })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                // A second query, not one inside the first: a query that lifts a filter by name lifts it for every table in it.
+                var yearName = named is null
+                    ? null
+                    : await db.FinancialYearsOf(previous.CompanyId).Where(year => year.Id == named.FinancialYearId).Select(year => year.Name).FirstOrDefaultAsync(cancellationToken);
+
+                previousPeriod = named?.Name ?? $"period {previousPeriodId.ToString(CultureInfo.InvariantCulture)}";
+                previousYear = yearName;
+            }
         }
 
-        var to = Label(company.Name, branch?.Name);
+        var to = Label(company.Name, branch?.Name, period?.Name);
         var description = previous is null
             ? $"Chose the working context {to}"
-            : $"Changed the working context from {Label(previousCompany!, previousBranch)} to {to}";
+            : $"Changed the working context from {Label(previousCompany!, previousBranch, previousPeriod)} to {to}";
+
+        // One entry per action, named after the outermost value that changed: the company, then the branch, then the period.
+        var type = previous is null || previous.CompanyId != company.Id
+            ? ActivityTypes.ChangeActiveCompany
+            : previous.BranchId != branch?.Id ? ActivityTypes.ChangeActiveBranch : ActivityTypes.ChangeActiveFinancialPeriod;
 
         return new ActivityRecord(
-            ActivityTypes.ChangeWorkingContext,
+            type,
             description,
             ModuleName: "Administration",
             SectionName: "Basic",
             EntityName: nameof(UserWorkingContext),
             RecordId: chosen.Id.ToString(CultureInfo.InvariantCulture),
             OldValues: previous is null ? null : JsonSerializer.SerializeToElement(new { companyId = previous.CompanyId, branchId = previous.BranchId, financialPeriodId = previous.FinancialPeriodId }, Json),
-            NewValues: JsonSerializer.SerializeToElement(new { companyId = company.Id, branchId = branch?.Id, financialPeriodId = (long?)null }, Json),
+            NewValues: JsonSerializer.SerializeToElement(new { companyId = company.Id, branchId = branch?.Id, financialPeriodId = period?.Id }, Json),
+
+            // The whole context before and after, with the names: the ids above are what the log filters on, these are what a person reads.
             AdditionalMetadata: JsonSerializer.SerializeToElement(
                 new
                 {
-                    old = previous is null ? null : new { company = previousCompany, branch = previousBranch },
-                    @new = new { company = company.Name, branch = branch?.Name },
+                    old = previous is null ? null : new { company = previousCompany, branch = previousBranch, financialYear = previousYear, financialPeriod = previousPeriod },
+                    @new = new { company = company.Name, branch = branch?.Name, financialYear = period?.YearName, financialPeriod = period?.Name },
                 },
                 Json),
 
-            // The entry is filed under the context they chose, not under whatever the request's own headers said.
+            // The entry is filed under the context they chose, not under whatever the request's own headers said, and is about the period they chose (if they chose one).
             CompanyId: company.Id,
-            BranchId: branch?.Id);
+            BranchId: branch?.Id,
+            FinancialPeriodId: period?.Id);
     }
 
-    private static string Label(string company, string? branch) =>
-        branch is null ? $"'{Cut(company)}'" : $"'{Cut(company)}' / '{Cut(branch)}'";
+    private static string Label(string company, string? branch, string? period)
+    {
+        var parts = new List<string> { $"'{Cut(company)}'" };
+        if (branch is not null)
+        {
+            parts.Add($"'{Cut(branch)}'");
+        }
+
+        if (period is not null)
+        {
+            parts.Add($"'{Cut(period)}'");
+        }
+
+        return string.Join(" / ", parts);
+    }
 
     private static string Cut(string name) => name.Length <= MaxNameInDescription ? name : name[..MaxNameInDescription];
 }

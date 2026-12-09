@@ -1,7 +1,9 @@
+using CompanyERP.Common.Infrastructure.Outbox;
 using CompanyERP.Common.Infrastructure.Persistence;
 using CompanyERP.SharedKernel.Organization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.Options;
 
 namespace CompanyERP.Administration.Infrastructure.Persistence;
 
@@ -17,6 +19,6 @@ public sealed class AdministrationDesignTimeFactory : IDesignTimeDbContextFactor
             .UseSnakeCaseNamingConvention()
             .Options;
 
-        return new AdministrationDbContext(options, new OrgContext(), TimeProvider.System, new NullCurrentUser());
+        return new AdministrationDbContext(options, new OrgContext(), TimeProvider.System, new NullCurrentUser(), Options.Create(new OutboxOptions()));
     }
 }

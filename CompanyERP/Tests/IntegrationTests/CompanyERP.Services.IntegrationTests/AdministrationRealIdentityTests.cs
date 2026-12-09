@@ -142,7 +142,7 @@ public sealed class AdministrationRealIdentityTests(PlatformFixture platform)
             // What Identity did is in the activity log: the maker was given the company, and the choice was recorded once.
             await platform.FlushOutboxesAsync();
             (await AdminLog.OfRecordAsync("User", maker.User.Id)).Select(entry => entry.Type).ShouldContain("ChangeUserAccess", "giving a maker access to what they made is an entry of its own, about the person");
-            (await AdminLog.OfTypeByAsync("ChangeWorkingContext", maker.User.Id)).Count.ShouldBe(1);
+            (await AdminLog.OfTypesByAsync(["ChangeActiveCompany", "ChangeActiveBranch", "ChangeActiveFinancialPeriod"], maker.User.Id)).Count.ShouldBe(1);
         }
         finally
         {

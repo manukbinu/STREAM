@@ -6,7 +6,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { problem } from '../../../testing/core';
 import type { SignedInUser } from '../auth/auth-models';
 import { AuthService } from '../auth/auth-service';
-import type { ContextOptionsResponse, ContextRef, WorkingContextResponse } from './working-context-api';
+import type { ContextOptionsResponse, ContextRef, PeriodRef, WorkingContextResponse } from './working-context-api';
 import { CONTEXT_STORAGE, WorkingContextStore, type ContextStorage } from './working-context-store';
 
 const BASE = '/api/v1/me/working-context';
@@ -28,6 +28,43 @@ const resolved = (
 ): WorkingContextResponse => ({ current: { company, branch, financialYear: null, financialPeriod: null }, missing, companies });
 
 const optionsOf = (company: ContextRef, branches: readonly ContextRef[]): ContextOptionsResponse => ({ company, branches, years: [], periods: [] });
+
+// Years and periods, as the API writes them: a status is the name of its enum ("Open").
+const FY2025 = ref(40, 'FY2025', '2025');
+const FY2026 = ref(41, 'FY2026', '2026');
+const FY2027 = ref(42, 'FY2027', '2027');
+const period = (id: number, yearId: number, month: string, name: string, startDate: string, endDate: string, status: PeriodRef['status']): PeriodRef => ({
+  id,
+  yearId,
+  code: month,
+  name,
+  startDate,
+  endDate,
+  status,
+});
+const NOV25 = period(49, 40, '2025-11', 'November 2025', '2025-11-01', '2025-11-30', 'Locked');
+const DEC25 = period(50, 40, '2025-12', 'December 2025', '2025-12-01', '2025-12-31', 'Closed');
+const JAN26 = period(51, 41, '2026-01', 'January 2026', '2026-01-01', '2026-01-31', 'Closed');
+const MAR26 = period(53, 41, '2026-03', 'March 2026', '2026-03-01', '2026-03-31', 'Open');
+const JUN26 = period(56, 41, '2026-06', 'June 2026', '2026-06-01', '2026-06-30', 'Open');
+const DEC26 = period(62, 41, '2026-12', 'December 2026', '2026-12-01', '2026-12-31', 'Open');
+const JAN27 = period(63, 42, '2027-01', 'January 2027', '2027-01-01', '2027-01-31', 'Draft');
+
+const withPeriod = (
+  company: ContextRef,
+  branch: ContextRef | null,
+  chosen: PeriodRef | null,
+  year: ContextRef | null = null,
+  missing: WorkingContextResponse['missing'] = [],
+  companies: readonly ContextRef[] = [NORTHWIND, CONTOSO],
+): WorkingContextResponse => ({ current: { company, branch, financialYear: year, financialPeriod: chosen }, missing, companies });
+
+const withLists = (
+  company: ContextRef,
+  branches: readonly ContextRef[],
+  years: readonly ContextRef[],
+  periods: readonly PeriodRef[],
+): ContextOptionsResponse => ({ company, branches, years, periods });
 
 /** A tab's memory that the test can look into. */
 function memory(initial: string | null = null): ContextStorage & { value: string | null } {
@@ -224,7 +261,7 @@ describe('WorkingContextStore', () => {
     it('is remembered, so a refresh stays where the tab was', async () => {
       await startedIn(NORTHWIND, HEAD_OFFICE, [HEAD_OFFICE]);
 
-      expect(JSON.parse(tab.value ?? 'null')).toEqual({ userId: 1108, companyId: 1, branchId: 11 });
+      expect(JSON.parse(tab.value ?? 'null')).toEqual({ userId: 1108, companyId: 1, branchId: 11, periodId: null });
     });
 
     it('wins over what the server remembers, while it is still allowed (two tabs can work in two companies)', async () => {
@@ -303,7 +340,7 @@ describe('WorkingContextStore', () => {
       expect(store.view().branches.map((option) => option.label)).toEqual(['Cambridge']);
       expect(store.key()).not.toBe(before);
       expect(store.headers()).toEqual({ 'X-Company-Id': '2', 'X-Branch-Id': '21' });
-      expect(JSON.parse(tab.value ?? 'null')).toEqual({ userId: 1108, companyId: 2, branchId: 21 });
+      expect(JSON.parse(tab.value ?? 'null')).toEqual({ userId: 1108, companyId: 2, branchId: 21, periodId: null });
     });
 
     it('asks the person for the branch when the new company has several and none is remembered', async () => {
@@ -383,12 +420,22 @@ describe('WorkingContextStore', () => {
       expect(store.pending()).toBe(false);
     });
 
-    it('does nothing for the financial year and period until they exist (Stage 5B), and for no choice at all', async () => {
+    it('does nothing for no choice at all', async () => {
       const store = await startedIn(NORTHWIND, HEAD_OFFICE, [HEAD_OFFICE]);
+
+      expect(await store.select('company', null)).toEqual({ ok: true });
+      expect(await store.select('year', null)).toEqual({ ok: true });
+      expect(await store.select('period', null)).toEqual({ ok: true });
+      http().expectNone(BASE);
+    });
+
+    it('does nothing for a year or a period while there is no company to choose them in', async () => {
+      const store = signIn();
+      (await next('')).flush(resolved(null, null, ['company']));
+      await vi.waitFor(() => expect(store.view().load).toBe('ready'));
 
       expect(await store.select('year', 5)).toEqual({ ok: true });
       expect(await store.select('period', 6)).toEqual({ ok: true });
-      expect(await store.select('company', null)).toEqual({ ok: true });
       http().expectNone(BASE);
     });
 
@@ -410,6 +457,429 @@ describe('WorkingContextStore', () => {
       (await next('/options', { companyId: '9' })).flush(problem(403, 'context.company_not_authorized', 'No.'), { status: 403, statusText: 'Forbidden' });
 
       expect((await answer).ok).toBe(false);
+    });
+  });
+
+  describe('the financial year and period', () => {
+    const ALL = [NOV25, DEC25, JAN26, MAR26, JUN26, DEC26, JAN27];
+
+    /** Signs in, and answers with a person who works in June 2026, with every period of three years on offer. */
+    async function startedInJune(): Promise<WorkingContextStore> {
+      const store = signIn();
+      (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+      (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL));
+      await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+      return store;
+    }
+
+    beforeEach(() => vi.setSystemTime(new Date(2026, 5, 15, 12)));
+
+    describe('what the header shows', () => {
+      it('is the year and the period the server resolved, and the period travels as the third header', async () => {
+        const store = await startedInJune();
+
+        expect(store.view().selection).toEqual({ companyId: 1, branchId: 11, yearId: 41, periodId: 56 });
+        expect(store.year()?.name).toBe('2026');
+        expect(store.period()?.name).toBe('June 2026');
+        expect(store.headers()).toEqual({ 'X-Company-Id': '1', 'X-Branch-Id': '11', 'X-Financial-Period-Id': '56' });
+        expect(store.key()).toBe('1/11/56');
+        expect(store.needsChoice()).toBe(false);
+      });
+
+      it('reads a status however the server writes it, and says it in the application\'s own word', async () => {
+        const store = await startedInJune();
+
+        const statuses = store.view().periods.map((option) => [option.id, option.status]);
+        expect(statuses).toEqual([[49, 'locked'], [50, 'closed'], [51, 'closed'], [53, 'open'], [56, 'open'], [62, 'open'], [63, 'draft']]);
+        expect(store.period()?.status).toBe('open');
+      });
+
+      it('lists every period with its year and where it stands, a Draft one among them but not to be chosen', async () => {
+        const store = await startedInJune();
+
+        const march = store.view().periods.find((option) => option.id === 53);
+        expect(march).toMatchObject({ label: 'March 2026', yearId: 41, status: 'open', description: 'Open · 2026-03' });
+        expect(store.view().periods.find((option) => option.id === 49)?.description).toBe('Locked · 2025-11');
+        expect(store.view().periods.find((option) => option.id === 63)).toMatchObject({ status: 'draft', disabled: true });
+      });
+
+      it('lists a year that has nothing to work in, with the reason, and not to be chosen', async () => {
+        const store = await startedInJune();
+
+        expect(store.view().years.map((option) => [option.label, option.disabled])).toEqual([['2025', false], ['2026', false], ['2027', true]]);
+        expect(store.view().years.find((option) => option.label === '2027')?.description).toBe('FY2027 · no period to work in yet');
+      });
+
+      it('finds the year from the period when the server names only the period', async () => {
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, null));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2025, FY2026], ALL));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().selection.yearId).toBe(41);
+      });
+
+      it('remembers the period in this tab, with the company and the branch', async () => {
+        await startedInJune();
+
+        expect(JSON.parse(tab.value ?? 'null')).toEqual({ userId: 1108, companyId: 1, branchId: 11, periodId: 56 });
+      });
+
+      it('has no year and no period for a company that has none, and asks for neither', async () => {
+        const store = await startedIn(NORTHWIND, HEAD_OFFICE, [HEAD_OFFICE]);
+
+        expect(store.year()).toBeNull();
+        expect(store.period()).toBeNull();
+        expect(store.view().missing).toEqual([]);
+        expect(store.headers()).toEqual({ 'X-Company-Id': '1', 'X-Branch-Id': '11' });
+      });
+    });
+
+    describe('when there is no period yet', () => {
+      it('asks for the period when it is the only thing the server could not settle', async () => {
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, null, null, ['financialPeriod']));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026], [JAN26, MAR26]));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().missing).toEqual(['period']);
+        expect(store.needsChoice()).toBe(true);
+        expect(store.headers()).toEqual({ 'X-Company-Id': '1', 'X-Branch-Id': '11' });
+      });
+
+      it('asks for the period, rather than choosing one itself, even when the server did not say so', async () => {
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, null));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026], [JAN26, MAR26]));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().missing).toEqual(['period']);
+      });
+
+      it('does not ask for what does not exist: no period to choose, nothing to ask', async () => {
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, null, null, ['financialPeriod']));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026], [period(70, 41, '2026-01', 'January 2026', '2026-01-01', '2026-01-31', 'Draft')]));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().missing).toEqual([]);
+        expect(store.needsChoice()).toBe(false);
+      });
+
+      it('asks for the branch and the period together when it has neither', async () => {
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, null, null, null, ['branch', 'financialPeriod']));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2026], [JAN26, MAR26]));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().missing).toEqual(['branch', 'period']);
+      });
+    });
+
+    describe('choosing a period', () => {
+      it('works in it: the server is told the company, the branch and the period, and the header shows what it resolved', async () => {
+        const store = await startedInJune();
+
+        const change = store.select('period', 53);
+        const put = await next('');
+        expect(put.request.method).toBe('PUT');
+        expect(put.request.body).toEqual({ companyId: 1, branchId: 11, financialPeriodId: 53 });
+        put.flush(withPeriod(NORTHWIND, HEAD_OFFICE, { ...MAR26, status: 'Open' }, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL));
+
+        expect(await change).toEqual({ ok: true });
+        expect(store.view().selection).toEqual({ companyId: 1, branchId: 11, yearId: 41, periodId: 53 });
+        expect(store.headers()['X-Financial-Period-Id']).toBe('53');
+        expect(JSON.parse(tab.value ?? 'null').periodId).toBe(53);
+      });
+
+      it('can be a Closed or a Locked one, which is read and not written to', async () => {
+        const store = await startedInJune();
+
+        const change = store.select('period', 49);
+        const put = await next('');
+        expect(put.request.body).toEqual({ companyId: 1, branchId: 11, financialPeriodId: 49 });
+        put.flush(withPeriod(NORTHWIND, HEAD_OFFICE, NOV25, FY2025));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL));
+        await change;
+
+        expect(store.period()?.status).toBe('locked');
+        expect(store.view().selection.yearId).toBe(40);
+      });
+
+      it('keeps the old context and says why when the server will not have the period', async () => {
+        const store = await startedInJune();
+
+        const change = store.select('period', 63);
+        (await next('')).flush(problem(422, 'context.period_unavailable', 'That period cannot be worked in.'), { status: 422, statusText: 'Unprocessable' });
+        const outcome = await change;
+
+        expect(outcome.ok === false && outcome.error.code).toBe('context.period_unavailable');
+        expect(store.view().selection.periodId).toBe(56);
+        // The tab's idea of the context may be stale: it reads it again.
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL));
+      });
+
+      it('stays in the period when only the branch changes: a period is the company\'s, not the branch\'s', async () => {
+        const store = await startedInJune();
+
+        const change = store.select('branch', 12);
+        const put = await next('');
+        expect(put.request.body).toEqual({ companyId: 1, branchId: 12, financialPeriodId: 56 });
+        put.flush(withPeriod(NORTHWIND, LAGOS, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL));
+        await change;
+
+        expect(store.view().selection).toMatchObject({ branchId: 12, periodId: 56 });
+      });
+
+      it('leaves the period to the server when the company changes: it resolves the one last used there', async () => {
+        const store = await startedInJune();
+
+        const change = store.select('company', 2);
+        const put = await next('');
+        expect(put.request.body).toEqual({ companyId: 2 });
+        put.flush(withPeriod(CONTOSO, ref(21, 'CMB', 'Cambridge'), null, null, ['financialPeriod']));
+        (await next('/options', { companyId: '2' })).flush(withLists(CONTOSO, [ref(21, 'CMB', 'Cambridge')], [], []));
+        await change;
+
+        expect(store.view().selection).toEqual({ companyId: 2, branchId: 21, yearId: null, periodId: null });
+        expect(store.view().missing).toEqual([]);
+        expect(store.headers()).toEqual({ 'X-Company-Id': '2', 'X-Branch-Id': '21' });
+      });
+    });
+
+    describe('choosing a year', () => {
+      async function chooseYear(store: WorkingContextStore, yearId: number, resolvedTo: PeriodRef, year: ContextRef): Promise<{ readonly body: unknown }> {
+        const change = store.select('year', yearId);
+        const put = await next('');
+        const body = put.request.body;
+        put.flush(withPeriod(NORTHWIND, HEAD_OFFICE, resolvedTo, year));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL));
+        await change;
+        return { body };
+      }
+
+      it('proposes the open period of that year that contains today, and works in it', async () => {
+        const store = await startedInJune();
+        // Back in 2025 first (a Closed period there), so that choosing 2026 again is a change.
+        await chooseYear(store, 40, DEC25, FY2025);
+
+        const { body } = await chooseYear(store, 41, JUN26, FY2026);
+
+        expect(body).toEqual({ companyId: 1, branchId: 11, financialPeriodId: 56 });
+        expect(store.view().selection).toMatchObject({ yearId: 41, periodId: 56 });
+      });
+
+      it('proposes, for a year that is over, its latest period: closed and locked ones can be read', async () => {
+        const store = await startedInJune();
+
+        const { body } = await chooseYear(store, 40, DEC25, FY2025);
+
+        expect(body).toEqual({ companyId: 1, branchId: 11, financialPeriodId: 50 });
+        expect(store.period()).toMatchObject({ name: 'December 2025', status: 'closed' });
+      });
+
+      it('proposes, for a year that has not begun, its first open period', async () => {
+        vi.setSystemTime(new Date(2025, 5, 15, 12));
+        const store = await startedInJune();
+        await chooseYear(store, 40, DEC25, FY2025);
+
+        const { body } = await chooseYear(store, 41, MAR26, FY2026);
+
+        expect(body).toEqual({ companyId: 1, branchId: 11, financialPeriodId: 53 });
+      });
+
+      it('says there is no period to propose for a year that has none to work in, and asks the server nothing', async () => {
+        const store = await startedInJune();
+
+        const outcome = await store.select('year', 42);
+
+        expect(outcome.ok).toBe(false);
+        expect(outcome.ok === false && outcome.error.code).toBe('context.year_without_period');
+        expect(outcome.ok === false && outcome.error.message).toContain('no period');
+        http().expectNone(BASE);
+        expect(store.view().selection.periodId).toBe(56);
+      });
+
+      it('does nothing for the year the person is already in', async () => {
+        const store = await startedInJune();
+
+        expect(await store.select('year', 41)).toEqual({ ok: true });
+        http().expectNone(BASE);
+      });
+    });
+
+    describe('what this tab remembers', () => {
+      it('is the period it was in, which wins over the one the server remembers while it can still be worked in', async () => {
+        tab.value = JSON.stringify({ userId: 1108, companyId: 1, branchId: 11, periodId: 53 });
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026], ALL));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().selection).toMatchObject({ yearId: 41, periodId: 53 });
+        expect(store.notice()).toBeNull();
+      });
+
+      it('is dropped, with a word to the person, when the period can no longer be worked in: the server\'s own is taken', async () => {
+        tab.value = JSON.stringify({ userId: 1108, companyId: 1, branchId: 11, periodId: 999 });
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026], ALL));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().selection.periodId).toBe(56);
+        expect(store.notice()).toContain('financial period');
+      });
+
+      it('is not a Draft: a period that has never been opened cannot be worked in', async () => {
+        tab.value = JSON.stringify({ userId: 1108, companyId: 1, branchId: 11, periodId: 63 });
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026, FY2027], ALL));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().selection.periodId).toBe(56);
+      });
+
+      it('takes the server\'s period for an entry from before there were periods, with no word about it', async () => {
+        tab.value = JSON.stringify({ userId: 1108, companyId: 1, branchId: 11 });
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026], ALL));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().selection.periodId).toBe(56);
+        expect(store.notice()).toBeNull();
+      });
+
+      it('asks for the period when the tab works in another company than the server last saw and has none remembered', async () => {
+        tab.value = JSON.stringify({ userId: 1108, companyId: 2, branchId: 21 });
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '2' })).flush(withLists(CONTOSO, [ref(21, 'CMB', 'Cambridge')], [FY2026], [JAN26, MAR26]));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        expect(store.view().selection).toMatchObject({ companyId: 2, branchId: 21, periodId: null });
+        expect(store.view().missing).toEqual(['period']);
+      });
+    });
+
+    describe('when a period is opened, closed or locked', () => {
+      it('shows its new status in the header at once when the lists are read again, with nothing else moving', async () => {
+        const store = await startedInJune();
+        const key = store.key();
+        const lists = store.view();
+
+        const refreshed = store.refreshNow();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(
+          withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL.map((candidate) => (candidate.id === 56 ? { ...candidate, status: 'Closed' as const } : candidate))),
+        );
+        await refreshed;
+
+        expect(store.period()?.status).toBe('closed');
+        expect(store.view()).not.toBe(lists);
+        expect(store.key()).toBe(key);
+        expect(store.view().selection).toEqual(lists.selection);
+      });
+
+      it('changes nothing, not even the view, when the lists are the same', async () => {
+        const store = await startedInJune();
+        const lists = store.view();
+
+        const refreshed = store.refreshNow();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL));
+        await refreshed;
+
+        expect(store.view()).toBe(lists);
+      });
+
+      it('picks another when the period the person is in can no longer be worked in (it was switched off), and says so', async () => {
+        const store = await startedInJune();
+
+        const refreshed = store.refreshNow();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL.filter((candidate) => candidate.id !== 56)));
+        // The context is resolved again from what the server says now.
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, MAR26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL.filter((candidate) => candidate.id !== 56)));
+        await refreshed;
+        await vi.waitFor(() => expect(store.view().selection.periodId).toBe(53));
+
+        expect(store.notice()).toContain('financial period');
+      });
+
+      it('also notices it when the person\'s access is checked', async () => {
+        const store = await startedInJune();
+
+        void store.validate(true);
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL.filter((candidate) => candidate.id !== 56)));
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, MAR26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE, LAGOS], [FY2025, FY2026, FY2027], ALL.filter((candidate) => candidate.id !== 56)));
+        await vi.waitFor(() => expect(store.view().selection.periodId).toBe(53));
+
+        expect(store.notice()).toContain('financial period');
+      });
+
+      it('does not start over for a list that never had the period: that is the lists disagreeing with the server, and asking again would not help', async () => {
+        const store = signIn();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026], [JAN26]));
+        await vi.waitFor(() => expect(store.view().load).toBe('ready'));
+
+        const refreshed = store.refreshNow();
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, JUN26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026], [JAN26, MAR26]));
+        await refreshed;
+
+        expect(store.view().selection.periodId).toBe(56);
+        expect(store.notice()).toBeNull();
+        http().expectNone(BASE);
+      });
+    });
+
+    describe('when the server refuses the period', () => {
+      it('reads the context again, and says which part is gone, when the period can no longer be worked in', async () => {
+        const store = await startedInJune();
+
+        // The server refuses it because it was switched off, so the lists no longer offer it.
+        store.refused('context.period_unavailable');
+        (await next('')).flush(withPeriod(NORTHWIND, HEAD_OFFICE, MAR26, FY2026));
+        (await next('/options', { companyId: '1' })).flush(withLists(NORTHWIND, [HEAD_OFFICE], [FY2026], ALL.filter((candidate) => candidate.id !== 56)));
+        await vi.waitFor(() => expect(store.view().selection.periodId).toBe(53));
+
+        expect(store.notice()).toContain('financial period');
+        expect(store.notice()).not.toContain('company');
+      });
+
+      it('asks the person to choose, instead of guessing, when a call needed a period and had none', async () => {
+        const store = await startedInJune();
+        const before = store.selectionRequests();
+
+        store.refused('context.period_required');
+
+        expect(store.selectionRequests()).toBe(before + 1);
+        http().expectNone(BASE);
+      });
+    });
+
+    describe('what the selection dialog is offered', () => {
+      it('is a company\'s branches, years and periods, without choosing it', async () => {
+        const store = await startedInJune();
+
+        const answer = store.optionsFor(2);
+        (await next('/options', { companyId: '2' })).flush(withLists(CONTOSO, [ref(21, 'CMB', 'Cambridge')], [FY2026, FY2027], [MAR26, JAN27]));
+        const result = await answer;
+
+        expect(result.ok && result.branches.map((option) => option.label)).toEqual(['Cambridge']);
+        expect(result.ok && result.years.map((option) => [option.label, option.disabled])).toEqual([['2026', false], ['2027', true]]);
+        expect(result.ok && result.periods.map((option) => [option.label, option.status, option.yearId])).toEqual([['March 2026', 'open', 41], ['January 2027', 'draft', 42]]);
+        expect(store.view().selection.companyId).toBe(1);
+      });
     });
   });
 

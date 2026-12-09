@@ -97,6 +97,41 @@ public static class PermissionCodes
                     public const string Edit = Page + ".edit";
                 }
             }
+
+            public static class FinancialManagement
+            {
+                public const string Menu = "administration.basic.financial-management";
+
+                public static class FinancialYear
+                {
+                    public const string Page = "administration.basic.financial-management.financial-year";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Open = Page + ".open";
+                    public const string Close = Page + ".close";
+                    public const string Lock = Page + ".lock";
+                    public const string Reopen = Page + ".reopen";
+                    public const string ReopenLocked = Page + ".reopen-locked";
+                }
+
+                public static class FinancialPeriod
+                {
+                    public const string Page = "administration.basic.financial-management.financial-period";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Open = Page + ".open";
+                    public const string Close = Page + ".close";
+                    public const string Lock = Page + ".lock";
+                    public const string Reopen = Page + ".reopen";
+                    public const string ReopenLocked = Page + ".reopen-locked";
+                }
+            }
         }
 
         public static class Activity
@@ -149,6 +184,7 @@ public static class PermissionManifests
     /// defined them, and the sections exist so that permission can already be granted on them. The navigation shows such a section as "to be defined".
     /// The menu names are singular, as the client listed them (Company, Branch, User, Role). The access and permissions pages have no route: they are
     /// tabs of the user and role records, which open in the record modal; they exist so that permission can be given for them apart from editing the record.
+    /// Financial Management is the one menu with two pages of its own, Financial Year and Financial Period, each with the five actions of the life cycle.
     /// </summary>
     public static PermissionManifest Administration { get; } = new(Node.Module("administration", "Administration",
         Node.Section("basic", "Basic",
@@ -161,7 +197,10 @@ public static class PermissionManifests
                 Node.Page("access", "User access", PermissionActions.Settings)).Icon("users"),
             Node.Menu("roles", "Role",
                 Node.Page("role", "Role", PermissionActions.Records).Route("/administration/roles"),
-                Node.Page("permissions", "Role permissions", PermissionActions.Settings)).Icon("shield-check")),
+                Node.Page("permissions", "Role permissions", PermissionActions.Settings)).Icon("shield-check"),
+            Node.Menu("financial-management", "Financial Management",
+                Node.Page("financial-year", "Financial Year", PermissionActions.Financial).Route("/administration/financial-years"),
+                Node.Page("financial-period", "Financial Period", PermissionActions.Financial).Route("/administration/financial-periods")).Icon("calendar-days")),
         Node.Section("activity", "Activity",
             Node.Menu("activity-logs", "Activity Log",
                 Node.Page("activity-log", "Activity log", PermissionActions.Reports).Route("/administration/activity-log")).Icon("history")),

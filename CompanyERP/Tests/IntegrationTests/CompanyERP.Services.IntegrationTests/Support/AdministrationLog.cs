@@ -38,6 +38,14 @@ internal static class AdminLog
     public static Task<List<LogEntry>> OfTypeByAsync(string activityType, long userId) =>
         ReadAsync($"{Select} WHERE activity_type = @type AND user_id = @user ORDER BY activity_date_time, id", ("type", activityType), ("user", userId));
 
+    /// <summary>The entries of any of these types made by one person, oldest first.</summary>
+    public static Task<List<LogEntry>> OfTypesByAsync(string[] activityTypes, long userId) =>
+        ReadAsync($"{Select} WHERE activity_type = ANY(@types) AND user_id = @user ORDER BY activity_date_time, id", ("types", activityTypes), ("user", userId));
+
+    /// <summary>The entries about one financial period (the ones that carry its id), oldest first.</summary>
+    public static Task<List<LogEntry>> OfPeriodAsync(long periodId) =>
+        ReadAsync($"{Select} WHERE financial_period_id = @period ORDER BY activity_date_time, id", ("period", periodId));
+
     private static async Task<List<LogEntry>> ReadAsync(string sql, params (string Name, object Value)[] parameters)
     {
         await using var connection = new NpgsqlConnection(TestDatabases.ActivityOwner);

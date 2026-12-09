@@ -298,6 +298,264 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                     b.ToTable("companies", "administration");
                 });
 
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Financial.FinancialPeriod", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<long>("FinancialYearId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("financial_year_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("normalized_code");
+
+                    b.Property<int>("SequenceNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence_number");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<long?>("StatusChangedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("status_changed_by");
+
+                    b.Property<string>("StatusChangedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("status_changed_by_name");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_financial_periods");
+
+                    b.HasAlternateKey("Id", "CompanyId")
+                        .HasName("ak_financial_periods_id_company_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_financial_periods_company_id");
+
+                    b.HasIndex("FinancialYearId", "CompanyId")
+                        .HasDatabaseName("ix_financial_periods_financial_year_id_company_id");
+
+                    b.HasIndex("FinancialYearId", "NormalizedCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_financial_periods_financial_year_id_normalized_code")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("FinancialYearId", "SequenceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_financial_periods_financial_year_id_sequence_number")
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("financial_periods", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_financial_periods_dates", "end_date >= start_date");
+
+                            t.HasCheckConstraint("ck_financial_periods_sequence", "sequence_number >= 1");
+
+                            t.HasCheckConstraint("ck_financial_periods_status", "status IN ('Draft', 'Open', 'Closed', 'Locked')");
+                        });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Financial.FinancialYear", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("normalized_code");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<long?>("StatusChangedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("status_changed_by");
+
+                    b.Property<string>("StatusChangedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("status_changed_by_name");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_financial_years");
+
+                    b.HasAlternateKey("Id", "CompanyId")
+                        .HasName("ak_financial_years_id_company_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_financial_years_company_id");
+
+                    b.HasIndex("CompanyId", "NormalizedCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_financial_years_company_id_normalized_code")
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("financial_years", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_financial_years_dates", "end_date > start_date");
+
+                            t.HasCheckConstraint("ck_financial_years_status", "status IN ('Draft', 'Open', 'Closed', 'Locked')");
+                        });
+                });
+
             modelBuilder.Entity("CompanyERP.Administration.Domain.Preferences.UserPreference", b =>
                 {
                     b.Property<long>("Id")
@@ -440,6 +698,9 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                     b.HasIndex("LastBranchId", "WorkingCompanyId")
                         .HasDatabaseName("ix_user_working_contexts_last_branch_id_working_company_id");
 
+                    b.HasIndex("LastFinancialPeriodId", "WorkingCompanyId")
+                        .HasDatabaseName("ix_user_working_contexts_last_financial_period_id_working_comp");
+
                     b.HasIndex("UserId", "WorkingCompanyId")
                         .IsUnique()
                         .HasDatabaseName("ux_user_working_contexts_user_id_working_company_id")
@@ -553,6 +814,17 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", "administration");
                 });
 
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Financial.FinancialPeriod", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Financial.FinancialYear", null)
+                        .WithMany()
+                        .HasForeignKey("FinancialYearId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_financial_periods_financial_years_financial_year_id_company");
+                });
+
             modelBuilder.Entity("CompanyERP.Administration.Domain.WorkingContexts.UserWorkingContext", b =>
                 {
                     b.HasOne("CompanyERP.Administration.Domain.Companies.Company", null)
@@ -568,6 +840,13 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Id", "CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_user_working_contexts_branches_last_branch_id_working_compa");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Financial.FinancialPeriod", null)
+                        .WithMany()
+                        .HasForeignKey("LastFinancialPeriodId", "WorkingCompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_working_contexts_financial_periods_last_financial_peri");
                 });
 #pragma warning restore 612, 618
         }

@@ -177,6 +177,103 @@ describe('ContextBar', () => {
       expect(selected).toHaveBeenCalledWith({ level: 'company', id: 2 });
     });
   });
+  describe('the financial period', () => {
+    const YEARS = [
+      { id: 21, label: '2026', description: 'FY2026' },
+      { id: 20, label: '2025', description: 'FY2025' },
+      { id: 22, label: '2027', description: 'FY2027 · no period to work in yet', disabled: true },
+    ];
+    const OF_YEARS: PeriodOption[] = [
+      { id: 30, label: 'December 2025', status: 'closed', yearId: 20 },
+      { id: 31, label: 'January 2026', status: 'locked', yearId: 21 },
+      { id: 32, label: 'February 2026', status: 'closed', yearId: 21 },
+      { id: 33, label: 'March 2026', status: 'open', yearId: 21 },
+      { id: 34, label: 'April 2026', status: 'draft', disabled: true, yearId: 21 },
+    ];
+    const IN = (periodId: number | null, yearId: number | null = 21): ContextView => ({ ...READY, years: YEARS, periods: OF_YEARS, selection: { companyId: 1, branchId: 11, yearId, periodId } });
+
+    const options = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="option"]')].map((option) => textOf(option));
+
+    async function openList(name: RegExp, view: ContextView) {
+      const rendered = await render(view);
+      rendered.select(name).click();
+      rendered.fixture.detectChanges();
+      await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
+      return rendered;
+    }
+
+    it.each([
+      [33, 'Open', 'unlock', 'success'],
+      [32, 'Closed', 'circle-check', 'warning'],
+      [31, 'Locked', 'lock', 'danger'],
+    ] as const)('says where period %i stands with a drawing and the word %s, so that it is never colour alone', async (periodId, word, _icon, tone) => {
+      const { element } = await render(IN(periodId));
+
+      const badge = element.querySelector('erp-status-badge') as HTMLElement;
+      expect(badge.getAttribute('data-tone')).toBe(tone);
+      expect(textOf(badge)).toBe(word);
+      expect(badge.querySelector('erp-icon svg')).not.toBeNull();
+      expect(badge.querySelector('.dot')).toBeNull();
+      await expectNoAxeViolations(element);
+    });
+
+    it('draws a locked period apart from a closed one: they are not told by the same sign', async () => {
+      const closed = (await render(IN(32))).element.querySelector('erp-status-badge') as HTMLElement;
+      const locked = (await render(IN(31))).element.querySelector('erp-status-badge') as HTMLElement;
+
+      expect(closed.getAttribute('data-tone')).not.toBe(locked.getAttribute('data-tone'));
+      expect(closed.querySelector('svg')?.innerHTML).not.toBe(locked.querySelector('svg')?.innerHTML);
+    });
+
+    it('lists the periods of the year that is chosen, and not the others', async () => {
+      await openList(/Financial period/, IN(33));
+
+      expect(options()).toEqual(['January 2026', 'February 2026', 'March 2026', 'April 2026']);
+    });
+
+    it('lists the periods of another year when that is the year chosen', async () => {
+      await openList(/Financial period/, IN(30, 20));
+
+      expect(options()).toEqual(['December 2025']);
+    });
+
+    it('lists every period while no year is chosen, which is when the period is what is to be chosen', async () => {
+      await openList(/Financial period/, IN(null, null));
+
+      expect(options()).toHaveLength(5);
+    });
+
+    it('lists a year that has no period to work in, and does not let it be chosen', async () => {
+      await openList(/Financial year/, IN(33));
+
+      expect(options()).toEqual(['2026FY2026', '2025FY2025', '2027FY2027 · no period to work in yet']);
+      const [, , none] = [...document.querySelectorAll('.cdk-overlay-container [role="option"]')];
+      expect(none.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('says the year of the periods it shows has no open period, though the other year has', async () => {
+      const { element } = await render({ ...IN(null, 20), periods: OF_YEARS });
+
+      expect(textOf(element)).toContain('No open period');
+    });
+
+    it('does not say so when the year it shows has one', async () => {
+      const { element } = await render(IN(null, 21));
+
+      expect(textOf(element)).not.toContain('No open period');
+    });
+
+    it('says what the person chose, and where', async () => {
+      const { fixture } = await openList(/Financial period/, IN(33));
+      const selected = vi.fn();
+      fixture.componentInstance.selected.subscribe(selected);
+
+      [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="option"]')].find((option) => textOf(option) === 'February 2026')?.click();
+
+      expect(selected).toHaveBeenCalledWith({ level: 'period', id: 32 });
+    });
+  });
+
   describe('when a choice does not stand', () => {
     it('shows what the person chose until the store says otherwise, and then puts the old choice back', async () => {
       const { fixture, select } = await render(READY);
@@ -213,6 +310,30 @@ describe('ContextBar', () => {
       expect(opened).toHaveBeenCalledTimes(1);
     });
 
+    it('names the period too once one is chosen, and says where it stands in a drawing and a word', async () => {
+      const { element } = await render(READY);
+
+      expect(textOf(element.querySelector('.summary') as HTMLElement)).toContain('Northwind Traders · Head office · March 2026');
+      const badge = element.querySelector<HTMLElement>('.summary-badge');
+      expect(textOf(badge as HTMLElement)).toBe('Open');
+      expect(badge?.querySelector('erp-icon svg')).not.toBeNull();
+    });
+
+    it('says a period that is closed or locked as the selects do: in the badge, and to a screen reader', async () => {
+      const { element } = await render({ ...READY, periods: [{ id: 33, label: 'March 2026', status: 'locked', yearId: 21 }] });
+
+      expect(textOf(element.querySelector('.summary-badge') as HTMLElement)).toBe('Locked');
+      expect(element.querySelector('.bar > .visually-hidden')?.textContent).toContain('This period is locked');
+    });
+
+    it('has no badge on a phone while no period is chosen', async () => {
+      const { element } = await render({ ...READY, selection: { companyId: 1, branchId: 11, yearId: null, periodId: null }, missing: ['period'] });
+
+      expect(element.querySelector('.summary-badge')).toBeNull();
+      expect(textOf(element.querySelector('.summary') as HTMLElement)).toContain('Northwind Traders · Head office');
+      expect(textOf(element.querySelector('.summary') as HTMLElement)).not.toContain('March');
+    });
+
     it('says the person has to choose, when nothing is chosen', async () => {
       const { element } = await render({ ...READY, selection: { companyId: null, branchId: null, yearId: null, periodId: null }, missing: ['company'] });
 
@@ -226,6 +347,36 @@ describe('ContextBar', () => {
 
       expect(textOf(element.querySelector('.summary') as HTMLElement)).toContain('Northwind Traders');
       expect(textOf(element.querySelector('.summary') as HTMLElement)).not.toContain('·');
+    });
+  });
+
+  describe('when the period is still to be chosen', () => {
+    const TO_CHOOSE: ContextView = {
+      ...READY,
+      years: [{ id: 21, label: 'FY 2026' }],
+      periods: [{ id: 33, label: 'March 2026', status: 'open', yearId: 21 }],
+      selection: { companyId: 1, branchId: 11, yearId: null, periodId: null },
+      missing: ['period'],
+    };
+
+    it('asks for the year and for the period in the selects, in words', async () => {
+      const { select } = await render(TO_CHOOSE);
+
+      expect(select(/Financial year/).textContent).toContain('Choose a year');
+      expect(select(/Financial period/).textContent).toContain('Choose a period');
+    });
+
+    it('marks the one button of a phone as needing attention', async () => {
+      const { element } = await render(TO_CHOOSE);
+
+      expect(element.querySelector('.summary')?.hasAttribute('data-attention')).toBe(true);
+    });
+
+    it('says there is no financial year, not that there is one to choose, when the company has none', async () => {
+      const { select } = await render({ ...TO_CHOOSE, years: [], periods: [], missing: [] });
+
+      expect(select(/Financial year/).textContent).toContain('No financial year');
+      expect(select(/Financial period/).textContent).toContain('No period');
     });
   });
 

@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Domain.Branches;
 using CompanyERP.Administration.Domain.Companies;
+using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Contracts.Organization;
 
 namespace CompanyERP.Administration.Application.Organization;
@@ -21,7 +22,7 @@ public enum RowChange
 }
 
 /// <summary>
-/// Turns what happened to a company or branch row into the event Identity is sent, written once and tested on its own. The database context only looks at its
+/// Turns what happened to a company, branch, financial year or financial period row into the event its subscribers are sent, written once and tested on its own. The database context only looks at its
 /// change tracker and passes the facts here, so which kind a transition is, and what the event says, is not decided anywhere else.
 /// </summary>
 public static class OrgEventFactory
@@ -70,4 +71,47 @@ public static class OrgEventFactory
         branch.IsActive,
         IsDeleted: branch.IsDeleted || kind == OrgChangeKind.Deleted,
         changedBy);
+
+    /// <summary>
+    /// The event for a financial year, with its days and its status as they are after the change. Like a branch, a new year has not been stamped with its company yet when the
+    /// event is made, so the company it is being made in is given.
+    /// </summary>
+    public static OrgChangedEvent ForFinancialYear(FinancialYear year, long workingCompanyId, OrgChangeKind kind, long changedBy, DateTimeOffset occurredAt) => new(
+        Guid.CreateVersion7(),
+        occurredAt,
+        OrgEntities.FinancialYear,
+        kind,
+        year.Id,
+        year.CompanyId != 0 ? year.CompanyId : workingCompanyId,
+        year.Code,
+        year.Name,
+        year.IsActive,
+        IsDeleted: year.IsDeleted || kind == OrgChangeKind.Deleted,
+        changedBy)
+    {
+        StartDate = year.StartDate,
+        EndDate = year.EndDate,
+        Status = year.Status.ToString(),
+    };
+
+    /// <summary>The event for a financial period: its days, its status, its number and the year it belongs to, as they are after the change.</summary>
+    public static OrgChangedEvent ForFinancialPeriod(FinancialPeriod period, long workingCompanyId, OrgChangeKind kind, long changedBy, DateTimeOffset occurredAt) => new(
+        Guid.CreateVersion7(),
+        occurredAt,
+        OrgEntities.FinancialPeriod,
+        kind,
+        period.Id,
+        period.CompanyId != 0 ? period.CompanyId : workingCompanyId,
+        period.Code,
+        period.Name,
+        period.IsActive,
+        IsDeleted: period.IsDeleted || kind == OrgChangeKind.Deleted,
+        changedBy)
+    {
+        StartDate = period.StartDate,
+        EndDate = period.EndDate,
+        Status = period.Status.ToString(),
+        SequenceNumber = period.SequenceNumber,
+        FinancialYearId = period.FinancialYearId,
+    };
 }

@@ -21,6 +21,7 @@ import {
   Validators,
   type AbstractControl,
   type ControlValueAccessor,
+  type ValidationErrors,
 } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { ModalRef } from '../../modal/modal-ref';
@@ -145,7 +146,7 @@ export abstract class ErpControl<T> implements ControlValueAccessor, OnInit, Aft
   readonly showErrors = computed(() => this.invalid() && (this.touched() || this.submitted()) && !this.isReadonly());
   /** The words for the current errors, one per error key, when they are to be shown. */
   readonly errorMessages = computed(() =>
-    this.showErrors() ? describeErrors(this.errors(), this.registry, { label: this.label() ?? this.ariaLabel() }) : [],
+    this.showErrors() ? describeErrors(this.visibleErrors(this.errors()), this.registry, { label: this.label() ?? this.ariaLabel() }) : [],
   );
 
   // --- ids ------------------------------------------------------------------------------------------------------------------
@@ -167,6 +168,14 @@ export abstract class ErpControl<T> implements ControlValueAccessor, OnInit, Aft
 
   /** What it weighs when a modal works out its size: 1 for a line, 2 for a tall control. */
   protected readonly modalWeight: number = 1;
+
+  /**
+   * The errors to put into words. A control that knows one error explains another (a date that is half typed is not "required") drops the
+   * one that would only say the same thing twice. The default says them all.
+   */
+  protected visibleErrors(errors: ValidationErrors | null): ValidationErrors | null {
+    return errors;
+  }
 
   private onChange: (value: T | null) => void = () => undefined;
   private onTouched: () => void = () => undefined;

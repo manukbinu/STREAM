@@ -177,5 +177,68 @@ export class RejectButton extends ActionButtonBase {
   protected readonly presetName = fixed('reject');
 }
 
+@Component({
+  selector: 'erp-open-button',
+  imports: [Button],
+  templateUrl: './action-button.html',
+  styles: ':host { display: contents; }',
+})
+export class OpenButton extends ActionButtonBase {
+  protected readonly presetName = fixed('open');
+}
+
+/** Closes a financial year or period (Open to Closed). Not `erp-close-button`, which dismisses a modal. */
+@Component({
+  selector: 'erp-close-out-button',
+  imports: [Button],
+  templateUrl: './action-button.html',
+  styles: ':host { display: contents; }',
+})
+export class CloseOutButton extends ActionButtonBase {
+  protected readonly presetName = fixed('closeOut');
+}
+
+@Component({
+  selector: 'erp-lock-button',
+  imports: [Button],
+  templateUrl: './action-button.html',
+  styles: ':host { display: contents; }',
+})
+export class LockButton extends ActionButtonBase {
+  protected readonly presetName = fixed('lock');
+}
+
+@Component({
+  selector: 'erp-reopen-button',
+  imports: [Button],
+  templateUrl: './action-button.html',
+  styles: ':host { display: contents; }',
+})
+export class ReopenButton extends ActionButtonBase {
+  protected readonly presetName = fixed('reopen');
+}
+
 /** All of them, for `imports: [ACTION_BUTTONS]` where a screen uses several. */
-export const ACTION_BUTTONS = [SaveButton, SaveAndNewButton, CancelButton, AddButton, EditButton, DeleteButton, RestoreButton, BackButton, CloseButton, ResetButton, SearchButton, RefreshButton, ExportButton, ImportButton, PrintButton, ApproveButton, RejectButton] as const;
+export const ACTION_BUTTONS = [
+  SaveButton,
+  SaveAndNewButton,
+  CancelButton,
+  AddButton,
+  EditButton,
+  DeleteButton,
+  RestoreButton,
+  BackButton,
+  CloseButton,
+  ResetButton,
+  SearchButton,
+  RefreshButton,
+  ExportButton,
+  ImportButton,
+  PrintButton,
+  ApproveButton,
+  RejectButton,
+  OpenButton,
+  CloseOutButton,
+  LockButton,
+  ReopenButton,
+] as const;

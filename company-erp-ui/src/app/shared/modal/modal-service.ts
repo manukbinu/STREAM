@@ -6,7 +6,8 @@ import { ConfirmDialog } from './confirm-dialog';
 import { Modal, type ModalPayload } from './modal';
 import { ModalRef, ModalRefImpl } from './modal-ref';
 import { ModalSizing } from './modal-sizing';
-import type { ConfirmOptions, ModalConfig } from './modal-types';
+import type { ConfirmOptions, ModalConfig, ReasonOptions } from './modal-types';
+import { ReasonDialog } from './reason-dialog';
 
 /** Record forms may be stacked this deep: a form, and a form opened from a lookup inside it. A question may be asked over either. */
 const MAX_RECORD_MODALS = 2;
@@ -137,6 +138,25 @@ export class ModalService {
     return (await lastValueFrom(ref.closed, { defaultValue: undefined })) === true;
   }
 
+  /**
+   * Asks a question that is answered in words, in a small modal over any other: resolves to the reason, trimmed, or `null` if the person
+   * cancelled (the Cancel button or Escape). The answer that goes ahead cannot be pressed until the reason is more than spaces.
+   */
+  async askReason(options: ReasonOptions): Promise<string | null> {
+    const ref = this.open<ReasonDialog, string, ReasonOptions>(ReasonDialog, {
+      title: options.title,
+      // A form's fields, not a record shown: in `view` every control would be read-only.
+      mode: 'edit',
+      size: 'sm',
+      role: 'alertdialog',
+      // What has been typed is not thrown away by a click on the dimmed page.
+      closeOnBackdrop: false,
+      data: options,
+    });
+
+    return (await lastValueFrom(ref.closed, { defaultValue: undefined })) ?? null;
+  }
+
   /** Closes every open modal at once, without asking. For when the page they belong to is going away, such as signing out. */
   closeAll(): void {
     for (const modal of [...this.stack()].reverse()) {
@@ -158,5 +178,18 @@ export class ConfirmService {
 
   ask(options: ConfirmOptions): Promise<boolean> {
     return this.modals.confirm(options);
+  }
+
+  /**
+   * The same question, answered in words: the answer that goes ahead waits for a reason that is more than spaces. Resolves to the reason, or to
+   * `null` when the person cancels or presses Escape.
+   *
+   * ```ts
+   * const reason = await confirm.askReason({ title: 'Reopen 2026?', message: 'Say why.', label: 'Reason', confirmLabel: 'Reopen' });
+   * if (reason !== null) { ... }
+   * ```
+   */
+  askReason(options: ReasonOptions): Promise<string | null> {
+    return this.modals.askReason(options);
   }
 }

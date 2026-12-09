@@ -75,10 +75,13 @@ public sealed class WorkingContextTests(PlatformFixture platform)
             """,
             ("user", person.UserId));
 
+    /// <summary>A change of the working context is one entry, named after the outermost value that changed.</summary>
+    private static readonly string[] ContextChangeTypes = ["ChangeActiveCompany", "ChangeActiveBranch", "ChangeActiveFinancialPeriod"];
+
     private async Task<List<LogEntry>> EntriesAsync(AdminPerson person)
     {
         await platform.FlushOutboxesAsync();
-        return await AdminLog.OfTypeByAsync("ChangeWorkingContext", person.UserId);
+        return await AdminLog.OfTypesByAsync(ContextChangeTypes, person.UserId);
     }
 
     // --- who may ask ----------------------------------------------------------------------------------------------------------------------
@@ -387,7 +390,7 @@ public sealed class WorkingContextTests(PlatformFixture platform)
         options.GetProperty("company").PropertyNames().ShouldBe(["id", "code", "name"], ignoreOrder: true);
         options.GetProperty("branches").EnumerateArray().Select(branch => branch.Id()).ShouldBe([world.A1.Id(), world.A2.Id()]);
         options.GetProperty("branches")[0].PropertyNames().ShouldBe(["id", "code", "name"], ignoreOrder: true);
-        options.GetProperty("years").GetArrayLength().ShouldBe(0, "financial years arrive with Stage 5B");
+        options.GetProperty("years").GetArrayLength().ShouldBe(0, "these companies have no financial years");
         options.GetProperty("periods").GetArrayLength().ShouldBe(0);
 
         (await inB.ReadJsonAsync()).GetProperty("branches").EnumerateArray().Select(branch => branch.Id()).ShouldBe([world.B1.Id()], "only the one they were assigned");
@@ -463,7 +466,7 @@ public sealed class WorkingContextTests(PlatformFixture platform)
         var row = (await RowsOfAsync(person)).ShouldHaveSingleItem();
         row[0].ShouldBe(world.A.Id().ToString(CultureInfo.InvariantCulture));
         row[1].ShouldBe(world.A2.Id().ToString(CultureInfo.InvariantCulture));
-        row[2].ShouldBeEmpty("no period until Stage 5B");
+        row[2].ShouldBeEmpty("the company has no period to choose, so none is remembered");
         DateTimeOffset.Parse(row[3], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ShouldBe(TimeProvider.System.GetUtcNow(), TimeSpan.FromMinutes(2));
     }
 
@@ -517,8 +520,11 @@ public sealed class WorkingContextTests(PlatformFixture platform)
         var entries = await EntriesAsync(person);
 
         entries.Count.ShouldBe(4);
-        entries.ShouldAllBe(entry => entry.Type == "ChangeWorkingContext" && entry.UserId == person.UserId && entry.Module == "Administration" && entry.Section == "Basic");
-        entries.ShouldAllBe(entry => entry.FinancialPeriodId == null);
+        entries.ShouldAllBe(entry => entry.UserId == person.UserId && entry.Module == "Administration" && entry.Section == "Basic");
+        entries.ShouldAllBe(entry => entry.FinancialPeriodId == null, "these companies have no period to choose");
+
+        // One entry per action, named after the outermost value that changed: the company first, then the branch.
+        entries.Select(entry => entry.Type).ShouldBe(["ChangeActiveCompany", "ChangeActiveBranch", "ChangeActiveCompany", "ChangeActiveCompany"]);
 
         // The first choice: from nothing.
         entries[0].Old.ShouldBeNull();
@@ -674,7 +680,7 @@ public sealed class WorkingContextTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task A_period_is_refused_until_periods_exist_whatever_id_is_sent()
+    public async Task A_period_that_is_not_one_of_the_companys_is_refused_whatever_id_is_sent()
     {
         var world = await WorldAsync();
         var person = await EveryoneOfAsync(world);

@@ -17,7 +17,7 @@ import { VALIDATION_MESSAGES, describeErrors } from '../validation/validation-me
 import type { FormSaveHandler, FormSaveResult } from './form-save-result';
 
 /** The kinds of `<input>` that are a single line, where Enter saves. */
-const SINGLE_LINE = new Set(['text', 'email', 'password', 'search', 'tel', 'url', 'number']);
+const SINGLE_LINE = new Set(['text', 'email', 'password', 'search', 'tel', 'url', 'number', 'date']);
 
 /** What is wrong with the form as a whole (a check across fields, such as two passwords that must match): no field shows it. */
 function groupErrors(control: AbstractControl): AbstractControl['errors'][] {
@@ -50,6 +50,9 @@ function groupErrors(control: AbstractControl): AbstractControl['errors'][] {
  *   above the form, and focus goes to the first invalid field. The modal stays open and is not busy.
  * - **In a view** (`mode: 'view'`) the fields are read-only, the footer has Close and, with `canEdit`, Edit (`(editRequested)`: the
  *   feature opens the same record for editing). Nothing in it navigates.
+ * - **The record's own actions.** Buttons the feature writes inside it with the attribute `erpFormModalActions` go to the start of the
+ *   footer, in view and in edit, apart from Cancel, Save and Close (`<erp-open-button erpFormModalActions>Open year</erp-open-button>`). A
+ *   block (`@if`, `@for`) whose one root element has the attribute is projected as well.
  *
  * `formControlName` works inside it, because it provides the form directive for the fields it contains.
  */

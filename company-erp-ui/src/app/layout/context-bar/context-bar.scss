@@ -65,6 +65,10 @@
   max-width: 100%;
 }
 
+.summary-badge {
+  display: none;
+}
+
 .summary[data-attention] {
   outline: var(--erp-border-width) solid var(--erp-color-warning-text);
   outline-offset: calc(var(--erp-border-width) * -1);
@@ -75,7 +79,8 @@
     display: none;
   }
 
-  .summary {
+  .summary,
+  .summary-badge {
     display: inline-flex;
   }
 }

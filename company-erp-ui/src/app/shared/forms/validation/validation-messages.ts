@@ -1,5 +1,6 @@
 import { InjectionToken, inject, type Provider } from '@angular/core';
 import type { ValidationErrors } from '@angular/forms';
+import { formatDate } from '../date-picker/dates';
 
 /** What a message may mention about the control it is for. */
 export interface ValidationMessageContext {
@@ -27,6 +28,22 @@ function numberOf(error: unknown, name: string): number | undefined {
 
 const characters = (count: number | undefined) => `${count ?? 0} character${count === 1 ? '' : 's'}`;
 
+/** Reads `name` from a validator's error object, as the text of a date (`yyyy-MM-dd`), or nothing. */
+const dateOf = (error: unknown, name: string): string | undefined => {
+  const value = (error as Record<string, unknown> | null)?.[name];
+  return typeof value === 'string' && value !== '' ? value : undefined;
+};
+
+/** What a date that is outside its limits is told: both ends when there are both, and the one end there is otherwise. */
+function dateRangeMessage(error: unknown): string {
+  const min = dateOf(error, 'min');
+  const max = dateOf(error, 'max');
+  if (min !== undefined && max !== undefined) {
+    return `Choose a date from ${formatDate(min)} to ${formatDate(max)}.`;
+  }
+  return min !== undefined ? `Choose a date on or after ${formatDate(min)}.` : max !== undefined ? `Choose a date on or before ${formatDate(max)}.` : 'Choose a date within the allowed range.';
+}
+
 /** English, for the validators Angular ships and for the keys of this library (`mismatch`, `server`). */
 export const DEFAULT_VALIDATION_MESSAGES: ValidationMessages = {
   required: (_error, { label }) => (label ? `${label} is required.` : 'This field is required.'),
@@ -38,6 +55,9 @@ export const DEFAULT_VALIDATION_MESSAGES: ValidationMessages = {
   min: (error, { label }) => `${label ?? 'The value'} must be at least ${numberOf(error, 'min')}.`,
   max: (error, { label }) => `${label ?? 'The value'} must be at most ${numberOf(error, 'max')}.`,
   pattern: (_error, { label }) => (label ? `${label} is not in the expected format.` : 'The format is not valid.'),
+  // The date picker: what was typed is not a date (`date`), or is a date outside what the field allows (`dateRange`, with its `min` and `max`).
+  date: () => 'Enter a valid date.',
+  dateRange: (error) => dateRangeMessage(error),
   // For a confirm-password validator: `{ mismatch: true }` on the confirmation field.
   mismatch: () => 'The values do not match.',
   // `applyServerErrors` puts the server's own sentence here, and it is shown as it is.

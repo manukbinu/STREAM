@@ -21,6 +21,8 @@
 <!-- The modal keeps the footer in view while the body scrolls: it is placed there, and keeps this component's context. -->
 <ng-template erpModalFooter>
   <erp-form-actions class="actions">
+    <!-- What the feature marks `erpFormModalActions` (the life-cycle actions of a record): at the start of the footer, apart from Cancel and Save. -->
+    <div class="extra"><ng-content select="[erpFormModalActions]" /></div>
     @if (viewing) {
       @if (canEdit()) {
         <erp-edit-button (action)="editRequested.emit()" />

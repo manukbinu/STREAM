@@ -12,7 +12,7 @@
   @if (variant() === 'field' && label()) {
     <label class="label" [id]="labelId" [attr.for]="triggerId">
       {{ label() }}
-      @if (isRequired()) {
+      @if (isRequired() && !readonly()) {
         <span class="mark" aria-hidden="true">*</span>
       }
     </label>

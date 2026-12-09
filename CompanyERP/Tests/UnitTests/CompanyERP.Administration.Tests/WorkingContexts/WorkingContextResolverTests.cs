@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Application.WorkingContexts;
 using CompanyERP.Contracts.Security;
+using CompanyERP.SharedKernel.Organization;
 
 namespace CompanyERP.Administration.Tests.WorkingContexts;
 
@@ -260,5 +261,104 @@ public sealed class WorkingContextResolverTests
     {
         MissingContext.Company.ShouldBe("company");
         MissingContext.Branch.ShouldBe("branch");
+        MissingContext.FinancialPeriod.ShouldBe("financialPeriod");
+    }
+
+    // ---- the financial period -----------------------------------------------------------------------------------------------------
+
+    private static readonly DateOnly Today = new(2026, 12, 9);
+
+    private static SelectablePeriod Period(long id, string start, string end, FinancialPeriodStatus status = FinancialPeriodStatus.Open) => new(
+        id,
+        1000,
+        "FY2026",
+        "2026",
+        $"P{id}",
+        $"Period {id}",
+        DateOnly.Parse(start, System.Globalization.CultureInfo.InvariantCulture),
+        DateOnly.Parse(end, System.Globalization.CultureInfo.InvariantCulture),
+        status);
+
+    /// <summary>Nine months of 2026 (January to September) closed, October Open, November Locked, December Open: today (9 December) is in December.</summary>
+    private static readonly SelectablePeriod[] Year =
+    [
+        Period(1, "2026-01-01", "2026-01-31", FinancialPeriodStatus.Closed),
+        Period(2, "2026-02-01", "2026-02-28", FinancialPeriodStatus.Closed),
+        Period(10, "2026-10-01", "2026-10-31"),
+        Period(11, "2026-11-01", "2026-11-30", FinancialPeriodStatus.Locked),
+        Period(12, "2026-12-01", "2026-12-31"),
+    ];
+
+    [Fact]
+    public void The_period_used_last_in_the_company_wins_even_when_it_is_closed_or_locked_because_it_can_still_be_chosen_to_read()
+    {
+        WorkingContextResolver.ResolvePeriod(Year, rememberedPeriodId: 2, Today).ShouldBe(2);
+        WorkingContextResolver.ResolvePeriod(Year, rememberedPeriodId: 11, Today).ShouldBe(11);
+        WorkingContextResolver.ResolvePeriod(Year, rememberedPeriodId: 10, Today).ShouldBe(10, "an Open one that is not today's, as they chose it");
+    }
+
+    [Fact]
+    public void A_remembered_period_that_can_no_longer_be_chosen_is_skipped_for_the_open_period_that_holds_today()
+    {
+        // Period 9 is not in the list: it was switched off, deleted, or is a draft, or is another company's.
+        WorkingContextResolver.ResolvePeriod(Year, rememberedPeriodId: 9, Today).ShouldBe(12);
+    }
+
+    [Fact]
+    public void With_nothing_remembered_the_open_period_that_holds_today_is_chosen()
+    {
+        WorkingContextResolver.ResolvePeriod(Year, null, Today).ShouldBe(12);
+        WorkingContextResolver.ResolvePeriod(Year, null, new DateOnly(2026, 10, 31)).ShouldBe(10, "the last day of a period is inside it");
+        WorkingContextResolver.ResolvePeriod(Year, null, new DateOnly(2026, 12, 1)).ShouldBe(12, "and so is the first");
+    }
+
+    [Fact]
+    public void A_closed_period_that_holds_today_is_not_chosen_for_an_open_one()
+    {
+        // 15 November is in November, which is Locked: the Open period that holds today does not exist, so the latest Open one decides.
+        WorkingContextResolver.ResolvePeriod(Year, null, new DateOnly(2026, 11, 15)).ShouldBe(12);
+    }
+
+    [Fact]
+    public void When_no_open_period_holds_today_the_latest_open_period_is_chosen_whether_today_is_before_or_after_them_all()
+    {
+        WorkingContextResolver.ResolvePeriod(Year, null, new DateOnly(2025, 6, 1)).ShouldBe(12, "before the whole calendar");
+        WorkingContextResolver.ResolvePeriod(Year, null, new DateOnly(2027, 6, 1)).ShouldBe(12, "after it");
+        WorkingContextResolver.ResolvePeriod(Year, null, new DateOnly(2026, 5, 1)).ShouldBe(12, "in a gap");
+    }
+
+    [Fact]
+    public void With_no_open_period_the_latest_one_that_can_be_chosen_is_chosen()
+    {
+        SelectablePeriod[] closed = [Period(1, "2026-01-01", "2026-01-31", FinancialPeriodStatus.Closed), Period(2, "2026-02-01", "2026-02-28", FinancialPeriodStatus.Locked), Period(3, "2026-03-01", "2026-03-31", FinancialPeriodStatus.Closed)];
+
+        WorkingContextResolver.ResolvePeriod(closed, null, Today).ShouldBe(3);
+        WorkingContextResolver.ResolvePeriod(closed, null, new DateOnly(2026, 2, 10)).ShouldBe(3, "today is inside a locked one, which is not an open period");
+    }
+
+    [Fact]
+    public void Latest_means_the_one_that_starts_last_whatever_order_the_periods_come_in_or_were_made_in()
+    {
+        SelectablePeriod[] shuffled = [Period(5, "2026-05-01", "2026-05-31"), Period(99, "2026-01-01", "2026-01-31"), Period(7, "2026-07-01", "2026-07-31"), Period(1, "2026-03-01", "2026-03-31")];
+
+        WorkingContextResolver.ResolvePeriod(shuffled, null, new DateOnly(2027, 1, 1)).ShouldBe(7);
+        WorkingContextResolver.ResolvePeriod([.. shuffled.Reverse()], null, new DateOnly(2027, 1, 1)).ShouldBe(7);
+    }
+
+    [Fact]
+    public void A_company_with_no_period_to_choose_gives_none()
+    {
+        WorkingContextResolver.ResolvePeriod([], null, Today).ShouldBeNull();
+        WorkingContextResolver.ResolvePeriod([], 12, Today).ShouldBeNull("what was remembered is gone");
+    }
+
+    [Fact]
+    public void A_company_with_no_period_to_choose_has_nothing_missing_and_one_that_has_some_but_settled_on_none_would_have_it_named()
+    {
+        new ResolvedContext(1, 10, null, PeriodsAvailable: false).Missing.ShouldBeEmpty("there is nothing to choose");
+        new ResolvedContext(1, 10, 12, PeriodsAvailable: true).Missing.ShouldBeEmpty();
+        new ResolvedContext(1, 10, null, PeriodsAvailable: true).Missing.ShouldBe([MissingContext.FinancialPeriod]);
+        new ResolvedContext(1, null, null, PeriodsAvailable: true).Missing.ShouldBe([MissingContext.Branch, MissingContext.FinancialPeriod], "the branch first, as the header asks in order");
+        new ResolvedContext(null, null, null, PeriodsAvailable: true).Missing.ShouldBe([MissingContext.Company], "with no company there is nothing to say about a branch or a period yet");
     }
 }

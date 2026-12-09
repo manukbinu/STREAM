@@ -1,0 +1,39 @@
+@use '../well';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+@include well.well;
+
+// The field is the browser's own: its keyboard, its calendar, the order of its day, month and year. What is decided here is how it sits in the
+// well. It keeps the `display` the well gives a field: a date input laid out as a flex container by the page (`display: flex`) loses its own
+// layout, and its calendar button stops being at the end.
+
+// Nothing chosen yet: "dd/mm/yyyy" is muted, as a placeholder is, until the person is in the field.
+.native[data-empty]:not(:focus) {
+  color: var(--erp-input-placeholder);
+}
+
+.native::-webkit-datetime-edit {
+  padding: 0;
+}
+
+// The button that opens the calendar. `color-scheme` follows the theme (the theme sets it on the page), so the browser draws it light on a
+// dark well and dark on a light one; what is added here is its place at the end, a target of its own and a tint under the pointer.
+.native::-webkit-calendar-picker-indicator {
+  margin: 0;
+  margin-inline-start: var(--erp-space-2);
+  padding: var(--erp-space-1);
+  border-radius: var(--erp-radius-sm);
+  cursor: pointer;
+}
+
+.native::-webkit-calendar-picker-indicator:hover {
+  background-color: var(--erp-color-hover);
+}
+
+.native:disabled::-webkit-calendar-picker-indicator {
+  cursor: not-allowed;
+}

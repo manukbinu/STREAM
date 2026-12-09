@@ -32,4 +32,18 @@ export const ADMINISTRATION_ROUTES: Routes = [
     canActivate: [permissionGuard(permissions.role.view)],
     loadComponent: () => import('./roles/role-list').then((module) => module.RoleList),
   },
+  // Financial Management (Stage 5B, docs/adr/0017): a year and its periods. A screen that needs a period in the working context asks for one
+  // itself; nothing is gated on it yet, because no business screen exists.
+  {
+    path: 'financial-years',
+    title: 'Financial years',
+    canActivate: [permissionGuard(permissions.financialYear.view)],
+    loadComponent: () => import('./financial/financial-years/financial-year-list').then((module) => module.FinancialYearList),
+  },
+  {
+    path: 'financial-periods',
+    title: 'Financial periods',
+    canActivate: [permissionGuard(permissions.financialPeriod.view)],
+    loadComponent: () => import('./financial/financial-periods/financial-period-list').then((module) => module.FinancialPeriodList),
+  },
 ];

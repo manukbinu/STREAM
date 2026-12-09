@@ -1,0 +1,90 @@
+@if (hasCompany()) {
+  <erp-list-page heading="Financial years" [description]="'The financial years of ' + companyName() + '. A year is opened, closed and locked here, and divided into periods.'">
+    <erp-add-button erpListActions label="Add financial year" [permission]="permissions.create" (action)="records.create()" />
+
+    <erp-filter-bar
+      erpListFilters
+      label="Filter financial years"
+      searchLabel="Search financial years"
+      searchPlaceholder="Code or name"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-select label="Status" size="sm" [options]="lifecycleOptions" [value]="query.filters.lifecycle()" (valueChange)="query.setFilter('lifecycle', $event)" />
+      <erp-select label="Show" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+    </erp-filter-bar>
+
+    <erp-data-table
+      label="Financial years"
+      [rows]="list.rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="list.loading()"
+      [error]="list.error()?.message"
+      [sort]="query.sort()"
+      (sortChange)="query.setSort($event)"
+      (retry)="list.reload()"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No financial year matches' : 'No financial years yet'"
+      [emptyDescription]="
+        query.activeFilterCount() > 0
+          ? 'Change the search or the filters, or clear them.'
+          : 'Add the first financial year of ' + companyName() + ': its periods are made with it, and nothing is posted until it is open.'
+      "
+    >
+      <erp-column id="code" header="Code" sortable primary width="fit">
+        <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.code }}</erp-record-link></ng-template>
+      </erp-column>
+      <erp-column id="name" header="Name" sortable>
+        <ng-template erpCell let-row>{{ row.name }}</ng-template>
+      </erp-column>
+      <erp-column id="startDate" header="Start" sortable width="fit" hideBelow="md">
+        <ng-template erpCell let-row>{{ date(row.startDate) }}</ng-template>
+      </erp-column>
+      <erp-column id="endDate" header="End" sortable width="fit" hideBelow="md">
+        <ng-template erpCell let-row>{{ date(row.endDate) }}</ng-template>
+      </erp-column>
+      <erp-column id="status" header="Status" sortable width="fit">
+        <ng-template erpCell let-row>
+          @let standing = stands(row.status);
+          <erp-status-badge [tone]="standing.tone" [icon]="standing.icon" [label]="standing.label" />
+        </ng-template>
+      </erp-column>
+      <erp-column id="isActive" header="Active" sortable width="fit" hideBelow="lg">
+        <ng-template erpCell let-row><erp-status-badge [tone]="status(row).tone" [label]="status(row).label" /></ng-template>
+      </erp-column>
+      <erp-column id="periodCount" header="Periods" width="fit" align="end" hideBelow="lg">
+        <ng-template erpCell let-row>{{ row.periodCount }}</ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row>
+          <erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="act($event, row)" />
+        </ng-template>
+      </erp-column>
+
+      <erp-add-button erpTableEmpty label="Add financial year" [permission]="permissions.create" (action)="records.create()" />
+    </erp-data-table>
+
+    <erp-paginator
+      erpListFooter
+      label="Financial years"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  </erp-list-page>
+} @else {
+  <erp-list-page heading="Financial years" description="The financial years of the company you are working in.">
+    <erp-empty-state
+      icon="building-2"
+      heading="Choose a company first"
+      description="Financial years belong to a company. Choose the one you are working in, and its years appear here."
+    >
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  </erp-list-page>
+}

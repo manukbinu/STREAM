@@ -1,0 +1,55 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  [keepOnSaveAndNew]="keep"
+  (saved)="onSaved()"
+  (editRequested)="context.requestEdit()"
+>
+  @if (why) {
+    <erp-alert tone="info">{{ why }}</erp-alert>
+  }
+
+  <erp-form-section heading="The period" [description]="creating ? 'A period lies within its financial year, and its end is not before its start.' : undefined">
+    <erp-select
+      erpFormSpan="full"
+      label="Financial year"
+      formControlName="financialYearId"
+      required
+      placeholder="Choose a year"
+      emptyText="This company has no financial year yet"
+      [options]="yearOptions()"
+      [readonly]="!creating"
+      [searchable]="yearOptions().length > 8"
+      [hint]="yearDates()"
+    />
+    <erp-text-input label="Sequence" formControlName="sequenceNumber" required inputmode="numeric" maxlength="3" autocomplete="off" [readonly]="fieldsLocked" hint="Its place in the year: 1 for the first." />
+    <erp-text-input label="Code" formControlName="code" required maxlength="30" [readonly]="fieldsLocked" hint="Letters, digits, - and _. Unique in the year." />
+    <erp-text-input label="Name" formControlName="name" required maxlength="200" [readonly]="nameLocked" />
+    <erp-date-picker label="Start date" formControlName="startDate" required [min]="firstDay()" [max]="lastDay()" [readonly]="fieldsLocked" />
+    <erp-date-picker label="End date" formControlName="endDate" required [min]="endMin()" [max]="lastDay()" [readonly]="fieldsLocked" hint="The last day of the period." />
+    <erp-checkbox label="Active" formControlName="isActive" [readonly]="fieldsLocked" hint="An inactive period is not offered at the top of the page, and takes no transaction." />
+  </erp-form-section>
+
+  @if (record; as period) {
+    <!-- A section of its own, as the fields are: the same heading and the same room above it. -->
+    <erp-form-section heading="Where it stands">
+      <erp-description-list erpFormSpan="full" columns="2">
+        <erp-description-item label="Status"><erp-status-badge [tone]="badge!.tone" [icon]="badge!.icon" [label]="badge!.label" /></erp-description-item>
+        <erp-description-item
+          label="Last moved along"
+          [value]="period.statusChangedAt ? (period.statusChangedByName ?? 'Someone') + ', ' + (period.statusChangedAt | date: 'd MMM y, HH:mm') : null"
+        />
+      </erp-description-list>
+
+      @if (dirty() && footerActions().length > 0) {
+        <erp-alert erpFormSpan="full" tone="info">Save your changes before opening, closing, locking or reopening this period: those act on the period as it was saved.</erp-alert>
+      }
+    </erp-form-section>
+  }
+
+  @for (action of footerActions(); track action.id) {
+    <erp-action-button erpFormModalActions [preset]="action.preset" [disabled]="busy() || dirty()" (action)="run(action)">{{ action.label }} period</erp-action-button>
+  }
+</erp-form-modal>

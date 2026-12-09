@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { expectNoAxeViolations } from '../../../../testing/axe';
+import type { IconName } from '../../components/icon/icons';
 import { StatusBadge, type StatusTone } from './status-badge';
 
 const TONES: readonly StatusTone[] = ['neutral', 'success', 'warning', 'danger', 'info'];
@@ -8,11 +9,12 @@ const TONES: readonly StatusTone[] = ['neutral', 'success', 'warning', 'danger',
 @Component({
   imports: [StatusBadge],
   template: `
-    <erp-status-badge [tone]="tone()" [label]="label()">{{ content() }}</erp-status-badge>
+    <erp-status-badge [tone]="tone()" [label]="label()" [icon]="icon()">{{ content() }}</erp-status-badge>
   `,
 })
 class Host {
   readonly tone = signal<StatusTone>('neutral');
+  readonly icon = signal<IconName | undefined>(undefined);
   readonly label = signal<string | undefined>('Active');
   readonly content = signal('');
 }
@@ -79,6 +81,31 @@ describe('StatusBadge', () => {
     expect(badge.querySelector('.label')?.textContent?.trim()).toBe('Active');
   });
 
+  it('can have a drawing in place of the dot, and still says its words', () => {
+    const { fixture, host, badge } = render();
+    host.icon.set('lock');
+    host.label.set('Locked');
+    host.tone.set('danger');
+    fixture.detectChanges();
+
+    expect(badge.querySelector('.dot')).toBeNull();
+    const icon = badge.querySelector('erp-icon') as HTMLElement;
+    expect(icon.querySelector('svg')).not.toBeNull();
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    expect(badge.textContent?.trim()).toBe('Locked');
+  });
+
+  it('goes back to the dot when the drawing is taken away', () => {
+    const { fixture, host, badge } = render();
+    host.icon.set('lock');
+    fixture.detectChanges();
+    host.icon.set(undefined);
+    fixture.detectChanges();
+
+    expect(badge.querySelector('erp-icon')).toBeNull();
+    expect(badge.querySelector('.dot')).not.toBeNull();
+  });
+
   it('is plain content, not something that can be pressed or tabbed to', () => {
     const { badge } = render();
 
@@ -89,6 +116,15 @@ describe('StatusBadge', () => {
   it.each(TONES)('has no accessibility violations as %s', async (tone) => {
     const { fixture, host, element } = render();
     host.tone.set(tone);
+    fixture.detectChanges();
+
+    await expectNoAxeViolations(element);
+  });
+
+  it.each(TONES)('has no accessibility violations as %s with a drawing', async (tone) => {
+    const { fixture, host, element } = render();
+    host.tone.set(tone);
+    host.icon.set('circle-check');
     fixture.detectChanges();
 
     await expectNoAxeViolations(element);

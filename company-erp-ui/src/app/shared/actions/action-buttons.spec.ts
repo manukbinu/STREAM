@@ -11,13 +11,17 @@ import {
   BackButton,
   CancelButton,
   CloseButton,
+  CloseOutButton,
   DeleteButton,
   EditButton,
   ExportButton,
   ImportButton,
+  LockButton,
+  OpenButton,
   PrintButton,
   RefreshButton,
   RejectButton,
+  ReopenButton,
   ResetButton,
   RestoreButton,
   SaveAndNewButton,
@@ -45,6 +49,10 @@ const NAMED: readonly [Type<unknown>, string, Exclude<ActionName, 'logout'>][] =
   [PrintButton, 'erp-print-button', 'print'],
   [ApproveButton, 'erp-approve-button', 'approve'],
   [RejectButton, 'erp-reject-button', 'reject'],
+  [OpenButton, 'erp-open-button', 'open'],
+  [CloseOutButton, 'erp-close-out-button', 'closeOut'],
+  [LockButton, 'erp-lock-button', 'lock'],
+  [ReopenButton, 'erp-reopen-button', 'reopen'],
 ];
 
 /** Every named button, once with its default label and once with its own words. Written out: a template cannot be built at run time. */
@@ -68,6 +76,10 @@ const NAMED: readonly [Type<unknown>, string, Exclude<ActionName, 'logout'>][] =
     <erp-print-button />
     <erp-approve-button />
     <erp-reject-button />
+    <erp-open-button />
+    <erp-close-out-button />
+    <erp-lock-button />
+    <erp-reopen-button />
   `,
 })
 class DefaultsHost {}
@@ -92,6 +104,10 @@ class DefaultsHost {}
     <erp-print-button>Custom words</erp-print-button>
     <erp-approve-button>Custom words</erp-approve-button>
     <erp-reject-button>Custom words</erp-reject-button>
+    <erp-open-button>Custom words</erp-open-button>
+    <erp-close-out-button>Custom words</erp-close-out-button>
+    <erp-lock-button>Custom words</erp-lock-button>
+    <erp-reopen-button>Custom words</erp-reopen-button>
   `,
 })
 class CustomHost {}
@@ -132,6 +148,17 @@ describe('the standard actions', () => {
     expect([...ACTION_BUTTONS].sort((a, b) => a.name.localeCompare(b.name))).toEqual(
       NAMED.map(([component]) => component).sort((a, b) => a.name.localeCompare(b.name)),
     );
+  });
+
+  it('has the four actions of the life cycle of a year or a period, raised and never filled, so that Save stays the one filled action', () => {
+    const lifecycle = ['open', 'closeOut', 'lock', 'reopen'] as const;
+
+    expect(lifecycle.map((name) => ACTION_PRESETS[name].variant)).toEqual(['secondary', 'secondary', 'secondary', 'secondary']);
+    // The icon of an action is the icon of the status it leads to.
+    expect(lifecycle.map((name) => ACTION_PRESETS[name].icon)).toEqual(['unlock', 'circle-check', 'lock', 'rotate-ccw']);
+    // Closing a year is not the button that dismisses a modal.
+    expect(ACTION_PRESETS.close).toMatchObject({ iconOnly: true, icon: 'x' });
+    expect(ACTION_PRESETS.closeOut).not.toHaveProperty('iconOnly');
   });
 
   describe('erp-action-button', () => {

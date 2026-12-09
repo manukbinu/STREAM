@@ -32,6 +32,7 @@ describe('ContextCoordinator', () => {
   const notice = signal<string | null>(null);
   const company = signal<{ name: string } | null>(null);
   const branch = signal<{ name: string } | null>(null);
+  const period = signal<{ name: string } | null>(null);
   const dismissNotice = vi.fn(() => notice.set(null));
   const closeAll = vi.fn();
   const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() => Promise.resolve(true));
@@ -47,6 +48,7 @@ describe('ContextCoordinator', () => {
     notice.set(null);
     company.set(null);
     branch.set(null);
+    period.set(null);
     dismissNotice.mockClear();
     closeAll.mockClear();
     navigate.mockClear();
@@ -60,7 +62,7 @@ describe('ContextCoordinator', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: WorkingContextStore, useValue: { view, key, needsChoice, selectionRequests: requests, notice, company, branch, dismissNotice } },
+        { provide: WorkingContextStore, useValue: { view, key, needsChoice, selectionRequests: requests, notice, company, branch, period, dismissNotice } },
         { provide: ModalService, useValue: { open, closeAll } },
         { provide: Router, useValue: { navigate } },
         { provide: NotificationService, useValue: { warning } },
@@ -195,10 +197,11 @@ describe('ContextCoordinator', () => {
     });
   });
 
-  describe('when the company or branch changes', () => {
-    function work(inCompany: string, inBranch: string | null, theKey: string): void {
+  describe('when the company, branch or period changes', () => {
+    function work(inCompany: string, inBranch: string | null, theKey: string, inPeriod: string | null = null): void {
       company.set({ name: inCompany });
       branch.set(inBranch === null ? null : { name: inBranch });
+      period.set(inPeriod === null ? null : { name: inPeriod });
       view.set(ready());
       key.set(theKey);
       TestBed.tick();
@@ -223,6 +226,27 @@ describe('ContextCoordinator', () => {
       expect(closeAll).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith([], { queryParams: { view: null, edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
       expect(coordinator.announcement()).toBe('Now working in Contoso Ltd, Lagos.');
+    });
+
+    it('says the period too, when there is one: a change of period alone is a change as well', () => {
+      const coordinator = start();
+      work('Northwind Traders', 'Head office', '1/11/50', 'June 2026');
+      expect(coordinator.announcement()).toBe('');
+
+      work('Northwind Traders', 'Head office', '1/11/53', 'March 2026');
+
+      expect(closeAll).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith([], { queryParams: { view: null, edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      expect(coordinator.announcement()).toBe('Now working in Northwind Traders, Head office, March 2026.');
+    });
+
+    it('says the period of a company that has no branch', () => {
+      const coordinator = start();
+      work('Northwind Traders', null, '1//50', 'June 2026');
+
+      work('Northwind Traders', null, '1//53', 'March 2026');
+
+      expect(coordinator.announcement()).toBe('Now working in Northwind Traders, March 2026.');
     });
 
     it('names only the company while no branch is chosen', () => {

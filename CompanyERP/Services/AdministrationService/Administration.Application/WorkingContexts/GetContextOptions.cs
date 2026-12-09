@@ -9,7 +9,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CompanyERP.Administration.Application.WorkingContexts;
 
-/// <summary>What the person may choose within one company: the branches they may use there. Years and periods stay empty until Stage 5B.</summary>
+/// <summary>
+/// What the person may choose within one company: the branches they may use there, and its financial years and periods that are switched on and are not drafts (a
+/// Closed or Locked period too: it can be chosen, to read). Every period names its year, so a header can offer the periods of the year chosen.
+/// </summary>
 public sealed record GetContextOptionsQuery(long CompanyId) : IQuery<ContextOptions>;
 
 internal sealed class GetContextOptionsQueryValidator : AbstractValidator<GetContextOptionsQuery>
@@ -55,6 +58,9 @@ internal sealed class GetContextOptionsHandler(IAdministrationDb db, ICallerSecu
                 .Select(branch => new ContextRef(branch.Id, branch.Code, branch.Name))
                 .ToListAsync(cancellationToken);
 
-        return new ContextOptions(company, branches, [], []);
+        var years = await WorkingContextSupport.LoadSelectableYearsAsync(db, company.Id, cancellationToken);
+        var periods = await WorkingContextSupport.LoadSelectablePeriodsAsync(db, company.Id, cancellationToken);
+
+        return new ContextOptions(company, branches, years, [.. periods.Select(WorkingContextSupport.ToRef)]);
     }
 }

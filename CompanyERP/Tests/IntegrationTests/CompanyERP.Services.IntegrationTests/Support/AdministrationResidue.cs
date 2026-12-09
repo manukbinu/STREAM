@@ -24,8 +24,26 @@ internal static class AdministrationResidue
 
         await AdminDb.ExecuteAsync($"DELETE FROM administration.user_working_contexts WHERE user_id >= @first AND {OldEnough}", limit);
         await AdminDb.ExecuteAsync($"DELETE FROM administration.branches WHERE created_by >= @first AND {OldEnough}", limit);
+
+        // The sample table of the posting tests (PostingKit) has a row for every posting made to a period of those tests, held by a foreign key. It is made the first time
+        // those tests run, so it may not be there yet; and the rows of the tests are the only rows it has.
+        if ((await AdminDb.RowsAsync($"SELECT to_regclass('{PostingDbContext.SchemaName}.postings') IS NOT NULL"))[0][0] == "True")
+        {
+            await AdminDb.ExecuteAsync($"DELETE FROM {PostingDbContext.SchemaName}.postings WHERE {OldEnough}");
+        }
+
+        // A period belongs to a year and a year to a company, and a remembered choice (above) may refer to a period: the periods go first, then the years.
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.financial_periods WHERE created_by >= @first AND {OldEnough}", limit);
         await AdminDb.ExecuteAsync(
-            $"DELETE FROM administration.companies c WHERE c.created_by >= @first AND c.{OldEnough} AND NOT EXISTS (SELECT 1 FROM administration.branches b WHERE b.company_id = c.id)",
+            $"DELETE FROM administration.financial_years y WHERE y.created_by >= @first AND y.{OldEnough} AND NOT EXISTS (SELECT 1 FROM administration.financial_periods p WHERE p.financial_year_id = y.id)",
+            limit);
+        await AdminDb.ExecuteAsync(
+            $"""
+            DELETE FROM administration.companies c
+            WHERE c.created_by >= @first AND c.{OldEnough}
+              AND NOT EXISTS (SELECT 1 FROM administration.branches b WHERE b.company_id = c.id)
+              AND NOT EXISTS (SELECT 1 FROM administration.financial_years y WHERE y.company_id = c.id)
+            """,
             limit);
         await AdminDb.ExecuteAsync($"DELETE FROM administration.outbox_messages WHERE created_by >= @first AND {OldEnough}", limit);
     }

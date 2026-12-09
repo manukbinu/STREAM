@@ -79,6 +79,16 @@ The housekeeping that keeps `authz_changes`, spent `refresh_tokens` and ended `u
 
 A company or branch that Administration changes reaches Identity through the outbox, in the same transaction as the change (`destination = identity`); Identity applies it at `POST /internal/v1/org-events`, and `POST /internal/v1/org/republish` on Administration sends everything again if the copy ever has to be rebuilt. The person's scope (companies, branches, all-companies) is part of the security snapshot every service reads, so a change of access reaches the other services in about two seconds like any other change of rights.
 
+## What Stage 5B added
+
+| Table | Holds |
+|---|---|
+| `administration.financial_years` | A company's years: code, name, `start_date` and `end_date` (calendar dates, `date`), `status` (`Draft`, `Open`, `Closed`, `Locked`, stored as text and checked), `is_active`, and who changed the status last and when (`status_changed_at`, `status_changed_by`, and the name as it was, `status_changed_by_name`, because Administration cannot read user names). Company data (`CompanyEntity`); code unique per company among live rows; `end_date > start_date`; no two live years of one company overlap |
+| `administration.financial_periods` | A year's periods: the same, plus `financial_year_id` (composite foreign key `(financial_year_id, company_id)`, so a period can never sit in another company's year) and `sequence_number` (unique per year among live rows); `end_date >= start_date`; no two live periods of one company overlap |
+| `administration.user_working_contexts` (extended) | `last_financial_period_id` now has its real composite foreign key `(last_financial_period_id, working_company_id)` |
+
+Overlap is refused twice, once by the handler (a message on the date field) and once by PostgreSQL: the migration installs the trusted extension `btree_gist` and adds two exclusion constraints, `ex_financial_years_no_overlap` and `ex_financial_periods_no_overlap` (`EXCLUDE USING gist (company_id WITH =, daterange(start_date, end_date, '[]') WITH &&) WHERE (is_deleted = false)`), so two administrators saving at the same moment cannot both succeed; the loser gets the same answer. Year commands lock the year row (`FOR NO KEY UPDATE`) and period commands share-lock it inside their transaction, so a close and a write cannot pass each other. Like branches, the two tables have no foreign key to `companies` ([`adr/0030`](adr/0030-companies-branches-and-the-working-context-as-built.md)). The posting guard of Stage 3B reads these rows (`IFinancialPeriodRecord`) when a transaction is posted.
+
 ## The eight standard columns
 
 Every table carries them, from one base class (`AuditableEntity`) and one EF convention (`ErpDbContext`), so a new table cannot leave one out.

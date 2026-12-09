@@ -20,6 +20,8 @@ export type PeriodStatus = 'draft' | 'open' | 'closed' | 'locked';
 
 export interface PeriodOption extends ContextOption {
   readonly status: PeriodStatus;
+  /** The year the period belongs to. The header lists the periods of the year that is chosen; one that does not say is listed with every year. */
+  readonly yearId?: number;
 }
 
 /**
@@ -48,6 +50,8 @@ export interface ContextView {
   readonly selection: ContextSelection;
   /** What the server could not resolve and the person has to choose; the header marks these levels. Absent means nothing is missing. */
   readonly missing?: readonly ContextLevel[];
+  /** The period proposed for each year, by the year's id: what choosing that year works in. A year with nothing to work in has none. */
+  readonly proposals?: Readonly<Record<number, number>>;
 }
 
 export type ContextLevel = 'company' | 'branch' | 'year' | 'period';

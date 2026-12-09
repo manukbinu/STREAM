@@ -28,6 +28,11 @@ describe('what a row offers', () => {
     expect(ids({ isActive: true, isDeleted: false }, { extra: [{ id: 'access', label: 'Access', icon: 'users' }] })).toEqual(['view', 'edit', 'access', 'deactivate', 'delete']);
   });
 
+  it('says why Edit is off when it is, and leaves it on otherwise', () => {
+    expect(actionsFor({ isActive: true, isDeleted: false }, { editBlocked: 'A closed year cannot be changed.' })[1]).toMatchObject({ id: 'edit', disabled: 'A closed year cannot be changed.' });
+    expect(actionsFor({ isActive: true, isDeleted: false })[1]).toMatchObject({ id: 'edit', disabled: false });
+  });
+
   it('says why Delete is off when it is', () => {
     expect(actionsFor({ isActive: true, isDeleted: false }, { deleteBlocked: 'It has people assigned.' }).at(-1)).toMatchObject({ id: 'delete', disabled: 'It has people assigned.' });
   });

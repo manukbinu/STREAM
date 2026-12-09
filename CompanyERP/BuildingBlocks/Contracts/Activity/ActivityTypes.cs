@@ -24,10 +24,30 @@ public static class ActivityTypes
     /// <summary>The companies and branches a person may work in were changed (the roles are <see cref="ChangeUserRole"/>).</summary>
     public const string ChangeUserAccess = "ChangeUserAccess";
 
-    /// <summary>A person chose another company, branch or financial period to work in: the entry reads "from ... to ...".</summary>
-    public const string ChangeWorkingContext = "ChangeWorkingContext";
+    // A person chose another company, branch or financial period to work in. One entry per action, named after the outermost value that changed (the
+    // company, then the branch, then the period), carrying the whole old and the whole new context, ids and names: the entry reads "from ... to ...".
 
-    /// <summary>A company, branch, user or role was switched on or off.</summary>
+    /// <summary>The company changed (and with it, possibly, the branch and the period).</summary>
+    public const string ChangeActiveCompany = "ChangeActiveCompany";
+
+    /// <summary>The company stayed, the branch changed (and with it, possibly, the period).</summary>
+    public const string ChangeActiveBranch = "ChangeActiveBranch";
+
+    /// <summary>Only the financial period changed. The entry is about that period.</summary>
+    public const string ChangeActiveFinancialPeriod = "ChangeActiveFinancialPeriod";
+
+    // The life cycle of a financial year and of a financial period (Draft, Open, Closed, Locked). The entity raises the entry itself, in the same save as the
+    // change; a reopening carries its reason. A period's entry is about that period.
+    public const string OpenFinancialYear = "OpenFinancialYear";
+    public const string CloseFinancialYear = "CloseFinancialYear";
+    public const string LockFinancialYear = "LockFinancialYear";
+    public const string ReopenFinancialYear = "ReopenFinancialYear";
+    public const string OpenFinancialPeriod = "OpenFinancialPeriod";
+    public const string CloseFinancialPeriod = "CloseFinancialPeriod";
+    public const string LockFinancialPeriod = "LockFinancialPeriod";
+    public const string ReopenFinancialPeriod = "ReopenFinancialPeriod";
+
+    /// <summary>A company, branch, financial year or period, user or role was switched on or off.</summary>
     public const string ChangeStatus = "ChangeStatus";
 
     public const string ModifyCompany = "ModifyCompany";

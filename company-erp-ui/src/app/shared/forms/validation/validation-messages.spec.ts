@@ -34,6 +34,25 @@ describe('validation messages', () => {
       expect(describeControl(control, 'Code')).toEqual(['That code is taken.']);
     });
 
+    it('cover a date that cannot be read, and a date outside its limits, naming the limits as people write dates', () => {
+      const control = new FormControl('x');
+
+      control.setErrors({ date: true });
+      expect(describeControl(control, 'Start date')).toEqual(['Enter a valid date.']);
+
+      control.setErrors({ dateRange: { min: '2026-01-01', max: '2026-12-31', actual: '2027-02-01' } });
+      expect(describeControl(control, 'Start date')).toEqual(['Choose a date from 1 Jan 2026 to 31 Dec 2026.']);
+
+      control.setErrors({ dateRange: { min: '2026-01-01', max: null } });
+      expect(describeControl(control)).toEqual(['Choose a date on or after 1 Jan 2026.']);
+
+      control.setErrors({ dateRange: { max: '2026-12-31' } });
+      expect(describeControl(control)).toEqual(['Choose a date on or before 31 Dec 2026.']);
+
+      control.setErrors({ dateRange: true });
+      expect(describeControl(control)).toEqual(['Choose a date within the allowed range.']);
+    });
+
     it('say one thing for a key it has no words for, once, whatever the key', () => {
       const control = new FormControl('x');
       control.setErrors({ taxNumber: true, another: true });

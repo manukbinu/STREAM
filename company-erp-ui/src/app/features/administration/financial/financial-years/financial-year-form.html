@@ -1,0 +1,104 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  <!-- The fields of the year: in the one section of a new year, and in the Details tab of one that exists. -->
+  <ng-template #fields>
+    <erp-form-section heading="The year" [description]="creating ? 'The stretch of time the company keeps its books for, from its first day to its last.' : undefined">
+      <erp-text-input label="Code" formControlName="code" required maxlength="30" [readonly]="fieldsLocked" hint="Letters, digits, - and _. Unique in the company." />
+      <erp-text-input label="Name" formControlName="name" required maxlength="200" [readonly]="nameLocked" />
+      <erp-date-picker label="Start date" formControlName="startDate" required [readonly]="fieldsLocked" hint="The first day of the year." />
+      <erp-date-picker label="End date" formControlName="endDate" required [min]="endMin()" [readonly]="fieldsLocked" hint="The last day of the year." />
+      @if (creating) {
+        <erp-segmented-control
+          erpFormSpan="full"
+          label="Periods"
+          formControlName="periodPattern"
+          [options]="patterns"
+          hint="Made with the year: one for each month or each quarter, or none, to add them by hand."
+        />
+      }
+      <erp-checkbox label="Active" formControlName="isActive" [readonly]="fieldsLocked" hint="An inactive year is not offered at the top of the page, and takes no transaction." />
+    </erp-form-section>
+  </ng-template>
+
+  @if (creating) {
+    <ng-container [ngTemplateOutlet]="fields" />
+  } @else {
+    <erp-tabs label="Financial year" [(selected)]="tab">
+      <erp-tab id="details" label="Details" icon="calendar-days">
+        <ng-template erpTabContent>
+          @if (why) {
+            <erp-alert tone="info">{{ why }}</erp-alert>
+          }
+
+          <ng-container [ngTemplateOutlet]="fields" />
+
+          @if (record; as year) {
+            <!-- A section of its own, as the fields are: the same heading and the same room above it. -->
+            <erp-form-section heading="Where it stands">
+              <erp-description-list erpFormSpan="full" columns="2">
+                <erp-description-item label="Status"><erp-status-badge [tone]="badge!.tone" [icon]="badge!.icon" [label]="badge!.label" /></erp-description-item>
+                <erp-description-item label="Periods" [value]="periods().length" />
+                <erp-description-item
+                  label="Last moved along"
+                  [value]="year.statusChangedAt ? (year.statusChangedByName ?? 'Someone') + ', ' + (year.statusChangedAt | date: 'd MMM y, HH:mm') : null"
+                />
+              </erp-description-list>
+
+              @if (dirty() && footerActions().length > 0) {
+                <erp-alert erpFormSpan="full" tone="info">Save your changes before opening, closing, locking or reopening this year: those act on the year as it was saved.</erp-alert>
+              }
+            </erp-form-section>
+          }
+        </ng-template>
+      </erp-tab>
+
+      @if (canViewPeriods()) {
+        <erp-tab id="periods" label="Periods" icon="calendar" [badge]="periods().length">
+          <ng-template erpTabContent>
+            <erp-data-table
+              label="Periods of this year"
+              [rows]="periods()"
+              [rowKey]="periodKey"
+              [rowTone]="periodTone"
+              emptyTitle="No periods yet"
+              emptyDescription="Add them in Financial periods, one at a time, to open this year."
+            >
+              <erp-column id="sequenceNumber" header="No." width="fit" align="end" hideBelow="sm">
+                <ng-template erpCell let-row>{{ row.sequenceNumber }}</ng-template>
+              </erp-column>
+              <erp-column id="name" header="Period" primary>
+                <ng-template erpCell let-row>{{ row.name }}</ng-template>
+              </erp-column>
+              <erp-column id="startDate" header="Start" width="fit" hideBelow="md">
+                <ng-template erpCell let-row>{{ date(row.startDate) }}</ng-template>
+              </erp-column>
+              <erp-column id="endDate" header="End" width="fit" hideBelow="md">
+                <ng-template erpCell let-row>{{ date(row.endDate) }}</ng-template>
+              </erp-column>
+              <erp-column id="status" header="Status" width="fit">
+                <ng-template erpCell let-row>
+                  @let standing = stands(row.status);
+                  <erp-status-badge [tone]="standing.tone" [icon]="standing.icon" [label]="standing.label" />
+                </ng-template>
+              </erp-column>
+              <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+                <ng-template erpCell let-row>
+                  <erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="actOnPeriod($event, row)" />
+                </ng-template>
+              </erp-column>
+            </erp-data-table>
+          </ng-template>
+        </erp-tab>
+      }
+    </erp-tabs>
+  }
+
+  @for (action of footerActions(); track action.id) {
+    <erp-action-button erpFormModalActions [preset]="action.preset" [disabled]="busy() || dirty()" (action)="run(action)">{{ action.label }} year</erp-action-button>
+  }
+</erp-form-modal>

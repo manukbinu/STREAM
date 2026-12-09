@@ -3,6 +3,7 @@ using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Common;
 using CompanyERP.Administration.Domain.Branches;
 using CompanyERP.Administration.Domain.Companies;
+using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.Preferences;
 using CompanyERP.Administration.Domain.WorkingContexts;
 using CompanyERP.Common.Infrastructure.Outbox;
@@ -13,19 +14,25 @@ using CompanyERP.Contracts.Organization;
 using CompanyERP.SharedKernel.Identity;
 using CompanyERP.SharedKernel.Organization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace CompanyERP.Administration.Infrastructure.Persistence;
 
 /// <summary>
-/// Administration's database: the platform tables every context gets (the outbox), each person's appearance choices, the companies and their branches, and what
-/// each person last chose to work in. The branch table is the one branch-scoped rows of this service will refer to.
-/// Every save notes, in the same transaction, which companies and branches it changes and queues the event that tells Identity (see <see cref="OrgChangeTracking"/>).
+/// Administration's database: the platform tables every context gets (the outbox), each person's appearance choices, the companies and their branches, the financial
+/// years and periods of every company, and what each person last chose to work in. The branch table is the one branch-scoped rows of this service will refer to, and
+/// the period table the one period-scoped rows will, and which the posting checks read.
+/// Every save notes, in the same transaction, which companies, branches, years and periods it changes and queues the event that tells the destinations that subscribe to
+/// them (Identity, for companies and branches; see <see cref="OrgChangeTracking"/>).
 /// </summary>
 public sealed class AdministrationDbContext(
     DbContextOptions<AdministrationDbContext> options,
     IOrgContext orgContext,
     TimeProvider timeProvider,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    IOptions<OutboxOptions> outbox)
     : ErpDbContext(options, orgContext), IAdministrationDb
 {
     // Kept in a field of their own: the base class takes the organizational context too, and capturing the parameter would be a second claim on it.
@@ -36,6 +43,9 @@ public sealed class AdministrationDbContext(
     /// <summary>The platform adds the key <c>(id, company_id)</c> to it, which the composite foreign keys of branch-scoped tables refer to.</summary>
     protected override Type BranchEntityType => typeof(Branch);
 
+    /// <summary>The platform adds the key <c>(id, company_id)</c> to it, which the composite foreign keys of period-scoped tables refer to, and reads the period from it when it guards a posting.</summary>
+    protected override Type FinancialPeriodEntityType => typeof(FinancialPeriod);
+
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 
     public DbSet<Company> Companies => Set<Company>();
@@ -44,6 +54,10 @@ public sealed class AdministrationDbContext(
 
     public DbSet<UserWorkingContext> UserWorkingContexts => Set<UserWorkingContext>();
 
+    public DbSet<FinancialYear> FinancialYears => Set<FinancialYear>();
+
+    public DbSet<FinancialPeriod> FinancialPeriods => Set<FinancialPeriod>();
+
     public IQueryable<Company> CompaniesIncludingDeleted() => Companies.IncludeDeleted();
 
     public IQueryable<Branch> BranchesIncludingDeleted() => Branches.IncludeDeleted();
@@ -51,13 +65,67 @@ public sealed class AdministrationDbContext(
     public IQueryable<Branch> BranchesOf(long companyId) =>
         Branches.IgnoreQueryFilters([ErpFilters.Company]).Where(branch => branch.CompanyId == companyId);
 
-    public void StageOrgEvent(OrgChangedEvent change) =>
-        Set<OutboxMessage>().Add(OutboxMessage.Create(
-            change.EventId,
-            OutboxDestinations.Identity,
-            OutboxMessageTypes.OrgChanged,
-            JsonSerializer.Serialize(change, ActivityJson.Options),
-            change.OccurredAt));
+    public IQueryable<FinancialYear> FinancialYearsIncludingDeleted() => FinancialYears.IncludeDeleted();
+
+    public IQueryable<FinancialPeriod> FinancialPeriodsIncludingDeleted() => FinancialPeriods.IncludeDeleted();
+
+    public IQueryable<FinancialYear> FinancialYearsOf(long companyId) =>
+        FinancialYears.IgnoreQueryFilters([ErpFilters.Company, ErpFilters.SoftDelete]).Where(year => year.CompanyId == companyId);
+
+    public IQueryable<FinancialPeriod> FinancialPeriodsOf(long companyId) =>
+        FinancialPeriods.IgnoreQueryFilters([ErpFilters.Company, ErpFilters.SoftDelete]).Where(period => period.CompanyId == companyId);
+
+    /// <summary>
+    /// Queues the change for every destination that is told about this kind of record (<see cref="OutboxOptions.OrgDestinationsFor"/>): Identity hears of companies and
+    /// branches, and not of years or periods, unless its configuration says it keeps a copy of them. A change nobody subscribes to is queued for nobody.
+    /// </summary>
+    public void StageOrgEvent(OrgChangedEvent change)
+    {
+        var payload = JsonSerializer.Serialize(change, ActivityJson.Options);
+
+        foreach (var destination in outbox.Value.OrgDestinationsFor(change.Entity))
+        {
+            Set<OutboxMessage>().Add(OutboxMessage.Create(change.EventId, destination, OutboxMessageTypes.OrgChanged, payload, change.OccurredAt));
+        }
+    }
+
+    public async Task<bool> LockFinancialYearAsync(long companyId, long yearId, bool exclusive, CancellationToken cancellationToken)
+    {
+        // The statement is built from the model (schema, table and column names), and the two lock modes are constants of this method. FOR NO KEY UPDATE is what an UPDATE of the
+        // row takes, so it waits for, and is waited for by, every other change of the year and by everything that holds it FOR SHARE; unlike FOR UPDATE it does not stand in the
+        // way of a period being inserted (whose foreign key takes only a key share), which is what lets a period be made while its year is merely being read.
+        var year = Model.FindEntityType(typeof(FinancialYear))!;
+        var table = StoreObjectIdentifier.Create(year, StoreObjectType.Table)!.Value;
+        var id = year.FindProperty(nameof(FinancialYear.Id))!.GetColumnName(table);
+        var company = year.FindProperty(nameof(FinancialYear.CompanyId))!.GetColumnName(table);
+        var mode = exclusive ? "FOR NO KEY UPDATE" : "FOR SHARE";
+
+        await Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var command = Database.GetDbConnection().CreateCommand();
+#pragma warning disable CA2100 // the names come from the model and the mode from the line above, never from input
+            command.CommandText = $"SELECT \"{id}\" FROM \"{table.Schema}\".\"{table.Name}\" WHERE \"{id}\" = @id AND \"{company}\" = @company {mode}";
+#pragma warning restore CA2100
+            command.Transaction = Database.CurrentTransaction?.GetDbTransaction();
+            AddParameter(command, "id", yearId);
+            AddParameter(command, "company", companyId);
+
+            return await command.ExecuteScalarAsync(cancellationToken) is not null;
+        }
+        finally
+        {
+            await Database.CloseConnectionAsync();
+        }
+    }
+
+    private static void AddParameter(System.Data.Common.DbCommand command, string name, long value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
+    }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

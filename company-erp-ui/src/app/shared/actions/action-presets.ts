@@ -34,6 +34,13 @@ export const ACTION_PRESETS = {
   print: { label: 'Print', icon: 'printer', variant: 'secondary', type: 'button' },
   approve: { label: 'Approve', icon: 'check', variant: 'success', type: 'button' },
   reject: { label: 'Reject', icon: 'circle-x', variant: 'danger', type: 'button' },
+  // The life cycle of a financial year or period (docs/adr/0017): Draft, Open, Closed, Locked. The icon of each is also the icon of the status it
+  // leads to. They are raised, not filled: the one filled action of a view is Save. (`close` is the button that dismisses a modal, so closing
+  // a year is `closeOut`; the screen gives its button the words that say what it closes, "Close year".)
+  open: { label: 'Open', icon: 'unlock', variant: 'secondary', type: 'button' },
+  closeOut: { label: 'Close', icon: 'circle-check', variant: 'secondary', type: 'button' },
+  lock: { label: 'Lock', icon: 'lock', variant: 'secondary', type: 'button' },
+  reopen: { label: 'Reopen', icon: 'rotate-ccw', variant: 'secondary', type: 'button' },
   // Not a button of its own: the navigation uses it for the Logout entry that always closes the main menu.
   logout: { label: 'Log out', icon: 'log-out', variant: 'ghost', type: 'button' },
 } as const satisfies Record<string, ActionPreset>;

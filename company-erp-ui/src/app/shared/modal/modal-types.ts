@@ -58,3 +58,24 @@ export interface ConfirmOptions {
    */
   readonly emphasis?: 'confirm' | 'cancel';
 }
+
+/**
+ * A question that is answered in words: the answer that goes ahead is not given until a reason has been written (ConfirmService.askReason).
+ * Reopening a closed year is one: what is reopened, and why, is kept with the record.
+ */
+export interface ReasonOptions {
+  readonly title: string;
+  /** What is about to happen, and why the reason is asked for. */
+  readonly message: string;
+  /** What the box the reason is written in is called: "Reason". */
+  readonly label: string;
+  /** The answer that goes ahead. Default "Confirm". It is switched off until the reason is good enough. */
+  readonly confirmLabel?: string;
+  /** The answer that does not. Default "Cancel". */
+  readonly cancelLabel?: string;
+  /** The fewest characters the reason must have, not counting the spaces round it. Default 1: anything but a blank. */
+  readonly minLength?: number;
+  /** The most characters it may have. Without one, there is no limit (and no counter). */
+  readonly maxLength?: number;
+}
+

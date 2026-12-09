@@ -1,0 +1,42 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [controlId]="id"
+  [required]="isRequired()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="errorMessages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+>
+  @if (isReadonly()) {
+    <erp-field-value [value]="readonlyText()" />
+  } @else {
+    <div
+      class="well"
+      [attr.data-size]="size()"
+      [attr.data-invalid]="showErrors() ? '' : null"
+      [attr.data-disabled]="isDisabled() ? '' : null"
+    >
+      <input
+        #field
+        class="native"
+        type="date"
+        data-erp-focus
+        [id]="id"
+        [disabled]="isDisabled()"
+        [attr.name]="fieldName()"
+        [attr.min]="min()"
+        [attr.max]="max()"
+        [attr.data-empty]="empty() ? '' : null"
+        [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+        [attr.aria-required]="isRequired() ? 'true' : null"
+        [attr.aria-invalid]="showErrors() ? 'true' : null"
+        [attr.aria-describedby]="describedBy()"
+        (input)="onInput($event)"
+        (change)="onInput($event)"
+        (blur)="onBlur()"
+      />
+    </div>
+  }
+</erp-form-field>

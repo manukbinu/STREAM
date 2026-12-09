@@ -1,16 +1,8 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { ContextLevel, ContextOption, ContextSelection, ContextView, PeriodStatus } from '@erp/core';
-import { Button, HasPermission, Icon, Select, Skeleton, StatusBadge, type SelectOption, type StatusTone } from '@erp/ui';
-
-/** What the bar tells the person about the period they are working in; a draft period cannot be chosen, so it has none. */
-const PERIOD_BADGES: Readonly<Record<PeriodStatus, { readonly label: string; readonly tone: StatusTone } | null>> = {
-  draft: null,
-  open: { label: 'Open', tone: 'success' },
-  closed: { label: 'Closed', tone: 'warning' },
-  locked: { label: 'Locked', tone: 'warning' },
-};
+import { periodStatusPresentation, type ContextLevel, type ContextOption, type ContextSelection, type ContextView } from '@erp/core';
+import { Button, HasPermission, Icon, Select, Skeleton, StatusBadge, type SelectOption } from '@erp/ui';
 
 const toOptions = (options: readonly ContextOption[]): readonly SelectOption<number>[] =>
   options.map(({ id, label, description, disabled }) => ({ value: id, label, description, disabled }));
@@ -25,7 +17,8 @@ const toOptions = (options: readonly ContextOption[]): readonly SelectOption<num
  *  - error: what went wrong, and a way to try again;
  *  - empty: there is no company the person may work in yet;
  *  - ready: the four selects. A level with nothing to choose says why instead of staying blank (no branch assigned, no financial year,
- *    no open period), and the period shows whether it is open: work in a closed or locked period is read-only.
+ *    no open period). The period lists the periods of the year that is chosen, and says where it stands with a drawing and a word: open, or
+ *    closed or locked, in which work is read-only. A year that has no period to work in yet is listed and cannot be chosen.
  * It can be used by the keyboard alone: each select opens with Enter, Space or the arrow keys.
  */
 @Component({
@@ -50,28 +43,44 @@ export class ContextBar {
   protected readonly companies = computed(() => toOptions(this.view().companies));
   protected readonly branches = computed(() => toOptions(this.view().branches));
   protected readonly years = computed(() => toOptions(this.view().years));
-  protected readonly periods = computed(() => toOptions(this.view().periods));
+  /** The periods of the year that is chosen (every period while no year is). A period that does not say its year is listed whichever year it is. */
+  private readonly periodsOfYear = computed(() => {
+    const { periods, selection } = this.view();
+    return selection.yearId === null ? periods : periods.filter((option) => option.yearId === undefined || option.yearId === selection.yearId);
+  });
+  protected readonly periods = computed(() => toOptions(this.periodsOfYear()));
   /**
    * What the four selects show: what the store says, and what the person has just chosen until the store has answered. A select keeps the value
    * its person gave it, so when a choice is refused the bar must be told to put the old one back; it is, because the store gives a new view then.
    */
   protected readonly selection = linkedSignal<ContextSelection>(() => this.view().selection);
   protected readonly missingBranch = computed(() => this.view().missing?.includes('branch') ?? false);
-  /** What the one button on a phone says: where the person works, or that they have to choose. */
+  protected readonly missingPeriod = computed(() => this.view().missing?.includes('period') ?? false);
+  /** What the one button on a phone says: where the person works (and in which period, once there is one), or that they have to choose. */
   protected readonly summary = computed(() => {
     const { companyId, branchId } = this.selection();
     const company = this.view().companies.find((option) => option.id === companyId);
     const branch = this.view().branches.find((option) => option.id === branchId);
-    return company === undefined ? 'Choose where you work' : branch === undefined ? company.label : `${company.label} · ${branch.label}`;
+    if (company === undefined) {
+      return 'Choose where you work';
+    }
+
+    const period = this.period();
+    return branch === undefined ? company.label : period === undefined ? `${company.label} · ${branch.label}` : `${company.label} · ${branch.label} · ${period.label}`;
   });
 
   protected readonly period = computed(() => this.view().periods.find((option) => option.id === this.selection().periodId));
+  /** What the bar tells the person about the period they are working in: its status, in a drawing and a word. A Draft cannot be chosen, so it has none. */
   protected readonly periodBadge = computed(() => {
     const status = this.period()?.status;
-    return status ? PERIOD_BADGES[status] : null;
+    return status === undefined || status === 'draft' ? null : periodStatusPresentation(status);
   });
   /** There are periods, but none of them is open: new transactions have nowhere to go. */
-  protected readonly noOpenPeriod = computed(() => this.view().periods.length > 0 && !this.view().periods.some((option) => option.status === 'open'));
+  protected readonly noOpenPeriod = computed(() => this.periodsOfYear().length > 0 && !this.periodsOfYear().some((option) => option.status === 'open'));
+  /** What the year says while none is chosen: that there is one to choose, or that the company has none. */
+  protected readonly yearPlaceholder = computed(() => (this.missingPeriod() && this.years().length > 0 ? 'Choose a year' : 'No financial year'));
+  /** What the period says while none is chosen: that there is one to choose, that none of the year's is open, or that there is none. */
+  protected readonly periodPlaceholder = computed(() => (this.missingPeriod() ? 'Choose a period' : this.noOpenPeriod() ? 'No open period' : 'No period'));
 
   protected choose(level: ContextLevel, id: number | null): void {
     if (id !== null) {

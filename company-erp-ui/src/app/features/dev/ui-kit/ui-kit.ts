@@ -25,6 +25,7 @@ import {
 import { DemoForm, demoFields, type DemoFormData } from './demo-form';
 import { KitDataSection } from './sections/data-section';
 import { KitDisplaySection } from './sections/display-section';
+import { KitFinancialSection } from './sections/financial-section';
 import { KitFormsSection } from './sections/forms-section';
 import { KitNavigationSection } from './sections/navigation-section';
 import { KitOverlaysSection } from './sections/overlays-section';
@@ -76,6 +77,7 @@ const RESTRICTED = 'demo.restricted';
     Spinner,
     KitDataSection,
     KitDisplaySection,
+    KitFinancialSection,
     KitFormsSection,
     KitNavigationSection,
     KitOverlaysSection,

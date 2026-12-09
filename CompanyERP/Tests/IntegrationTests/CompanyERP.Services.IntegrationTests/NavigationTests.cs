@@ -68,6 +68,9 @@ public sealed class NavigationTests(PlatformFixture platform)
             "    administration.basic.branches [menu] icon=map-pin route=/administration/branches",
             "    administration.basic.users [menu] icon=users route=/administration/users",
             "    administration.basic.roles [menu] icon=shield-check route=/administration/roles",
+            "    administration.basic.financial-management [menu] icon=calendar-days route=-",
+            "      administration.basic.financial-management.financial-year [page] icon=- route=/administration/financial-years",
+            "      administration.basic.financial-management.financial-period [page] icon=- route=/administration/financial-periods",
             "  administration.activity [section] icon=- route=-",
             "    administration.activity.activity-logs [menu] icon=history route=/administration/activity-log",
             "  administration.report [section] icon=- route=-",
@@ -250,9 +253,10 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         Collect(body.GetProperty("modules"));
 
-        items.Count.ShouldBe(18, "2 modules, 4 sections (Report and Settings have no menus yet and show as to be defined) and 12 menus: the access and permissions pages are tabs of a record, not entries");
+        items.Count.ShouldBe(21, "2 modules, 4 sections (Report and Settings have no menus yet and show as to be defined), 13 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
         items.ShouldAllBe(item => item.PropertyNames().SequenceEqual(new[] { "code", "name", "kind", "icon", "route", "items" }));
-        items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "section"]);
+        items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "page", "section"]);
+        items.Where(item => item.StringProperty("kind") == "page").Select(item => item.StringProperty("route")).ShouldBe(["/administration/financial-years", "/administration/financial-periods"], "a menu with several pages shows them as its children");
         items.ShouldAllBe(item => item.StringProperty("name") != null && item.GetProperty("items").ValueKind == JsonValueKind.Array);
         items.ShouldNotContain(item => item.StringProperty("code")!.Contains("logout", StringComparison.OrdinalIgnoreCase) || item.StringProperty("name")!.Contains("sign out", StringComparison.OrdinalIgnoreCase), "signing out is added by the application");
     }

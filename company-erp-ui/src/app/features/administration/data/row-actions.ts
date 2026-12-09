@@ -10,6 +10,8 @@ export interface RowPermissions {
 export interface RowActionOptions {
   /** A record that cannot be changed (a role the platform relies on): it offers View and nothing else. */
   readonly readOnly?: boolean;
+  /** Why a record cannot be changed right now ("A closed year cannot be changed"), shown as the reason Edit is off. */
+  readonly editBlocked?: string;
   /** Why a record cannot be deleted right now ("It has people assigned"), shown as the reason the action is off. */
   readonly deleteBlocked?: string;
   /** Why a record cannot be switched off right now ("It is you"). */
@@ -44,7 +46,7 @@ export function rowActionsFor(permissions: RowPermissions): <T extends { readonl
     } else {
       actions = [
         view,
-        { id: 'edit', label: 'Edit', icon: 'pencil', permission: permissions.edit },
+        { id: 'edit', label: 'Edit', icon: 'pencil', permission: permissions.edit, disabled: options.editBlocked ?? false },
         ...(options.extra ?? []),
         row.isActive
           ? { id: 'deactivate', label: 'Deactivate', icon: 'ban', permission: permissions.edit, disabled: options.deactivateBlocked ?? false }

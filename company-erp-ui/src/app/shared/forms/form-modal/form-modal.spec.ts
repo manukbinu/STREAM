@@ -9,7 +9,9 @@ import { ModalService } from '../../modal/modal-service';
 import type { ModalConfig } from '../../modal/modal-types';
 import { NotificationService } from '../../overlays/toast/notification-service';
 import { DEFAULT_UI_TEXT } from '../../ui-text';
+import { Button } from '../../components/button/button';
 import { Checkbox } from '../checkbox/checkbox';
+import { DatePicker } from '../date-picker/date-picker';
 import { FormSection } from '../form-section/form-section';
 import { TextInput } from '../text-input/text-input';
 import { Textarea } from '../textarea/textarea';
@@ -103,6 +105,34 @@ class LinesForm {
     new FormGroup({ item: new FormControl('Valve', { nonNullable: true }), quantity: new FormControl('5', { nonNullable: true, validators: [Validators.required] }) }),
   ]);
   protected readonly form = new FormGroup({ supplier: new FormGroup({ name: new FormControl('', { nonNullable: true, validators: [Validators.required] }) }), lines: this.lines });
+  protected readonly save = (value: unknown) => this.data.save(value);
+}
+
+/** A record that has actions of its own, written in the form and shown in the footer; and a date, for what Enter does in it. */
+@Component({
+  selector: 'erp-test-actions',
+  imports: [ReactiveFormsModule, FormModal, FormSection, TextInput, DatePicker, Button],
+  template: `
+    <erp-form-modal [form]="form" [save]="save" [canEdit]="true">
+      <erp-form-section heading="Identity">
+        <erp-text-input label="Name" formControlName="name" />
+        <erp-date-picker label="Start date" formControlName="start" />
+      </erp-form-section>
+      @if (data.withActions) {
+        <erp-button erpFormModalActions (action)="data.pressed.push('open')">Open year</erp-button>
+      }
+      @if (data.withActions) {
+        <erp-button erpFormModalActions (action)="data.pressed.push('lock')">Lock year</erp-button>
+      }
+    </erp-form-modal>
+  `,
+})
+class ActionsForm {
+  protected readonly data = injectModal<{ withActions: boolean; pressed: string[]; save: (value: unknown) => Promise<FormSaveResult> }>().data;
+  protected readonly form = new FormGroup({
+    name: new FormControl('Northwind', { nonNullable: true }),
+    start: new FormControl<string | null>('2026-01-01'),
+  });
   protected readonly save = (value: unknown) => this.data.save(value);
 }
 
@@ -619,6 +649,89 @@ describe('FormModal', () => {
       expect(messages()).toEqual(['Unknown supplier.', 'Not in stock.']);
       expect(document.activeElement).toBe(field('Supplier name'));
     });
+  });
+
+  describe('the actions of the record itself', () => {
+    const extra = () => overlay().querySelector('.footer .extra') as HTMLElement;
+    const footerLabels = () => [...overlay().querySelectorAll('.footer button')].map((button) => (button.getAttribute('aria-label') ?? button.textContent)?.trim());
+
+    function openWithActions(mode: 'create' | 'edit' | 'view', withActions = true) {
+      const pressed: string[] = [];
+      const save = vi.fn(() => Promise.resolve({ ok: true } as FormSaveResult));
+      modals.open<ActionsForm, unknown, { withActions: boolean; pressed: string[]; save: typeof save }>(ActionsForm, { title: 'Year', mode, data: { withActions, pressed, save } });
+      return { pressed, save };
+    }
+
+    it('go to the start of the footer, before Cancel and Save, and not into the body', async () => {
+      openWithActions('edit');
+      await settle();
+
+      expect(footerLabels()).toEqual(['Open year', 'Lock year', 'Cancel', 'Save']);
+      expect(overlay().querySelector('.body')?.textContent).not.toContain('Open year');
+      expect([...extra().querySelectorAll('button')].map((button) => button.textContent?.trim())).toEqual(['Open year', 'Lock year']);
+    });
+
+    it('are in a view too, before Edit and Close', async () => {
+      openWithActions('view');
+      await settle();
+
+      expect(footerLabels()).toEqual(['Open year', 'Lock year', 'Edit', 'Close']);
+    });
+
+    it('work as written: their handlers belong to the feature', async () => {
+      const { pressed, save } = openWithActions('edit');
+      await settle();
+
+      footerButton('Lock year').click();
+      footerButton('Open year').click();
+
+      expect(pressed).toEqual(['lock', 'open']);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('leave the footer as it was when there are none', async () => {
+      openWithActions('edit', false);
+      await settle();
+
+      expect(footerLabels()).toEqual(['Cancel', 'Save']);
+      expect(extra().children).toHaveLength(0);
+    });
+
+    it('are not a way past Save: pressing one does not submit the form', async () => {
+      const { save } = openWithActions('edit');
+      await settle();
+
+      footerButton('Open year').click();
+      await settle();
+
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('have no accessibility violations', async () => {
+      openWithActions('edit');
+      await settle();
+
+      await expectNoAxeViolations(overlay());
+    });
+  });
+
+  describe('Enter in a date', () => {
+    it('saves, as Enter in any single-line field does', async () => {
+      const { save } = openWithActions('edit');
+      await settle();
+
+      const date = overlay().querySelector('input[type="date"]') as HTMLInputElement;
+      date.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await settle();
+
+      expect(save).toHaveBeenCalledWith({ name: 'Northwind', start: '2026-01-01' });
+    });
+
+    function openWithActions(mode: 'create' | 'edit' | 'view') {
+      const save = vi.fn(() => Promise.resolve({ ok: true } as FormSaveResult));
+      modals.open<ActionsForm, unknown, { withActions: boolean; pressed: string[]; save: typeof save }>(ActionsForm, { title: 'Year', mode, data: { withActions: false, pressed: [], save } });
+      return { save };
+    }
   });
 
   describe('accessibility', () => {

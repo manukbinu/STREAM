@@ -14,6 +14,10 @@ return ErpLogging.Run(ServiceNames.Administration, () =>
     builder.Services.AddAdministrationInfrastructure(builder.Configuration);
     builder.Services.AddErpRemoteSecurity(builder.Configuration);
 
+    // Administration holds the financial periods, so it is the service that checks the period a request names (docs/adr/0016): it belongs to the company, is switched on and is
+    // not a draft. The services that hold none check the form of the header and nothing more.
+    builder.Services.AddErpWorkingPeriodCheck();
+
     var app = builder.Build();
 
     app.UseErpServicePipeline();

@@ -11,8 +11,8 @@ import { ContextSelectionDialog, type ContextSelectionResult } from './context-s
  *    to choose, the selection dialog opens. A person who answers "Not now" is not asked again for the same gap; they are asked again when the gap
  *    changes or a screen asks.
  *  - **Telling.** When the store had to change the context under the person (access removed, a company switched off), a toast says so.
- *  - **After a change.** The company or branch changed, so whatever record was open belongs to the old one: every modal closes, a `?view=` or
- *    `?edit=` link is dropped, and the change is announced to screen readers. The lists reload by themselves: they read `WorkingContextStore.key`.
+ *  - **After a change.** The company, branch or financial period changed, so whatever record was open belongs to the old one: every modal closes, a
+ *    `?view=` or `?edit=` link is dropped, and the change is announced to screen readers. The lists reload by themselves: they read `WorkingContextStore.key`.
  */
 @Service()
 export class ContextCoordinator {
@@ -114,7 +114,7 @@ export class ContextCoordinator {
     void this.router.navigate([], { queryParams: { view: null, edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
 
     const company = this.store.company();
-    const branch = this.store.branch();
-    this.announcementState.set(company === null ? '' : branch === null ? `Now working in ${company.name}.` : `Now working in ${company.name}, ${branch.name}.`);
+    const where = [company?.name, this.store.branch()?.name, this.store.period()?.name].filter((name): name is string => name !== undefined);
+    this.announcementState.set(company === null ? '' : `Now working in ${where.join(', ')}.`);
   }
 }

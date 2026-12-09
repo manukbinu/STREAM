@@ -100,7 +100,60 @@ public sealed class ManifestTests
     {
         var menus = Manifest("administration").Nodes().Where(node => node.Type == ManifestNodeType.Menu).Select(node => node.Name);
 
-        menus.ShouldBe(["Company", "Branch", "User", "Role", "Activity Log"]);
+        menus.ShouldBe(["Company", "Branch", "User", "Role", "Financial Management", "Activity Log"]);
+    }
+
+    [Fact]
+    public void Financial_management_is_one_menu_of_the_basic_section_after_the_roles_with_a_page_for_the_years_and_one_for_the_periods()
+    {
+        var nodes = Manifest("administration").Nodes();
+
+        var menu = nodes.Single(node => node.Code == PermissionCodes.Administration.Basic.FinancialManagement.Menu);
+        menu.Type.ShouldBe(ManifestNodeType.Menu);
+        menu.Name.ShouldBe("Financial Management");
+        menu.ParentCode.ShouldBe("administration.basic");
+        nodes.Where(node => node.ParentCode == "administration.basic").Select(node => node.Name).ShouldBe(["Company", "Branch", "User", "Role", "Financial Management"], "after Role, last of the section");
+
+        nodes.Where(node => node.ParentCode == menu.Code).Select(node => (node.Code, node.Name, node.Type)).ShouldBe(
+        [
+            (PermissionCodes.Administration.Basic.FinancialManagement.FinancialYear.Page, "Financial Year", ManifestNodeType.Page),
+            (PermissionCodes.Administration.Basic.FinancialManagement.FinancialPeriod.Page, "Financial Period", ManifestNodeType.Page),
+        ]);
+    }
+
+    [Fact]
+    public void The_five_actions_of_the_life_cycle_exist_with_their_names_and_the_financial_set_is_the_records_without_export_and_print_and_those_five()
+    {
+        var names = PermissionActions.Definitions.ToDictionary(definition => definition.Code, definition => definition.Name);
+
+        names[PermissionActions.Open].ShouldBe("Open");
+        names[PermissionActions.Close].ShouldBe("Close");
+        names[PermissionActions.Lock].ShouldBe("Lock");
+        names[PermissionActions.Reopen].ShouldBe("Reopen");
+        names[PermissionActions.ReopenLocked].ShouldBe("Reopen locked");
+        PermissionActions.ReopenLocked.ShouldBe("reopen-locked");
+
+        PermissionActions.Definitions.Select(definition => definition.Code).Distinct().Count().ShouldBe(PermissionActions.Definitions.Count, "every action is defined once");
+        PermissionActions.Definitions[^1].Code.ShouldBe(PermissionActions.All, "the action that covers every other stays last");
+
+        PermissionActions.Financial.ShouldBe(
+            [.. PermissionActions.Records.Where(action => action is not (PermissionActions.Export or PermissionActions.Print)), PermissionActions.Open, PermissionActions.Close, PermissionActions.Lock, PermissionActions.Reopen, PermissionActions.ReopenLocked]);
+        PermissionActions.Financial.ShouldNotContain(PermissionActions.Export);
+        PermissionActions.Financial.ShouldNotContain(PermissionActions.Print);
+    }
+
+    [Fact]
+    public void Both_financial_pages_carry_the_usual_record_actions_and_the_five_of_the_life_cycle_and_their_codes_have_constants()
+    {
+        var codes = Manifest("administration").PermissionCodes();
+
+        foreach (var page in new[] { PermissionCodes.Administration.Basic.FinancialManagement.FinancialYear.Page, PermissionCodes.Administration.Basic.FinancialManagement.FinancialPeriod.Page })
+        {
+            codes.Where(code => code.StartsWith(page + ".", StringComparison.Ordinal)).Select(code => code[(page.Length + 1)..]).ShouldBe(PermissionActions.Financial);
+        }
+
+        PermissionCodes.Administration.Basic.FinancialManagement.FinancialYear.ReopenLocked.ShouldBe("administration.basic.financial-management.financial-year.reopen-locked");
+        PermissionCodes.Administration.Basic.FinancialManagement.FinancialPeriod.Close.ShouldBe("administration.basic.financial-management.financial-period.close");
     }
 
     [Fact]
@@ -133,6 +186,7 @@ public sealed class ManifestTests
         ["administration.basic.branches"] = "map-pin",
         ["administration.basic.users"] = "users",
         ["administration.basic.roles"] = "shield-check",
+        ["administration.basic.financial-management"] = "calendar-days",
         ["administration.activity.activity-logs"] = "history",
         ["settings.typography"] = "type",
         ["settings.theme"] = "palette",
@@ -149,6 +203,8 @@ public sealed class ManifestTests
         ["administration.basic.branches.branch"] = "/administration/branches",
         ["administration.basic.users.user"] = "/administration/users",
         ["administration.basic.roles.role"] = "/administration/roles",
+        ["administration.basic.financial-management.financial-year"] = "/administration/financial-years",
+        ["administration.basic.financial-management.financial-period"] = "/administration/financial-periods",
         ["administration.activity.activity-logs.activity-log"] = "/administration/activity-log",
         ["settings.typography.typography"] = "/settings/typography",
         ["settings.theme.theme"] = "/settings/theme",

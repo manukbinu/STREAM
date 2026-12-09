@@ -505,6 +505,9 @@ public sealed class NavigationBuilderTests
             "    administration.basic.branches [menu] icon=map-pin route=/administration/branches",
             "    administration.basic.users [menu] icon=users route=/administration/users",
             "    administration.basic.roles [menu] icon=shield-check route=/administration/roles",
+            "    administration.basic.financial-management [menu] icon=calendar-days route=-",
+            "      administration.basic.financial-management.financial-year [page] icon=- route=/administration/financial-years",
+            "      administration.basic.financial-management.financial-period [page] icon=- route=/administration/financial-periods",
             "  administration.activity [section] icon=- route=-",
             "    administration.activity.activity-logs [menu] icon=history route=/administration/activity-log",
             "  administration.report [section] icon=- route=-",
@@ -546,6 +549,32 @@ public sealed class NavigationBuilderTests
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
         ]);
+    }
+
+    [Fact]
+    public void Financial_management_shows_as_a_menu_with_two_entries_for_someone_who_may_view_both_pages_and_collapses_to_the_one_they_may_view()
+    {
+        var year = PermissionCodes.Administration.Basic.FinancialManagement.FinancialYear.View;
+        var period = PermissionCodes.Administration.Basic.FinancialManagement.FinancialPeriod.View;
+
+        Build(RealCatalog(), year, period).Skip(2).Take(3).ShouldBe(
+        [
+            "    administration.basic.financial-management [menu] icon=calendar-days route=-",
+            "      administration.basic.financial-management.financial-year [page] icon=- route=/administration/financial-years",
+            "      administration.basic.financial-management.financial-period [page] icon=- route=/administration/financial-periods",
+        ]);
+
+        // With one page to open, the menu is that page: it has its route and no entries of its own.
+        Build(RealCatalog(), period).Skip(2).Take(1).ShouldBe(["    administration.basic.financial-management [menu] icon=calendar-days route=/administration/financial-periods"]);
+        Build(RealCatalog(), year).Skip(2).Take(1).ShouldBe(["    administration.basic.financial-management [menu] icon=calendar-days route=/administration/financial-years"]);
+    }
+
+    [Fact]
+    public void The_actions_of_the_life_cycle_do_not_show_a_page_only_the_right_to_view_it_does()
+    {
+        var opening = PermissionCodes.Administration.Basic.FinancialManagement.FinancialYear.Open;
+
+        Build(RealCatalog(), opening, PermissionCodes.Administration.Basic.FinancialManagement.FinancialYear.Reopen).ShouldBe(["settings [module] icon=settings route=-", .. PersonalMenus]);
     }
 
     [Fact]

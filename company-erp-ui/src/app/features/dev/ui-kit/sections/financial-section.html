@@ -1,0 +1,55 @@
+<erp-card
+  heading="Date picker"
+  subheading="An inset well with the browser's own date field in it: its keyboard, its calendar, the order of its day, month and year. The value is a yyyy-MM-dd day with no time in it. What is wrong shows once the field has been left, or the form saved."
+>
+  <erp-form-section heading="States">
+    @for (case of dateStates; track case.label) {
+      <erp-date-picker [label]="case.label" [hint]="case.hint" [min]="case.min" [max]="case.max" [readonly]="case.readonly ?? false" [formControl]="case.control" />
+    }
+  </erp-form-section>
+  <erp-form-section heading="Sizes, from the control height tokens">
+    @for (case of dateSizes; track case.label) {
+      <erp-date-picker [label]="case.label" [size]="case.size ?? 'md'" [formControl]="case.control" />
+    }
+  </erp-form-section>
+  <erp-form-section heading="One date follows another" description="Change the start: the end cannot come before it, and says so when it does.">
+    <erp-date-picker label="Start" [formControl]="pairStart" />
+    <erp-date-picker label="End" [min]="pairStartValue()" hint="Not before the start." [formControl]="pairEnd" />
+  </erp-form-section>
+</erp-card>
+
+<erp-card
+  heading="A question answered in words"
+  subheading="Like the yes-or-no question, but the answer that goes ahead waits for a reason that is more than spaces. The cursor starts in the box; Escape and Cancel give no reason; Ctrl or Cmd with Enter answers."
+>
+  <ul class="flows">
+    <li class="flows__item">
+      <erp-button (action)="askReason('Ask for a reason')">Ask for a reason</erp-button>
+      <p class="flows__note">Anything but spaces will do.</p>
+    </li>
+    <li class="flows__item">
+      <erp-button (action)="askReason('Ask for a longer reason', 20)">Ask for a reason of at least 20 characters</erp-button>
+      <p class="flows__note">The box says how long it has to be, and counts what is left of 200.</p>
+    </li>
+  </ul>
+  <p class="result" role="status">{{ reasonResult() }}</p>
+</erp-card>
+
+<erp-card
+  heading="Where a year or a period stands"
+  subheading="Draft, Open, Closed, Locked: a word, a drawing and a tone, never colour alone. The header, the lists and the records all say it the same way, and the four actions that move a year or period along are raised, never the filled one."
+>
+  <ul class="statuses">
+    @for (status of statuses; track status.label) {
+      <li class="statuses__item">
+        <erp-status-badge [tone]="status.tone" [icon]="status.icon" [label]="status.label" />
+      </li>
+    }
+  </ul>
+  <div class="actions">
+    <erp-open-button>Open year</erp-open-button>
+    <erp-close-out-button>Close year</erp-close-out-button>
+    <erp-lock-button>Lock year</erp-lock-button>
+    <erp-reopen-button>Reopen year</erp-reopen-button>
+  </div>
+</erp-card>

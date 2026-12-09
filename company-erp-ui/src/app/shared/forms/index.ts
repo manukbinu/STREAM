@@ -20,6 +20,25 @@ export { Checkbox } from './checkbox/checkbox';
 export { SegmentedControl, type SegmentedOption } from './segmented-control/segmented-control';
 export { RadioGroup, type RadioGroupVariant, type RadioOption } from './radio-group/radio-group';
 export { Textarea } from './textarea/textarea';
+export { DatePicker } from './date-picker/date-picker';
+export {
+  addDays,
+  addMonths,
+  compareDates,
+  daysBetween,
+  daysInMonth,
+  formatDate,
+  isDateOnly,
+  isLeapYear,
+  isWithin,
+  localDate,
+  parseDate,
+  rangeLabel,
+  toDateOnly,
+  type DateOnly,
+  type DateParts,
+  type DateStyle,
+} from './date-picker/dates';
 export { MultiSelect, type MultiSelectVariant } from './multi-select/multi-select';
 export { Lookup, type LookupOption, type LookupResolve, type LookupSearch, type LookupStatus } from './lookup/lookup';
 export { FormGrid, FormSpan, type FormGridColumns } from './form-grid/form-grid';

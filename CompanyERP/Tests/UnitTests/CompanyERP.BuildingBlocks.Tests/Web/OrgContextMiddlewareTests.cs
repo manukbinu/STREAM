@@ -45,7 +45,24 @@ public sealed class OrgContextMiddlewareTests
     private static SecuritySnapshot SnapshotFor(OrgScope scope) =>
         new(7, "ada", "Ada", IsActive: true, MustChangePassword: false, Version: 1, Permissions: [], RevokedSessionIds: []) { Scope = scope };
 
-    private static Task<TestApp> StartAsync(OrgScope? scope = null, bool signedIn = true) => TestApp.StartAsync(
+    /// <summary>The service that holds financial periods, as the middleware asks it: which periods exist for which company, and whether a request asked about one.</summary>
+    private sealed class FakePeriods : IWorkingPeriodCheck
+    {
+        public const long OpenInHome = 1001;
+        public const long OfAnotherCompany = 2001;
+
+        private readonly HashSet<(long Company, long Period)> _available = [(Home, OpenInHome), (Everything, 5001), (Other, OfAnotherCompany)];
+
+        public int Asked { get; private set; }
+
+        public Task<bool> IsAvailableAsync(long companyId, long periodId, CancellationToken cancellationToken)
+        {
+            Asked++;
+            return Task.FromResult(_available.Contains((companyId, periodId)));
+        }
+    }
+
+    private static Task<TestApp> StartAsync(OrgScope? scope = null, bool signedIn = true, IWorkingPeriodCheck? periods = null) => TestApp.StartAsync(
         configure: app =>
         {
             app.Use((context, next) =>
@@ -63,9 +80,18 @@ public sealed class OrgContextMiddlewareTests
             app.MapGet("/open", (OrgContext org) => Show(org));
             app.MapGet("/company", (OrgContext org) => Show(org)).WithMetadata(new RequireOrgContextAttribute());
             app.MapGet("/branch", (OrgContext org) => Show(org)).WithMetadata(new RequireBranchAttribute());
-            app.MapGet("/ignored", (OrgContext org) => Show(org)).WithMetadata(new IgnoreOrgContextAttribute(), new RequireBranchAttribute());
+            app.MapGet("/period", (OrgContext org) => Show(org)).WithMetadata(new RequireFinancialPeriodAttribute());
+            app.MapGet("/branch-and-period", (OrgContext org) => Show(org)).WithMetadata(new RequireBranchAttribute(), new RequireFinancialPeriodAttribute());
+            app.MapGet("/ignored", (OrgContext org) => Show(org)).WithMetadata(new IgnoreOrgContextAttribute(), new RequireBranchAttribute(), new RequireFinancialPeriodAttribute());
         },
-        configureBuilder: builder => builder.Services.AddScoped<OrgContext>());
+        configureBuilder: builder =>
+        {
+            builder.Services.AddScoped<OrgContext>();
+            if (periods is not null)
+            {
+                builder.Services.AddSingleton(periods);
+            }
+        });
 
     private static IResult Show(OrgContext org) => Results.Json(new
     {
@@ -89,6 +115,8 @@ public sealed class OrgContextMiddlewareTests
     }
 
     private static (string, string) Company(long id) => (ErpHeaders.CompanyId, id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    private static (string, string) Period(long id) => (ErpHeaders.FinancialPeriodId, id.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     private static (string, string) Branch(long id) => (ErpHeaders.BranchId, id.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
@@ -153,7 +181,7 @@ public sealed class OrgContextMiddlewareTests
     }
 
     [Fact]
-    public async Task A_valid_period_header_is_accepted_but_not_made_part_of_the_context_until_the_service_that_holds_periods_checks_it()
+    public async Task A_valid_period_header_is_accepted_but_not_made_part_of_the_context_by_a_service_that_holds_no_periods_to_check_it_against()
     {
         await using var host = await StartAsync();
 
@@ -300,5 +328,173 @@ public sealed class OrgContextMiddlewareTests
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await response.ReadJsonAsync()).StringProperty("kind").ShouldBe("Unset");
+    }
+
+    // ---- the financial period, in a service that holds periods -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_period_the_service_accepts_becomes_the_selected_period_of_the_request()
+    {
+        var periods = new FakePeriods();
+        await using var host = await StartAsync(periods: periods);
+
+        var response = await GetAsync(host, "/company", Company(Home), Period(FakePeriods.OpenInHome));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await response.ReadJsonAsync();
+        body.GetProperty("periodId").GetInt64().ShouldBe(FakePeriods.OpenInHome);
+        body.GetProperty("companyId").GetInt64().ShouldBe(Home);
+        periods.Asked.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_period_the_service_does_not_accept_is_a_422_on_every_endpoint_so_a_forged_or_stale_id_fails_everywhere()
+    {
+        var periods = new FakePeriods();
+        await using var host = await StartAsync(periods: periods);
+
+        foreach (var path in new[] { "/open", "/company", "/branch", "/period" })
+        {
+            // Unknown, a period of another company, and one that does not exist at all.
+            foreach (var period in new[] { FakePeriods.OfAnotherCompany, 999, 1 })
+            {
+                var response = await GetAsync(host, path, Company(Home), Branch(Main), Period(period));
+
+                await ShouldBeRefusedAsync(response, HttpStatusCode.UnprocessableEntity, ContextCodes.PeriodUnavailable);
+            }
+        }
+
+        var detail = (await (await GetAsync(host, "/open", Company(Home), Period(999))).ReadJsonAsync()).StringProperty("detail");
+        detail.ShouldBe("The selected financial period is not available for this company. Select another period.");
+    }
+
+    [Fact]
+    public async Task A_period_is_asked_about_only_after_the_company_and_the_branch_have_passed_and_never_when_the_request_names_none()
+    {
+        var periods = new FakePeriods();
+        await using var host = await StartAsync(periods: periods);
+
+        await ShouldBeRefusedAsync(await GetAsync(host, "/open", Company(Other), Period(FakePeriods.OfAnotherCompany)), HttpStatusCode.Forbidden, ContextCodes.CompanyNotAuthorized);
+        await ShouldBeRefusedAsync(await GetAsync(host, "/open", Company(Home), Branch(ElsewhereBranch), Period(FakePeriods.OpenInHome)), HttpStatusCode.Forbidden, ContextCodes.BranchNotAuthorized);
+        (await GetAsync(host, "/open", Company(Home))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await GetAsync(host, "/open")).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        periods.Asked.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_period_with_no_company_is_a_missing_company_not_a_guess_in_a_service_that_holds_periods()
+    {
+        await using var host = await StartAsync(periods: new FakePeriods());
+
+        await ShouldBeRefusedAsync(await GetAsync(host, "/open", Period(FakePeriods.OpenInHome)), HttpStatusCode.BadRequest, ContextCodes.CompanyRequired);
+    }
+
+    [Fact]
+    public async Task An_endpoint_that_needs_a_period_refuses_a_request_without_one_and_one_without_a_company_says_the_company_first()
+    {
+        await using var host = await StartAsync(periods: new FakePeriods());
+
+        await ShouldBeRefusedAsync(await GetAsync(host, "/period", Company(Home)), HttpStatusCode.BadRequest, ContextCodes.PeriodRequired);
+        await ShouldBeRefusedAsync(await GetAsync(host, "/period"), HttpStatusCode.BadRequest, ContextCodes.CompanyRequired);
+
+        var ok = await GetAsync(host, "/period", Company(Home), Period(FakePeriods.OpenInHome));
+        ok.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ok.ReadJsonAsync()).GetProperty("branchId").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null, "a period needs a company and no branch");
+    }
+
+    [Fact]
+    public async Task An_endpoint_that_needs_a_branch_and_a_period_asks_for_the_branch_first_then_the_period()
+    {
+        await using var host = await StartAsync(periods: new FakePeriods());
+
+        await ShouldBeRefusedAsync(await GetAsync(host, "/branch-and-period", Company(Home)), HttpStatusCode.BadRequest, ContextCodes.BranchRequired);
+        await ShouldBeRefusedAsync(await GetAsync(host, "/branch-and-period", Company(Home), Branch(Main)), HttpStatusCode.BadRequest, ContextCodes.PeriodRequired);
+
+        var ok = await GetAsync(host, "/branch-and-period", Company(Home), Branch(Main), Period(FakePeriods.OpenInHome));
+        ok.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await ok.ReadJsonAsync();
+        body.GetProperty("branchId").GetInt64().ShouldBe(Main);
+        body.GetProperty("periodId").GetInt64().ShouldBe(FakePeriods.OpenInHome);
+    }
+
+    [Fact]
+    public async Task An_endpoint_about_the_person_ignores_a_period_header_too_so_a_stale_context_can_be_repaired()
+    {
+        var periods = new FakePeriods();
+        await using var host = await StartAsync(periods: periods);
+
+        var response = await GetAsync(host, "/ignored", Company(Home), Period(999));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.ReadJsonAsync()).StringProperty("kind").ShouldBe("Unset");
+        periods.Asked.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task An_endpoint_that_needs_a_period_in_a_service_that_holds_none_fails_loudly_instead_of_taking_whatever_id_it_was_sent()
+    {
+        await using var host = await StartAsync();
+
+        var failure = await Should.ThrowAsync<InvalidOperationException>(() => GetAsync(host, "/period", Company(Home), Period(FakePeriods.OpenInHome)));
+
+        failure.Message.ShouldContain("RequireFinancialPeriod");
+        failure.Message.ShouldContain("AddErpWorkingPeriodCheck");
+    }
+
+    // ---- what the shared check says about a period -------------------------------------------------------------------------------------
+
+    private sealed class FakeLookup(params FinancialPeriodInfo[] periods) : IFinancialPeriodLookup
+    {
+        public Task<FinancialPeriodInfo?> FindAsync(long periodId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(periods.FirstOrDefault(period => period.Id == periodId));
+    }
+
+    private static FinancialPeriodInfo Info(long id, long company, FinancialPeriodStatus status, bool active = true) =>
+        new(id, company, $"P{id}", $"Period {id}", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31), status, active);
+
+    [Theory]
+    [InlineData(1, true, "open")]
+    [InlineData(2, true, "closed: it may be selected, to read")]
+    [InlineData(3, true, "locked: it may be selected, to read")]
+    [InlineData(4, false, "a draft")]
+    [InlineData(5, false, "switched off")]
+    [InlineData(6, false, "another company's")]
+    [InlineData(999, false, "not there")]
+    public async Task The_shared_check_accepts_a_period_of_the_company_that_is_switched_on_and_not_a_draft(long asked, bool accepted, string why)
+    {
+        var lookup = new FakeLookup(Info(1, Home, FinancialPeriodStatus.Open), Info(2, Home, FinancialPeriodStatus.Closed), Info(3, Home, FinancialPeriodStatus.Locked), Info(4, Home, FinancialPeriodStatus.Draft), Info(5, Home, FinancialPeriodStatus.Open, active: false), Info(6, Other, FinancialPeriodStatus.Open));
+
+        await using var host = await TestApp.StartAsync(
+            configure: app =>
+            {
+                app.Use((context, next) =>
+                {
+                    context.Items[SecurityKeys.SnapshotItem] = SnapshotFor(Scope);
+                    return next(context);
+                });
+                app.UseMiddleware<OrgContextMiddleware>();
+                app.MapGet("/open", (OrgContext org) => Show(org));
+            },
+            configureBuilder: builder =>
+            {
+                builder.Services.AddScoped<OrgContext>();
+                builder.Services.AddSingleton<IFinancialPeriodLookup>(lookup);
+                builder.Services.AddErpWorkingPeriodCheck();
+            });
+
+        var response = await GetAsync(host, "/open", Company(Home), Period(asked));
+
+        if (accepted)
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await response.ReadJsonAsync()).GetProperty("periodId").GetInt64().ShouldBe(asked);
+        }
+        else
+        {
+            await ShouldBeRefusedAsync(response, HttpStatusCode.UnprocessableEntity, ContextCodes.PeriodUnavailable);
+        }
+
+        _ = why;
     }
 }

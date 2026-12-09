@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { API_PREFIX } from '../http/api-paths';
+import type { PeriodStatus } from './context-models';
 
 /** A company, branch or year the working context points at, as the API names it. */
 export interface ContextRef {
@@ -10,12 +11,18 @@ export interface ContextRef {
   readonly name: string;
 }
 
-/** A financial period as the context lists it (Stage 5B fills these in). */
+/**
+ * The status of a period as the API writes it: the name of the enum, with a capital ("Open"). The store reads either spelling and keeps the
+ * application's own (`PeriodStatus`, "open"), so a screen never meets the other.
+ */
+export type PeriodStatusWire = PeriodStatus | Capitalize<PeriodStatus>;
+
+/** A financial period as the context lists it: its year, its first and last day (`yyyy-MM-dd`) and where it is in its life cycle. */
 export interface PeriodRef extends ContextRef {
   readonly yearId: number;
   readonly startDate: string;
   readonly endDate: string;
-  readonly status: 'draft' | 'open' | 'closed' | 'locked';
+  readonly status: PeriodStatusWire;
 }
 
 export type ContextPart = 'company' | 'branch' | 'financialPeriod';

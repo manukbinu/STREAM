@@ -10,6 +10,19 @@ const records = (page: string) => ({
   restore: `${page}.restore`,
 });
 
+/**
+ * A page whose records have a life cycle (a financial year or period: Draft, Open, Closed, Locked): the usual record actions, and the five
+ * that move it along. Reopening has two, because a locked record takes a permission of its own to reopen (docs/adr/0017).
+ */
+const lifecycle = (page: string) => ({
+  ...records(page),
+  open: `${page}.open`,
+  close: `${page}.close`,
+  lock: `${page}.lock`,
+  reopen: `${page}.reopen`,
+  reopenLocked: `${page}.reopen-locked`,
+});
+
 export const ADMINISTRATION_PERMISSIONS = {
   company: records('administration.basic.companies.company'),
   branch: records('administration.basic.branches.branch'),
@@ -17,4 +30,6 @@ export const ADMINISTRATION_PERMISSIONS = {
   /** A person's roles, companies and branches: a permission of its own, apart from editing the person. */
   userAccess: { view: 'administration.basic.users.access.view', edit: 'administration.basic.users.access.edit' },
   role: records('administration.basic.roles.role'),
+  financialYear: lifecycle('administration.basic.financial-management.financial-year'),
+  financialPeriod: lifecycle('administration.basic.financial-management.financial-period'),
 } as const;

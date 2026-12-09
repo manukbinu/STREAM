@@ -2,7 +2,6 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
-import { Icon } from '../../components/icon/icon';
 import { ModalService } from '../../modal/modal-service';
 import { TYPEAHEAD_PAUSE_MS } from '../internal/list-navigation';
 import { MenuButton, type MenuButtonVariant, type MenuItem } from './menu-button';
@@ -15,7 +14,7 @@ const ITEMS: readonly MenuItem[] = [
 ];
 
 @Component({
-  imports: [MenuButton, Icon],
+  imports: [MenuButton],
   template: `
     <erp-menu-button
       label="Account menu"

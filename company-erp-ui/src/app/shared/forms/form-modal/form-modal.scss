@@ -20,3 +20,16 @@
 .actions {
   flex: 1;
 }
+
+// The record's own actions (open, close, lock a year) sit at the start of the footer, apart from the answers at its end. With none, nothing is drawn.
+.extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-form-actions-gap);
+  margin-inline-end: auto;
+}
+
+.extra:empty {
+  display: none;
+}
