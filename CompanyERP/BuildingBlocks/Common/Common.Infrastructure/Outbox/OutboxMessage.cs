@@ -17,6 +17,9 @@ public enum OutboxStatus : short
 public static class OutboxMessageTypes
 {
     public const string ActivityRecorded = "activity.recorded";
+
+    /// <summary>A company or branch changed (<c>OrgChangedEvent</c>); Administration sends it to Identity.</summary>
+    public const string OrgChanged = "org.changed";
 }
 
 /// <summary>

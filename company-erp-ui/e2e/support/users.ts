@@ -9,11 +9,15 @@ export interface TestUser {
   /** Role codes; none means the person has no permissions of their own beyond the personal Settings pages. */
   readonly roles: readonly string[];
   readonly mustChangePassword: boolean;
+  /** May use every company, present and future (what the first administrator is). Others get companies from an administrator. */
+  readonly allCompanies?: boolean;
 }
 
 export const USERS = {
   /** Holds the system-administrator role: sees every menu entry. */
-  administrator: { username: 'e2e-admin', displayName: 'Ada Admin', email: 'e2e-admin@example.test', roles: ['system-administrator'], mustChangePassword: false },
+  administrator: { username: 'e2e-admin', displayName: 'Ada Admin', email: 'e2e-admin@example.test', roles: ['system-administrator'], mustChangePassword: false, allCompanies: true },
+  /** Holds the system-administrator role but has no company of their own: what they may reach is what an administrator gives them. */
+  scoped: { username: 'e2e-scoped', displayName: 'Sam Scoped', email: 'e2e-scoped@example.test', roles: ['system-administrator'], mustChangePassword: false },
   /** No roles: sees only the personal Settings pages. */
   member: { username: 'e2e-member', displayName: 'Grace Member', email: 'e2e-member@example.test', roles: [], mustChangePassword: false },
   /** Another person, for the tests that sign two people in at once. */

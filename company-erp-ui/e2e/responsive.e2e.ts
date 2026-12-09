@@ -51,6 +51,30 @@ test.describe('from desktop to phone', () => {
     }
   });
 
+  test('the Administration lists fit a tablet and a phone, and the record modal fits the screen', async ({ page }) => {
+    await signIn(page, USERS.administrator);
+
+    for (const size of [SIZES.tablet, SIZES.phone]) {
+      await page.setViewportSize(size);
+      for (const path of ['/administration/companies', '/administration/branches', '/administration/users', '/administration/roles']) {
+        await page.goto(path);
+        await expect(page.getByRole('main')).toBeVisible();
+        await expectNoSidewaysScroll(page);
+      }
+
+      await page.goto('/administration/companies');
+      await page.getByRole('button', { name: 'Add company' }).first().click();
+      const modal = page.getByRole('dialog');
+      await expect(modal).toBeVisible();
+      const box = await modal.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
+      await page.keyboard.press('Escape');
+    }
+  });
+
   test('choosing something from the drawer goes there and closes it', async ({ page }) => {
     await signIn(page, USERS.member);
     await page.setViewportSize(SIZES.phone);

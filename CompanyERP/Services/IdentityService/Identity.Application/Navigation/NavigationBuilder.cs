@@ -10,9 +10,12 @@ namespace CompanyERP.Identity.Application.Navigation;
 /// <list type="number">
 /// <item>A page is shown when it and every node above it is switched on, and either the page is personal (open to every signed-in user) or the
 /// person may view it (their permissions include <c>&lt;page code&gt;.view</c>). Nothing else is ever shown.</item>
-/// <item>A menu, a section and a module are shown only if they hold at least one page that is shown.</item>
+/// <item>A menu, a section and a module are shown only if they hold at least one page that is shown. A page with no route (a tab of a record, such as a
+/// user's access) is a permission, not a place to go, and is never a menu entry.</item>
 /// <item>A menu with exactly one page to show collapses into that page: a <c>menu</c> item carrying the page's route and no items. With several, the
 /// menu has no route and the pages are its items.</item>
+/// <item>A section the client has not defined yet (it has no menu at all in the catalog) is shown with no items, so the structure is visible and reads
+/// "to be defined", provided its module shows something else. A section whose menus are all hidden from this person stays hidden.</item>
 /// <item>Business modules (the ones whose children are sections) come first, in the order of the catalog; system modules (whose children are menus,
 /// Settings) come last. Everything else follows its sort order, and equal orders its code, so the result never depends on the order rows were read in.</item>
 /// </list>
@@ -56,18 +59,35 @@ public static class NavigationBuilder
                 return null;
             }
 
-            var items = Children(node)
+            var children = Children(node).ToList();
+            var shown = children
                 .Select(child => child.Type switch
                 {
                     NodeType.Section when node.Type == NodeType.Module => Container(child, NavigationKinds.Section),
                     NodeType.Menu => Menu(child),
                     _ => null, // a page is only ever shown inside its menu
                 })
+                .ToList();
+
+            if (shown.All(item => item is null))
+            {
+                return null;
+            }
+
+            // The module shows something, so a section the client has not defined yet is shown beside it, in its place, with nothing in it.
+            var items = children
+                .Select((child, index) => shown[index] ?? Undefined(node, child))
                 .OfType<NavigationItem>()
                 .ToList();
 
-            return items.Count == 0 ? null : new NavigationItem(node.Code, node.Name, kind, node.Icon, Route: null, items);
+            return new NavigationItem(node.Code, node.Name, kind, node.Icon, Route: null, items);
         }
+
+        /// <summary>A switched-on section of a module that has no menu at all in the catalog: defined by the structure, not yet by the client.</summary>
+        private NavigationItem? Undefined(NavigationNodeInfo module, NavigationNodeInfo child) =>
+            module.Type == NodeType.Module && child is { Type: NodeType.Section, IsActive: true } && !Children(child).Any()
+                ? new NavigationItem(child.Code, child.Name, NavigationKinds.Section, child.Icon, Route: null, [])
+                : null;
 
         private NavigationItem? Menu(NavigationNodeInfo menu)
         {
@@ -76,7 +96,7 @@ public static class NavigationBuilder
                 return null;
             }
 
-            var pages = Children(menu).Where(child => child.Type == NodeType.Page && IsShown(child)).ToList();
+            var pages = Children(menu).Where(child => child.Type == NodeType.Page && child.Route is not null && IsShown(child)).ToList();
 
             return pages.Count switch
             {

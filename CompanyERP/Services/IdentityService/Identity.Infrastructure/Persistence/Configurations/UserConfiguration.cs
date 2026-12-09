@@ -1,3 +1,4 @@
+using CompanyERP.Identity.Domain.Organization;
 using CompanyERP.Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,7 +9,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        builder.ToTable("users");
+        // A default branch needs a default company. (The two foreign keys below say that the branch is the company's, but a key with a null in it is not
+        // checked, so a branch without a company would pass them.)
+        builder.ToTable("users", table => table.HasCheckConstraint("ck_users_default_branch_has_company", "default_branch_id IS NULL OR default_company_id IS NOT NULL"));
 
         builder.Property(user => user.Username).HasMaxLength(100).IsRequired();
         builder.Property(user => user.NormalizedUsername).HasMaxLength(100).IsRequired();
@@ -20,6 +23,15 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.IsSystem).IsRequired();
         builder.Property(user => user.MustChangePassword).IsRequired().HasDefaultValue(false);
         builder.Property(user => user.FailedLoginCount).IsRequired().HasDefaultValue(0);
+        builder.Property(user => user.HasAllCompaniesAccess).IsRequired().HasDefaultValue(false);
+
+        // Where the person starts working. Both are references to the copies of Administration's companies and branches, so they cannot name something that does not exist.
+        builder.HasOne<OrgCompany>().WithMany().HasForeignKey(user => user.DefaultCompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<OrgBranch>()
+            .WithMany()
+            .HasForeignKey(user => new { user.DefaultBranchId, user.DefaultCompanyId })
+            .HasPrincipalKey(branch => new { branch.Id, branch.OrgCompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // A deleted user's name and address can be used again, so uniqueness only covers live rows. Both are compared in their
         // normalized (upper-case) form, which makes "Ada" and "ADA" the same person.

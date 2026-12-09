@@ -1,0 +1,229 @@
+@use '../../styles/mixins';
+
+// A multi-select is an inset well ("type here", docs/adr/0014) that holds chips, or, as a `chip`, a small raised pill like the select's.
+// The one button the keyboard reaches fills the well under the chips; the chips are drawn over it, flat, and only the button that takes
+// one away is pressed. A press anywhere else on the well falls through to the control and opens the list. The size of the control
+// (`--_height`, `--_font-size`, `--_chip`) is bound on the well by the template, from the tokens of the size.
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host([data-variant='chip']) {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+// --- the well --------------------------------------------------------------------------------------------------------------------
+
+.well {
+  // The room at the end for the chevron.
+  --_end: calc(var(--erp-input-padding-x) + var(--erp-icon-size-md) + var(--erp-input-icon-gap));
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--_height);
+  padding-inline: var(--erp-input-padding-x) var(--_end);
+  border: var(--erp-input-border-width) solid var(--erp-input-border-color);
+  border-radius: var(--erp-input-radius);
+  background: var(--erp-input-bg);
+  box-shadow: var(--erp-input-shadow);
+  color: var(--erp-input-text);
+  font-size: var(--_font-size);
+  cursor: pointer;
+  transition: var(--erp-input-transition);
+}
+
+.well:hover {
+  border-color: var(--erp-input-border-color-hover);
+}
+
+.well[data-open] {
+  border-color: var(--erp-color-focus-ring);
+}
+
+// The focus ring goes round the whole well, not round the button inside it.
+.well:has(.trigger:focus-visible) {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: var(--erp-focus-ring-offset);
+}
+
+.well[data-invalid],
+.well[data-invalid]:hover {
+  border-color: var(--erp-input-invalid-color);
+}
+
+.well[data-disabled] {
+  // Its chips are content to read, not a control that is off, so they are quieter and not as faint as a disabled button.
+  --_chip-fg: var(--erp-color-text-muted);
+
+  border-color: var(--erp-input-disabled-border-color);
+  background: var(--erp-input-disabled-bg);
+  box-shadow: var(--erp-shadow-flat);
+  color: var(--erp-color-text-disabled);
+  cursor: not-allowed;
+}
+
+// --- the pill ----------------------------------------------------------------------------------------------------------------------
+
+// The select's chip: raised ("press me") and as wide as its words, up to a limit. Open is pressed in, as a toggle that is on is.
+.well[data-variant='chip'] {
+  display: inline-flex;
+  max-width: var(--erp-select-chip-max-width);
+  padding-inline: 0;
+  border-color: var(--erp-color-edge);
+  border-radius: var(--erp-radius-full);
+  background: var(--erp-color-surface-raised);
+  box-shadow: var(--erp-button-shadow);
+  color: var(--erp-color-text);
+  font-weight: var(--erp-button-font-weight);
+  transition: var(--erp-control-transition);
+}
+
+.well[data-variant='chip']:hover {
+  border-color: var(--erp-color-edge);
+  box-shadow: var(--erp-button-shadow-hover);
+}
+
+.well[data-variant='chip'][data-open] {
+  box-shadow: var(--erp-button-shadow-pressed);
+}
+
+.well[data-variant='chip'][data-readonly] {
+  border-color: var(--erp-color-border);
+  box-shadow: var(--erp-shadow-flat);
+}
+
+.well[data-variant='chip'][data-disabled] {
+  border-color: var(--erp-input-disabled-border-color);
+  background: var(--erp-input-disabled-bg);
+  box-shadow: var(--erp-shadow-flat);
+  color: var(--erp-color-text-disabled);
+}
+
+// --- the button the keyboard reaches ------------------------------------------------------------------------------------------
+
+.trigger {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--erp-input-icon-gap);
+  width: 100%;
+  margin: 0;
+  padding: 0 var(--erp-input-padding-x);
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: inherit;
+}
+
+.well[data-variant='chip'] .trigger {
+  position: static;
+  width: auto;
+  padding: 0 var(--erp-control-padding-x-sm);
+}
+
+.value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.placeholder {
+  color: var(--erp-input-placeholder);
+}
+
+// The words of a control that has chips are for a screen reader: the chips say it to everyone else.
+.sr {
+  @include mixins.visually-hidden;
+}
+
+.chevron,
+.leading {
+  flex: none;
+  color: var(--erp-color-text-muted);
+}
+
+.chevron {
+  margin-inline-start: auto;
+  transition: transform var(--erp-duration-fast) var(--erp-easing);
+}
+
+.well[data-open] .chevron {
+  transform: rotate(180deg);
+}
+
+.well[data-disabled] :is(.placeholder, .chevron, .leading) {
+  color: inherit;
+}
+
+// --- chips ----------------------------------------------------------------------------------------------------------------------
+
+// The row never wraps and clips what does not fit: the chips that do not are hidden (and measured again when the room changes), and the
+// mark that says how many is at its end. A press on a chip falls through to the well, except on its button.
+.chips {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--erp-chip-gap);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  flex: none;
+  max-width: var(--erp-chip-max-width);
+}
+
+.chip[data-overflow] {
+  visibility: hidden;
+}
+
+// "+3 more", after the row, which it takes its room from: nothing the row clips can run under it. The probe is the same mark, out of the flow
+// and hidden, that the room for it is measured with.
+.more {
+  position: relative;
+  flex: none;
+  margin-inline-start: var(--erp-chip-gap);
+  padding: 0 var(--erp-chip-padding-x);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-chip-font-size);
+  font-weight: var(--erp-chip-font-weight);
+  line-height: var(--erp-line-height-none);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.probe {
+  position: absolute;
+  margin: 0;
+  visibility: hidden;
+}
+
+// Read-only: the chips alone, as many lines as it takes.
+.chips[data-readonly] {
+  flex-wrap: wrap;
+  overflow: visible;
+  padding-block-end: var(--erp-space-1);
+  outline: none;
+}
+
+.chips[data-readonly] .chip {
+  max-width: 100%;
+}

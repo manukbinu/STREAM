@@ -1,14 +1,16 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { AuthService, BrandingService, NavigationService, type NavigationNode } from '@erp/core';
+import { AuthService, BrandingService, EMPTY_CONTEXT, NavigationService, WorkingContextStore, type ContextView, type NavigationNode } from '@erp/core';
 import { APPEARANCE_STORAGE, ThemeService, type AppearanceStorage } from '@erp/theme';
 import { NotificationService } from '@erp/ui';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { textOf } from '../../../testing/dom';
 import { AppearanceSync } from '../appearance/appearance-sync';
+import { ContextBar } from '../context-bar/context-bar';
 import { Shell } from './shell';
 
 @Component({ template: '<h1>A page</h1>' })
@@ -47,6 +49,9 @@ describe('Shell', () => {
   const signOut = vi.fn(() => Promise.resolve());
   const save = vi.fn((): Promise<{ ok: boolean; error?: unknown }> => Promise.resolve({ ok: true }));
   const load = vi.fn();
+  const contextView = signal<ContextView>(EMPTY_CONTEXT);
+  const selectContext = vi.fn<(level: string, id: number | null) => Promise<{ ok: boolean }>>(() => Promise.resolve({ ok: true }));
+  const retryContext = vi.fn();
 
   function mediaQuery(compact: boolean) {
     const listeners = new Set<(event: MediaQueryListEvent) => void>();
@@ -70,6 +75,9 @@ describe('Shell', () => {
     signOut.mockClear();
     save.mockClear().mockResolvedValue({ ok: true });
     load.mockClear();
+    contextView.set(EMPTY_CONTEXT);
+    selectContext.mockClear();
+    retryContext.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -86,6 +94,22 @@ describe('Shell', () => {
         ]),
         { provide: APPEARANCE_STORAGE, useValue: new MemoryStorage() },
         { provide: AppearanceSync, useValue: { save } },
+        {
+          provide: WorkingContextStore,
+          useValue: {
+            view: contextView,
+            selection: computed(() => contextView().selection),
+            key: () => '',
+            company: () => null,
+            branch: () => null,
+            needsChoice: () => false,
+            selectionRequests: () => 0,
+            notice: () => null,
+            dismissNotice: vi.fn(),
+            select: selectContext,
+            retry: retryContext,
+          },
+        },
         { provide: BrandingService, useValue: { displayName: () => 'Northwind Traders' } },
         { provide: AuthService, useValue: { user: () => ({ displayName: 'Ada Lovelace', email: 'ada@example.test', username: 'ada' }), signOut, signingOut: () => false } },
         {
@@ -179,6 +203,65 @@ describe('Shell', () => {
     const { element } = await open();
 
     expect(textOf(element.querySelector('erp-context-bar') as HTMLElement)).toContain('No company yet');
+  });
+
+  describe('the working context', () => {
+    const READY: ContextView = {
+      load: 'ready',
+      companies: [
+        { id: 1, label: 'Northwind Traders' },
+        { id: 2, label: 'Contoso Ltd' },
+      ],
+      branches: [{ id: 11, label: 'Head office' }],
+      years: [],
+      periods: [],
+      selection: { companyId: 1, branchId: 11, yearId: null, periodId: null },
+    };
+
+    const bar = (harness: RouterTestingHarness) => harness.fixture.debugElement.query(By.directive(ContextBar));
+
+    it('shows what the store holds', async () => {
+      contextView.set(READY);
+      const { element } = await open();
+
+      const text = textOf(element.querySelector('erp-context-bar') as HTMLElement);
+      expect(text).toContain('Northwind Traders');
+      expect(text).toContain('Head office');
+    });
+
+    it('sends the person\'s choice to the store', async () => {
+      contextView.set(READY);
+      const { harness } = await open();
+
+      bar(harness).triggerEventHandler('selected', { level: 'company', id: 2 });
+
+      expect(selectContext).toHaveBeenCalledExactlyOnceWith('company', 2);
+    });
+
+    it('says why when the server did not accept the choice, and keeps what was there', async () => {
+      contextView.set(READY);
+      selectContext.mockResolvedValue({ ok: false, error: { message: 'You cannot work in that company.' } } as never);
+      const { harness } = await open();
+
+      bar(harness).triggerEventHandler('selected', { level: 'company', id: 2 });
+
+      await vi.waitFor(() => expect(TestBed.inject(NotificationService).toasts().map((toast) => toast.message)).toEqual(['You cannot work in that company.']));
+    });
+
+    it('tries again when the header asks', async () => {
+      contextView.set({ ...READY, load: 'error', message: 'The server is busy.' });
+      const { harness } = await open();
+
+      bar(harness).triggerEventHandler('retried', undefined);
+
+      expect(retryContext).toHaveBeenCalledTimes(1);
+    });
+
+    it('has a place that tells a screen reader where the person now works', async () => {
+      const { element } = await open();
+
+      expect(element.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
+    });
   });
 
   describe('the account menu', () => {

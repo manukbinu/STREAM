@@ -15,7 +15,8 @@ internal sealed record CreateUserArguments(
     string? Email,
     IReadOnlyList<string> Roles,
     bool MustChangePassword,
-    bool UseTestDatabases);
+    bool UseTestDatabases,
+    bool AllCompanies = false);
 
 /// <summary>
 /// <c>create-user</c>: makes a person who can sign in, so end-to-end tests and a developer have someone to sign in as while the application has
@@ -23,8 +24,11 @@ internal sealed record CreateUserArguments(
 ///
 /// <code>
 /// ERP_NEW_USER_PASSWORD=... dotnet run --project CompanyERP/Tools/CompanyERP.DbMigrator -- create-user --username ada [--display-name "Ada L"]
-///     [--email ada@example.test] [--role system-administrator]... [--must-change-password] [--test]
+///     [--email ada@example.test] [--role system-administrator]... [--all-companies] [--must-change-password] [--test]
 /// </code>
+///
+/// <c>--all-companies</c> lets the person use every company, present and future, as the bootstrap administrator does (the application has no way to give that to anyone,
+/// on purpose). Like a role it is only ever added: doing it again without the flag leaves it.
 ///
 /// The password is read from the environment variable and nowhere else, so it is never in a command line (which any other process can read, and
 /// the shell remembers) and never printed. The only output of a success is <c>created user 'ada'</c> or <c>updated user 'ada'</c>. The database
@@ -39,14 +43,14 @@ internal static class CreateUserCommand
     private static readonly string[] EnvironmentVariables = ["DOTNET_ENVIRONMENT", "ASPNETCORE_ENVIRONMENT"];
 
     private const string Usage =
-        $"Usage: {PasswordVariable}=<password> create-user --username <name> [--display-name <name>] [--email <address>] [--role <code>]... [--must-change-password] [--test]";
+        $"Usage: {PasswordVariable}=<password> create-user --username <name> [--display-name <name>] [--email <address>] [--role <code>]... [--all-companies] [--must-change-password] [--test]";
 
     /// <summary>Reads the command line (everything after <c>create-user</c>). A message instead when it cannot be understood.</summary>
     public static (CreateUserArguments? Arguments, string? Problem) Parse(IReadOnlyList<string> args)
     {
         string? username = null, displayName = null, email = null;
         var roles = new List<string>();
-        bool mustChange = false, test = false;
+        bool mustChange = false, test = false, allCompanies = false;
 
         for (var index = 0; index < args.Count; index++)
         {
@@ -59,6 +63,9 @@ internal static class CreateUserCommand
                     continue;
                 case "--test":
                     test = true;
+                    continue;
+                case "--all-companies":
+                    allCompanies = true;
                     continue;
                 case "--password":
                     return (null, $"The password is never taken from the command line: set the environment variable {PasswordVariable}.");
@@ -92,7 +99,7 @@ internal static class CreateUserCommand
 
         return string.IsNullOrWhiteSpace(username)
             ? (null, "--username is required.")
-            : (new CreateUserArguments(username, displayName, email, roles, mustChange, test), null);
+            : (new CreateUserArguments(username, displayName, email, roles, mustChange, test, allCompanies), null);
     }
 
     /// <summary>
@@ -174,7 +181,7 @@ internal static class CreateUserCommand
 
             var result = await IdentityDatabase.CreateUserAsync(
                 host.Services,
-                new NewUserRequest(parsed.Username, password, parsed.DisplayName, parsed.Email, parsed.Roles, parsed.MustChangePassword),
+                new NewUserRequest(parsed.Username, password, parsed.DisplayName, parsed.Email, parsed.Roles, parsed.MustChangePassword, parsed.AllCompanies),
                 cancellationToken);
 
             if (result.IsFailure)

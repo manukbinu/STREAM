@@ -25,6 +25,7 @@ import {
 } from '@erp/ui';
 import { AppearanceSync } from '../appearance/appearance-sync';
 import { ContextBar } from '../context-bar/context-bar';
+import { ContextCoordinator } from '../context-bar/context-coordinator';
 import { toNavNodes } from './nav-nodes';
 
 /** Below this width the menu is a drawer that opens over the page, and the working context takes a row of its own. */
@@ -65,6 +66,7 @@ export class Shell {
   protected readonly branding = inject(BrandingService);
   protected readonly navigation = inject(NavigationService);
   protected readonly context = inject(WorkingContextStore);
+  protected readonly contextCoordinator = inject(ContextCoordinator);
   protected readonly theme = inject(ThemeService);
 
   protected readonly themeOptions = THEME_OPTIONS;
@@ -172,7 +174,10 @@ export class Shell {
     }
   }
 
-  protected chooseContext(selection: { readonly level: ContextLevel; readonly id: number }): void {
-    this.context.select(selection.level, selection.id);
+  protected async chooseContext(selection: { readonly level: ContextLevel; readonly id: number }): Promise<void> {
+    const result = await this.context.select(selection.level, selection.id);
+    if (!result.ok) {
+      this.notifications.error(result.error.message);
+    }
   }
 }

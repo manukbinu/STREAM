@@ -143,7 +143,10 @@ public static partial class IdentitySeed
 
     /// <summary>
     /// Creates the first administrator, once: only if nobody but the system identity exists (a deleted user counts as someone) and a password
-    /// has been supplied. The account holds the System Administrator role and must change its password at first sign-in. An existing account is never touched.
+    /// has been supplied. The account holds the System Administrator role, may use every company (however many there will be), and must change its
+    /// password at first sign-in. An administrator that already exists is not otherwise touched, except that one made before companies existed is given
+    /// access to every company the first time this runs afterwards: the account named in <c>Bootstrap:AdminUsername</c>, if it holds the System
+    /// Administrator role. Running it again changes nothing.
     /// </summary>
     public static async Task SeedAdministratorAsync(
         IdentityDbContext db,
@@ -153,6 +156,26 @@ public static partial class IdentitySeed
         ILogger logger,
         CancellationToken cancellationToken = default)
     {
+        var key = User.Normalize(options.AdminUsername);
+        var existing = await db.Users.FirstOrDefaultAsync(user => user.NormalizedUsername == key && !user.IsSystem, cancellationToken);
+        if (existing is not null)
+        {
+            var holdsTheRole = await (
+                from assignment in db.UserRoles
+                join held in db.Roles on assignment.RoleId equals held.Id
+                where assignment.UserId == existing.Id && held.Code == SystemRoles.SystemAdministrator
+                select assignment.Id).AnyAsync(cancellationToken);
+
+            if (holdsTheRole && !existing.HasAllCompaniesAccess)
+            {
+                existing.GrantAllCompaniesAccess();
+                await db.SaveChangesAsync(cancellationToken);
+                LogAllCompaniesGranted(logger, existing.Username);
+            }
+
+            return;
+        }
+
         if (await db.Users.IncludeDeleted().AnyAsync(user => !user.IsSystem, cancellationToken))
         {
             return;
@@ -170,12 +193,7 @@ public static partial class IdentitySeed
             throw new InvalidOperationException($"Bootstrap:AdminPassword does not meet the password policy: {string.Join(' ', problems)}");
         }
 
-        var administrator = User.Create(
-            options.AdminUsername,
-            options.AdminDisplayName,
-            options.AdminEmail,
-            passwords.Hash(options.AdminPassword),
-            mustChangePassword: true);
+        var administrator = NewAdministrator(options, passwords.Hash(options.AdminPassword));
         db.Users.Add(administrator);
 
         var role = await db.Roles.SingleAsync(candidate => candidate.Code == SystemRoles.SystemAdministrator, cancellationToken);
@@ -184,6 +202,17 @@ public static partial class IdentitySeed
         await db.SaveChangesAsync(cancellationToken);
         LogAdministratorCreated(logger, administrator.Username);
     }
+
+    /// <summary>The initial administrator as they are made: they must choose their own password, and they may use every company, however many there will be.</summary>
+    internal static User NewAdministrator(BootstrapOptions options, string passwordHash)
+    {
+        var administrator = User.Create(options.AdminUsername, options.AdminDisplayName, options.AdminEmail, passwordHash, mustChangePassword: true);
+        administrator.GrantAllCompaniesAccess();
+        return administrator;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Gave the initial administrator '{Username}' access to every company.")]
+    private static partial void LogAllCompaniesGranted(ILogger logger, string username);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No initial administrator was created because Bootstrap:AdminPassword is not set. In Development run scripts/db/setup-local.sh.")]
     private static partial void LogNoAdministrator(ILogger logger);

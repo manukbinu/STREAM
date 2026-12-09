@@ -123,6 +123,116 @@
 </erp-card>
 
 <erp-card
+  heading="Multi-select"
+  subheading="Any number of the things in a list. Closed, the choice is chips with a button each that takes it away; open, it is the select's list with a check box in front of each option. It follows the select-only combobox with a multi-select listbox: Enter, Space or an arrow opens, Space or Enter turns the active option on or off and the list stays open, Backspace takes the last chip away, Escape closes, Tab goes on."
+>
+  <erp-form-section heading="States">
+    @for (case of multiStates; track case.label) {
+      <erp-multi-select
+        [class.narrow]="case.narrow ?? false"
+        [label]="case.label"
+        [hint]="case.hint"
+        [options]="case.options ?? roles"
+        [readonly]="case.readonly ?? false"
+        [formControl]="case.control"
+      />
+    }
+  </erp-form-section>
+
+  <erp-form-section heading="The list">
+    <div class="demo">
+      <erp-multi-select label="Branches, with a search box" hint="More than eight options: the focus goes to a search box." [options]="branches" [formControl]="searchable" />
+      <p class="caption">Value: {{ searchable.value }}</p>
+    </div>
+    <div class="demo">
+      <erp-multi-select label="Roles, with Select all and Clear" [showSelectAll]="true" [options]="roles" [formControl]="withButtons" hint="Tab goes into the two buttons; Ctrl+A chooses all, or none." />
+      <p class="caption">Value: {{ withButtons.value }}</p>
+    </div>
+    <div class="demo">
+      <erp-multi-select label="Roles, at most three" [maxSelected]="3" [options]="roles" [formControl]="atMostThree" hint="Past the limit the others are switched off." />
+      <p class="caption">Value: {{ atMostThree.value }}</p>
+    </div>
+    <div class="demo">
+      <erp-multi-select label="Roles, on their way" [loading]="loading()" [options]="loading() ? [] : roles" [formControl]="loadingRoles" />
+      <erp-button size="sm" (action)="toggleLoading()">{{ loading() ? 'Finish loading' : 'Load again' }}</erp-button>
+      <p class="caption">Loading: the list says it is busy, and the values that have no option yet are held back, not shown as numbers.</p>
+    </div>
+    <div class="demo">
+      <erp-multi-select label="Branches, none defined" emptyText="This company has no branches yet" [options]="[]" [formControl]="noRoles" />
+      <p class="caption">Empty: the list says why.</p>
+    </div>
+  </erp-form-section>
+
+  <erp-form-section heading="Sizes, from the control height tokens">
+    <erp-multi-select label="Small" size="sm" [options]="roles" [formControl]="multiSmall" />
+    <erp-multi-select label="Medium" size="md" [options]="roles" [formControl]="multiMedium" />
+    <erp-multi-select label="Large" size="lg" [options]="roles" [formControl]="multiLarge" />
+  </erp-form-section>
+
+  <p class="group">As a chip, for a bar of filters (no label, no message: its accessible name is its aria label and what is chosen)</p>
+  <div class="bar">
+    <erp-multi-select variant="chip" icon="filter" ariaLabel="Status" placeholder="Any status" [options]="statuses" [(value)]="statusFilter" />
+    <erp-multi-select variant="chip" icon="map-pin" ariaLabel="Branches" placeholder="All branches" [options]="branches" [(value)]="branchFilter" />
+    <erp-multi-select variant="chip" icon="users" ariaLabel="Roles" placeholder="Any role" [options]="roles" [(value)]="roleFilter" />
+    <erp-multi-select variant="chip" icon="filter" ariaLabel="Status, read-only" [readonly]="true" [options]="roles" [(value)]="pillReadonly" />
+    <erp-multi-select variant="chip" icon="filter" ariaLabel="Status, disabled" placeholder="Not available" [disabled]="true" [options]="roles" [(value)]="pillDisabled" />
+  </div>
+  <p class="caption">Status {{ statusFilter() }}, branches {{ branchFilter() }}, roles {{ roleFilter() }}.</p>
+  <p class="group">A field in a row of filters gives up the line under it (<code>[reserve]="false"</code>), so that it lines up with what is beside it</p>
+  <div class="bar">
+    <erp-multi-select class="in-bar" ariaLabel="Status" placeholder="Any status" [reserve]="false" [options]="statuses" [(value)]="statusFilter" />
+    <erp-multi-select class="in-bar" ariaLabel="Roles" placeholder="Any role" [reserve]="false" [options]="roles" [(value)]="roleFilter" />
+  </div>
+</erp-card>
+
+<erp-card
+  heading="Lookup"
+  subheading="One choice from a list too long to hold, so it asks the server: type, and the options that match are shown. The first is active when they arrive, so typing and Enter is enough. Escape puts the label back; what was typed and not chosen is never kept. These ask a pretend server that takes half a second."
+>
+  <erp-form-section heading="States">
+    @for (case of lookupStates; track case.label) {
+      <erp-lookup
+        [label]="case.label"
+        [hint]="case.hint"
+        [icon]="case.icon"
+        [clearable]="case.clearable ?? true"
+        [readonly]="case.readonly ?? false"
+        [search]="findSuppliers"
+        [resolve]="supplierById"
+        [formControl]="case.control"
+      />
+    }
+  </erp-form-section>
+
+  <erp-form-section heading="What the list says">
+    <div class="demo">
+      <erp-lookup label="Waits for two letters" [minChars]="2" [search]="findSuppliers" [resolve]="supplierById" [formControl]="twoLetters" hint="Until then the list says so." />
+      <p class="caption">Value: {{ twoLetters.value }}</p>
+    </div>
+    <div class="demo">
+      <erp-lookup label="Answers out of order" [debounceMs]="100" [search]="findOutOfOrder" [formControl]="outOfOrder" hint="Short words are slow, long ones quick: type a word slowly." />
+      <p class="caption">An answer that is overtaken is never shown.</p>
+    </div>
+    <div class="demo">
+      <erp-lookup label="Fails the first time" [search]="findAfterAFailure" [formControl]="afterAFailure" hint="The list says so, with a row to try again." />
+      <erp-button size="sm" (action)="failAgain()">Make it fail once more</erp-button>
+    </div>
+    <div class="demo">
+      <erp-lookup label="Finds nothing" [search]="findNothing" [formControl]="nothing" />
+      <p class="caption">"No results."</p>
+    </div>
+    <div class="demo">
+      <erp-lookup label="Always fails" [search]="findAlwaysFails" [formControl]="alwaysFails" />
+      <p class="caption">Try again fails again, and says so.</p>
+    </div>
+    <div class="demo">
+      <erp-lookup label="A value the server no longer has" [search]="findSuppliers" [resolve]="supplierById" [formControl]="unknownValue" hint="Nothing found for it, so the value itself is shown." />
+      <p class="caption">The field is never blank and wrong.</p>
+    </div>
+  </erp-form-section>
+</erp-card>
+
+<erp-card
   heading="Form layout"
   subheading="The grid follows its own width: one column below 32rem, two from there, so the same fields work in a small modal, a large one and on a page. A field with no label above it lines up with the ones beside it."
 >

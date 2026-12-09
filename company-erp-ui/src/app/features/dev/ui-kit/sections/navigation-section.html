@@ -79,3 +79,93 @@
     </div>
   </div>
 </erp-card>
+
+<!-- Tabs -->
+<erp-card
+  heading="Tabs"
+  subheading="The WAI-ARIA tabs pattern, flat: the chosen tab has heavier words and a line in the brand colour. Tab goes to the chosen tab, the arrows move and show the next one, Home and End go to the ends. The panels share one cell, so the group is as tall as the tallest panel whichever is shown."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">A row of tabs, with an icon, a badge, an error and a tab that is disabled (<code>[(selected)]</code> holds the choice, so it can live in the address)</p>
+      <erp-tabs label="Record sections" [(selected)]="tab">
+        @for (demo of demoTabs; track demo.id) {
+          <erp-tab
+            [id]="demo.id"
+            [label]="demo.label"
+            [icon]="demo.icon"
+            [badge]="demo.badge"
+            [error]="demo.error ?? false"
+            [disabled]="demo.disabled ?? false"
+            (firstShown)="shownFirst(demo.id)"
+          >
+            <ng-template erpTabContent>
+              <div class="panel-demo">
+                @for (line of lineNumbers(demo.lines); track line) {
+                  <p class="line">{{ demo.label }}: line {{ line }} of its panel.</p>
+                }
+              </div>
+            </ng-template>
+          </erp-tab>
+        }
+      </erp-tabs>
+      <div class="row">
+        <erp-button size="sm" [pressed]="tab() === 'profile'" (action)="tab.set('profile')">Choose Profile</erp-button>
+        <erp-button size="sm" [pressed]="tab() === 'access'" (action)="tab.set('access')">Choose Access</erp-button>
+        <erp-button size="sm" [pressed]="tab() === 'later'" (action)="tab.set('later')">Choose a tab that is not there</erp-button>
+      </div>
+      <p class="note" aria-live="polite">Chosen: {{ tab() }}. Shown for the first time, in order: {{ firstShown().join(', ') || 'none yet' }}.</p>
+    </div>
+
+    <div class="group">
+      <p class="group__title">A column: the up and down arrows move, and the other two are left alone</p>
+      <erp-tabs label="Sections, in a column" orientation="vertical" [(selected)]="verticalTab">
+        @for (demo of demoTabs; track demo.id) {
+          <erp-tab [id]="demo.id" [label]="demo.label" [icon]="demo.icon" [badge]="demo.badge" [disabled]="demo.disabled ?? false">
+            <ng-template erpTabContent>
+              <div class="panel-demo">
+                @for (line of lineNumbers(demo.lines); track line) {
+                  <p class="line">{{ demo.label }}: line {{ line }} of its panel.</p>
+                }
+              </div>
+            </ng-template>
+          </erp-tab>
+        }
+      </erp-tabs>
+    </div>
+
+    <div class="group">
+      <p class="group__title">A row that is wider than its room scrolls: a button at the end that has more (for the pointer; the arrows of the keyboard need none, and bring a tab into view)</p>
+      <div class="narrow-tabs">
+        <erp-tabs label="Many sections" [(selected)]="scrollingTab">
+          @for (demo of manyTabs; track demo.id) {
+            <erp-tab [id]="demo.id" [label]="demo.label">
+              <ng-template erpTabContent><p class="line">{{ demo.label }}</p></ng-template>
+            </erp-tab>
+          }
+        </erp-tabs>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">A panel is made when its tab is first shown, and kept (type in one, go to another and back); with <code>eager</code> they are all made at once</p>
+      <erp-tabs label="Panels made when needed" [eager]="eager()" [(selected)]="lazyTab">
+        <erp-tab id="one" label="One"><ng-template erpTabContent><erp-kit-made /></ng-template></erp-tab>
+        <erp-tab id="two" label="Two"><ng-template erpTabContent><erp-kit-made /></ng-template></erp-tab>
+        <erp-tab id="three" label="Three"><ng-template erpTabContent><erp-kit-made /></ng-template></erp-tab>
+      </erp-tabs>
+      <div class="row">
+        <erp-button size="sm" [pressed]="eager()" (action)="eager.set(!eager())">Make every panel at once</erp-button>
+        <span class="note" aria-live="polite">Panels made: {{ made() }} of 3.</span>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">In a record modal, which asks for an extra large size for a tab group; the panels are all made (<code>eager</code>) so that nothing moves when another is chosen</p>
+      <div class="row">
+        <erp-button icon="layers" (action)="openTabsModal()">Open a record with tabs</erp-button>
+        <span class="note" aria-live="polite">{{ modalResult() }}</span>
+      </div>
+    </div>
+  </div>
+</erp-card>

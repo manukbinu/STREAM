@@ -53,6 +53,8 @@ Connection strings and keys are secrets: user-secrets in Development (written by
 | `Internal:ApiKeys:0` | Audit | The key its internal endpoint accepts (at least 32 characters; a second key allows rotation) |
 | `Outbox:Destinations:audit:ApiKey` | Identity, Administration | The same key, sent as `X-Internal-Api-Key` |
 | `Outbox:Destinations:audit:BaseUrl` | Identity, Administration | The Audit service's internal address. Default `http://localhost:7203` (in `appsettings.json`) |
+| `Outbox:Destinations:identity:ApiKey` | Administration | Identity's internal key, sent as `X-Internal-Api-Key` with every company and branch change (Stage 5, [`adr/0027`](adr/0027-identitys-copy-of-companies-and-branches.md)) |
+| `Outbox:Destinations:identity:BaseUrl`, `:Path` | Administration | Identity's internal address and the path of its endpoint. Defaults `http://localhost:7201` and `/internal/v1/org-events` (in `appsettings.json`) |
 
 Outbox behaviour, under `Outbox:` in Identity and Administration. The defaults are right for development; change them in an environment file or environment variables, not in code.
 

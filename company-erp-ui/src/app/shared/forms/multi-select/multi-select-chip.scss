@@ -1,0 +1,93 @@
+// A chip: a tag of the raised surface with a hairline, on the inset well it sits in. It is read ("read me"), so it is flat.
+// `--_chip` is its height, which the well it sits in sets for its size.
+
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-space-1);
+  min-width: 0;
+  max-width: 100%;
+  height: var(--_chip, var(--erp-chip-height-md));
+  padding-inline: var(--erp-chip-padding-x) calc(var(--erp-space-1) / 2);
+  border: var(--erp-chip-border-width) solid var(--erp-chip-border-color);
+  border-radius: var(--erp-chip-radius);
+  background: var(--erp-chip-bg);
+  // A disabled control quiets its chips by setting `--_chip-fg` on itself.
+  color: var(--_chip-fg, var(--erp-chip-color));
+  font-size: var(--erp-chip-font-size);
+  font-weight: var(--erp-chip-font-weight);
+  line-height: var(--erp-line-height-none);
+  cursor: default;
+}
+
+// A value that no option has: kept and shown as it is, which is not an error but is worth noticing.
+:host([data-unknown]) {
+  border-style: dashed;
+}
+
+// Its option cannot be changed: that is information to read, so it is only quieter, never as faint as what is disabled.
+:host([data-locked]) {
+  color: var(--erp-color-text-muted);
+}
+
+// Read-only: the words are whole, on as many lines as they take.
+:host([data-wrap]) {
+  height: auto;
+  min-height: var(--erp-chip-height-md);
+  padding-block: var(--erp-space-1);
+  padding-inline-end: var(--erp-chip-padding-x);
+  cursor: text;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:host([data-wrap]) .label {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--_chip, var(--erp-chip-height-md)) - var(--erp-space-1));
+  height: calc(var(--_chip, var(--erp-chip-height-md)) - var(--erp-space-1));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--erp-radius-full);
+  background: transparent;
+  color: var(--erp-chip-remove-color);
+  cursor: pointer;
+}
+
+.remove erp-icon {
+  width: var(--erp-chip-remove-icon-size);
+  height: var(--erp-chip-remove-icon-size);
+}
+
+.remove:hover:not(:disabled) {
+  background: var(--erp-chip-remove-bg-hover);
+  color: var(--erp-chip-remove-color-hover);
+}
+
+.remove:disabled {
+  color: var(--erp-chip-disabled-color);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  :host {
+    border-color: canvastext;
+  }
+
+  .remove:disabled {
+    color: graytext;
+  }
+}

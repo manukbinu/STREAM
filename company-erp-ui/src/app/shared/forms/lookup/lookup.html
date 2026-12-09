@@ -1,0 +1,84 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [controlId]="id"
+  [required]="isRequired()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="errorMessages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+>
+  @if (isReadonly()) {
+    <erp-field-value [value]="readonlyText()" />
+  } @else {
+    <div
+      #well
+      class="well"
+      [attr.data-size]="size()"
+      [attr.data-icon]="icon() ? '' : null"
+      [attr.data-clear]="canClear() ? '' : null"
+      [attr.data-open]="open() ? '' : null"
+      [attr.data-invalid]="showErrors() ? '' : null"
+      [attr.data-disabled]="isDisabled() ? '' : null"
+    >
+      @if (icon(); as name) {
+        <erp-icon class="icon" [name]="name" />
+      }
+      <!-- The editable combobox with a list of the WAI-ARIA Authoring Practices: the focus stays in the input while the list is open. -->
+      <input
+        #field
+        class="native"
+        data-erp-focus
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-haspopup="listbox"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        [id]="id"
+        [value]="shown()"
+        [disabled]="isDisabled()"
+        [attr.placeholder]="shownPlaceholder()"
+        [attr.aria-expanded]="open()"
+        [attr.aria-controls]="open() ? listboxId : null"
+        [attr.aria-activedescendant]="activeId()"
+        [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+        [attr.aria-required]="isRequired() ? 'true' : null"
+        [attr.aria-invalid]="showErrors() ? 'true' : null"
+        [attr.aria-describedby]="describedBy()"
+        [attr.aria-busy]="busy() ? 'true' : null"
+        (input)="onInput($event)"
+        (click)="onClick()"
+        (keydown)="onKeydown($event)"
+        (blur)="onBlur()"
+      />
+      @if (canClear()) {
+        <!-- Pressing it with the mouse must not take the cursor out of the field. -->
+        <span class="clear" (mousedown)="$event.preventDefault()">
+          <erp-icon-button icon="x" size="sm" [label]="text.selectClear" (action)="clear()" />
+        </span>
+      }
+      <erp-icon class="chevron" name="chevron-down" />
+    </div>
+  }
+</erp-form-field>
+
+<!-- The list, drawn by the popover in the overlay container. -->
+<ng-template #panel>
+  <erp-lookup-list
+    [options]="results()"
+    [isSelected]="held"
+    [activeIndex]="nav.activeIndex()"
+    [idPrefix]="id"
+    [listboxId]="listboxId"
+    [name]="listName()"
+    [loading]="status() === 'loading'"
+    [status]="statusText()"
+    [announcement]="announcement()"
+    [retry]="retry()"
+    (picked)="choose($event)"
+    (retried)="tryAgain()"
+  />
+</ng-template>

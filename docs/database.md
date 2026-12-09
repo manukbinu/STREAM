@@ -66,6 +66,19 @@ The housekeeping that keeps `authz_changes`, spent `refresh_tokens` and ended `u
 | `identity.permission_nodes` (extended) | `is_personal`: the page is open to every signed-in user, so it needs no grant to appear in the menu (the personal Settings pages). Icon, route and order were already columns; the migrator now rewrites them on existing rows, so a manifest change reaches the database |
 | `administration.user_preferences` | One row per person with their explicit appearance choices as a JSON object (`settings`, `jsonb`, checked to be an object). `user_id` is a logical reference to `identity.users` (no foreign key across schemas) with a partial unique index among live rows. Saving the same set again writes nothing; resetting soft-deletes the row, and a later save adds a new one |
 
+## What Stage 5 added
+
+| Table | Holds |
+|---|---|
+| `administration.companies` | The legal entities: code (unique among live rows, case-insensitive), name, legal name, registration and tax numbers, contact details, address, country and time zone, `is_active`. Global master data, so it carries no company column |
+| `administration.branches` | The branches of a company: `company_id`, code (unique within the company among live rows), name, contact details, address, `is_active`. Company-scoped (it derives from `CompanyEntity`); `company_id` is stamped by the platform when the row is inserted and has no foreign key on purpose: with one, EF Core would fill the not-yet-stamped key from a sequence. Which company a branch may belong to is decided by the context middleware (the person works in it) and the write guard, and the company filter keeps every read inside it ([`adr/0016`](adr/0016-working-context.md)) |
+| `administration.user_working_contexts` | One row per person and company: the branch they last worked in there, and (from Stage 5B) the year and period. Logical reference to `identity.users`; never company-filtered, because it is read across companies to find where the person worked last |
+| `identity.org_companies`, `identity.org_branches` | Identity's copy of the companies and branches that exist, kept by the events Administration sends ([`adr/0027`](adr/0027-identitys-copy-of-companies-and-branches.md)): id, code, name, `is_active`, whether the source was deleted, and when the source last changed (the newest change wins, so a late or repeated event does no harm) |
+| `identity.user_org_access` | Where a person may work: a company, and either every branch of it (`branch_id` empty, including branches added later) or one chosen branch. Real foreign keys to the copies above |
+| `identity.users` (extended) | `has_all_companies_access` (the first administrator: every company, present and future; the application cannot give it to anyone), `default_company_id` and `default_branch_id` (where a person starts when nothing is remembered) |
+
+A company or branch that Administration changes reaches Identity through the outbox, in the same transaction as the change (`destination = identity`); Identity applies it at `POST /internal/v1/org-events`, and `POST /internal/v1/org/republish` on Administration sends everything again if the copy ever has to be rebuilt. The person's scope (companies, branches, all-companies) is part of the security snapshot every service reads, so a change of access reaches the other services in about two seconds like any other change of rights.
+
 ## The eight standard columns
 
 Every table carries them, from one base class (`AuditableEntity`) and one EF convention (`ErpDbContext`), so a new table cannot leave one out.

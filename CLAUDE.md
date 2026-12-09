@@ -1,7 +1,7 @@
 # Company ERP: working agreement
 
-Angular 22 + .NET 10 + PostgreSQL, microservices with Clean Architecture, built in stages. The approved plan is
-`docs/implementation-plan.md`; read it, and `docs/architecture.md`, before changing anything structural.
+Angular 22 + .NET 10 + PostgreSQL, microservices with Clean Architecture, built in stages (1 to 9, plus 3B and 5B). The approved plan is
+`docs/implementation-plan.md`, amended by `docs/implementation-plan-financial-context.md`; read them, and `docs/architecture.md`, before changing anything structural.
 
 ## Rules that always apply
 
@@ -21,11 +21,19 @@ Angular 22 + .NET 10 + PostgreSQL, microservices with Clean Architecture, built 
 - **Every database table** has the eight audit columns (`id`, `created_by`, `created_at`, `modified_by`, `modified_at`, `deleted_by`, `deleted_at`,
   `is_deleted`) and soft delete, from `AuditableEntity` and `ErpDbContext`; ids come from the schema's HiLo sequence. Time comes from an injected `TimeProvider`, never `DateTime.UtcNow`.
   Queries never use the parameterless `IgnoreQueryFilters()`. Services connect as their own least-privilege role and never migrate themselves (`scripts/db/migrate.sh`).
+- **Branch and financial period** (from Stage 3B, `docs/adr/0016`). A table that belongs to a branch or a financial period derives from `BranchEntity`, `FinancialPeriodEntity` or
+  `BranchFinancialPeriodEntity` (company-wide data from `CompanyEntity`). Never declare `BranchId` or `FinancialPeriodId` by hand, bind them from a request, or change them after insert. Global master
+  data and configuration tables carry neither. Company, branch and period reach the backend only in the `X-Company-Id`, `X-Branch-Id` and `X-Financial-Period-Id` headers, validated on every
+  request; a command that posts a transaction implements `IPostsToPeriod`.
 - **Scoped tables, as built** (Stage 3B, `docs/adr/0022`). A service's DbContext names its branch and period tables (`BranchEntityType`, `FinancialPeriodEntityType`); a period-scoped entity states its date (`ITransactionDated`, or `IPostingChild` for a line);
   a status an entity changes itself raises a named activity (`Raise`) and is marked `[RecordedByActivity]`; a property that may change after its period closes is `[SettlementData]`. Branch data is read only with a selected branch or a stated `BranchAccess`.
 - **The browser session** (Stage 4, `docs/adr/0023`). The access token lives in memory only; a feature never reads, stores or sends a credential, and never calls `fetch` or `XMLHttpRequest`: it uses `HttpClient`, whose interceptors add the bearer token, the correlation id and
   the working-context headers, renew the session, and turn every failure into an `ApiError` (stable `code`, field errors, correlation id). The menu comes from `GET /me/navigation` and is never written by hand; Logout is added by the shell and is always its last entry.
   A person's appearance is a preference on the server (`docs/adr/0024`); the theme engine paints it, nothing else does.
+- **Where a person may work** (Stage 5, `docs/adr/0026`, `0027`). A person's companies and branches are part of the security snapshot (`OrgScope`), which every service reads through `ICallerSecurity`; the context middleware refuses a company or branch the person was not given (`context.*` codes), and an endpoint declares
+  `[RequireOrgContext]`, `[RequireBranch]` or `[IgnoreOrgContext]` (personal data, such as `/me` and preferences, ignores it). Identity keeps its own copy of the companies and branches, fed by Administration's outbox, so no service reads another's tables. Only the first administrator may use every company (`create-user --all-companies`); the application cannot give it.
+- **Records and lists** (Stage 5, `docs/adr/0028`). A screen that manages records is a list (`injectListQuery`, `erp-list-page`, `erp-data-table`, `erp-paginator`, `erp-filter-bar`, `erp-row-actions`), one form component and one `defineRecordModal`; the address carries `?view=` and `?edit=`, so Back and a shared link work. In Administration a list is
+  built with `injectRecordList` and a form with `injectRecordModal`; the working context is one `WorkingContextStore` per browser tab, and a list that depends on it reloads when its `key()` changes.
 - **No secrets in the repository.** Secrets come from user-secrets or environment variables. Angular receives none.
 - **Backend authorization is the authority.** The UI hides what a user cannot do; the API still refuses it. Every endpoint declares its access rule: `[HasPermission(PermissionCodes...)]`, `[Authorize]`, `[AllowAnonymous]`, or `[InternalEndpoint]` on a controller routed under `internal/`;
   an endpoint that declares nothing is refused at run time and fails an architecture test. A module's permissions are one manifest in `Contracts/Authorization` plus its `PermissionCodes` constants (`docs/adr/0020`). Tokens carry no permissions (`docs/adr/0018`, `0021`).

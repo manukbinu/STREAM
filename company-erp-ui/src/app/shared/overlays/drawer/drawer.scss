@@ -1,0 +1,215 @@
+// The drawer shell: a glass sheet over a dimmed page (docs/adr/0014). The CDK draws it in a pane that fills the window; the dimmed page and
+// the sheet are drawn here, so no global stylesheet is needed. All values are tokens. It floats a little off the edge it comes from, as the
+// shell's own sidebar does, and on a phone it is the whole screen.
+
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.scrim {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  padding: var(--erp-drawer-margin);
+  background: var(--erp-color-scrim);
+  backdrop-filter: var(--erp-scrim-backdrop);
+  animation: erp-fade-in var(--erp-duration-base) var(--erp-easing);
+}
+
+// The sheet goes to the edge it comes from; `flex-start` and `flex-end` follow the direction of writing.
+.scrim[data-side='start'] {
+  justify-content: flex-start;
+}
+
+.scrim[data-side='end'] {
+  justify-content: flex-end;
+}
+
+.scrim[data-side='bottom'] {
+  align-items: flex-end;
+  justify-content: center;
+}
+
+// --- the sheet --------------------------------------------------------------------------------------------------------------------
+
+.panel {
+  // Where it comes from: the way in and the way out are the same slide. `--_dir` turns the slide round in a language written right to left.
+  --_dir: 1;
+  --_from: translateX(calc(var(--_dir) * 100%));
+  --_width: var(--erp-drawer-width-md);
+  --_height: var(--erp-drawer-height-md);
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-drawer-radius);
+  background: var(--erp-glass-bg-solid);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+  color: var(--erp-color-text);
+  overflow: hidden;
+  animation: drawer-in var(--erp-duration-base) var(--erp-easing);
+}
+
+.panel:dir(rtl) {
+  --_dir: -1;
+}
+
+.panel[data-side='start'] {
+  --_from: translateX(calc(var(--_dir) * -100%));
+}
+
+.panel[data-side='bottom'] {
+  --_from: translateY(100%);
+}
+
+.panel[data-side='start'],
+.panel[data-side='end'] {
+  width: var(--_width);
+  height: 100%;
+}
+
+.panel[data-side='bottom'] {
+  width: 100%;
+  height: var(--_height);
+}
+
+.panel[data-size='sm'] {
+  --_width: var(--erp-drawer-width-sm);
+  --_height: var(--erp-drawer-height-sm);
+}
+
+.panel[data-size='lg'] {
+  --_width: var(--erp-drawer-width-lg);
+  --_height: var(--erp-drawer-height-lg);
+}
+
+.panel[data-size='full'] {
+  --_width: 100%;
+  --_height: 100%;
+}
+
+// --- header, body, footer -----------------------------------------------------------------------------------------------------------
+
+.header,
+.footer {
+  position: relative;
+  z-index: var(--erp-z-sticky); // above the body, so the soft shadow that shows more is there to scroll falls on it
+  flex: none;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--erp-space-3);
+  padding: var(--erp-drawer-padding-y) var(--erp-space-3) var(--erp-space-3) var(--erp-drawer-padding-x);
+  border-bottom: var(--erp-border-width) solid var(--erp-color-border);
+}
+
+.heading {
+  display: grid;
+  flex: 1;
+  gap: var(--erp-space-1);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--erp-drawer-title-size);
+  font-weight: var(--erp-font-weight-semibold);
+  line-height: var(--erp-line-height-tight);
+  letter-spacing: var(--erp-letter-spacing-tight);
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// What scrolls is flat: no depth and no blur on it (docs/adr/0014).
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--erp-drawer-padding-y) var(--erp-drawer-padding-x);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-form-actions-gap);
+  padding: var(--erp-space-3) var(--erp-drawer-padding-x);
+  border-top: var(--erp-border-width) solid var(--erp-color-border);
+}
+
+// A soft shadow under the header or over the footer, only while there is more to scroll in that direction.
+.panel[data-more-above] .header {
+  box-shadow: var(--erp-shadow-scroll-top);
+}
+
+.panel[data-more-below] .footer {
+  box-shadow: var(--erp-shadow-scroll-bottom);
+}
+
+// --- motion ------------------------------------------------------------------------------------------------------------------------
+
+// Its own keyframes for coming and going: the way out is not the way in played backwards, because the browser would not start that afresh
+// once the way in has long finished. The durations are tokens, which are nothing for a person who asked for reduced motion.
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: var(--_from);
+  }
+}
+
+@keyframes drawer-out {
+  to {
+    opacity: 0;
+    transform: var(--_from);
+  }
+}
+
+@keyframes drawer-scrim-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.scrim[data-closing] {
+  pointer-events: none;
+  animation: drawer-scrim-out var(--erp-duration-fast) var(--erp-easing-in) forwards;
+}
+
+.scrim[data-closing] .panel {
+  animation: drawer-out var(--erp-duration-fast) var(--erp-easing-in) forwards;
+}
+
+// --- a phone --------------------------------------------------------------------------------------------------------------------------
+
+// Every drawer fills the screen: from the start or the end it is as wide as it, and from the bottom it is a sheet as tall as it.
+@media (max-width: 48rem) {
+  .scrim {
+    padding: 0;
+  }
+
+  .panel {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .footer {
+    padding-bottom: calc(var(--erp-space-3) + env(safe-area-inset-bottom));
+  }
+}

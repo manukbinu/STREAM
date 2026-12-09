@@ -34,7 +34,13 @@
     <header class="topbar">
       <erp-icon-button #toggle class="menu-toggle" icon="menu" label="Open menu" (action)="openDrawer()" />
       <erp-breadcrumb class="crumbs" [items]="breadcrumb()" />
-      <erp-context-bar class="context" [view]="context.view()" (selected)="chooseContext($event)" (retried)="context.retry()" />
+      <erp-context-bar
+        class="context"
+        [view]="context.view()"
+        (selected)="chooseContext($event)"
+        (retried)="context.retry()"
+        (opened)="contextCoordinator.openDialog()"
+      />
       <div class="tools">
         <erp-segmented-control
           ariaLabel="Colour theme"
@@ -49,6 +55,8 @@
         </erp-menu-button>
       </div>
     </header>
+
+    <div class="visually-hidden" role="status" aria-live="polite">{{ contextCoordinator.announcement() }}</div>
 
     <main #main id="main-content" class="content" tabindex="-1" [attr.aria-label]="pageName()">
       <router-outlet />

@@ -1,0 +1,73 @@
+// Tier 3, data: the data table, the paginator, the filter bar, row actions, the list page and the description list (Stage 5).
+//
+//   rule below   plain values
+//   `theme`      colours and shadows, included by both theme mixins
+//   `density`    sizes that follow the density
+//
+// Tables and lists are flat: a list that repeats and scrolls gets no depth and no blur (docs/adr/0014). Rows are told apart by a hairline,
+// and the pointer by a tint.
+
+:root {
+  // The data table. Its text is the size of a control's, so that a row of text and a row of buttons sit on one baseline.
+  --erp-data-table-font-size: var(--erp-font-size-sm);
+  --erp-data-table-cell-padding-x: var(--erp-space-4);
+  // Room above and below what a cell holds. A row is `--erp-row-height` tall; this keeps the small buttons of its actions inside it.
+  --erp-data-table-cell-padding-y: var(--erp-space-1);
+  // The most a table is tall before it scrolls inside its own box, with the header kept in view. The page's own scrolling is left to the rest.
+  --erp-data-table-max-height: 70vh;
+  --erp-data-table-header-font-size: var(--erp-font-size-xs);
+  --erp-data-table-header-weight: var(--erp-font-weight-semibold);
+  // The cell that names its row (`primary`): a little heavier than the others, not a different colour.
+  --erp-data-table-row-header-weight: var(--erp-font-weight-medium);
+  // While a table that has rows loads again, they stay, and a line runs along its top. (The rows are not dimmed with opacity: a status badge
+  // is already at the least contrast that reads, so any opacity would take its words under it.)
+  --erp-data-table-progress-height: 0.1875rem;
+  --erp-data-table-progress-duration: 1.4s;
+
+  // The paginator, the filter bar and the actions of a row.
+  --erp-paginator-gap: var(--erp-space-3);
+  --erp-filter-bar-gap: var(--erp-space-3);
+  --erp-filter-bar-search-basis: 14rem;
+  --erp-filter-bar-search-max-width: 24rem;
+  --erp-row-actions-gap: var(--erp-space-1);
+
+  // The list page: the space between the filters and the panel, and the strip at the foot of the panel.
+  --erp-list-page-gap: var(--erp-space-4);
+  --erp-list-footer-padding-x: var(--erp-space-4);
+  --erp-list-footer-padding-y: var(--erp-space-3);
+
+  // The description list. Its heading is the heading of a section of a form, so that a record read and a record edited look alike.
+  --erp-description-gap-x: var(--erp-space-6);
+  --erp-description-gap-y: var(--erp-space-4);
+  --erp-description-heading-size: var(--erp-form-section-heading-size);
+  --erp-description-heading-weight: var(--erp-form-section-heading-weight);
+}
+
+@mixin theme {
+  // Only aliases of tier 2 colours, so the WCAG audit of those (text and muted text on every surface, brand text on its tint) already
+  // covers every pair used here. The header is as opaque as the rows, so that rows that scroll under it are hidden by it.
+  --erp-data-table-header-bg: var(--erp-color-surface);
+  --erp-data-table-header-color: var(--erp-color-text-muted);
+  --erp-data-table-header-color-sorted: var(--erp-color-text);
+  --erp-data-table-header-border-color: var(--erp-color-border);
+  --erp-data-table-row-border-color: var(--erp-color-border);
+  --erp-data-table-row-hover-bg: var(--erp-color-surface-hover);
+  // What is switched off, and what is deleted (which also has a line through it): text that reads, but quieter.
+  --erp-data-table-row-muted-color: var(--erp-color-text-muted);
+  // The row that has just been saved.
+  --erp-data-table-row-highlight-bg: var(--erp-color-primary-subtle);
+  // The line of a table that is loading again: the brand colour (a fill, 3:1 against the surface) on a faint track.
+  --erp-data-table-progress-color: var(--erp-color-primary);
+  --erp-data-table-progress-track: var(--erp-color-border);
+
+  --erp-description-term-color: var(--erp-color-text-muted);
+  --erp-description-heading-color: var(--erp-color-text-muted);
+}
+
+@mixin density($density) {
+  @if $density == compact {
+    --erp-data-table-header-height: 2rem;
+  } @else {
+    --erp-data-table-header-height: 2.5rem;
+  }
+}

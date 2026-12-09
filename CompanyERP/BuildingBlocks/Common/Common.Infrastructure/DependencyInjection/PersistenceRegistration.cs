@@ -101,9 +101,12 @@ public static class PersistenceRegistration
             return true;
         }
 
-        return options.Destinations.TryGetValue(OutboxDestinations.Audit, out var audit)
-            && Uri.TryCreate(audit.BaseUrl, UriKind.Absolute, out _)
-            && audit.ApiKey is { Length: >= OutboxDestinationOptions.MinimumApiKeyLength };
+        // The audit destination is required (every service raises activity events); any other destination a service names must be just as valid,
+        // so a missing key for it stops the host at startup instead of leaving its events waiting for ever.
+        return options.Destinations.ContainsKey(OutboxDestinations.Audit)
+            && options.Destinations.Values.All(destination =>
+                Uri.TryCreate(destination.BaseUrl, UriKind.Absolute, out _)
+                && destination.ApiKey is { Length: >= OutboxDestinationOptions.MinimumApiKeyLength });
     }
 
     /// <summary>Resolves the connection string once at startup so a missing one stops the host instead of failing on the first query.</summary>

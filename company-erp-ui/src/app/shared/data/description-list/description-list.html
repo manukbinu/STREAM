@@ -1,0 +1,11 @@
+@if (heading(); as title) {
+  <div class="heading" role="heading" [attr.aria-level]="headingLevel()">{{ title }}</div>
+}
+<dl class="grid">
+  @for (item of items(); track item) {
+    <div class="group">
+      <dt class="term">{{ item.label() }}</dt>
+      <dd class="detail"><ng-container [ngTemplateOutlet]="item.template()" /></dd>
+    </div>
+  }
+</dl>

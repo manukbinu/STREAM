@@ -1,0 +1,42 @@
+// The filters are on the page; the table and the paginator are on one flat panel (docs/adr/0014: dense data is flat, read me). The panel is
+// the flat card: the same surface, hairline and radius, so a list and a card look related, and it clips the table's corners to its own.
+
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-list-page-gap);
+  min-inline-size: 0;
+}
+
+.filters:empty {
+  display: none;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  overflow: hidden;
+  border: var(--erp-card-border-width) solid var(--erp-card-flat-border-color);
+  border-radius: var(--erp-card-radius);
+  background: var(--erp-card-flat-bg);
+  box-shadow: var(--erp-shadow-flat);
+}
+
+.body {
+  min-inline-size: 0;
+}
+
+.footer {
+  padding: var(--erp-list-footer-padding-y) var(--erp-list-footer-padding-x);
+  border-block-start: var(--erp-border-width) solid var(--erp-color-border);
+
+  &:empty {
+    display: none;
+  }
+}

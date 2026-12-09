@@ -1,0 +1,138 @@
+// The list a popover holds for a multi-select (its options) and for a lookup (its results). Each of them includes what it needs in its own
+// stylesheet, because a component's styles reach only its own template; the look is the one of `erp-select`'s list, so the three sit
+// side by side as one family.
+//
+// The rows are flat: they repeat, and they sit on a layer that is already glass, so they get a tint when the pointer is on them and a ring
+// for the one the keyboard is on, never depth (docs/adr/0014). The focus stays on the control (or in the search box), which names the
+// active row in `aria-activedescendant`, so a row is never focused itself.
+
+@mixin option-list {
+  // The panel is a column: what is above and below the list keeps its height, and the list takes the rest and scrolls.
+  :host {
+    display: contents;
+  }
+
+  .listbox {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--erp-popover-padding);
+    overflow: auto;
+    overscroll-behavior: contain;
+    outline: none;
+  }
+
+  .option {
+    display: flex;
+    align-items: center;
+    gap: var(--erp-menu-item-gap);
+    min-height: var(--erp-menu-item-height);
+    padding: var(--erp-space-1) var(--erp-menu-item-padding-x);
+    border-radius: var(--erp-menu-item-radius);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .option:hover {
+    background: var(--erp-menu-item-hover-bg);
+  }
+
+  .option[aria-selected='true'] {
+    background: var(--erp-menu-item-selected-bg);
+  }
+
+  // The row the keyboard is on: the focus is elsewhere, so the row shows it with the ring a focused control has.
+  .option[data-active] {
+    outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+    outline-offset: calc(var(--erp-focus-ring-width) * -1);
+  }
+
+  .option[aria-disabled='true'] {
+    background: transparent;
+    color: var(--erp-color-text-disabled);
+    cursor: not-allowed;
+  }
+
+  .option-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .option-label,
+  .option-description {
+    overflow-wrap: anywhere;
+  }
+
+  .option-description {
+    color: var(--erp-color-text-muted);
+    font-size: var(--erp-font-size-xs);
+  }
+
+  .option[aria-disabled='true'] .option-description {
+    color: inherit;
+  }
+
+  // It is always there, so that a change in it is announced; with nothing to say it takes no room.
+  .status {
+    display: flex;
+    align-items: center;
+    gap: var(--erp-space-2);
+    padding: var(--erp-space-3) var(--erp-menu-item-padding-x);
+    color: var(--erp-color-text-muted);
+  }
+
+  .status[data-empty] {
+    padding: 0;
+  }
+
+  @media (forced-colors: active) {
+    .option[aria-disabled='true'] {
+      color: graytext;
+    }
+
+    .option[aria-selected='true'] {
+      font-weight: var(--erp-font-weight-semibold);
+    }
+  }
+}
+
+// A search box at the top of a list: an inset well, as every text field is.
+@mixin option-search {
+  .search {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--erp-input-icon-gap);
+    height: var(--erp-control-height-sm);
+    margin: var(--erp-popover-padding) var(--erp-popover-padding) 0;
+    padding: 0 var(--erp-space-3);
+    border: var(--erp-input-border-width) solid var(--erp-input-border-color);
+    border-radius: var(--erp-input-radius);
+    background: var(--erp-input-bg);
+    box-shadow: var(--erp-input-shadow);
+    color: var(--erp-color-text-muted);
+  }
+
+  // The focus ring goes round the whole well, not round the bare text field inside it.
+  .search:focus-within {
+    outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+    outline-offset: var(--erp-focus-ring-offset);
+  }
+
+  .search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--erp-input-text);
+    font: inherit;
+    font-size: var(--erp-control-font-size-sm);
+  }
+
+  .search-input::placeholder {
+    color: var(--erp-input-placeholder);
+  }
+}

@@ -4,6 +4,7 @@
   type="button"
   aria-haspopup="menu"
   [attr.data-variant]="variant()"
+  [attr.data-size]="size() === 'sm' ? 'sm' : null"
   [attr.aria-expanded]="open()"
   [attr.aria-controls]="open() ? menuId : null"
   [attr.aria-label]="label()"
@@ -12,7 +13,7 @@
 >
   <!-- What is put inside the element. With nothing there, `.content` is empty and the three dots show instead. -->
   <span class="content"><ng-content /></span>
-  <erp-icon class="dots" name="ellipsis-vertical" />
+  <erp-icon class="dots" name="ellipsis-vertical" [size]="size() === 'sm' ? 'sm' : 'md'" />
 </button>
 
 <!-- The menu, drawn by the popover in the overlay container. -->
@@ -29,7 +30,7 @@
   }
 
   <div class="menu" role="menu" tabindex="-1" [id]="menuId" [attr.aria-label]="label()" (keydown)="onMenuKeydown($event)">
-    @for (item of items(); track item.id; let first = $first) {
+    @for (item of items(); track item.id; let first = $first; let index = $index) {
       @if (item.separatorBefore && !first) {
         <div class="separator" role="separator"></div>
       }
@@ -39,13 +40,21 @@
         role="menuitem"
         tabindex="-1"
         [attr.aria-disabled]="item.disabled ? 'true' : null"
+        [attr.aria-describedby]="item.description ? menuId + '-description-' + index : null"
         [attr.data-tone]="item.tone ?? 'default'"
         (click)="activate(item)"
       >
         @if (item.icon) {
           <erp-icon class="item-icon" [name]="item.icon" />
         }
-        <span class="item-label">{{ item.label }}</span>
+        @if (item.description) {
+          <span class="item-text">
+            <span class="item-label">{{ item.label }}</span>
+            <span class="item-description" [id]="menuId + '-description-' + index">{{ item.description }}</span>
+          </span>
+        } @else {
+          <span class="item-label">{{ item.label }}</span>
+        }
       </button>
     }
   </div>

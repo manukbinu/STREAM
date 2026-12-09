@@ -27,6 +27,43 @@ describe('buildNavTree', () => {
     expect(section.children[1].children.map((entry) => entry.type)).toEqual(['link']);
   });
 
+  describe('a section that is not defined yet', () => {
+    it('stays, with its words, when it is given them, so the structure of the module can be seen', () => {
+      const { body } = build([
+        node('admin', 'module', {
+          children: [node('basic', 'section', { children: [node('companies', 'menu', { route: '/companies' })] }), node('report', 'section', { placeholder: 'To be defined' })],
+        }),
+      ]);
+
+      const sections = body[0].children;
+      expect(sections.map((section) => section.node.id)).toEqual(['basic', 'report']);
+      expect(sections[1]).toMatchObject({ type: 'section', children: [], placeholder: 'To be defined' });
+      expect(sections[0].placeholder).toBeNull();
+    });
+
+    it('is left out like any other empty section when it has no words, or only spaces', () => {
+      const { body } = build([
+        node('admin', 'module', {
+          children: [node('basic', 'section', { children: [node('companies', 'menu', { route: '/companies' })] }), node('report', 'section'), node('settings', 'section', { placeholder: '  ' })],
+        }),
+      ]);
+
+      expect(body[0].children.map((section) => section.node.id)).toEqual(['basic']);
+    });
+
+    it('does not make a module out of nothing: only a section can be a placeholder', () => {
+      expect(build([node('admin', 'module', { placeholder: 'To be defined' })]).body).toEqual([]);
+      expect(build([node('admin', 'module', { children: [node('menu', 'menu', { placeholder: 'To be defined' })] })]).body).toEqual([]);
+    });
+
+    it('is not something the keyboard stops at or a link', () => {
+      const { body } = build([node('admin', 'module', { children: [node('report', 'section', { placeholder: 'To be defined' })] })]);
+
+      expect(focusableEntries(body, new Set())).toEqual([]);
+      expect(linkEntries(body)).toEqual([]);
+    });
+  });
+
   it('gives every entry a key made of its own id and those above it, so the same id in two places is two entries', () => {
     const { body } = build([
       node('a', 'module', { children: [node('same', 'menu', { route: '/one' })] }),

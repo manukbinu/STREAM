@@ -1,0 +1,57 @@
+// Flat: it is read. The list measures its own width, not the window's, so the same list is one column in a small modal and two on a page.
+
+:host {
+  display: block;
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+// A small label over a hairline, as a section of a form has: it names what follows and does not compete with it.
+.heading {
+  margin-block-end: var(--erp-space-3);
+  padding-block-end: var(--erp-space-2);
+  border-block-end: var(--erp-border-width) solid var(--erp-color-border);
+  color: var(--erp-description-heading-color);
+  font-size: var(--erp-description-heading-size);
+  font-weight: var(--erp-description-heading-weight);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  line-height: var(--erp-line-height-tight);
+  text-transform: uppercase;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-description-gap-y) var(--erp-description-gap-x);
+  margin: 0;
+}
+
+:host([data-columns='2']) .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (min-width: 32rem) {
+  :host([data-columns='auto']) .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.group {
+  display: grid;
+  align-content: start;
+  gap: var(--erp-field-gap);
+  min-inline-size: 0;
+}
+
+// The term is quieter than its value, so that the pairs can be told apart: as the label of a read-only field is.
+.term {
+  color: var(--erp-description-term-color);
+  font-size: var(--erp-field-label-size);
+  font-weight: var(--erp-field-label-weight);
+  line-height: var(--erp-line-height);
+}
+
+.detail {
+  min-inline-size: 0;
+  margin: 0;
+}

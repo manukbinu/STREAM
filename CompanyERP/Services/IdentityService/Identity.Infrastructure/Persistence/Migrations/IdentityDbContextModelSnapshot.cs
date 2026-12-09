@@ -849,6 +849,272 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                     b.ToTable("user_roles", "identity");
                 });
 
+            modelBuilder.Entity("CompanyERP.Identity.Domain.Organization.OrgBranch", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsSourceDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_source_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<long>("OrgCompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("org_company_id");
+
+                    b.Property<DateTimeOffset>("SourceChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_changed_at");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_org_branches");
+
+                    b.HasAlternateKey("Id", "OrgCompanyId")
+                        .HasName("ak_org_branches_id_org_company_id");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_org_branches_created_by");
+
+                    b.HasIndex("DeletedBy")
+                        .HasDatabaseName("ix_org_branches_deleted_by");
+
+                    b.HasIndex("ModifiedBy")
+                        .HasDatabaseName("ix_org_branches_modified_by");
+
+                    b.HasIndex("OrgCompanyId")
+                        .HasDatabaseName("ix_org_branches_org_company_id");
+
+                    b.ToTable("org_branches", "identity");
+                });
+
+            modelBuilder.Entity("CompanyERP.Identity.Domain.Organization.OrgCompany", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsSourceDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_source_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("SourceChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_changed_at");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_org_companies");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_org_companies_created_by");
+
+                    b.HasIndex("DeletedBy")
+                        .HasDatabaseName("ix_org_companies_deleted_by");
+
+                    b.HasIndex("ModifiedBy")
+                        .HasDatabaseName("ix_org_companies_modified_by");
+
+                    b.ToTable("org_companies", "identity");
+                });
+
+            modelBuilder.Entity("CompanyERP.Identity.Domain.Organization.UserOrgAccess", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "identity");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<long?>("OrgBranchId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("org_branch_id");
+
+                    b.Property<long>("OrgCompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("org_company_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_org_access");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_user_org_access_created_by");
+
+                    b.HasIndex("DeletedBy")
+                        .HasDatabaseName("ix_user_org_access_deleted_by");
+
+                    b.HasIndex("ModifiedBy")
+                        .HasDatabaseName("ix_user_org_access_modified_by");
+
+                    b.HasIndex("OrgCompanyId")
+                        .HasDatabaseName("ix_user_org_access_org_company_id");
+
+                    b.HasIndex("OrgBranchId", "OrgCompanyId")
+                        .HasDatabaseName("ix_user_org_access_org_branch_id_org_company_id");
+
+                    b.HasIndex("UserId", "OrgCompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_org_access_user_company")
+                        .HasFilter("is_deleted = false AND org_branch_id IS NULL");
+
+                    b.HasIndex("UserId", "OrgCompanyId", "OrgBranchId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_org_access_user_company_branch")
+                        .HasFilter("is_deleted = false AND org_branch_id IS NOT NULL");
+
+                    b.ToTable("user_org_access", "identity");
+                });
+
             modelBuilder.Entity("CompanyERP.Identity.Domain.Users.RefreshToken", b =>
                 {
                     b.Property<long>("Id")
@@ -961,6 +1227,14 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
 
+                    b.Property<long?>("DefaultBranchId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("default_branch_id");
+
+                    b.Property<long?>("DefaultCompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("default_company_id");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -985,6 +1259,12 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("failed_login_count");
+
+                    b.Property<bool>("HasAllCompaniesAccess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("has_all_companies_access");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -1056,6 +1336,9 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedBy")
                         .HasDatabaseName("ix_users_created_by");
 
+                    b.HasIndex("DefaultCompanyId")
+                        .HasDatabaseName("ix_users_default_company_id");
+
                     b.HasIndex("DeletedBy")
                         .HasDatabaseName("ix_users_deleted_by");
 
@@ -1072,7 +1355,13 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_users_normalized_username")
                         .HasFilter("is_deleted = false");
 
-                    b.ToTable("users", "identity");
+                    b.HasIndex("DefaultBranchId", "DefaultCompanyId")
+                        .HasDatabaseName("ix_users_default_branch_id_default_company_id");
+
+                    b.ToTable("users", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_users_default_branch_has_company", "default_branch_id IS NULL OR default_company_id IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("CompanyERP.Identity.Domain.Users.UserSession", b =>
@@ -1447,6 +1736,100 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_user_roles_users_user_id");
                 });
 
+            modelBuilder.Entity("CompanyERP.Identity.Domain.Organization.OrgBranch", b =>
+                {
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_org_branches_users_created_by");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_org_branches_users_deleted_by");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_org_branches_users_modified_by");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Organization.OrgCompany", null)
+                        .WithMany()
+                        .HasForeignKey("OrgCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_org_branches_org_companies_org_company_id");
+                });
+
+            modelBuilder.Entity("CompanyERP.Identity.Domain.Organization.OrgCompany", b =>
+                {
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_org_companies_users_created_by");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_org_companies_users_deleted_by");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_org_companies_users_modified_by");
+                });
+
+            modelBuilder.Entity("CompanyERP.Identity.Domain.Organization.UserOrgAccess", b =>
+                {
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_org_access_users_created_by");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_org_access_users_deleted_by");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_org_access_users_modified_by");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Organization.OrgCompany", null)
+                        .WithMany()
+                        .HasForeignKey("OrgCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_org_access_org_companies_org_company_id");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_org_access_users_user_id");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Organization.OrgBranch", null)
+                        .WithMany()
+                        .HasForeignKey("OrgBranchId", "OrgCompanyId")
+                        .HasPrincipalKey("Id", "OrgCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_org_access_org_branches_org_branch_id_org_company_id");
+                });
+
             modelBuilder.Entity("CompanyERP.Identity.Domain.Users.RefreshToken", b =>
                 {
                     b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
@@ -1491,6 +1874,12 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_users_users_created_by");
 
+                    b.HasOne("CompanyERP.Identity.Domain.Organization.OrgCompany", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_users_org_companies_default_company_id");
+
                     b.HasOne("CompanyERP.Identity.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("DeletedBy")
@@ -1502,6 +1891,13 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ModifiedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_users_users_modified_by");
+
+                    b.HasOne("CompanyERP.Identity.Domain.Organization.OrgBranch", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultBranchId", "DefaultCompanyId")
+                        .HasPrincipalKey("Id", "OrgCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_users_org_branches_default_branch_id_default_company_id");
                 });
 
             modelBuilder.Entity("CompanyERP.Identity.Domain.Users.UserSession", b =>

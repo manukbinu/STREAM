@@ -13,13 +13,16 @@ namespace CompanyERP.Identity.Infrastructure.Persistence;
 /// <param name="Email">Their address. Left as it is when updating, if not given.</param>
 /// <param name="RoleCodes">Roles to give them. Only ever added: a role they already hold, or hold besides these, stays.</param>
 /// <param name="MustChangePassword">Whether they must choose their own password at the first sign-in.</param>
+/// <param name="AllCompanies">Whether they may use every company, as the bootstrap administrator does. Only ever added: a person who has it keeps it. This is not something an
+/// administrator can do from the application, which is why a developer's command and the tests do it here.</param>
 public sealed record NewUserRequest(
     string Username,
     string Password,
     string? DisplayName = null,
     string? Email = null,
     IReadOnlyCollection<string>? RoleCodes = null,
-    bool MustChangePassword = false)
+    bool MustChangePassword = false,
+    bool AllCompanies = false)
 {
     // A record writes all its members when it is turned into text (a log line, an exception message): the password is not one of them.
     private bool PrintMembers(System.Text.StringBuilder builder)
@@ -44,7 +47,7 @@ public static partial class IdentitySeed
     /// <summary>
     /// Makes a person who can sign in, for the development and test command that prepares end-to-end users while there is no way to create one
     /// from the application. Safe to repeat: an existing person (found by username, in any case) gets the password, the must-change flag, a cleared
-    /// lockout and failed-sign-in count, and is switched on again, and the roles named are added. Nothing is written unless everything is valid:
+    /// lockout and failed-sign-in count, and is switched on again, and the roles named are added (and every company, if asked: never taken away). Nothing is written unless everything is valid:
     /// a password the policy refuses (with the policy's own messages) or a role that does not exist creates and changes nothing.
     /// </summary>
     public static async Task<Result<NewUserOutcome>> CreateOrUpdateUserAsync(
@@ -119,6 +122,11 @@ public static partial class IdentitySeed
         if (existing is null)
         {
             user = User.Create(username, displayName ?? username, email, hash, request.MustChangePassword);
+            if (request.AllCompanies)
+            {
+                user.GrantAllCompaniesAccess();
+            }
+
             db.Users.Add(user);
             outcome = NewUserOutcome.Created;
         }
@@ -136,6 +144,11 @@ public static partial class IdentitySeed
             if (email is not null)
             {
                 user.ChangeEmail(email);
+            }
+
+            if (request.AllCompanies && !user.HasAllCompaniesAccess)
+            {
+                user.GrantAllCompaniesAccess();
             }
 
             outcome = NewUserOutcome.Updated;

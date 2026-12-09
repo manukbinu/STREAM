@@ -58,6 +58,8 @@ describe('KitFormsSection', () => {
       'Segmented control',
       'Radio group',
       'Text area',
+      'Multi-select',
+      'Lookup',
       'Form layout',
       'Form modal',
     ]);
@@ -90,6 +92,158 @@ describe('KitFormsSection', () => {
     fixture.detectChanges();
 
     expect(hint('Chosen: light')).toBeDefined();
+  });
+
+  describe('the multi-select demonstrations', () => {
+    const chipsOf = (element: HTMLElement, label: string) => {
+      const field = [...element.querySelectorAll('erp-multi-select')].find((candidate) => candidate.querySelector('label')?.textContent?.trim().startsWith(label));
+      return [...(field?.querySelectorAll('.chip .label') ?? [])].map((chip) => chip.textContent?.trim());
+    };
+
+    it('shows what is chosen as chips, in the order of the options', async () => {
+      const { element } = await render();
+
+      expect(chipsOf(element, 'Roles, some chosen')).toEqual(['Administrator', 'Accountant']);
+    });
+
+    it('keeps a role that no option has, as it is, and says nothing of a role that cannot be changed except by its chip having no way out', async () => {
+      const { element } = await render();
+
+      expect(chipsOf(element, 'A role that has since been deleted')).toEqual(['Purchasing officer', '99']);
+      const locked = [...element.querySelectorAll('erp-multi-select')].find((candidate) => candidate.querySelector('label')?.textContent?.includes('cannot be changed'));
+      expect(locked?.querySelector('.chip[data-locked] .remove')?.hasAttribute('disabled')).toBe(true);
+    });
+
+    it('says what is wrong with the ones that are said to be wrong, including what the server said', async () => {
+      const { element } = await render();
+
+      const messages = [...element.querySelectorAll('erp-multi-select .error')].map((error) => error.textContent?.trim());
+      expect(messages).toContain('Roles, left empty is required.');
+      expect(messages).toContain('An administrator needs a second role.');
+    });
+
+    it('shows the read-only ones as flat chips, and an empty one as a dash', async () => {
+      const { element } = await render();
+
+      expect(element.querySelectorAll('erp-multi-select .chips[data-readonly]')).toHaveLength(1);
+      expect(element.querySelector('erp-multi-select erp-field-value')).not.toBeNull();
+    });
+
+    it('holds the values it shows back while the options load, and shows them when the button says they have', async () => {
+      const { fixture, element } = await render();
+      const loading = () => [...element.querySelectorAll('erp-multi-select')].find((candidate) => candidate.querySelector('label')?.textContent?.startsWith('Roles, on their way')) as HTMLElement;
+      expect(loading().querySelectorAll('.chip')).toHaveLength(0);
+
+      [...element.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'Finish loading')?.click();
+      fixture.detectChanges();
+      await settle();
+
+      expect([...loading().querySelectorAll('.chip .label')].map((chip) => chip.textContent?.trim())).toEqual(['Purchasing officer', 'Accountant']);
+    });
+
+    it('draws the bar of filters as pills that say which is chosen, or how many', async () => {
+      const { element } = await render();
+
+      const pills = [...element.querySelectorAll<HTMLElement>('erp-multi-select[data-variant="chip"] .trigger')];
+      expect(pills.map((pill) => pill.getAttribute('aria-label'))).toEqual([
+        'Status: Active',
+        'Branches: 3 selected',
+        'Roles: Any role',
+        'Status, read-only: 2 selected',
+        'Status, disabled: Not available',
+      ]);
+    });
+
+    it('turns an option on in a list that is open, and the chip appears', async () => {
+      const { fixture, element } = await render();
+      const field = [...element.querySelectorAll('erp-multi-select')].find((candidate) => candidate.querySelector('label')?.textContent?.startsWith('Roles')) as HTMLElement;
+
+      (field.querySelector('.trigger') as HTMLButtonElement).click();
+      await settle();
+      (overlay().querySelectorAll('[role="option"]')[1] as HTMLElement).click();
+      await settle();
+      fixture.detectChanges();
+
+      expect([...field.querySelectorAll('.chip .label')].map((chip) => chip.textContent?.trim())).toEqual(['Purchasing officer']);
+    });
+  });
+
+  describe('the lookup demonstrations', () => {
+    const lookup = (element: HTMLElement, label: string) =>
+      [...element.querySelectorAll('erp-lookup')].find((candidate) => candidate.querySelector('label')?.textContent?.trim().startsWith(label)) as HTMLElement;
+    const typeInto = async (element: HTMLElement, label: string, text: string) => {
+      const input = lookup(element, label).querySelector('input') as HTMLInputElement;
+      input.focus();
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    };
+
+    beforeEach(() => vi.useFakeTimers());
+
+    it('shows the label of a value that is already there, without a search, once the server has answered', async () => {
+      const { element } = await render();
+      expect((lookup(element, 'Supplier, already chosen').querySelector('input') as HTMLInputElement).value).toBe('');
+
+      await vi.advanceTimersByTimeAsync(300);
+      await settle();
+
+      expect((lookup(element, 'Supplier, already chosen').querySelector('input') as HTMLInputElement).value).toBe('Desert Rose Catering');
+    });
+
+    it('shows the value itself for one the server no longer has', async () => {
+      const { element } = await render();
+
+      await vi.advanceTimersByTimeAsync(300);
+      await settle();
+
+      expect((lookup(element, 'A value the server no longer has').querySelector('input') as HTMLInputElement).value).toBe('404');
+    });
+
+    it('asks once the person has stopped, shows what the server answers, and chooses the first with Enter', async () => {
+      const { fixture, element } = await render();
+      await typeInto(element, 'Waits for two letters', 'n');
+      await vi.advanceTimersByTimeAsync(300);
+      await settle();
+      expect(overlay().textContent).toContain('Type at least 2 characters to search.');
+
+      await typeInto(element, 'Waits for two letters', 'nor');
+      await vi.advanceTimersByTimeAsync(250 + 500);
+      await settle();
+      expect([...overlay().querySelectorAll('[role="option"]')].map((option) => option.querySelector('.option-label')?.textContent?.trim())).toEqual(['Northwind Trading']);
+
+      const input = lookup(element, 'Waits for two letters').querySelector('input') as HTMLInputElement;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await settle();
+      fixture.detectChanges();
+
+      expect(input.value).toBe('Northwind Trading');
+      expect(element.textContent).toContain('Value: 15');
+    });
+
+    it('says the search failed, and tries again when the row is pressed', async () => {
+      const { element } = await render();
+      await typeInto(element, 'Fails the first time', 'ac');
+      await vi.advanceTimersByTimeAsync(250 + 400);
+      await settle();
+      expect(overlay().textContent).toContain('The search failed.');
+
+      (overlay().querySelector('.retry') as HTMLElement).click();
+      await settle();
+      await vi.advanceTimersByTimeAsync(400);
+      await settle();
+
+      expect([...overlay().querySelectorAll('[role="option"]')].map((option) => option.querySelector('.option-label')?.textContent?.trim())).toEqual(['Acme Industrial Supplies', 'Acme Logistics', 'Atlas Packaging']);
+    });
+
+    it('says there is nothing when the server finds nothing', async () => {
+      const { element } = await render();
+      await typeInto(element, 'Finds nothing', 'x');
+      await vi.advanceTimersByTimeAsync(250 + 300);
+      await settle();
+
+      expect(overlay().textContent).toContain('No results.');
+    });
   });
 
   describe('the form modal demonstrations', () => {

@@ -1,23 +1,34 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { map, timer, type Observable } from 'rxjs';
 import {
+  Alert,
   Button,
   CancelButton,
   Card,
+  ConfirmService,
   DeleteButton,
+  DrawerFooter,
+  DrawerService,
   FormActions,
   Icon,
   IconButton,
+  Lookup,
   MenuButton,
   ModalFooter,
   ModalService,
+  MultiSelect,
   NotificationService,
   Popover,
   SaveButton,
   Select,
+  TextInput,
   ToastHost,
   Tooltip,
+  injectDrawer,
   injectModal,
+  type DrawerConfig,
+  type LookupOption,
   type MenuItem,
   type SelectOption,
 } from '@erp/ui';
@@ -156,6 +167,140 @@ export class KitSelectModal {
   }
 }
 
+/** What a sheet of the "drawer" demonstrations is asked to hold. */
+interface SheetData {
+  /** How many lines of text it has under its form, so that it can be made to scroll. */
+  readonly lines: number;
+  readonly form: boolean;
+  readonly footer: boolean;
+  /** A button that asks a question, which is a modal over the drawer. */
+  readonly question?: boolean;
+}
+
+const STATUSES: readonly SelectOption<string>[] = [
+  { value: 'open', label: 'Open' },
+  { value: 'closed', label: 'Closed' },
+  { value: 'locked', label: 'Locked' },
+];
+
+const WHO: readonly LookupOption<number>[] = [
+  { value: 1, label: 'Ada Lovelace', description: 'Finance' },
+  { value: 2, label: 'Grace Hopper', description: 'Purchasing' },
+  { value: 3, label: 'Alan Turing', description: 'Operations' },
+];
+
+/**
+ * What a drawer of the demonstrations holds: filters, as the one on a phone would, and a footer. A list of the multi-select and the lookup
+ * open above it, to show that they are not clipped by it; and a question can be asked from it, which is a modal over the drawer.
+ */
+@Component({
+  selector: 'erp-kit-drawer-sheet',
+  imports: [ReactiveFormsModule, Button, CancelButton, DrawerFooter, FormActions, Lookup, MultiSelect, TextInput],
+  template: `
+    @if (data.form) {
+      <div class="form">
+        <erp-text-input label="Text" hint="Part of a name or a code." [formControl]="text" />
+        <erp-multi-select label="Statuses" [options]="statuses" [formControl]="chosen" />
+        <erp-lookup label="Assigned to" [search]="find" [formControl]="who" />
+      </div>
+    }
+    @if (data.question) {
+      <erp-button icon="circle-help" (action)="ask()">Reset everything…</erp-button>
+    }
+    @for (line of lines; track line) {
+      <p class="line">Line {{ line }} of what the sheet has to say.</p>
+    }
+    @if (data.footer) {
+      <ng-template erpDrawerFooter>
+        <erp-form-actions>
+          <erp-cancel-button (action)="drawer.close()" />
+          <erp-button variant="primary" (action)="drawer.close('applied')">Apply</erp-button>
+        </erp-form-actions>
+      </ng-template>
+    }
+  `,
+  styles: `
+    .form {
+      display: grid;
+      gap: var(--erp-space-2);
+      margin-block-end: var(--erp-space-3);
+    }
+
+    .line {
+      margin: 0 0 var(--erp-space-2);
+      color: var(--erp-color-text-muted);
+      font-size: var(--erp-font-size-sm);
+    }
+  `,
+})
+export class KitDrawerSheet {
+  protected readonly drawer = injectDrawer<SheetData, string>();
+  private readonly confirm = inject(ConfirmService);
+
+  protected readonly data = this.drawer.data;
+  protected readonly lines = Array.from({ length: this.data.lines }, (_, index) => index + 1);
+  protected readonly statuses = STATUSES;
+  protected readonly text = new FormControl('');
+  protected readonly chosen = new FormControl<readonly string[]>(['open']);
+  protected readonly who = new FormControl<number | null>(null);
+  protected readonly find = (term: string): Observable<readonly LookupOption<number>[]> =>
+    timer(300).pipe(map(() => WHO.filter((option) => option.label.toLowerCase().includes(term.trim().toLowerCase()))));
+
+  protected async ask(): Promise<void> {
+    const yes = await this.confirm.ask({ title: 'Reset everything?', message: 'The filters go back to what they were when the list opened.', confirmLabel: 'Reset', cancelLabel: 'Keep them', tone: 'danger' });
+    if (yes) {
+      this.drawer.close('reset');
+    }
+  }
+}
+
+/** A modal that tries to open a drawer, which is refused, with the reason shown. */
+@Component({
+  selector: 'erp-kit-drawer-in-modal',
+  imports: [Alert, Button, CancelButton, FormActions, ModalFooter],
+  template: `
+    <p class="text">A drawer is a layer over the page. A modal is one already, so a drawer over it would be a layer over a layer.</p>
+    <erp-button icon="panel-right" (action)="tryIt()">Open a drawer from here</erp-button>
+    @if (refused()) {
+      <erp-alert class="alert" tone="warning" heading="Refused">{{ refused() }}</erp-alert>
+    }
+    <ng-template erpModalFooter>
+      <erp-form-actions><erp-cancel-button (action)="modal.requestClose()">Close</erp-cancel-button></erp-form-actions>
+    </ng-template>
+  `,
+  styles: `
+    .text {
+      margin: 0 0 var(--erp-space-3);
+      color: var(--erp-color-text-muted);
+    }
+
+    .alert {
+      display: block;
+      margin-block-start: var(--erp-space-3);
+    }
+  `,
+})
+export class KitDrawerInModal {
+  protected readonly modal = injectModal();
+  private readonly drawers = inject(DrawerService);
+  protected readonly refused = signal('');
+
+  protected tryIt(): void {
+    try {
+      this.drawers.open(KitDrawerSheet, { title: 'Filters', data: { lines: 1, form: false, footer: false } satisfies SheetData });
+    } catch (error) {
+      this.refused.set(error instanceof Error ? error.message : String(error));
+    }
+  }
+}
+
+/** One of the drawer demonstrations: a button, and what it opens. */
+interface DrawerDemo {
+  readonly name: string;
+  readonly note: string;
+  readonly open: () => void;
+}
+
 /**
  * The UI kit's "overlays" cards: every component of the shared library's overlays group in every variant and state. Owned by that group;
  * the page (ui-kit.html) only places it.
@@ -168,6 +313,7 @@ export class KitSelectModal {
 })
 export class KitOverlaysSection {
   private readonly modals = inject(ModalService);
+  private readonly drawers = inject(DrawerService);
   private readonly notifications = inject(NotificationService);
 
   // --- the options ---------------------------------------------------------------------------------------------------------
@@ -314,6 +460,55 @@ export class KitOverlaysSection {
 
   protected dismissAll(): void {
     this.notifications.dismissAll();
+  }
+
+  // --- drawers -----------------------------------------------------------------------------------------------------------------
+  protected readonly drawerResult = signal('Nothing opened yet.');
+  protected readonly drawerDemos: readonly DrawerDemo[] = [
+    {
+      name: 'From the end',
+      note: 'The default: medium, with a form and a footer. Open the lists in it: they are not clipped. Escape, the close button and a press on the dimmed page close it.',
+      open: () => this.openDrawer('From the end', { title: 'Filters', description: 'Narrow the list down.' }, { lines: 3, form: true, footer: true }),
+    },
+    {
+      name: 'From the start',
+      note: 'Small, from the start edge.',
+      open: () => this.openDrawer('From the start', { title: 'Menu', side: 'start', size: 'sm' }, { lines: 6, form: false, footer: false }),
+    },
+    {
+      name: 'From the bottom',
+      note: 'A sheet from the bottom; on a phone it is a full-height sheet.',
+      open: () => this.openDrawer('From the bottom', { title: 'Filters', side: 'bottom', size: 'md' }, { lines: 3, form: true, footer: true }),
+    },
+    {
+      name: 'Large',
+      note: 'The widest sheet that is not the whole window.',
+      open: () => this.openDrawer('Large', { title: 'Working context', description: 'Company, branch and financial period.', size: 'lg' }, { lines: 4, form: true, footer: true }),
+    },
+    {
+      name: 'Full width',
+      note: 'The whole window.',
+      open: () => this.openDrawer('Full width', { title: 'Everything', size: 'full' }, { lines: 8, form: true, footer: true }),
+    },
+    {
+      name: 'A long body',
+      note: 'The body scrolls and is flat; the header and the footer stay in view, with a soft shadow where there is more to see.',
+      open: () => this.openDrawer('A long body', { title: 'Terms', description: 'Read to the end.' }, { lines: 40, form: false, footer: true }),
+    },
+    {
+      name: 'Ask a question',
+      note: 'A question asked from a drawer is a modal over it. Answer no, and the drawer is still there.',
+      open: () => this.openDrawer('Ask a question', { title: 'Filters' }, { lines: 2, form: true, footer: true, question: true }),
+    },
+  ];
+
+  protected openDrawer(name: string, config: Omit<DrawerConfig, 'data'>, data: SheetData): void {
+    const ref = this.drawers.open<KitDrawerSheet, string, SheetData>(KitDrawerSheet, { ...config, data });
+    ref.closed.subscribe((result) => this.drawerResult.set(`${name}: ${result ? `closed with "${result}"` : 'dismissed, nothing applied'}.`));
+  }
+
+  protected openModalWithDrawer(): void {
+    this.modals.open(KitDrawerInModal, { title: 'A modal', description: 'Try to open a drawer over it.', mode: 'create', size: 'sm' });
   }
 
   // --- a select inside a modal -----------------------------------------------------------------------------------------------

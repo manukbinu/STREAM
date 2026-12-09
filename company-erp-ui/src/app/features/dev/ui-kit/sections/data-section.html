@@ -1,0 +1,511 @@
+<!-- Data table -->
+<erp-card
+  heading="Data table"
+  subheading="The one table of the application. Rows are data, columns are declared inside it, a cell is a template. Flat, with hairlines and a header that stays in view. Press a sortable header; the list does the sorting (here, in the browser)."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">Sorted, with row actions: the sorted header has an arrow and says so to a screen reader. Narrow the window: Country, then Branches, give way.</p>
+      <div class="panel">
+        <erp-data-table label="Companies, sorted" [rows]="sortedRows()" [rowKey]="byId" [sort]="sort()" (sortChange)="sort.set($event)" [rowTone]="tone">
+          <erp-column id="code" header="Code" sortable primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+          <erp-column id="name" header="Name" sortable><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+          <erp-column id="country" header="Country" hideBelow="md"><ng-template erpCell let-row>{{ row.country }}</ng-template></erp-column>
+          <erp-column id="branches" header="Branches" sortable align="end" hideBelow="sm"><ng-template erpCell let-row>{{ row.branches }}</ng-template></erp-column>
+          <erp-column id="status" header="Status">
+            <ng-template erpCell let-row><erp-status-badge [tone]="statusOf(row).tone" [label]="statusOf(row).label" /></ng-template>
+          </erp-column>
+          <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+            <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="run($event, row)" /></ng-template>
+          </erp-column>
+        </erp-data-table>
+      </div>
+      <p class="note" aria-live="polite">Last: {{ last() }}</p>
+    </div>
+
+    <div class="group">
+      <p class="group__title">The states</p>
+      <div class="grid">
+        <div class="case">
+          <p class="case__title">Loading for the first time: placeholders as tall as rows, so nothing jumps</p>
+          <div class="panel">
+            <erp-data-table label="Companies, loading" [rows]="[]" [rowKey]="byId" [loading]="true" [skeletonRows]="4">
+              <erp-column id="code" header="Code" primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+              <erp-column id="name" header="Name"><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+              <erp-column id="status" header="Status">
+                <ng-template erpCell let-row><erp-status-badge [tone]="statusOf(row).tone" [label]="statusOf(row).label" /></ng-template>
+              </erp-column>
+            </erp-data-table>
+          </div>
+        </div>
+
+        <div class="case">
+          <p class="case__title">Loading again: the rows stay, quieter, with a line along the top, until the new ones come</p>
+          <div class="panel">
+            <erp-data-table label="Companies, reloading" [rows]="reloadingRows" [rowKey]="byId" [loading]="true">
+              <erp-column id="code" header="Code" primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+              <erp-column id="name" header="Name"><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+              <erp-column id="status" header="Status">
+                <ng-template erpCell let-row><erp-status-badge [tone]="statusOf(row).tone" [label]="statusOf(row).label" /></ng-template>
+              </erp-column>
+            </erp-data-table>
+          </div>
+        </div>
+
+        <div class="case">
+          <p class="case__title">Empty, with a way out</p>
+          <div class="panel">
+            <erp-data-table label="Branches, empty" [rows]="[]" [rowKey]="byId" emptyTitle="No branches yet" emptyDescription="A branch is a place where the company trades. Add the first one to start.">
+              <erp-column id="code" header="Code" primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+              <erp-column id="name" header="Name"><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+              <ng-container erpTableEmpty><erp-add-button size="sm" (action)="last.set('Add pressed.')">Add branch</erp-add-button></ng-container>
+            </erp-data-table>
+          </div>
+        </div>
+
+        <div class="case">
+          <p class="case__title">Could not load, with Retry (pressed {{ retries() }} times)</p>
+          <div class="panel">
+            <erp-data-table label="Companies, failed" [rows]="[]" [rowKey]="byId" error="The server did not answer. Check your connection and try again." (retry)="retry()">
+              <erp-column id="code" header="Code" primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+              <erp-column id="name" header="Name"><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+            </erp-data-table>
+          </div>
+        </div>
+
+        <div class="case">
+          <p class="case__title">Rows set apart: inactive is muted, deleted is muted and struck through (with a word), the one just saved is tinted</p>
+          <div class="panel">
+            <erp-data-table label="Companies, tones" [rows]="tones" [rowKey]="byId" [rowTone]="toneOfDemo">
+              <erp-column id="code" header="Code" primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+              <erp-column id="name" header="Name"><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+              <erp-column id="status" header="Status">
+                <ng-template erpCell let-row><erp-status-badge [tone]="statusOf(row).tone" [label]="statusOf(row).label" /></ng-template>
+              </erp-column>
+            </erp-data-table>
+          </div>
+        </div>
+
+        <div class="case">
+          <p class="case__title">Long text and a narrow column: it wraps at words, and is as high as it needs to be</p>
+          <div class="panel">
+            <erp-data-table label="Companies, long text" [rows]="longText" [rowKey]="byId">
+              <erp-column id="code" header="Code" primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+              <erp-column id="name" header="Name"><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+              <erp-column id="branches" header="Branches" align="end" width="fit"><ng-template erpCell let-row>{{ row.branches }}</ng-template></erp-column>
+            </erp-data-table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">A narrow container (about a phone): the table measures the room it is in, not the window. Columns give way, then the rest scrolls inside its box, which the keyboard can reach.</p>
+      <div class="frame frame--phone">
+        <div class="panel">
+          <erp-data-table label="Companies, in a narrow space" [rows]="firstPage" [rowKey]="byId" [rowTone]="tone">
+            <erp-column id="code" header="Code" primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+            <erp-column id="name" header="Name"><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+            <erp-column id="country" header="Country" hideBelow="md"><ng-template erpCell let-row>{{ row.country }}</ng-template></erp-column>
+            <erp-column id="status" header="Status">
+              <ng-template erpCell let-row><erp-status-badge [tone]="statusOf(row).tone" [label]="statusOf(row).label" /></ng-template>
+            </erp-column>
+            <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+              <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="run($event, row)" /></ng-template>
+            </erp-column>
+          </erp-data-table>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Compact density, and the dark theme: the same table in a region of its own</p>
+      <div class="stages">
+        <div class="stage" data-density="compact">
+          <p class="stage__name">Compact</p>
+          <div class="panel">
+            <erp-data-table label="Companies, compact" [rows]="firstPage" [rowKey]="byId" [rowTone]="tone">
+              <erp-column id="code" header="Code" primary sortable><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+              <erp-column id="name" header="Name"><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+              <erp-column id="status" header="Status">
+                <ng-template erpCell let-row><erp-status-badge [tone]="statusOf(row).tone" [label]="statusOf(row).label" /></ng-template>
+              </erp-column>
+              <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+                <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="run($event, row)" /></ng-template>
+              </erp-column>
+            </erp-data-table>
+          </div>
+        </div>
+
+        <div class="stage" data-theme="dark">
+          <p class="stage__name">Dark</p>
+          <div class="panel">
+            <erp-data-table label="Companies, dark" [rows]="firstPage" [rowKey]="byId" [rowTone]="tone" [sort]="{ by: 'code', direction: 'desc' }">
+              <erp-column id="code" header="Code" primary sortable><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+              <erp-column id="name" header="Name"><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+              <erp-column id="status" header="Status">
+                <ng-template erpCell let-row><erp-status-badge [tone]="statusOf(row).tone" [label]="statusOf(row).label" /></ng-template>
+              </erp-column>
+              <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+                <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="run($event, row)" /></ng-template>
+              </erp-column>
+            </erp-data-table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Paginator -->
+<erp-card
+  heading="Paginator"
+  subheading="Which rows are on screen, the way to the first, previous, next and last page, and how many rows a page holds. It is told the page and the total, and says what the person asks for."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">The usual: press the arrows, or choose a size (the page changes to keep you in the list)</p>
+      <div class="panel panel--pad">
+        <erp-paginator
+          label="Companies pages"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [total]="132"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event); page.set(1)"
+        />
+      </div>
+      <p class="note" aria-live="polite">Page {{ page() }}, {{ pageSize() }} rows a page.</p>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">The first page: nothing to go back to</p>
+        <div class="panel panel--pad"><erp-paginator label="First page" [page]="1" [pageSize]="25" [total]="132" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">The last page, which is short</p>
+        <div class="panel panel--pad"><erp-paginator label="Last page" [page]="6" [pageSize]="25" [total]="132" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">Everything fits one page: only the count</p>
+        <div class="panel panel--pad"><erp-paginator label="One page" [page]="1" [pageSize]="25" [total]="5" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">Nothing at all</p>
+        <div class="panel panel--pad"><erp-paginator label="Nothing" [page]="1" [pageSize]="25" [total]="0" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">Sizes of its own, and a big list</p>
+        <div class="panel panel--pad"><erp-paginator label="Many pages" [page]="40" [pageSize]="20" [total]="12345" [pageSizes]="[5, 20, 200]" /></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">A narrow container (a phone): the page-size control is left out, and the arrows spread over the line</p>
+      <div class="frame frame--phone">
+        <div class="panel panel--pad">
+          <erp-paginator label="Narrow pages" [page]="phonePage()" [pageSize]="25" [total]="132" (pageChange)="phonePage.set($event)" />
+        </div>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Filter bar -->
+<erp-card
+  heading="Filter bar"
+  subheading="A search box and the filters of a list, on the page. It is presentational: the list keeps the state. The search is passed on a moment after the last key (here 300 ms), at once on Enter."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">With a search, a filter and a choice. Type, then press Clear filters: the focus goes to the search box, because the button has gone.</p>
+      <erp-filter-bar
+        label="Filters of the first example"
+        searchLabel="Search companies"
+        searchPlaceholder="Search by code or name"
+        [search]="search()"
+        (searchChange)="searched($event)"
+        [activeCount]="active()"
+        (clear)="clearFilters()"
+      >
+        <erp-select variant="chip" icon="filter" ariaLabel="Status" [options]="statusOptions" [(value)]="status" />
+        <erp-segmented-control label="Ownership" [showLabel]="false" size="sm" [options]="kindOptions" [(value)]="kind" />
+      </erp-filter-bar>
+      <p class="note" aria-live="polite">Passed on to the list, newest first: {{ passedOn().length ? passedOn().join(', ') : 'nothing yet' }}</p>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">In a narrow space: it wraps, and the search box takes the line</p>
+        <div class="frame frame--phone">
+          <erp-filter-bar
+            label="Filters of the narrow example"
+            searchLabel="Search branches"
+            [search]="narrowSearch()"
+            (searchChange)="narrowSearch.set($event)"
+            [activeCount]="narrowActive()"
+            (clear)="clearNarrow()"
+          >
+            <erp-select variant="chip" icon="filter" ariaLabel="Status" [options]="statusOptions" [(value)]="narrowStatus" />
+          </erp-filter-bar>
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">Without a search: only the filters</p>
+        <erp-filter-bar [searchable]="false" label="Filter roles">
+          <erp-select variant="chip" icon="filter" ariaLabel="Type" [options]="statusOptions" value="active" />
+        </erp-filter-bar>
+      </div>
+
+      <div class="case">
+        <p class="case__title">Compact, and dark</p>
+        <div class="stages stages--stack">
+          <div class="stage" data-density="compact">
+            <erp-filter-bar label="Filters of the compact example" searchLabel="Search users" search="ada" [activeCount]="1">
+              <erp-select variant="chip" icon="filter" ariaLabel="Role" [options]="statusOptions" value="all" />
+            </erp-filter-bar>
+          </div>
+          <div class="stage" data-theme="dark">
+            <erp-filter-bar label="Filters of the dark example" searchLabel="Search roles" search="admin" [activeCount]="2">
+              <erp-select variant="chip" icon="filter" ariaLabel="Status" [options]="statusOptions" value="inactive" />
+            </erp-filter-bar>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Row actions -->
+<erp-card
+  heading="Row actions"
+  subheading="What can be done with a row, at its end: the first two as small buttons that say what they are, the rest in a menu. The names a screen reader hears include the row. Tab goes through every button."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">Press an action, or open the menu. Point at the Delete that is switched off: it says why.</p>
+      <ul class="rows">
+        <li class="rows__item">
+          <span>Acme Trading: View, Edit, and the rest in the menu (Deactivate, then Delete with a line over it)</span>
+          <erp-row-actions [actions]="plain" context="Acme Trading" (action)="last.set($event + ' on Acme Trading.')" />
+        </li>
+        <li class="rows__item">
+          <span>Granite Construction: Edit and Delete are switched off, and say why (a button in a tooltip, a menu entry under its name)</span>
+          <erp-row-actions [actions]="withReasons" context="Granite Construction" (action)="last.set($event + ' on Granite Construction.')" />
+        </li>
+        <li class="rows__item">
+          <span>Every action a button (<code>inlineCount</code> 4)</span>
+          <erp-row-actions [actions]="plain" [inlineCount]="4" context="Beacon Logistics" (action)="last.set($event + ' on Beacon Logistics.')" />
+        </li>
+        <li class="rows__item">
+          <span>Every action in the menu (<code>inlineCount</code> 0)</span>
+          <erp-row-actions [actions]="plain" [inlineCount]="0" context="Cobalt Foods" (action)="last.set($event + ' on Cobalt Foods.')" />
+        </li>
+      </ul>
+      <p class="note" aria-live="polite">Last: {{ last() }}</p>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Permissions: an action the person may not do is hidden, as the buttons do; or, by the policy of the application, shown switched off</p>
+      <div class="row">
+        <erp-button [pressed]="has(codes.edit)" (action)="toggle(codes.edit)">The person may edit</erp-button>
+        <erp-button [pressed]="has(codes.delete)" (action)="toggle(codes.delete)">The person may delete</erp-button>
+      </div>
+      <ul class="rows">
+        <li class="rows__item">
+          <span>Hidden when denied (the usual policy)</span>
+          <erp-row-actions [actions]="guarded" context="Delta Engineering" (action)="last.set($event + ' on Delta Engineering.')" />
+        </li>
+        <li class="rows__item">
+          <span>Switched off when denied (<code>whenDenied="disable"</code>)</span>
+          <erp-row-actions [actions]="guarded" whenDenied="disable" context="Evergreen Textiles" (action)="last.set($event + ' on Evergreen Textiles.')" />
+        </li>
+      </ul>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Compact and dark</p>
+      <div class="stages">
+        <div class="stage" data-density="compact">
+          <ul class="rows">
+            <li class="rows__item"><span>Compact</span><erp-row-actions [actions]="plain" context="Acme Trading" /></li>
+          </ul>
+        </div>
+        <div class="stage" data-theme="dark">
+          <ul class="rows">
+            <li class="rows__item"><span>Dark</span><erp-row-actions [actions]="withReasons" context="Acme Trading" /></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Description list -->
+<erp-card
+  heading="Description list"
+  subheading="A record read, not edited: terms and their values in a real definition list that follows its own width. A value that is not there says so, and long text and web addresses wrap."
+>
+  <div class="stack">
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">In a wide space: two columns (<code>columns="auto"</code>)</p>
+        <div class="panel panel--pad">
+          <erp-description-list heading="Company">
+            <erp-description-item label="Code" [value]="record.code" />
+            <erp-description-item label="Name" [value]="record.name" />
+            <erp-description-item label="Legal name" [value]="record.legalName" />
+            <erp-description-item label="Status"><erp-status-badge tone="success" label="Active" /></erp-description-item>
+            <erp-description-item label="Email" [value]="record.email" />
+            <erp-description-item label="Phone" [value]="record.phone" />
+            <erp-description-item label="Branches" [value]="record.branches" />
+            <erp-description-item label="Country" [value]="record.country" />
+            <erp-description-item label="Website" [value]="record.website" />
+            <erp-description-item label="Notes" [value]="record.notes" multiline />
+          </erp-description-list>
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">In a narrow one: one column, from the same markup</p>
+        <div class="frame frame--phone">
+          <div class="panel panel--pad">
+            <erp-description-list heading="Company" [headingLevel]="4">
+              <erp-description-item label="Code" [value]="record.code" />
+              <erp-description-item label="Email" [value]="record.email" />
+              <erp-description-item label="Phone" [value]="record.phone" />
+              <erp-description-item label="Website" [value]="record.website" />
+              <erp-description-item label="Status"><erp-status-badge tone="success" label="Active" /></erp-description-item>
+            </erp-description-list>
+          </div>
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">Pinned to one column (<code>columns="1"</code>), with nothing set</p>
+        <div class="panel panel--pad">
+          <erp-description-list columns="1">
+            <erp-description-item label="Registration number" [value]="null" />
+            <erp-description-item label="Tax number" />
+            <erp-description-item label="Region">{{ '' }}</erp-description-item>
+          </erp-description-list>
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">Compact, and dark</p>
+        <div class="stages stages--stack">
+          <div class="stage" data-density="compact">
+            <erp-description-list columns="2">
+              <erp-description-item label="Code" [value]="record.code" />
+              <erp-description-item label="Phone" [value]="record.phone" />
+            </erp-description-list>
+          </div>
+          <div class="stage" data-theme="dark">
+            <erp-description-list columns="2" heading="Contact">
+              <erp-description-item label="Email" [value]="record.email" />
+              <erp-description-item label="Phone" [value]="record.phone" />
+            </erp-description-list>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- List page and list query -->
+<erp-card
+  heading="List page and list query"
+  subheading="A list screen put together: the page, the filter bar, the table and the paginator, with the state of the list kept in the address of this page (injectListQuery). Search, filter, sort and turn the pages; then use Back, or copy the address."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">What the made-up server does</p>
+      <div class="row">
+        <erp-segmented-control label="The server" [showLabel]="false" size="sm" [options]="scenarios" [(value)]="scenario" />
+        <erp-button size="sm" icon="refresh-cw" (action)="reload()">Ask again</erp-button>
+        <erp-button size="sm" icon="check" (action)="highlightFirst()">Tint the first row, as after a save</erp-button>
+      </div>
+    </div>
+
+    <div class="frame">
+      <erp-list-page heading="Companies" description="The companies you work for. A company owns branches, users and documents." width="full">
+        <erp-export-button erpListActions />
+        <erp-add-button erpListActions (action)="last.set('Add company pressed.')">Add company</erp-add-button>
+
+        <erp-filter-bar
+          erpListFilters
+          label="Filters of the list"
+          searchLabel="Search companies"
+          searchPlaceholder="Search by code or name"
+          [search]="query.search()"
+          (searchChange)="query.setSearch($event)"
+          [activeCount]="query.activeFilterCount()"
+          (clear)="query.clearFilters()"
+        >
+          <erp-select
+            variant="chip"
+            icon="filter"
+            ariaLabel="Status"
+            [options]="statusOptions"
+            [value]="query.filters.status()"
+            (valueChange)="query.setFilter('status', $event)"
+          />
+        </erp-filter-bar>
+
+        <erp-data-table
+          label="Companies"
+          [rows]="result().items"
+          [rowKey]="byId"
+          [loading]="loading()"
+          [error]="failure()"
+          [sort]="query.sort()"
+          (sortChange)="query.setSort($event)"
+          [rowTone]="listTone"
+          [skeletonRows]="query.pageSize()"
+          [emptyIcon]="query.activeFilterCount() > 0 ? 'search' : 'inbox'"
+          [emptyTitle]="query.activeFilterCount() > 0 ? 'No companies match' : 'No companies yet'"
+          [emptyDescription]="query.activeFilterCount() > 0 ? 'Nothing matches the search and filters you have set.' : 'Add the first company to start.'"
+          (retry)="reload()"
+        >
+          <erp-column id="code" header="Code" sortable primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+          <erp-column id="name" header="Name" sortable><ng-template erpCell let-row>{{ row.name }}</ng-template></erp-column>
+          <erp-column id="country" header="Country" hideBelow="lg"><ng-template erpCell let-row>{{ row.country }}</ng-template></erp-column>
+          <erp-column id="branches" header="Branches" sortable align="end" hideBelow="md"><ng-template erpCell let-row>{{ row.branches }}</ng-template></erp-column>
+          <erp-column id="status" header="Status">
+            <ng-template erpCell let-row><erp-status-badge [tone]="statusOf(row).tone" [label]="statusOf(row).label" /></ng-template>
+          </erp-column>
+          <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+            <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="run($event, row)" /></ng-template>
+          </erp-column>
+          <ng-container erpTableEmpty>
+            @if (query.activeFilterCount() > 0) {
+              <erp-button size="sm" icon="rotate-ccw" (action)="query.clearFilters()">Clear filters</erp-button>
+            } @else {
+              <erp-add-button size="sm" (action)="last.set('Add company pressed.')">Add company</erp-add-button>
+            }
+          </ng-container>
+        </erp-data-table>
+
+        <erp-paginator
+          erpListFooter
+          label="Pages of the list"
+          [page]="query.page()"
+          [pageSize]="query.pageSize()"
+          [pageSizes]="query.pageSizes"
+          [total]="result().total"
+          (pageChange)="query.setPage($event)"
+          (pageSizeChange)="query.setPageSize($event)"
+        />
+      </erp-list-page>
+    </div>
+
+    <div class="group">
+      <p class="group__title">What the list asks the API for, from the address (<code>query.params()</code>); defaults are left out of the address</p>
+      <pre class="readout">{{ parameters() }}</pre>
+      <p class="note" aria-live="polite">Last: {{ last() }}</p>
+    </div>
+  </div>
+</erp-card>

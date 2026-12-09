@@ -17,6 +17,6 @@ public sealed class AdministrationDesignTimeFactory : IDesignTimeDbContextFactor
             .UseSnakeCaseNamingConvention()
             .Options;
 
-        return new AdministrationDbContext(options, new OrgContext());
+        return new AdministrationDbContext(options, new OrgContext(), TimeProvider.System, new NullCurrentUser());
     }
 }

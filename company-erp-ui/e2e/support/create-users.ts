@@ -18,6 +18,9 @@ export function createUser(user: TestUser, password: string): Promise<void> {
   if (user.mustChangePassword) {
     args.push('--must-change-password');
   }
+  if (user.allCompanies) {
+    args.push('--all-companies');
+  }
 
   return new Promise((resolvePromise, reject) => {
     const child = spawn('dotnet', args, {

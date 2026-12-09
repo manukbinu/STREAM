@@ -1,0 +1,26 @@
+@use '../../styles/mixins';
+@use '../option-list';
+
+// The results of a lookup, inside the popover's glass panel (docs/adr/0014): the same flat rows as the select's list.
+
+@include option-list.option-list;
+
+.sr {
+  @include mixins.visually-hidden;
+}
+
+// Chosen: a check, so that it is not colour alone.
+.option-check {
+  flex: none;
+  color: var(--erp-color-primary-text);
+}
+
+// "Try again": a row like the others, with the icon that says what it does.
+.retry {
+  color: var(--erp-color-link);
+  font-weight: var(--erp-font-weight-medium);
+}
+
+.option-icon {
+  flex: none;
+}

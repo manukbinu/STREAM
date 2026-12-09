@@ -106,3 +106,24 @@
 .bar--narrow {
   max-inline-size: 22rem;
 }
+
+// --- tabs --------------------------------------------------------------------------------------------------------------------------
+
+// A panel with a dashed edge, so that the height each one asks for can be seen.
+.panel-demo {
+  display: grid;
+  gap: var(--erp-space-1);
+  padding: var(--erp-space-3);
+  border: var(--erp-border-width) dashed var(--erp-color-border-strong);
+  border-radius: var(--erp-radius-md);
+}
+
+.line {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.narrow-tabs {
+  max-inline-size: 24rem;
+}

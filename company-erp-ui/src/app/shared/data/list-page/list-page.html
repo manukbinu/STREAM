@@ -1,0 +1,15 @@
+<erp-page [width]="width()">
+  <erp-page-header [heading]="heading()" [description]="description()">
+    <!-- The page header has a place for actions of its own: this is how what is written in `erpListActions` gets there. -->
+    <ng-container ngProjectAs="[erpPageActions]"><ng-content select="[erpListActions]" /></ng-container>
+  </erp-page-header>
+
+  <div class="list">
+    <div class="filters"><ng-content select="[erpListFilters]" /></div>
+
+    <div class="panel">
+      <div class="body"><ng-content /></div>
+      <div class="footer"><ng-content select="[erpListFooter]" /></div>
+    </div>
+  </div>
+</erp-page>

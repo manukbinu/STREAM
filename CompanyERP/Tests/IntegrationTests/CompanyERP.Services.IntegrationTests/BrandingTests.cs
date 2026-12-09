@@ -14,7 +14,7 @@ public sealed class BrandingTests(PlatformFixture platform)
     private const string Url = "/api/v1/public/branding";
 
     [Fact]
-    public async Task Anyone_can_ask_and_gets_the_application_name_and_nothing_else_yet()
+    public async Task Anyone_can_ask_and_gets_the_application_name_and_no_images_yet()
     {
         using var response = await platform.Administration.CreateClient().GetAsync(Url, Ct);
 
@@ -24,9 +24,23 @@ public sealed class BrandingTests(PlatformFixture platform)
         var body = await response.ReadJsonAsync();
         body.PropertyNames().ShouldBe(["applicationName", "companyName", "logoUrl", "backgroundUrl"]);
         body.StringProperty("applicationName").ShouldBe("Company ERP");
-        body.GetProperty("companyName").ValueKind.ShouldBe(JsonValueKind.Null);
+        JsonValueKind[] companyNameKinds = [JsonValueKind.Null, JsonValueKind.String];
+        companyNameKinds.ShouldContain(body.GetProperty("companyName").ValueKind, "the first company still in use, once there is one, and null before that");
         body.GetProperty("logoUrl").ValueKind.ShouldBe(JsonValueKind.Null);
         body.GetProperty("backgroundUrl").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task The_company_name_is_the_first_company_that_was_added_and_is_still_switched_on()
+    {
+        var manager = await AdminPerson.ManagerAsync(platform);
+        await manager.MakeCompanyAsync();   // there is at least one, whatever the other tests have left behind
+
+        var expected = (await AdminDb.RowsAsync("SELECT name FROM administration.companies WHERE is_active AND NOT is_deleted ORDER BY created_at, id LIMIT 1"))[0][0];
+        using var response = await platform.Administration.CreateClient().GetAsync(Url, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.ReadJsonAsync()).StringProperty("companyName").ShouldBe(expected);
     }
 
     [Fact]

@@ -20,6 +20,8 @@ const refuseAsUnauthorized = (sent: TestRequest, code = 'unauthorized') =>
 describe('HTTP interceptors', () => {
   const observedByPermissions = vi.fn();
   const observedByNavigation = vi.fn();
+  const observedByContext = vi.fn();
+  const refusedByContext = vi.fn();
   let contextHeaders: Record<string, string> = {};
 
   beforeEach(() => {
@@ -27,6 +29,8 @@ describe('HTTP interceptors', () => {
     contextHeaders = {};
     observedByPermissions.mockClear();
     observedByNavigation.mockClear();
+    observedByContext.mockClear();
+    refusedByContext.mockClear();
 
     TestBed.configureTestingModule({
       providers: [
@@ -35,7 +39,7 @@ describe('HTTP interceptors', () => {
         { provide: AUTH_CHANNEL, useValue: silentChannel() },
         { provide: PermissionStore, useValue: { observe: observedByPermissions } },
         { provide: NavigationService, useValue: { observe: observedByNavigation } },
-        { provide: WorkingContextStore, useValue: { headers: () => contextHeaders } },
+        { provide: WorkingContextStore, useValue: { headers: () => contextHeaders, observeAuthz: observedByContext, refused: refusedByContext } },
       ],
     });
   });
@@ -229,6 +233,20 @@ describe('HTTP interceptors', () => {
 
     expect(observedByPermissions).toHaveBeenCalledWith(2321);
     expect(observedByNavigation).toHaveBeenCalledWith(2321);
+    expect(observedByContext).toHaveBeenCalledWith(2321);
+  });
+
+  it('tells the working context when the server refuses the one a call carried, and only then', async () => {
+    contextHeaders = { 'X-Company-Id': '7' };
+    const refused = firstValueFrom(client().get('/api/v1/administration/branches')).catch((error: unknown) => error);
+    (await request('/api/v1/administration/branches')).flush(problem(403, 'context.company_not_authorized', 'You cannot work in that company.'), { status: 403, statusText: 'Forbidden' });
+    expect(await refused).toEqual(expect.objectContaining({ code: 'context.company_not_authorized' }));
+    expect(refusedByContext).toHaveBeenCalledExactlyOnceWith('context.company_not_authorized');
+
+    const other = firstValueFrom(client().get('/api/v1/administration/branches')).catch((error: unknown) => error);
+    (await request('/api/v1/administration/branches')).flush(problem(403, 'auth.permission_denied', 'No.'), { status: 403, statusText: 'Forbidden' });
+    await other;
+    expect(refusedByContext).toHaveBeenCalledTimes(1);
   });
 
   it('hears about a newer version on a refusal too, and ignores a header that is not a number', async () => {

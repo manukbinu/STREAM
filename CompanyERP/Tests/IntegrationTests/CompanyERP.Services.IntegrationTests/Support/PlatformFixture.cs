@@ -24,14 +24,29 @@ public sealed class PlatformFixture : IAsyncLifetime
             Settings = new Dictionary<string, string> { ["Auth:RefreshReuseLeeway"] = "00:00:00" },
         };
 
+        OrgEvents = new OrgEventsDestination(() => Identity.Server.CreateHandler());
+
         Administration = new ServiceFactory<AdministrationApi>
         {
-            OutboxDestination = AuditDestination,
+            OutboxDestination = AdministrationOutbox,
             IdentityDestination = IdentityDestination,
-            ConfigureTestHost = services => services.AddControllers().AddApplicationPart(typeof(AuthorizationProbeController).Assembly),
+
+            // Administration also tells Identity about every change of a company or branch: the key it presents is Identity's internal one.
+            Settings = new Dictionary<string, string> { ["Outbox:Destinations:identity:ApiKey"] = ServiceFactory<IdentityApi>.InternalKey },
+            ConfigureTestHost = services =>
+            {
+                services.AddControllers().AddApplicationPart(typeof(AuthorizationProbeController).Assembly);
+                People.Install(services);
+            },
         };
         Audit = new ServiceFactory<AuditApi> { IdentityDestination = IdentityDestination };
     }
+
+    /// <summary>The people who exist only in the tests of the Administration service, with the permissions and scope a test gives them.</summary>
+    public AdministrationPeople People { get; } = new();
+
+    /// <summary>Where Administration's outbox delivers the changes of companies and branches: a stand-in for Identity that records them, or the real Identity.</summary>
+    public OrgEventsDestination OrgEvents { get; }
 
     /// <summary>Flip it to simulate the Audit service being down.</summary>
     public OutageSwitch AuditOutage { get; } = new();
@@ -51,6 +66,7 @@ public sealed class PlatformFixture : IAsyncLifetime
     {
         await OutboxResidue.ClearParkedAndMalformedAsync();
         await OutboxResidue.ClearFutureDatedAsync();
+        await AdministrationResidue.ClearAsync();
 
         Gateway = CreateGateway();
     }
@@ -64,7 +80,9 @@ public sealed class PlatformFixture : IAsyncLifetime
         var identity = ActivatorUtilities.CreateInstance<OutboxDispatcher<IdentityDbContext>>(Identity.Services);
         var administration = ActivatorUtilities.CreateInstance<OutboxDispatcher<AdministrationDbContext>>(Administration.Services);
 
-        for (var round = 0; round < 100; round++)
+        // A round delivers one batch per service, and the test databases keep what every earlier run made (a republish alone sends one event for each of
+        // the companies and branches ever made there), so the number of rounds is only a limit against a loop that never ends.
+        for (var round = 0; round < 5_000; round++)
         {
             var delivered = (await identity.DispatchOnceAsync(Ct)).Delivered + (await administration.DispatchOnceAsync(Ct)).Delivered;
             if (delivered == 0)
@@ -78,6 +96,16 @@ public sealed class PlatformFixture : IAsyncLifetime
     {
         InnerHandler = new InProcessRoutingHandler(new Dictionary<int, HttpMessageHandler> { [7203] = Audit.Server.CreateHandler() }),
     };
+
+    /// <summary>
+    /// Administration has two destinations: the Audit service, which the Audit switch takes away, and Identity, which answers as <see cref="OrgEvents"/> says.
+    /// Telling them apart is by the port of the address, as everywhere in the tests.
+    /// </summary>
+    private InProcessRoutingHandler AdministrationOutbox() => new(new Dictionary<int, HttpMessageHandler>
+    {
+        [7203] = new SwitchedHandler(AuditOutage) { InnerHandler = Audit.Server.CreateHandler() },
+        [7201] = OrgEvents,
+    });
 
     private SwitchedHandler IdentityDestination() => new(IdentityOutage)
     {

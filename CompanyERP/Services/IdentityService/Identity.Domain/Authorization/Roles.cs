@@ -20,6 +20,8 @@ public sealed class Role : AuditableEntity, IHasAuditLabel
 
     public string? Description { get; private set; }
 
+    /// <summary>Whether the role grants anything. Changed by <see cref="Activate"/> and <see cref="Deactivate"/>, each of which records the change as an activity of its own.</summary>
+    [RecordedByActivity]
     public bool IsActive { get; private set; }
 
     public bool IsSystem { get; private set; }
@@ -47,6 +49,7 @@ public sealed class Role : AuditableEntity, IHasAuditLabel
         return Result.Success();
     }
 
+    /// <summary>Switches the role off: everyone who holds it stops getting what it grants. Nothing changes (and nothing is recorded) if it already is off.</summary>
     public Result Deactivate()
     {
         if (IsSystem)
@@ -54,10 +57,16 @@ public sealed class Role : AuditableEntity, IHasAuditLabel
             return Result.Failure(SystemRoleImmutable);
         }
 
-        IsActive = false;
+        if (IsActive)
+        {
+            IsActive = false;
+            Raise(RoleActivities.ChangeStatus, $"Deactivated role '{Name}'", new { isActive = true }, new { isActive = false });
+        }
+
         return Result.Success();
     }
 
+    /// <summary>Switches the role on. Nothing changes (and nothing is recorded) if it already is on.</summary>
     public Result Activate()
     {
         if (IsSystem)
@@ -65,11 +74,22 @@ public sealed class Role : AuditableEntity, IHasAuditLabel
             return Result.Failure(SystemRoleImmutable);
         }
 
-        IsActive = true;
+        if (!IsActive)
+        {
+            IsActive = true;
+            Raise(RoleActivities.ChangeStatus, $"Activated role '{Name}'", new { isActive = false }, new { isActive = true });
+        }
+
         return Result.Success();
     }
 
     private static Error SystemRoleImmutable => Error.Conflict("role.system_immutable", "A system role cannot be changed.");
+}
+
+/// <summary>The names of the activities a role raises (the values of <c>ActivityTypes</c> in Contracts, which the domain does not reference; a test requires them to agree).</summary>
+public static class RoleActivities
+{
+    public const string ChangeStatus = "ChangeStatus";
 }
 
 /// <summary>Roles the platform itself relies on. They are created by the migrator, marked as system roles, and cannot be changed or removed.</summary>

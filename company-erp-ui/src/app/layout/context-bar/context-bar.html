@@ -18,8 +18,13 @@
         <erp-icon name="building-2" size="sm" />
         No company yet
       </span>
+      <a *erpHasPermission="addCompanyPermission" class="note-link" routerLink="/administration/companies">Add a company</a>
     }
     @default {
+      <erp-button class="summary" variant="secondary" size="sm" icon="building-2" [attr.data-attention]="view().missing?.length ? '' : null" (action)="opened.emit()">
+        {{ summary() }}
+      </erp-button>
+      <div class="chips">
       <erp-select
         variant="chip"
         size="sm"
@@ -36,7 +41,7 @@
         size="sm"
         icon="map-pin"
         ariaLabel="Branch"
-        placeholder="No branch"
+        [placeholder]="missingBranch() ? 'Choose a branch' : 'No branch'"
         emptyText="No branch is assigned to you in this company"
         [options]="branches()"
         [disabled]="branches().length === 0"
@@ -75,6 +80,7 @@
           <span class="visually-hidden">This period is {{ current.status }}: new transactions cannot be posted in it.</span>
         }
       }
+      </div>
     }
   }
 </div>

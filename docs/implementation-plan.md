@@ -1,6 +1,6 @@
 # Company Operations ERP — implementation plan
 
-Foundation → Authentication → Administration module, built in nine reviewable stages.
+Foundation → Authentication → Administration module, built in reviewable stages: 1 to 9, plus 3B and 5B inserted on 2026-12-09 for the working context and financial periods.
 
 ## Context
 
@@ -9,6 +9,8 @@ You want an enterprise ERP on Angular 22, .NET 10 and PostgreSQL, built as micro
 Your added rule shapes the whole frontend: **every commonly used UI item — Save, Cancel and every other reusable control — is a shared component.** Feature screens never hand-roll their own.
 
 Nothing is built until you approve this plan. After approval I build one stage, verify it, show you the result and wait for your go-ahead. The design below was also put through an independent architecture review; its findings are folded in.
+
+**Amendment of 2026-12-09: financial periods and the working context.** The client's requirements for financial years, financial periods and a working context of company, branch, financial year and financial period were approved as [`implementation-plan-financial-context.md`](implementation-plan-financial-context.md) and are folded into the sections below. That document keeps the full design, the business rules (R1 to R16) and the files each stage touches; [ADR 0016](adr/0016-working-context.md) and [ADR 0017](adr/0017-financial-years-and-periods.md) record the decisions.
 
 ## Decisions you have already made
 
@@ -20,11 +22,14 @@ Nothing is built until you approve this plan. After approval I build one stage, 
 | Naming | Code keeps the spec's default (`CompanyERP` solution, `company-erp-ui` app). The interface shows a default name until a company is created, then shows that company's name (§12, item 1). |
 | Settings module | A new top-level **Settings** module holds all the personalization menus: Typography, Theme, Navbar, Sidebar, Layout, Login Page and Organization Defaults (§7.2). |
 | Logout | **Logout** is always the last item of the main menu (§7.5). |
-| Pacing | Pause after each of the nine stages. |
+| Pacing | Pause after each stage, including the inserted 3B and 5B. |
 | Git | One branch (`main`) for everything. No new branch per push or per stage. |
 | Visual identity | **Glass layers with neumorphic controls**, the only look, in light and dark. Personalization tunes colours, radius, density and an effects level (full / reduced / off); it never offers another style (§7.2, [ADR 0014](adr/0014-neumorphic-glass-visual-identity.md)). |
 | Record forms | **Every Create opens the shared popup form; Edit and View reuse it.** No create or edit pages. The popup sizes itself to the form. View and Edit can be reached by link; Create cannot (§7.3, [ADR 0015](adr/0015-modal-first-record-forms.md)). |
 | Quality bar | The entire interface must be good and modern: one design language for every surface, checked with screenshots at every stage gate (§7.2). |
+| Working context | Company, branch, financial year and financial period, chosen in the header, kept per browser tab and remembered per user; sent in request headers and validated by the backend on every request (§5, [ADR 0016](adr/0016-working-context.md)). |
+| Branch and period on tables | Branch- and period-dependent tables derive from `BranchEntity`, `FinancialPeriodEntity` or `BranchFinancialPeriodEntity`: `company_id` plus `branch_id` and/or `financial_period_id`, with composite foreign keys. Global master data and configuration tables carry neither (§2.2, [ADR 0016](adr/0016-working-context.md)). |
+| Financial calendar | Financial years and periods belong to one company each, with Draft, Open, Closed and Locked and authorized reopening, under Administration → Basic → Financial Management ([ADR 0017](adr/0017-financial-years-and-periods.md)). |
 
 ## Verified on this machine (2026-12-09)
 
@@ -51,6 +56,7 @@ Browser — Angular 22 (dev https://localhost:4200, production: same origin as t
 Gateway (YARP) :7100 — the only public entry
    ├─ /api/v1/auth/**, /api/v1/me/**, /api/v1/administration/{users,roles,permissions}/**  → Identity        :7101 ─┐ database "mainDB"
    ├─ /api/v1/administration/{companies,branches}/**, /api/v1/settings/**, /api/v1/public/** → Administration  :7102 ─┘ (one schema per service)
+   │     also /api/v1/administration/{financial-years,financial-periods}/** and /api/v1/me/working-context (more specific than /me/**)
    └─ /api/v1/administration/activity-logs/**                                              → Audit           :7103 ── database "activitylog"
 
 Service → service: internal endpoints on separate loopback-only ports (7201–7203), authenticated with internal API keys
@@ -60,7 +66,7 @@ Service → service: internal endpoints on separate loopback-only ports (7201–
 |---|---|---|
 | **Gateway** | Routing, TLS, security headers, coarse rate limiting, correlation id, serving the built Angular app in production | One public origin; services stay on the internal network. |
 | **Identity** | Users and credentials, sessions and refresh tokens, roles, the permission catalog, role and user permission assignments, user ↔ company/branch access, the permission evaluator, signing keys | Security-critical and cohesive: a user, their roles and their permissions change in one transaction, and login depends on no other service. |
-| **Administration** | Companies, branches, company settings, system settings, appearance (themes, organization defaults and locks, user preferences, login branding, uploaded logos and backgrounds) | Organization master data that later business modules will also consume, and settings that will keep evolving with client feedback. |
+| **Administration** | Companies, branches, financial years and periods, each user's remembered working context, company settings, system settings, appearance (themes, organization defaults and locks, user preferences, login branding, uploaded logos and backgrounds) | Organization master data that later business modules will also consume, and settings that will keep evolving with client feedback. |
 | **Audit** | Activity log ingestion and querying, in its own database | Required by the spec; must not sit in the path of business transactions. |
 
 Four deployables is the minimum the spec names; nothing further is added.
@@ -87,11 +93,11 @@ Four deployables is the minimum the spec names; nothing further is added.
 ├─ CompanyERP/
 │  ├─ CompanyERP.slnx · global.json · Directory.Build.props · Directory.Packages.props · .editorconfig
 │  ├─ BuildingBlocks/
-│  │  ├─ SharedKernel/      Entity, AuditableEntity, ISoftDeletable, SystemIdentity, Result/Error, paging, ICurrentUser, OrgContext
+│  │  ├─ SharedKernel/      Entity, AuditableEntity, the company, branch and period base entities, ISoftDeletable, SystemIdentity, Result/Error, paging, ICurrentUser, OrgContext
 │  │  ├─ Common/
 │  │  │  ├─ Common.Application/     handler contracts, validation / transaction / logging decorators
-│  │  │  ├─ Common.Infrastructure/  BaseDbContext, audit + soft-delete interceptors, conventions, named filters, write guard, outbox, activity capture
-│  │  │  └─ Common.Web/             error contract, exception handler, JWT setup, [HasPermission], [RequireOrgContext], snapshot cache, versioning, OpenAPI, rate limits
+│  │  │  ├─ Common.Infrastructure/  BaseDbContext, audit + soft-delete interceptors, conventions, named filters, write guard, posting guard, outbox, activity capture
+│  │  │  └─ Common.Web/             error contract, exception handler, JWT setup, [HasPermission], the working-context middleware with [RequireOrgContext], [RequireBranch] and [RequireFinancialPeriod], snapshot cache, versioning, OpenAPI, rate limits
 │  │  ├─ Observability/     Serilog setup, enrichers, request logging, health checks, metrics
 │  │  └─ Contracts/         integration events, internal DTOs, permission manifests + code constants, header and activity-type names (records and constants only)
 │  ├─ Services/
@@ -118,6 +124,7 @@ Four deployables is the minimum the spec names; nothing further is added.
 | Validate a JWT | Identity publishes a minimal discovery document and JWKS; every service and the gateway use standard `AddJwtBearer(Authority = Identity)`. Only Identity holds the private key. |
 | Check a permission in another service | The service fetches the user's **security snapshot** from Identity and caches it; a pull-based change feed keeps the cache fresh (§4.3). |
 | Know which companies and branches exist and are active | Identity keeps a small local replica of companies and branches, fed by Administration's outbox, with a reconciliation endpoint to rebuild it. Login and scope checks therefore never call another service. |
+| Reference a branch or a financial period from another service's table | That service keeps a replica of branches and periods with the same ids, fed by Administration's outbox and rebuildable, and its foreign keys point at the replica. No key crosses a schema ([ADR 0016](adr/0016-working-context.md)). |
 | Deliver activity events and company/branch changes | **Transactional outbox** in each service's schema and a background dispatcher that delivers over HTTP, at least once (§6). The transport sits behind an interface so RabbitMQ can replace it later. |
 | Protect internal endpoints | A separate loopback-only port per service plus internal API keys (two valid at once, so they can be rotated). The gateway has no route to them. |
 
@@ -158,6 +165,8 @@ Every table gets the eight columns from one base entity (`AuditableEntity`) and 
 - Join tables are full entities with their own `id` and audit columns. Unique indexes are partial (`WHERE is_deleted = false`). Optimistic concurrency uses PostgreSQL's `xmin`, so no ninth column is needed.
 - A test queries `information_schema` and fails if any table in any schema lacks one of the eight columns or has the wrong type. Exemptions are an explicit allow-list (§12, item 10).
 
+**Branch and financial period columns** (amendment of 2026-12-09, [ADR 0016](adr/0016-working-context.md)). A table that belongs to a branch or a financial period derives from `BranchEntity`, `FinancialPeriodEntity` or `BranchFinancialPeriodEntity`; company-wide data derives from `CompanyEntity`. Such a table has `company_id` and, as it needs, `branch_id` and `financial_period_id`, each `BIGINT NOT NULL` and indexed, with composite foreign keys `(branch_id, company_id)` and `(financial_period_id, company_id)`, so a row's company, branch and period cannot disagree. The values are stamped from the validated context on insert, never bound from a request and never changed. Global master data and configuration tables carry neither column. A schema test reads the real database and enforces all of this, with an explicit allow-list for the exceptions.
+
 ### 2.3 Tables
 
 **`mainDB.identity`**
@@ -170,7 +179,7 @@ Every table gets the eight columns from one base entity (`AuditableEntity`) and 
 | `roles` | code, name, description, is_active, is_system, authz_stamp |
 | `user_roles` | user_id, role_id, plus nullable company_id / branch_id (empty = applies everywhere; see §12, item 2) |
 | `permission_nodes` | The catalog tree, which also drives navigation: parent_id, node_type (module / section / menu / page), code, name, icon, route, sort_order, is_active |
-| `permission_actions` | code, name, sort_order — View, Create, Edit, Delete, Approve, Reject, Export, Print, Import, plus a built-in "All actions" |
+| `permission_actions` | code, name, sort_order — View, Create, Edit, Delete, Approve, Reject, Export, Print, Import, plus a built-in "All actions"; also Restore (§12, item 5) and, for financial years and periods, Open, Close, Lock, Reopen and Reopen locked (ADR 0017) |
 | `permissions` | The valid page + action pairs and their flat code — what endpoints check and what the matrix offers |
 | `role_permissions` | role_id + node (any level) + action (one, or All) — a grant |
 | `user_permissions` | user_id + node (any level) + action + effect (`grant` or `deny`) + reason — stored separately from role grants, as the spec requires |
@@ -182,8 +191,11 @@ Every table gets the eight columns from one base entity (`AuditableEntity`) and 
 
 | Table | Purpose and key columns |
 |---|---|
-| `companies` | code, name, legal_name, registration_number, tax_number, email, phone, website, address fields, logo_asset_id, is_active |
-| `branches` | company_id (FK), code (unique per company), name, email, phone, address fields, is_active |
+| `companies` | code, name, legal_name, registration_number, tax_number, email, phone, website, address fields, logo_asset_id, time_zone, is_active |
+| `branches` | company_id (FK), code (unique per company), name, email, phone, address fields, is_active; alternate key (id, company_id) for composite references |
+| `financial_years` | company_id (FK), code (unique per company), name, start_date and end_date (`date`), status (Draft, Open, Closed, Locked), is_active, status_changed_at, status_changed_by; no two live years of a company overlap (exclusion constraint); alternate key (id, company_id) |
+| `financial_periods` | company_id, financial_year_id (composite FK with company_id to the year), sequence_number, code, name, start_date, end_date, status, is_active, status_changed_at, status_changed_by; no two live periods of a company overlap; alternate key (id, company_id) |
+| `user_working_contexts` | user_id, company_id, the last branch_id and financial_period_id used there, last_used_at: the remembered working context, per user and company |
 | `company_settings` · `system_settings` | key + value (jsonb) |
 | `themes` · `appearance_policies` · `user_preferences` · `login_page_settings` | Personalization (§7.2): named themes, organization defaults and locked keys, per-user settings, login branding |
 | `media_assets` | Uploaded logos and backgrounds: file_name, content_type, size_bytes, storage_path, checksum |
@@ -193,9 +205,9 @@ Every table gets the eight columns from one base entity (`AuditableEntity`) and 
 
 | Table | Columns |
 |---|---|
-| `activity_logs` | id (the ActivityLogId), event_id (unique, for idempotency), user_id, username, company_id, branch_id, activity_type, module_name, section_name, entity_name, record_id, action_description, old_values (jsonb), new_values (jsonb), activity_date_time, ip_address, browser_information, device_information, request_id, correlation_id, additional_metadata (jsonb), source_service, plus the eight audit columns |
+| `activity_logs` | id (the ActivityLogId), event_id (unique, for idempotency), user_id, username, company_id, branch_id, financial_period_id (where it applies), activity_type, module_name, section_name, entity_name, record_id, action_description, old_values (jsonb), new_values (jsonb), activity_date_time, ip_address, browser_information, device_information, request_id, correlation_id, additional_metadata (jsonb), source_service, plus the eight audit columns |
 
-- Indexes, each ending in time descending: time; user; company + branch; entity + record (record history); module + section; activity type. A plain index on correlation id. No index on the JSON values.
+- Indexes, each ending in time descending: time; user; company + branch; company + financial period; entity + record (record history); module + section; activity type. A plain index on correlation id. No index on the JSON values.
 - The log is paged by keyset ("older / newer") rather than by page number, so deep history stays fast and no exact total is counted.
 - **Monthly partitioning is deferred on purpose.** PostgreSQL would require the primary key to become (id, activity time), which breaks the spec's "Id is the primary key" rule. It becomes worthwhile once a retention period is set — a client decision (§13).
 
@@ -242,7 +254,7 @@ For a page and an action, take the page and all its ancestors, then apply the sp
 "Higher-level security restrictions" are a separate gate that no grant can bypass:
 
 - the session is valid and not revoked; the account is active and not locked; no forced password change is pending;
-- the company and branch in use are assigned to the user and are themselves active;
+- the company and branch in use are assigned to the user and are themselves active, and the financial period in use belongs to that company and can be selected (§5);
 - the module or page is enabled in the catalog;
 - system safeguards: system rows are immutable, the last administrator cannot be removed or denied, nobody deactivates their own account, and nobody can grant a permission they do not hold or manage users outside their own scope.
 
@@ -264,16 +276,18 @@ Every endpoint declares its access rule — `[HasPermission("…")]`, authentica
 
 ---
 
-## 5. Multi-company and multi-branch
+## 5. Multi-company, multi-branch and the working context
 
 - A user's scope is the set of companies and branches they are assigned to. `has_all_companies_access` exists for the bootstrap administrator; nobody else gets everything by default.
-- The active company and branch travel in **request headers only**, validated against the snapshot on every request. Endpoints that need a context declare `[RequireOrgContext]`; a missing header is a 400, never a silent default.
-- Reads: business entities get named query filters (`Company`, `Branch`) alongside `SoftDelete`, so isolation is applied by the data layer rather than remembered in each query.
-- Writes: `SaveChanges` stamps company and branch from the context, rejects any attempt to change them, and they are never bound from request bodies. Raw SQL on scoped entities is banned.
+- The **working context** is company, branch, financial year and financial period. The period identifies its year, so three ids travel, in **request headers only** (`X-Company-Id`, `X-Branch-Id`, `X-Financial-Period-Id`), validated on every request: company and branch against the snapshot, the period against the period data. Every header that is sent is checked. Endpoints that need a context declare `[RequireOrgContext]`, `[RequireBranch]` or `[RequireFinancialPeriod]`; a missing header is a 400, never a silent default.
+- The context is chosen in the header and kept per browser tab, so two tabs can work in two companies. The server remembers the last branch and period per user and company (`user_working_contexts`), and the next sign-in restores them ([ADR 0016](adr/0016-working-context.md)).
+- Reads: business entities get named query filters (`Company`, `Branch`) alongside `SoftDelete`, so isolation is applied by the data layer rather than remembered in each query. With no branch selected, only the branches assigned to the user are visible. The financial period does not filter reads: lists default to the selected period through a shared helper, and a record in another period stays reachable by its link.
+- Writes: `SaveChanges` stamps company, branch and financial period from the context, rejects any attempt to change them, and they are never bound from request bodies. Raw SQL on scoped entities is banned.
+- Posting: a transaction is refused when its period is not Open (Draft, Closed, Locked or inactive) or does not contain the transaction's date. The check runs twice: in a decorator before the handler (`IPostsToPeriod`), and in `SaveChanges`, which reads the period with a share lock so that a close waits for writes in flight (the posting guard, [ADR 0016](adr/0016-working-context.md)).
 - Background jobs: the context is three-state — unset, scoped, or system with a stated reason. Reading it while unset throws, so a job without a context fails loudly instead of returning nothing or everything.
 - Deactivating a company or branch masks it from every user's scope without deleting assignments, so reactivating restores access. The creator of a company or branch is given access to it automatically.
 - Functional permissions (what you may do) and organizational scope (where you may do it) are evaluated independently, and both must pass.
-- One generic integration test calls every scoped endpoint with another company's ids and expects refusal.
+- One generic integration test calls every scoped endpoint with another company's ids, and with a branch the user is not assigned to, and expects refusal.
 
 ---
 
@@ -292,12 +306,13 @@ Business change ──┐ one database transaction
 
 - **Capture:** an EF interceptor records create, update, delete and restore for audited entities. Changes are collected before the save, database-generated ids are read after it, and the outbox row is written in the same transaction, so no event carries a temporary id.
 - **Value shape:** flat JSON keyed by property name — changed properties only on update, full values on create and delete; enums as names, timestamps in ISO UTC. Display labels (the record's name, and names for foreign-key values) go into the metadata, so a diff reads "Viewer → Accountant" rather than "3 → 5".
-- **Explicit events** for what is not a simple row change: login, logout, failed login, permission granted or revoked, role assigned or removed, account status changed, settings changed. These are recorded against the root record (for example *User 7*), so "history of this user" includes their role and permission changes. Events about failures are written in their own transaction, since the business transaction rolled back or never existed.
+- **Explicit events** for what is not a simple row change: login, logout, failed login, permission granted or revoked, role assigned or removed, account status changed, settings changed; a financial year or period opened, closed, locked or reopened (raised by the entity itself, with the reason); the active company, branch or financial period changed (one entry per action, with the old and new context). These are recorded against the root record (for example *User 7*), so "history of this user" includes their role and permission changes. Events about failures are written in their own transaction, since the business transaction rolled back or never existed.
+- **Financial period:** every entry carries `financial_period_id` where it applies: the record belongs to a period, the event concerns a year or a period, or it is a context change. A change to a company or a user carries none.
 - **Never stored:** properties marked sensitive (password hashes, token hashes, secrets) are excluded at the source, and the Audit service scrubs a deny-list of keys again on arrival.
 - **No lost events, no synchronous dependency:** the event commits with the business change or not at all. If the Audit service is down, business continues and the outbox drains when it returns. An outage pauses delivery without using up an event's attempts; only an event the receiver rejects counts, and after N rejections it is parked, alerted on and re-queueable — never dropped.
 - **Monitoring:** pending count, oldest undelivered age and parked count feed health checks, metrics and warning logs; the Activity Log screen shows when a source service is behind.
 - **Immutability:** no update or delete endpoint exists, the database role cannot UPDATE or DELETE, and a trigger refuses both.
-- **Admin screens:** search and filter by user, company, branch, module, section, activity type and date range; detail view; old-versus-new comparison; history of a single record; a user's own activity tab on the user screen. Access needs the Activity Log permission, and results are limited to the viewer's company/branch scope.
+- **Admin screens:** search and filter by user, company, branch, financial period, module, section, activity type and date range; detail view; old-versus-new comparison; history of a single record; a user's own activity tab on the user screen. Access needs the Activity Log permission, and results are limited to the viewer's company/branch scope.
 
 ---
 
@@ -311,8 +326,8 @@ Business change ──┐ one database transaction
 src/app/
 ├─ core/        authentication · authorization · interceptors · guards · services · models
 ├─ shared/      components · directives · pipes · utilities · public-api.ts     ← the shared library, imported as @erp/ui
-├─ layout/      shell · navbar · sidebar · header · footer · breadcrumbs · company/branch switcher · user menu
-├─ features/    authentication · administration/{company, branch, users, roles, activity, reports, settings}
+├─ layout/      shell · navbar · sidebar · header · footer · breadcrumbs · working-context bar · user menu
+├─ features/    authentication · administration/{company, branch, users, roles, financial-years, financial-periods, activity, reports, settings}
 │               settings/{typography, theme, navbar, sidebar, layout, login-page, organization-defaults} · dev/ui-kit
 └─ theme/       tokens · themes · customization
 ```
@@ -408,12 +423,13 @@ export const companyModal = defineRecordModal({
 
 ### 7.5 Core and layout
 
-- **Core:** auth service and in-memory token store; silent session restore at startup; interceptors for the bearer token (single-flight refresh on 401), company/branch headers, error mapping and correlation id; guards for authenticated, guest, forced password change and permission; permission store, org-context store, navigation service.
+- **Core:** auth service and in-memory token store; silent session restore at startup; interceptors for the bearer token (single-flight refresh on 401), the working-context headers (company, branch, financial period), error mapping and correlation id; guards for authenticated, guest, forced password change, permission and a required working context; permission store, working-context store, navigation service.
 - **Main menu order:** the business modules first (Administration, then future modules, each grouped by its four sections), then the **Settings** module with its personalization menus, and **Logout always last**. Logout keeps that position in every variant — expanded sidebar, collapsed sidebar (icon with tooltip), top menu bar and the mobile overlay — and ends the session on the server before returning to the login page.
 
   ```
   Administration
-     Basic      Companies · Branches · Users · Roles
+     Basic      Company · Branch · User · Role
+                Financial Management: Financial Year · Financial Period
      Activity   Activity Log
      Report     (to be defined)
      Settings   (to be defined)
@@ -421,7 +437,7 @@ export const companyModal = defineRecordModal({
      Typography · Theme · Navbar · Sidebar · Layout · Login Page · Organization Defaults
   Logout
   ```
-- **Layout:** a top bar with logo and company name, company/branch switcher, light/dark toggle and a user menu (profile, change password). The shell is a CSS grid whose areas switch by `data-*` attributes; one navigation model renders as a side tree or a top menu bar. Below tablet width, position preferences give way to a mobile layout.
+- **Layout:** a top bar with logo, the working-context bar, light/dark toggle and a user menu (profile, change password). The context bar shows company, branch, financial year and financial period as compact chips on the glass bar; a value with a single option is plain text, and on a phone one button opens a sheet. Changing the company reloads its branches, years and periods; if the selected period is not available in the new context, the bar asks for one. The shell is a CSS grid whose areas switch by `data-*` attributes; one navigation model renders as a side tree or a top menu bar. Below tablet width, position preferences give way to a mobile layout.
 
 ---
 
@@ -450,14 +466,18 @@ Each stage ends with a verification gate; I then stop and show you the result. T
 | **1** | Architecture and solution skeleton | `git init -b main`, repo tooling, pinned SDK, packages and tools; the full .NET solution wired per §1.3 with empty but compiling layers; gateway routing; error contract, exception handling, logging, correlation, forwarded headers, health, versioning, Swagger; architecture tests; Angular workspace with path aliases, the lint rules of §7.4 and the dev proxy; `docs/architecture.md` and the first ADRs | Everything builds; four services and the UI start; health is green through the gateway; architecture tests pass |
 | **2** | Database design and foundation | PostgreSQL started; roles, `mainDB`, `activitylog` and test databases; base entities, interceptors, conventions, named filters, the three-state org context and the write guard; outbox, activity capture and the dispatcher; a minimal Audit ingestion endpoint, so an event written in `mainDB` already arrives in `activitylog`; three DbContexts with initial migrations; `DbMigrator` and seeds (system user). Frontend: design tokens, theme-engine core (light/dark), first shared components (`erp-icon`, `erp-button` and all action buttons, `erp-card`, `erp-alert`, `erp-spinner`) and the UI-kit route. **Addendum (ADR 0014, 0015):** the look signed off on `docs/design/preview.html`; the glass and neumorphic tokens and the effects level; the Stage 2 components restyled; `erp-skeleton`; the modal core (`ModalService`, `erp-modal`, sizing, unsaved-changes guard, `erp-confirm-dialog`) | Schema test proves the eight columns on every table; privilege test proves each role is confined; an outbox event reaches the activity log; UI kit renders in light and dark; a raw `<button>` in a feature fails lint. Addendum: every modal size, the stacked confirm and the dirty guard work in the UI kit by keyboard alone, in light and dark and at each effects level; a `<dialog>` or a `new`/`edit` route in a feature fails lint |
 | **3** | Authentication, JWT and the authorization engine | Users, sessions, refresh tokens; login, refresh with rotation and re-use detection, logout, me, change password; signing keys, discovery and JWKS; JWT validation in every service; lockout and rate limiting; bootstrap administrator. Also the engine everything later depends on: catalog tables and manifests, the evaluator, security snapshot, change feed, `[HasPermission]` with deny-by-default. Auth events flow into the activity log | Integration tests for the whole token life cycle; the spec's precedence table as evaluator tests; a snapshot change reaches another service within seconds |
-| **4** | Login page and UI foundation | Shared components wave 2 (form field, text and password inputs, checkbox, toast, menu, tooltip, avatar, empty state, page scaffolding; `erp-form-modal`, `erp-form-grid` and `erp-form-section`, with fields registering their weight for modal sizing); the shell's sidebar and top bar as glass layers; auth core in Angular; application shell with the main menu from `me/navigation` (modules, then Settings, then Logout last) and the company/branch switcher; login page (logo, username or email, password with show/hide, remember me, inline validation and error messages, branded background, light and dark, responsive); forced change-password page; the Settings module with first versions of its Theme and Typography menus (light/dark, primary colour, font size) saved per user; public branding endpoint | Browser walkthrough; e2e login and logout test; refresh and logout behaviour across two tabs; responsive check at desktop, tablet and phone; axe checks |
-| **5** | Administration module | Companies and Branches (Administration service); Users and Roles (Identity service); assigning companies, branches and roles to users; list, create, edit, detail, activate/deactivate, soft delete and restore — every endpoint guarded from its first commit; company/branch replica in Identity; every create, edit and detail in the shared record modal, linkable with `?view=` and `?edit=`; shared components wave 3 (data table, paginator, filter bar, select, multi-select, lookup, tabs, drawer, status badge, description list, row actions, list page, `defineRecordModal`); the four sections in navigation, with placeholders for the undefined ones | Integration tests per endpoint group; e2e CRUD for all four screens; the generic cross-company test |
-| **6** | RBAC and permission management | Role permission matrix across all levels and actions; users assigned to each role; direct user grants and denies with reasons; effective-permission and source view (inherited / direct / denied); the anti-escalation safeguards; menus, routes and buttons updating live; `erp-tree`, `erp-permission-tree`; permission editing in the `fullscreen` modal | A permission changed in one session takes effect in another without re-login; a hidden action called directly returns 403; an administrator cannot grant what they do not hold |
-| **7** | Activity logging | Query API; delivery hardening (pause on outage, parking, re-queue, lag monitoring); full coverage of explicit events and display labels; Activity Log screen with filters, detail (a View modal), old/new comparison and record history; user activity tab; `erp-date-range-picker`, `erp-diff-viewer`, `erp-timeline` | Stop the Audit service, make changes, restart it: every event arrives; UPDATE and DELETE on the log are refused; no secret appears in any row |
+| **3B** | Working-context foundation (inserted 2026-12-09; backend only) | `CompanyEntity`, `BranchEntity`, `FinancialPeriodEntity`, `BranchFinancialPeriodEntity`; `OrgContext` with the financial period and the user's assigned branches; the column, composite-key and index conventions; the revised `Branch` filter; write guards for branch and period; the posting guard (a decorator and a `SaveChanges` check with a period lookup); named activities raised by an entity; `financial_period_id` through the activity pipeline and `activity_logs`; a sample transactional table in the persistence tests' schema | The schema test proves the columns, keys and indexes; guard tests prove stamping, refusal without a branch or period, refusal in Draft, Closed, Locked and inactive periods and outside the dates, and that a close waits for a write in flight; a period-scoped change reaches `activitylog` with its period; every earlier test still passes |
+| **4** | Login page and UI foundation | Shared components wave 2 (form field, text and password inputs, checkbox, toast, menu, tooltip, avatar, empty state, page scaffolding; `erp-form-modal`, `erp-form-grid` and `erp-form-section`, with fields registering their weight for modal sizing); the shell's sidebar and top bar as glass layers; auth core in Angular; application shell with the main menu from `me/navigation` (modules, then Settings, then Logout last) and the working-context bar (company, branch, financial year and period selectors, with every state in the UI kit; `erp-select`, `erp-popover` and `erp-status-badge` move here from Stage 5); login page (logo, username or email, password with show/hide, remember me, inline validation and error messages, branded background, light and dark, responsive); forced change-password page; the Settings module with first versions of its Theme and Typography menus (light/dark, primary colour, font size) saved per user; public branding endpoint | Browser walkthrough; e2e login and logout test; refresh and logout behaviour across two tabs; responsive check at desktop, tablet and phone; axe checks; the context bar in each state, in light and dark, by keyboard alone |
+| **5** | Administration module | Companies and Branches (Administration service); Users and Roles (Identity service); assigning companies, branches and roles to users; list, create, edit, detail, activate/deactivate, soft delete and restore — every endpoint guarded from its first commit; company/branch replica in Identity; every create, edit and detail in the shared record modal, linkable with `?view=` and `?edit=`; shared components wave 3 (data table, paginator, filter bar, select, multi-select, lookup, tabs, drawer, status badge, description list, row actions, list page, `defineRecordModal`); the four sections in navigation, with placeholders for the undefined ones. For the working context: the context middleware with `[RequireOrgContext]` and `[RequireBranch]`; the company and branch scope in the security snapshot; `user_working_contexts` and `/api/v1/me/working-context` for company and branch; the Angular working-context store, interceptor, guard and selection dialog; the context-change activities; the Financial Management menu level; a time zone on Company | Integration tests per endpoint group; e2e CRUD for all four screens; the generic cross-company and cross-branch test; the context survives sign-out and a second browser; two tabs work in two companies |
+| **5B** | Financial Management (inserted 2026-12-09) | `financial_years` and `financial_periods` per company, overlaps refused by the database too; the Draft → Open → Closed → Locked life cycle and reopening with a reason; their endpoints; the Financial Management menu with the actions open, close, lock, reopen and reopen locked; `[RequireFinancialPeriod]`; year and period in the working context and the header; the life-cycle activities; the Financial Year and Financial Period screens in the record modal; `erp-date-picker`; the period replica for future services | The life cycle as unit tests; each transition refused without its permission; overlaps refused by the handler and by the database when two saves race; posting refused against real periods; every life-cycle action in `activitylog` with old and new values, checked with `psql`; end to end: create a year with monthly periods, open, close, reopen with a reason, switch period in the header; screenshots |
+| **6** | RBAC and permission management | Role permission matrix across all levels and actions; users assigned to each role; direct user grants and denies with reasons; effective-permission and source view (inherited / direct / denied); the anti-escalation safeguards; menus, routes and buttons updating live; `erp-tree`, `erp-permission-tree`; permission editing in the `fullscreen` modal; the financial-period actions in the matrix | A permission changed in one session takes effect in another without re-login; a hidden action called directly returns 403; an administrator cannot grant what they do not hold, `reopen-locked` included |
+| **7** | Activity logging | Query API; delivery hardening (pause on outage, parking, re-queue, lag monitoring); full coverage of explicit events and display labels; Activity Log screen with filters, detail (a View modal), old/new comparison and record history; user activity tab; a financial-period filter and column, the history of one year or period, context changes shown as "from … to …"; `erp-date-range-picker`, `erp-diff-viewer`, `erp-timeline` | Stop the Audit service, make changes, restart it: every event arrives; UPDATE and DELETE on the log are refused; no secret appears in any row; filtering by a period returns exactly its entries |
 | **8** | UI/UX personalization | The complete Settings module: Typography, Theme, Navbar, Sidebar and Layout menus with live preview, including the effects level, radius and depth; Organization Defaults (administrator defaults and locks); Login Page customization with logo and background upload; custom themes; preferences load at login; `erp-color-picker`, `erp-slider`, `erp-segmented-control`, `erp-image-upload` | Preferences survive logout and a second browser; locked settings are refused by the server; contrast guard and reset work |
-| **9** | Hardening and client demonstration | Full regression; complete e2e suite; security checklist; demo data; local run and deployment notes; a demo script for the client | All suites green; the demo script runs end to end |
+| **9** | Hardening and client demonstration | Full regression, the whole working-context matrix included; complete e2e suite; security checklist; demo data (a company with two branches and a financial year of twelve periods in mixed states); local run and deployment notes; a demo script for the client that covers the header context and the period life cycle | All suites green; the demo script runs end to end |
 
 **One sequencing adjustment to the spec's nine steps.** What the client *sees* at each stage is unchanged, but two engines are built earlier than their screens: the authorization engine in Stage 3 (the Administration screens of Stage 5 and the menu of Stage 4 already need it) and the audit pipeline in Stage 2 (so every handler written from Stage 3 on is captured). Stage 6 and Stage 7 then add the management screens and hardening instead of retrofitting security and logging into finished code.
+
+**Two stages inserted on 2026-12-09.** Stage 3B builds the working-context foundation before any further module code, so every table, handler and screen written afterwards carries company, branch and financial period from its first commit. It starts once Stage 3 is committed, because both change the same files. Stage 5B adds Financial Management after the Administration module, whose companies, branches and user access it needs. Until a business module exists, the refusal of a transaction in a closed period is proven by tests on a sample table, not shown on a screen.
 
 No further business module is started after Stage 9 without client approval.
 
@@ -469,9 +489,9 @@ No further business module is started after Stage 9 without client approval.
 |---|---|---|
 | Unit (.NET) | xUnit v3, Shouldly, NSubstitute | Domain rules, the permission evaluator, token rotation and re-use, validators, appearance merge and locks, the secrets scrubber |
 | Architecture | NetArchTest, banned-API analyzer | Layer and service boundaries; every endpoint declares its access rule; no parameterless filter bypass |
-| Integration (.NET) | `WebApplicationFactory` against real local `mainDB_test` / `activitylog_test`, reset with Respawn and re-seeded (no Docker, so no Testcontainers) | Auth flows, authorization matrix, soft delete and restore, audit columns, company isolation on reads and writes, outbox atomicity, ingestion idempotency, log immutability, schema and privilege checks |
+| Integration (.NET) | `WebApplicationFactory` against real local `mainDB_test` / `activitylog_test`, reset with Respawn and re-seeded (no Docker, so no Testcontainers) | Auth flows, authorization matrix, soft delete and restore, audit columns, company and branch isolation on reads and writes, the posting guard and the period constraints, outbox atomicity, ingestion idempotency, log immutability, schema and privilege checks |
 | Unit (Angular) | Vitest + axe | Every shared component, stores, guards, interceptors, the theme engine |
-| End to end | Playwright | Login and multi-tab refresh, the four Administration screens, live permission change, activity log, theme persistence |
+| End to end | Playwright | Login and multi-tab refresh, the Administration screens, the working context in the header, the financial year and period life cycle, live permission change, activity log, theme persistence |
 
 ## 11. How each stage is verified end to end
 
@@ -497,6 +517,7 @@ None blocks Stage 1, and each is cheap to change at the stage where it first app
 8. **Security defaults** (all configurable): access token 10 minutes; session 8 hours idle, or 30 days with "remember me"; lockout after 5 failures for 15 minutes; minimum password length 10.
 9. Usernames and email addresses are unique across the whole system. Uploads are stored on the server's file system in a configured folder.
 10. **Two exemptions from "every table has the eight columns"**, for sign-off: EF's own migration-history table, which the framework owns; and the outbox, which has the columns but whose delivered rows are physically purged after a retention period, because the durable record is the activity log.
+11. **Financial periods and the working context** (amendment of 2026-12-09): the business rules R1 to R16 in [`implementation-plan-financial-context.md` §7](implementation-plan-financial-context.md#7-business-rules-i-will-build-on-unless-you-say-otherwise), accepted with the amendment as working assumptions. Among them: menu labels are singular (Company, Branch, User, Role); nobody writes into a Draft, Closed or Locked period; reopening needs a reason, and reopening a Locked year or period needs a permission of its own.
 
 ## 13. Open questions for the client
 
@@ -510,6 +531,7 @@ For the Stage 5–9 reviews; none changes Stage 1–4.
 | How long must activity logs be kept? | Retention and partitioning (Stage 7) |
 | Is a second language needed, including right-to-left? | Design system and all screens |
 | What is the production server's operating system, and where does TLS terminate? | Deployment notes (Stage 9) |
+| The financial-period rules R1 to R16 of the amendment, above all: may accountants post adjustments into a Closed period (R5)? Can a period's status differ per branch (R10)? Must periods be closed in order (R8)? | Stage 5B; the Finance module |
 
 ## 14. Main risks and how the plan handles them
 
@@ -522,6 +544,8 @@ For the Stage 5–9 reviews; none changes Stage 1–4.
 | Activity events lost or wrongly attributed | Same-transaction outbox, ids captured after insert, an outage is not treated as a bad event |
 | Identity and Administration drifting into a distributed monolith | No cross-schema grants, replica with a rebuild path, Contracts limited to records and constants, architecture tests |
 | Drifting onto .NET 11 packages | Central package management, pinned SDK and local tools, lock files |
+| A transaction slips into a period while it is being closed | The posting guard reads the period with a share lock in the writing transaction, so the close waits for writes in flight; a two-connection test proves it (Stage 3B) |
+| A branch or period reference that crosses companies or services | Composite keys hold company, branch and period together; other services reference replicas with the same ids, never another schema ([ADR 0016](adr/0016-working-context.md)) |
 
 ## 15. Packages (versions checked against the registries today)
 
@@ -545,7 +569,7 @@ Exact patch versions are locked in `Directory.Packages.props` and `package-lock.
 
 ## Appendix: changes made while building
 
-The plan above is kept as approved. These are the places where building a stage taught something and the result differs, each with its reason (decision records in `adr/`).
+The plan above is kept as approved, with the amendment of 2026-12-09 folded in. These are the places where building a stage taught something and the result differs, each with its reason (decision records in `adr/`).
 
 | Stage | Plan said | Built | Why |
 |---|---|---|---|
@@ -578,3 +602,11 @@ The plan above is kept as approved. These are the places where building a stage 
 | 4 | (not in the plan) | `permission_nodes.is_personal`, `administration.user_preferences`, `GET /public/branding`, and a development-only `create-user` command of the migrator | Personal Settings pages need no grant; preferences need a table; the sign-in page needs branding; the end-to-end tests need people to sign in as, and no create-user API exists until Stage 5 |
 | 4 | Playwright for end-to-end tests | The Google Chrome on the machine (`channel: 'chrome'`), no downloaded browsers; tests in `e2e/*.e2e.ts` so Vitest never picks them up | Nothing to download, nothing to keep up to date; one runner for each kind of test |
 | 4 | The system-status page is the home page (Stage 1) | It moved to `/dev/system-status` | The application now opens on the sign-in page and then the home page |
+| 5 | Menu entries Companies, Branches, Users and Roles; the access and permissions pages have routes | Company, Branch, User and Role, as the client listed them; the access and permissions pages have no route: they are tabs of the user's and the role's record | They are parts of a record that opens in the modal ([0028](adr/0028-records-open-in-the-modal-from-the-address.md)), not places to go to; they stay in the catalog so that permission can be given for them apart from editing the record |
+| 5 | A section appears in the menu once it holds a page | Report and Settings of Administration are listed as "to be defined" | The client sees the four sections of the module from the first screen; the entry goes when the menus are defined |
+| 5 | `has_all_companies_access` "for the bootstrap administrator" | Given by the seed to the initial administrator and by the development command `create-user --all-companies`; no endpoint gives or takes it | Nobody should be able to give themselves every company from the application ([0029](adr/0029-people-roles-and-access-as-built.md)) |
+| 5 | `company_id` and `branch_id` columns on `user_org_access`, `org_branches` and `user_working_contexts` | `org_company_id`, `org_branch_id` and `working_company_id` | The table standard reserves `CompanyId` and `BranchId` for rows a company or branch owns, and an architecture test enforces it |
+| 5 | A foreign key from `branches.company_id` to `companies` | None | With one, EF Core filled the not-yet-stamped key from a sequence; the middleware, the write guard and the company filter keep the column right ([0030](adr/0030-companies-branches-and-the-working-context-as-built.md)) |
+| 5 | A person's access is saved with the profile | Profile first, then access, each with the version the last answer gave; a person has one version for both ([0029](adr/0029-people-roles-and-access-as-built.md)) | The roles and companies live in other tables, so the version has to be the person's own row |
+| 5 | `erp-lookup` used for assigning companies | Built and in the UI kit, but no Stage 5 screen uses it: the lists are short, and `erp-multi-select` does the roles and branches | The first screen with a list too long to hold will use it |
+| 5 | (not in the plan) | `[IgnoreOrgContext]` on `/me`, change-password, preferences and the working-context endpoints; the sign-in page shows the first company still in use as the organization's name | A tab that holds a company that has since gone must be able to repair itself; plan assumption 12.1 |

@@ -44,6 +44,23 @@
   --erp-swatch-gap: var(--erp-space-1);
   --erp-swatch-scale: 0.7;
 
+  // Chips, for what a multi-select holds. They sit in its inset well and leave it a margin at every control size. A chip is read, so it is
+  // flat; only the small button that takes it away is pressed. A label longer than the maximum width ends in an ellipsis.
+  --erp-chip-height-sm: 1.25rem;
+  --erp-chip-height-md: 1.5rem;
+  --erp-chip-height-lg: 1.75rem;
+  --erp-chip-radius: var(--erp-radius-full);
+  --erp-chip-border-width: var(--erp-border-width);
+  --erp-chip-padding-x: var(--erp-space-2);
+  --erp-chip-gap: var(--erp-space-1);
+  --erp-chip-font-size: var(--erp-font-size-xs);
+  --erp-chip-font-weight: var(--erp-font-weight-medium);
+  --erp-chip-max-width: 12rem;
+  --erp-chip-remove-icon-size: 0.75rem;
+
+  // The small box in front of an option in the list of a multi-select: a checkbox, drawn smaller than a form's, because it is a row.
+  --erp-option-check-size: 1rem;
+
   // Form layout: the grid inside a form (it asks its own width, not the window's) and the sections of a long form.
   --erp-form-grid-gap: var(--erp-space-4);
   --erp-form-section-gap: var(--erp-space-5);
@@ -86,6 +103,15 @@
 
   // The ring round the chosen swatch: a gap of the surface and then a line of text colour, so it shows against any swatch colour.
   --erp-swatch-ring: 0 0 0 2px var(--erp-color-surface), 0 0 0 4px var(--erp-color-text);
+
+  // A chip: a tag of the raised surface with a hairline, on the inset well. Only aliases of audited pairs (text on the surfaces).
+  --erp-chip-bg: var(--erp-color-surface-raised);
+  --erp-chip-color: var(--erp-color-text);
+  --erp-chip-border-color: var(--erp-color-border);
+  --erp-chip-remove-color: var(--erp-color-text-muted);
+  --erp-chip-remove-color-hover: var(--erp-color-text);
+  --erp-chip-remove-bg-hover: var(--erp-color-hover);
+  --erp-chip-disabled-color: var(--erp-color-text-disabled);
 }
 
 @mixin density($density) {

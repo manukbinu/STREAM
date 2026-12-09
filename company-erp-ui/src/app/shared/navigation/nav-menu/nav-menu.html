@@ -41,6 +41,9 @@
         <li class="section">
           <p class="subheading" [id]="entry.domId">{{ entry.node.label }}</p>
           <ul class="items" role="list" [attr.aria-labelledby]="entry.domId">
+            @if (entry.placeholder) {
+              <li class="note">{{ entry.placeholder }}</li>
+            }
             <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
           </ul>
         </li>

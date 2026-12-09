@@ -18,6 +18,18 @@ public static class ActivityTypes
     public const string ChangeUserStatus = "ChangeUserStatus";
     public const string ChangePassword = "ChangePassword";
 
+    /// <summary>An administrator set another person's password (and they must choose their own at the next sign-in).</summary>
+    public const string ResetPassword = "ResetPassword";
+
+    /// <summary>The companies and branches a person may work in were changed (the roles are <see cref="ChangeUserRole"/>).</summary>
+    public const string ChangeUserAccess = "ChangeUserAccess";
+
+    /// <summary>A person chose another company, branch or financial period to work in: the entry reads "from ... to ...".</summary>
+    public const string ChangeWorkingContext = "ChangeWorkingContext";
+
+    /// <summary>A company, branch, user or role was switched on or off.</summary>
+    public const string ChangeStatus = "ChangeStatus";
+
     public const string ModifyCompany = "ModifyCompany";
     public const string ModifyBranch = "ModifyBranch";
     public const string ModifyUser = "ModifyUser";
@@ -31,12 +43,21 @@ public static class ActivityTypes
 public static class OutboxDestinations
 {
     public const string Audit = "audit";
+
+    /// <summary>Identity, which keeps a copy of the companies and branches (Administration sends it every change).</summary>
+    public const string Identity = "identity";
 }
 
 /// <summary>Internal (service-to-service) routes. They exist only on a service's loopback port and need an API key.</summary>
 public static class InternalRoutes
 {
     public const string ActivityEvents = "/internal/v1/activity-events";
+
+    /// <summary>Identity's endpoint for the companies and branches Administration sends (<see cref="Organization.OrgChangedBatch"/>).</summary>
+    public const string OrgEvents = "/internal/v1/org-events";
+
+    /// <summary>Administration's endpoint that sends every company and branch again as <see cref="Organization.OrgChangeKind.Synced"/>: how Identity's copy is rebuilt.</summary>
+    public const string OrgRepublish = "/internal/v1/org/republish";
 
     /// <summary>Identity's discovery document: where to find the keys that sign access tokens. Every service reads it.</summary>
     public const string OpenIdConfiguration = "/internal/v1/auth/openid-configuration";

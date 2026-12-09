@@ -63,3 +63,19 @@
 .popover .caption {
   margin: 0;
 }
+
+.demos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--erp-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demos__item {
+  display: grid;
+  gap: var(--erp-space-2);
+  justify-items: start;
+  align-content: start;
+}

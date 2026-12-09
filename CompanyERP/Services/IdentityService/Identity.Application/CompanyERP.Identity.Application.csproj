@@ -8,6 +8,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="CompanyERP.Identity.Tests" />
+    <InternalsVisibleTo Include="CompanyERP.Services.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
   </ItemGroup>
 

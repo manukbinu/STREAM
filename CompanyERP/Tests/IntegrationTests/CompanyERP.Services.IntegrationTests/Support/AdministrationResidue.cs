@@ -1,0 +1,32 @@
+namespace CompanyERP.Services.IntegrationTests.Support;
+
+/// <summary>
+/// The tests of the Administration service make companies, branches and what depends on them in the shared, long-lived test database, as people who exist only
+/// in the tests (their ids are far above anything the database hands out). A run tidies what an earlier one left, so the tables, and what a republish has to
+/// send again, do not grow without end. The activity log is append-only and is never touched.
+/// <para>
+/// Only what is old is removed. Another run of the tests may be going on at the same moment against the same database (another person's, or another agent's),
+/// and what it has just made must not disappear from under it.
+/// </para>
+/// </summary>
+internal static class AdministrationResidue
+{
+    /// <summary>People of the tests have ids from here up; no real person does.</summary>
+    public const long FirstTestPersonId = 1_000_000_000_000;
+
+    /// <summary>A test takes seconds. Anything this old belongs to a run that is over.</summary>
+    private const string OldEnough = "created_at < now() - interval '1 hour'";
+
+    public static async Task ClearAsync()
+    {
+        // In the order the foreign keys allow: what refers to a branch, the branches, what refers to a company, the companies.
+        var limit = ("first", (object)FirstTestPersonId);
+
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.user_working_contexts WHERE user_id >= @first AND {OldEnough}", limit);
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.branches WHERE created_by >= @first AND {OldEnough}", limit);
+        await AdminDb.ExecuteAsync(
+            $"DELETE FROM administration.companies c WHERE c.created_by >= @first AND c.{OldEnough} AND NOT EXISTS (SELECT 1 FROM administration.branches b WHERE b.company_id = c.id)",
+            limit);
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.outbox_messages WHERE created_by >= @first AND {OldEnough}", limit);
+    }
+}

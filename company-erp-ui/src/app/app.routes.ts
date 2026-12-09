@@ -32,6 +32,7 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', title: 'Home', loadComponent: () => import('./features/home/home').then((module) => module.HomePage) },
       { path: 'settings', loadChildren: () => import('./features/settings/settings.routes').then((module) => module.SETTINGS_ROUTES) },
+      { path: 'administration', loadChildren: () => import('./features/administration/administration.routes').then((module) => module.ADMINISTRATION_ROUTES) },
       { path: 'forbidden', title: 'Not allowed', loadComponent: () => import('./features/system/forbidden/forbidden').then((module) => module.ForbiddenPage) },
       // The menu lists screens that arrive in later stages; they land here as placeholders, and a route that is not in the menu is "not found".
       { path: '**', title: titleFromMenu, loadComponent: () => import('./features/system/unbuilt/unbuilt').then((module) => module.UnbuiltPage) },

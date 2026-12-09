@@ -146,20 +146,22 @@ public static class PermissionManifests
 {
     /// <summary>
     /// Administration: a business module, so it has the four standard sections. Report and Settings have no menus yet; the client has not
-    /// defined them, and the sections exist so that permission can already be granted on them. The navigation shows a section only once it holds a page.
+    /// defined them, and the sections exist so that permission can already be granted on them. The navigation shows such a section as "to be defined".
+    /// The menu names are singular, as the client listed them (Company, Branch, User, Role). The access and permissions pages have no route: they are
+    /// tabs of the user and role records, which open in the record modal; they exist so that permission can be given for them apart from editing the record.
     /// </summary>
     public static PermissionManifest Administration { get; } = new(Node.Module("administration", "Administration",
         Node.Section("basic", "Basic",
-            Node.Menu("companies", "Companies",
+            Node.Menu("companies", "Company",
                 Node.Page("company", "Company", PermissionActions.Records).Route("/administration/companies")).Icon("building"),
-            Node.Menu("branches", "Branches",
+            Node.Menu("branches", "Branch",
                 Node.Page("branch", "Branch", PermissionActions.Records).Route("/administration/branches")).Icon("map-pin"),
-            Node.Menu("users", "Users",
+            Node.Menu("users", "User",
                 Node.Page("user", "User", PermissionActions.Records).Route("/administration/users"),
-                Node.Page("access", "User access", PermissionActions.Settings).Route("/administration/users/access")).Icon("users"),
-            Node.Menu("roles", "Roles",
+                Node.Page("access", "User access", PermissionActions.Settings)).Icon("users"),
+            Node.Menu("roles", "Role",
                 Node.Page("role", "Role", PermissionActions.Records).Route("/administration/roles"),
-                Node.Page("permissions", "Role permissions", PermissionActions.Settings).Route("/administration/roles/permissions")).Icon("shield-check")),
+                Node.Page("permissions", "Role permissions", PermissionActions.Settings)).Icon("shield-check")),
         Node.Section("activity", "Activity",
             Node.Menu("activity-logs", "Activity Log",
                 Node.Page("activity-log", "Activity log", PermissionActions.Reports).Route("/administration/activity-log")).Icon("history")),

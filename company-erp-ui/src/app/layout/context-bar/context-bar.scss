@@ -36,3 +36,46 @@
   white-space: nowrap;
   clip-path: inset(50%);
 }
+
+.note-link {
+  color: var(--erp-color-link);
+  font-size: var(--erp-font-size-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.note-link:focus-visible {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: var(--erp-focus-ring-offset);
+  border-radius: var(--erp-radius-sm);
+}
+
+// The four selects live together, and wrap like the bar does.
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-2);
+  min-width: 0;
+}
+
+// On a phone one button stands for them (it opens the dialog that asks); everywhere else the selects are the control.
+.summary {
+  display: none;
+  max-width: 100%;
+}
+
+.summary[data-attention] {
+  outline: var(--erp-border-width) solid var(--erp-color-warning-text);
+  outline-offset: calc(var(--erp-border-width) * -1);
+}
+
+@media (max-width: 40rem) {
+  .chips {
+    display: none;
+  }
+
+  .summary {
+    display: inline-flex;
+  }
+}

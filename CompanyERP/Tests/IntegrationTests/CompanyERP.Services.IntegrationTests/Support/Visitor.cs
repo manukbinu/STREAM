@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -12,6 +13,7 @@ internal sealed class Visitor
 {
     private readonly PlatformFixture _platform;
     private readonly HttpClient _administration;
+    private readonly HttpClient _identityApi;
 
     private Visitor(PlatformFixture platform, AuthClient identity, TestUser user)
     {
@@ -19,6 +21,7 @@ internal sealed class Visitor
         Identity = identity;
         User = user;
         _administration = platform.Administration.CreateClient();
+        _identityApi = platform.Identity.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, AllowAutoRedirect = false });
     }
 
     public TestUser User { get; }
@@ -43,6 +46,45 @@ internal sealed class Visitor
 
     /// <summary>A request to Identity with this person's token.</summary>
     public Task<HttpResponseMessage> AtIdentityAsync(string path) => Identity.GetAsync(path);
+
+    /// <summary>
+    /// Any request to Identity's public API with this person's token (or, with <paramref name="bearer"/> given, with another's; with <paramref name="anonymous"/>,
+    /// with none), a JSON body if one is given, and the extra headers (the working-context headers, say).
+    /// </summary>
+    public async Task<HttpResponseMessage> IdentityAsync(
+        HttpMethod method,
+        string path,
+        object? body = null,
+        string? bearer = null,
+        bool anonymous = false,
+        IReadOnlyDictionary<string, string>? headers = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (!anonymous)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer ?? AccessToken);
+        }
+
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        foreach (var (name, value) in headers ?? new Dictionary<string, string>())
+        {
+            request.Headers.Add(name, value);
+        }
+
+        return await _identityApi.SendAsync(request, Ct);
+    }
+
+    public Task<HttpResponseMessage> IdentityGetAsync(string path) => IdentityAsync(HttpMethod.Get, path);
+
+    public Task<HttpResponseMessage> IdentityPostAsync(string path, object? body = null) => IdentityAsync(HttpMethod.Post, path, body);
+
+    public Task<HttpResponseMessage> IdentityPutAsync(string path, object body) => IdentityAsync(HttpMethod.Put, path, body);
+
+    public Task<HttpResponseMessage> IdentityDeleteAsync(string path) => IdentityAsync(HttpMethod.Delete, path);
 
     /// <summary>A request to Administration with this person's token (or, with <paramref name="bearer"/> given, with another's).</summary>
     public Task<HttpResponseMessage> AtAdministrationAsync(HttpMethod method, string path, string? json = null, string? bearer = null)

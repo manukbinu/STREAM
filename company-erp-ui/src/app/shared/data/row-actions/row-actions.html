@@ -1,0 +1,9 @@
+<!-- The tooltip is on the span: a button that is switched off gets no pointer events of its own, and the span is what says why. -->
+@for (item of inline(); track item.action.id) {
+  <span class="slot" [attr.data-disabled]="item.disabled ? '' : null" [erpTooltip]="item.tooltip">
+    <erp-icon-button size="sm" [icon]="item.action.icon" [variant]="item.variant" [label]="item.name" [disabled]="item.disabled" (action)="run(item.action.id)" />
+  </span>
+}
+@if (hasMenu()) {
+  <erp-menu-button size="sm" [label]="moreLabel()" [items]="menuItems()" (itemSelected)="run($event)" />
+}

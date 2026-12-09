@@ -57,7 +57,8 @@ Public URLs are grouped by **module**, not by service, so an endpoint can move b
 1. **Gateway:** rate limit, security headers, a correlation id is created (or a well-formed incoming one kept), YARP forwards to the owning service
    and adds `X-Forwarded-*`.
 2. **Service pipeline:** forwarded headers (trusted from loopback and configured proxies only), correlation id, exception handler, status-code pages,
-   security headers, request log, internal-surface guard, routing, authentication (the access token, then the user's security snapshot), the permissions version header, authorization (the rule the endpoint declares), controller.
+   security headers, request log, internal-surface guard, routing, authentication (the access token, then the user's security snapshot), the permissions version header, authorization (the rule the endpoint declares), **the working context**
+   (the company and branch headers checked against the snapshot's scope, and made the request's organizational context: [0026](adr/0026-where-a-person-may-work.md)), controller.
 3. **Controller:** calls one handler. Validation and logging wrap it. The handler returns a `Result`.
 4. **Response:** success is the resource (or a `PagedResult<T>` for lists). Failure is an RFC 9457 problem document.
 
@@ -103,6 +104,9 @@ a change in Identity (role, grant, deny, switch off, sign out)  -->  authz_chang
 every service polls the feed every 2 s  -->  drops that user's snapshot  -->  the next request sees the change
 Identity unreachable for 3 min  -->  services answer 503 rather than trust what they remember
 ```
+
+**Where** a person may work is the other half of the decision, and it travels the same way: the snapshot also lists the companies and branches the person may use (`OrgScope`), and every service checks the `X-Company-Id` and `X-Branch-Id` headers against it
+before a handler runs ([0026](adr/0026-where-a-person-may-work.md)). Identity builds the scope from its assignments and from its own copy of the companies and branches, which Administration keeps current through the outbox ([0027](adr/0027-identitys-copy-of-companies-and-branches.md)).
 
 Tokens carry no permissions, so a change never waits for a token to expire. The permission catalog is described once per module, in code (`Contracts/Authorization`), and stored as data; one pure function evaluates it. Failures are problem documents with a stable `auth.*` code,
 which the Angular app switches on (the list is in [0019](adr/0019-sessions-refresh-tokens-and-sign-in.md) and [0021](adr/0021-propagating-permission-changes.md)).

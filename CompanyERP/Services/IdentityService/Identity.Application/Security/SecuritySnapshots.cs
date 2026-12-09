@@ -2,7 +2,9 @@ using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Contracts.Security;
 using CompanyERP.Identity.Application.Abstractions;
 using CompanyERP.Identity.Application.Authentication;
+using CompanyERP.Identity.Application.Organization;
 using CompanyERP.Identity.Domain.Authorization.Evaluation;
+using CompanyERP.Identity.Domain.Users;
 using CompanyERP.SharedKernel.Identity;
 using CompanyERP.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
@@ -23,15 +25,17 @@ internal sealed class SecuritySnapshotBuilder(IIdentityDb db, IAuthzChangeFeed f
 
         var now = time.GetUtcNow();
 
-        // Roles are only those that are switched on: an inactive role grants nothing.
-        var roles = await (
+        // The roles the person holds. Only those that are switched on grant anything, but the version must follow all of them: switching a role off is a change to
+        // what the person may do, and its entry in the change feed is found by the role's id, which an inactive role would no longer be searched by.
+        var held = await (
             from assignment in db.UserRoles
             join role in db.Roles on assignment.RoleId equals role.Id
-            where assignment.UserId == userId && role.IsActive
-            select new { role.Id, role.Code }).ToListAsync(cancellationToken);
+            where assignment.UserId == userId
+            select new { role.Id, role.Code, role.IsActive }).ToListAsync(cancellationToken);
+        var roles = held.Where(role => role.IsActive).ToList();
         var roleIds = roles.Select(role => role.Id).ToList();
 
-        var version = await feed.VersionAsync(userId, roleIds, cancellationToken);
+        var version = await feed.VersionAsync(userId, [.. held.Select(role => role.Id)], cancellationToken);
 
         // Sessions ended long enough ago that none of their access tokens can still be valid no longer need to travel.
         var cutoff = now - settings.RevokedSessionMemory;
@@ -71,7 +75,34 @@ internal sealed class SecuritySnapshotBuilder(IIdentityDb db, IAuthzChangeFeed f
             permissions = PermissionEvaluator.Evaluate(new PermissionCatalogView(nodes, catalog), roleGrants, userRules).AllowedCodes;
         }
 
-        return new SecuritySnapshot(user.Id, user.Username, user.DisplayName, mayAct, user.MustChangePassword, version, permissions, revoked);
+        // Where the person may work. Nothing at all for an account that may not act: whatever it was assigned, every request of it is refused first.
+        var scope = mayAct ? await LoadScopeAsync(user, cancellationToken) : OrgScope.None;
+
+        return new SecuritySnapshot(user.Id, user.Username, user.DisplayName, mayAct, user.MustChangePassword, version, permissions, revoked) { Scope = scope };
+    }
+
+    /// <summary>The companies and branches the person may use: their access rows (or every company, for someone who has all of them) against Identity's copies.</summary>
+    private async Task<OrgScope> LoadScopeAsync(User user, CancellationToken cancellationToken)
+    {
+        var access = user.HasAllCompaniesAccess
+            ? []
+            : await db.UserOrgAccess.AsNoTracking()
+                .Where(row => row.UserId == user.Id)
+                .Select(row => new ScopeAccess(row.OrgCompanyId, row.OrgBranchId))
+                .ToListAsync(cancellationToken);
+
+        var companyIds = access.Select(row => row.CompanyId).Distinct().ToList();
+
+        // A person with everything needs every copy; anyone else only the companies they have a row for.
+        var companies = user.HasAllCompaniesAccess
+            ? await db.OrgCompanies.AsNoTracking().Select(company => new ScopeCompany(company.Id, company.IsActive, company.IsSourceDeleted)).ToListAsync(cancellationToken)
+            : await db.OrgCompanies.AsNoTracking().Where(company => companyIds.Contains(company.Id)).Select(company => new ScopeCompany(company.Id, company.IsActive, company.IsSourceDeleted)).ToListAsync(cancellationToken);
+
+        var branches = user.HasAllCompaniesAccess
+            ? await db.OrgBranches.AsNoTracking().Select(branch => new ScopeBranch(branch.Id, branch.OrgCompanyId, branch.IsActive, branch.IsSourceDeleted)).ToListAsync(cancellationToken)
+            : await db.OrgBranches.AsNoTracking().Where(branch => companyIds.Contains(branch.OrgCompanyId)).Select(branch => new ScopeBranch(branch.Id, branch.OrgCompanyId, branch.IsActive, branch.IsSourceDeleted)).ToListAsync(cancellationToken);
+
+        return OrgScopeBuilder.Build(new ScopeUser(user.HasAllCompaniesAccess, user.DefaultCompanyId, user.DefaultBranchId), companies, branches, access);
     }
 }
 

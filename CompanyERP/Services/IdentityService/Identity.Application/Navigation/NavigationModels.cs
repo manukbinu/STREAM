@@ -33,7 +33,8 @@ public sealed record NavigationNodeInfo(
 
 /// <summary>
 /// One entry of the menu: a module, a section, a menu or a page. A menu with a single page to show carries that page's route and has no items
-/// (it is the link); a menu with several has no route and the pages as its items. Modules and sections never have a route.
+/// (it is the link); a menu with several has no route and the pages as its items. Modules and sections never have a route. A section with no items at
+/// all is one the client has not defined yet: the application shows it as "to be defined".
 /// </summary>
 public sealed record NavigationItem(
     string Code,

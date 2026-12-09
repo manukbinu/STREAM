@@ -5,8 +5,9 @@ using CompanyERP.SharedKernel.Results;
 namespace CompanyERP.Identity.Domain.Users;
 
 /// <summary>
-/// A person (or the platform itself) known to the system. Holds who they are, how they prove it, and the state that decides whether they
-/// may sign in. Company and branch access arrive with the Administration module.
+/// A person (or the platform itself) known to the system. Holds who they are, how they prove it, the state that decides whether they may sign in,
+/// and where they start working (the default company and branch). Which companies and branches they may use are rows of their own
+/// (<see cref="Organization.UserOrgAccess"/>), unless <see cref="HasAllCompaniesAccess"/> says every company is theirs.
 /// </summary>
 [ActivityScope("Administration", "Basic")]
 public sealed class User : AuditableEntity, IHasAuditLabel
@@ -32,13 +33,30 @@ public sealed class User : AuditableEntity, IHasAuditLabel
     [SensitiveData]
     public string? PasswordHash { get; private set; }
 
+    /// <summary>Whether the person may sign in. Changed by <see cref="Activate"/> and <see cref="Deactivate"/>, each of which records the change as an activity of its own.</summary>
+    [RecordedByActivity]
     public bool IsActive { get; private set; }
 
     /// <summary>True only for the platform's own identity. It owns seeded and background rows and can never sign in.</summary>
     public bool IsSystem { get; private set; }
 
     /// <summary>Set for a new account and after an administrator's reset: the person may do nothing but change the password.</summary>
+    [RecordedByActivity]
     public bool MustChangePassword { get; private set; }
+
+    /// <summary>
+    /// The person may use every company, present and future (the bootstrap administrator). Set only by the seed and the migrator, never by the
+    /// application: <see cref="GrantAllCompaniesAccess"/> is visible to the Infrastructure project and to nobody above it, so no request can reach it.
+    /// </summary>
+    public bool HasAllCompaniesAccess { get; private set; }
+
+    /// <summary>The company the person starts in at a first sign-in, if it is still one of theirs. Changed only with the rest of their access (<see cref="ChangeAccess"/>).</summary>
+    [RecordedByActivity]
+    public long? DefaultCompanyId { get; private set; }
+
+    /// <summary>The branch the person starts in, within <see cref="DefaultCompanyId"/>.</summary>
+    [RecordedByActivity]
+    public long? DefaultBranchId { get; private set; }
 
     /// <summary>Wrong passwords since the last success or lockout. Operational noise, not an event.</summary>
     [OperationalData]
@@ -128,25 +146,102 @@ public sealed class User : AuditableEntity, IHasAuditLabel
         LastLoginAt = now;
     }
 
+    /// <summary>Switches the person off. Nothing changes (and nothing is recorded) if they already are off.</summary>
     public Result Deactivate()
     {
         if (IsSystem)
         {
-            return Result.Failure(Error.Conflict("user.system_immutable", "The system identity cannot be changed."));
+            return Result.Failure(SystemImmutable);
         }
 
-        IsActive = false;
+        if (IsActive)
+        {
+            IsActive = false;
+            Raise(UserActivities.ChangeStatus, $"Deactivated user '{Username}'", new { isActive = true }, new { isActive = false });
+        }
+
         return Result.Success();
     }
 
+    /// <summary>Switches the person on. Nothing changes (and nothing is recorded) if they already are on.</summary>
     public Result Activate()
     {
         if (IsSystem)
         {
-            return Result.Failure(Error.Conflict("user.system_immutable", "The system identity cannot be changed."));
+            return Result.Failure(SystemImmutable);
         }
 
-        IsActive = true;
+        if (!IsActive)
+        {
+            IsActive = true;
+            Raise(UserActivities.ChangeStatus, $"Activated user '{Username}'", new { isActive = false }, new { isActive = true });
+        }
+
         return Result.Success();
     }
+
+    /// <summary>
+    /// An administrator sets the person's password: the person must choose their own at the next sign-in, and any lockout ends. Recorded as one
+    /// activity (never with the password or its hash); the sessions are ended by whoever calls this.
+    /// </summary>
+    public Result ResetPassword(string passwordHash)
+    {
+        if (IsSystem)
+        {
+            return Result.Failure(SystemImmutable);
+        }
+
+        SetPassword(passwordHash, mustChange: true);
+        Raise(UserActivities.ResetPassword, $"An administrator reset the password of '{Username}'");
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Gives the person every company. Only the seed and the migrator do this (the bootstrap administrator, and the people the development and test command
+    /// makes), which is why it is not public: the Application project, and so every request, cannot call it.
+    /// </summary>
+    internal void GrantAllCompaniesAccess() => HasAllCompaniesAccess = true;
+
+    /// <summary>
+    /// Records that the person's roles changed. The roles are rows of their own; the change is written with the same save as them, as one activity
+    /// against the person's record.
+    /// </summary>
+    public void RecordRoleChange(string description, object before, object after) =>
+        Raise(UserActivities.ChangeRoles, description, before, after);
+
+    /// <summary>
+    /// Changes where the person starts working, and records the change of their companies and branches (the rows are saved by the caller, in the same
+    /// save) as one activity against their record. A branch needs a company.
+    /// </summary>
+    public Result ChangeAccess(long? defaultCompanyId, long? defaultBranchId, string description, object before, object after)
+    {
+        if (IsSystem)
+        {
+            return Result.Failure(SystemImmutable);
+        }
+
+        if (defaultBranchId is not null && defaultCompanyId is null)
+        {
+            return Result.Failure(Error.BusinessRule("access.invalid_default", "A default branch needs a default company."));
+        }
+
+        DefaultCompanyId = defaultCompanyId;
+        DefaultBranchId = defaultBranchId;
+        Raise(UserActivities.ChangeAccess, description, before, after);
+        return Result.Success();
+    }
+
+    private static Error SystemImmutable => Error.Conflict("user.system_immutable", "The system identity cannot be changed.");
+}
+
+/// <summary>
+/// The names of the activities a user raises. The activity log filters on these exact strings; they are the values of <c>ActivityTypes</c> in
+/// Contracts, which the domain does not reference, and a test requires the two to agree.
+/// </summary>
+public static class UserActivities
+{
+    public const string ChangeStatus = "ChangeUserStatus";
+    public const string ResetPassword = "ResetPassword";
+    public const string ChangeRoles = "ChangeUserRole";
+    public const string ChangeAccess = "ChangeUserAccess";
 }

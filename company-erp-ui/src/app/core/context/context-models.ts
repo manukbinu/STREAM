@@ -46,6 +46,8 @@ export interface ContextView {
   readonly years: readonly ContextOption[];
   readonly periods: readonly PeriodOption[];
   readonly selection: ContextSelection;
+  /** What the server could not resolve and the person has to choose; the header marks these levels. Absent means nothing is missing. */
+  readonly missing?: readonly ContextLevel[];
 }
 
 export type ContextLevel = 'company' | 'branch' | 'year' | 'period';

@@ -52,11 +52,11 @@ Open <http://localhost:4200> and sign in as `admin`. Its initial password was ge
 dotnet user-secrets list --project CompanyERP/Tools/CompanyERP.DbMigrator    # shows Bootstrap:AdminPassword
 ```
 
-Until a Users screen exists (Stage 5) there is no way to make another person from the application. For development, and for the end-to-end tests below, the migrator can make one (it refuses to run anywhere but a development machine or the `*_test` databases). The password comes from the environment, never the command line, and is never printed:
+People are added in the application: **Administration → Basic → Users** (Add user, then Roles and access; an administrator can also reset a password there). The migrator can still make one from the command line, which the first run and the end-to-end tests rely on (it refuses to run anywhere but a development machine or the `*_test` databases). The password comes from the environment, never the command line, and is never printed. `--all-companies` lets the person use every company, present and future, as the first administrator does; the application deliberately has no way to give that to anyone:
 
 ```bash
 ERP_NEW_USER_PASSWORD='a password of at least ten characters' dotnet run --project CompanyERP/Tools/CompanyERP.DbMigrator -- \
-  create-user --username grace --display-name 'Grace Hopper' --role system-administrator [--must-change-password]
+  create-user --username grace --display-name 'Grace Hopper' --role system-administrator [--all-companies] [--must-change-password]
 # -> created user 'grace'      (run again to reset the password, the flags and any lockout; --role adds a role, never removes one)
 ```
 
@@ -76,7 +76,7 @@ curl -ks -H "Authorization: Bearer <accessToken>" -H 'Content-Type: application/
 curl -ks -b jar.txt -c jar.txt -H 'X-Erp-Client: web' -X POST https://localhost:7100/api/v1/auth/logout
 ```
 
-Until the password is changed, everything but `/me`, `/auth/change-password` and `/auth/logout` answers `auth.password_change_required`. There is no password-reset screen until the Users screen of Stage 5. In development, with no data worth keeping, a lost password is cured by dropping `mainDB` and running `scripts/db/setup-local.sh` and `scripts/db/migrate.sh` again: the administrator is created afresh with the initial password that is still in user-secrets.
+Until the password is changed, everything but `/me`, `/auth/change-password` and `/auth/logout` answers `auth.password_change_required`. A person who has lost their password is given a temporary one by an administrator (Users → Reset password), and must replace it at the next sign-in. If it is the first administrator who is locked out, then in development, with no data worth keeping, the cure is to drop `mainDB` and run `scripts/db/setup-local.sh` and `scripts/db/migrate.sh` again: the administrator is created afresh with the initial password that is still in user-secrets.
 The error codes you may see (`auth.*`) are listed in [`adr/0019`](adr/0019-sessions-refresh-tokens-and-sign-in.md) and [`adr/0021`](adr/0021-propagating-permission-changes.md).
 
 ## End-to-end tests
@@ -88,8 +88,8 @@ Auth__RateLimits__Login__PermitLimit=1000 scripts/dev/run-all.sh      # the plat
 cd company-erp-ui && npm run e2e                                       # everything (about two minutes); npm run e2e -- e2e/auth.e2e.ts for one file
 ```
 
-Before the first test, `e2e/global-setup.ts` makes (or resets) four people with the migrator's `create-user` command: `e2e-admin` (system administrator), `e2e-member` and `e2e-other` (no roles) and `e2e-forced` (must change the password), all with one random password for the run. They live in the development database, which is fine for a development machine; they have no way in once the run is over, because the next run sets a new password. The real administrator is never touched.
-What is covered: sign in and out, the forced password change, the return address, several tabs of one browser (a session found by a second tab, sign-out in one, simultaneous renewals, somebody else signing in), the appearance following the account to a second browser, desktop, tablet and phone layouts, and axe with colour contrast on every page.
+Before the first test, `e2e/global-setup.ts` makes (or resets) five people with the migrator's `create-user` command: `e2e-admin` (system administrator, every company), `e2e-scoped` (system administrator with no company until one is given), `e2e-member` and `e2e-other` (no roles) and `e2e-forced` (must change the password), all with one random password for the run. They live in the development database, which is fine for a development machine; they have no way in once the run is over, because the next run sets a new password. The real administrator is never touched. The tests that add companies, branches and people give them unique names (a short random suffix) and leave them behind; delete them on the screens, or drop and rebuild the development database, if the lists get long.
+What is covered: sign in and out, the forced password change, the return address, several tabs of one browser (a session found by a second tab, sign-out in one, simultaneous renewals, somebody else signing in), the appearance following the account to a second browser, desktop, tablet and phone layouts, and axe with colour contrast on every page. Stage 5 adds the Administration screens (add, change, switch off, delete and restore a company, a branch, a role and a person; giving a person a role and a company; a person's password reset), the working context (the header offers a new company, a tab remembers its own choice across a reload, a second tab can work somewhere else, a person with no company is asked to choose) and the server refusing a company or branch the person was not given, whatever the browser sends.
 
 ## Test
 

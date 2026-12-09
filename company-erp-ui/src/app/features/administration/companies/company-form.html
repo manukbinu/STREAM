@@ -1,0 +1,43 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  <erp-form-section heading="Identity">
+    <erp-text-input label="Code" formControlName="code" required maxlength="30" hint="Letters, digits, - and _. Unique among companies." />
+    <erp-text-input label="Name" formControlName="name" required maxlength="200" />
+    <erp-text-input label="Legal name" formControlName="legalName" maxlength="200" />
+    <erp-text-input label="Registration number" formControlName="registrationNumber" maxlength="50" />
+    <erp-text-input label="Tax number" formControlName="taxNumber" maxlength="50" />
+  </erp-form-section>
+
+  <erp-form-section heading="Contact">
+    <erp-text-input label="Email" type="email" formControlName="email" maxlength="254" autocomplete="off" />
+    <erp-text-input label="Phone" type="tel" formControlName="phone" maxlength="40" autocomplete="off" />
+    <erp-text-input label="Website" type="url" formControlName="website" maxlength="200" placeholder="https://" autocomplete="off" />
+  </erp-form-section>
+
+  <erp-form-section heading="Address">
+    <erp-text-input label="Address line 1" erpFormSpan="full" formControlName="addressLine1" maxlength="200" />
+    <erp-text-input label="Address line 2" erpFormSpan="full" formControlName="addressLine2" maxlength="200" />
+    <erp-text-input label="City" formControlName="city" maxlength="100" />
+    <erp-text-input label="State or region" formControlName="state" maxlength="100" />
+    <erp-text-input label="Postal code" formControlName="postalCode" maxlength="20" />
+    <erp-select label="Country" formControlName="countryCode" [options]="countries" [searchable]="true" [clearable]="true" placeholder="Select a country" />
+  </erp-form-section>
+
+  <erp-form-section heading="Working day">
+    <erp-select
+      label="Time zone"
+      formControlName="timeZone"
+      [options]="timeZones"
+      [searchable]="true"
+      [clearable]="true"
+      placeholder="UTC until one is chosen"
+      hint="Decides what today's date is for this company."
+    />
+    <erp-checkbox label="Active" formControlName="isActive" hint="An inactive company cannot be worked in." />
+  </erp-form-section>
+</erp-form-modal>

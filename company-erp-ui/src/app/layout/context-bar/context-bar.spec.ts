@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { EMPTY_CONTEXT, type ContextView, type PeriodOption } from '@erp/core';
-import { vi } from 'vitest';
+import { PERMISSION_CHECKER } from '@erp/ui/tokens';
+import { beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { buttonByName, textOf } from '../../../testing/dom';
 import { ContextBar } from './context-bar';
@@ -28,6 +30,8 @@ const READY: ContextView = {
 };
 
 describe('ContextBar', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+
   async function render(view: ContextView) {
     const fixture = TestBed.createComponent(ContextBar);
     fixture.componentRef.setInput('view', view);
@@ -79,6 +83,21 @@ describe('ContextBar', () => {
       expect(element.querySelector('[role="status"]')?.textContent).toContain('No company yet');
       expect(selects()).toEqual([]);
       await expectNoAxeViolations(element);
+    });
+
+    it('offers a way to add one to a person who may', async () => {
+      const { element } = await render(EMPTY_CONTEXT);
+
+      const link = element.querySelector<HTMLAnchorElement>('a.note-link');
+      expect(link?.textContent).toContain('Add a company');
+      expect(link?.getAttribute('href')).toBe('/administration/companies');
+    });
+
+    it('does not, to a person who may not', async () => {
+      TestBed.overrideProvider(PERMISSION_CHECKER, { useValue: { can: () => false } });
+      const { element } = await render(EMPTY_CONTEXT);
+
+      expect(element.querySelector('a.note-link')).toBeNull();
     });
   });
 
@@ -158,4 +177,64 @@ describe('ContextBar', () => {
       expect(selected).toHaveBeenCalledWith({ level: 'company', id: 2 });
     });
   });
+  describe('when a choice does not stand', () => {
+    it('shows what the person chose until the store says otherwise, and then puts the old choice back', async () => {
+      const { fixture, select } = await render(READY);
+
+      select(/Company/).click();
+      fixture.detectChanges();
+      const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((candidate) => candidate.textContent?.includes('Contoso Ltd')) as HTMLElement;
+      option.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(textOf(select(/Company/))).toContain('Contoso Ltd');
+
+      // The store says the same as before: a new view with the old selection, as it does when a choice is refused or fails.
+      fixture.componentRef.setInput('view', { ...READY, selection: { ...READY.selection } });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(textOf(select(/Company/))).toContain('Northwind Traders');
+    });
+  });
+
+  describe('on a phone', () => {
+    it('has one button that says where the person works and opens the dialog that asks', async () => {
+      const { fixture, element } = await render(READY);
+      const opened = vi.fn();
+      fixture.componentInstance.opened.subscribe(opened);
+
+      const summary = element.querySelector<HTMLElement>('.summary');
+      expect(textOf(summary as HTMLElement)).toContain('Northwind Traders · Head office');
+      summary?.querySelector('button')?.click();
+
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+
+    it('says the person has to choose, when nothing is chosen', async () => {
+      const { element } = await render({ ...READY, selection: { companyId: null, branchId: null, yearId: null, periodId: null }, missing: ['company'] });
+
+      const summary = element.querySelector<HTMLElement>('.summary');
+      expect(textOf(summary as HTMLElement)).toContain('Choose where you work');
+      expect(summary?.hasAttribute('data-attention')).toBe(true);
+    });
+
+    it('names the company alone while no branch is chosen', async () => {
+      const { element } = await render({ ...READY, selection: { companyId: 1, branchId: null, yearId: null, periodId: null }, missing: ['branch'] });
+
+      expect(textOf(element.querySelector('.summary') as HTMLElement)).toContain('Northwind Traders');
+      expect(textOf(element.querySelector('.summary') as HTMLElement)).not.toContain('·');
+    });
+  });
+
+  describe('when the branch is still to be chosen', () => {
+    it('asks for it in the select, in words', async () => {
+      const { select } = await render({ ...READY, selection: { companyId: 1, branchId: null, yearId: null, periodId: null }, missing: ['branch'] });
+
+      expect(select(/branch/i).textContent).toContain('Choose a branch');
+    });
+  });
+
 });

@@ -1,0 +1,70 @@
+@use '../option-list';
+
+// The list of a multi-select, inside the popover's glass panel (docs/adr/0014). The rows are the same flat rows as the select's; what it
+// adds is a check box in front of each, and the two buttons at the top.
+
+@include option-list.option-list;
+@include option-list.option-search;
+
+// "Select all" and "Clear": two quiet buttons, as a menu's heading would hold, over a hairline that sets them off from the rows.
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--erp-space-1);
+  padding: var(--erp-popover-padding);
+  border-block-end: var(--erp-border-width) solid var(--erp-color-border);
+}
+
+// A check box, drawn as a small well that fills with the brand colour when it is on; it is decoration, because the row says
+// `aria-selected`. The tick makes it more than colour.
+.box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--erp-option-check-size);
+  height: var(--erp-option-check-size);
+  border: var(--erp-input-border-width) solid var(--erp-choice-border-color);
+  border-radius: var(--erp-checkbox-radius);
+  background: var(--erp-choice-bg);
+  box-shadow: var(--erp-choice-shadow);
+  color: var(--erp-choice-checked-fg);
+}
+
+.box erp-icon {
+  width: calc(var(--erp-option-check-size) - var(--erp-space-1));
+  height: calc(var(--erp-option-check-size) - var(--erp-space-1));
+  opacity: 0;
+}
+
+.option[aria-selected='true'] .box {
+  border-color: var(--erp-choice-checked-bg);
+  background: var(--erp-choice-checked-bg);
+  box-shadow: var(--erp-choice-checked-shadow);
+}
+
+.option[aria-selected='true'] .box erp-icon {
+  opacity: 1;
+}
+
+.option[aria-disabled='true'] .box {
+  border-color: var(--erp-input-disabled-border-color);
+  background: var(--erp-input-disabled-bg);
+  box-shadow: var(--erp-shadow-flat);
+}
+
+.option[aria-disabled='true'][aria-selected='true'] .box {
+  background: var(--erp-input-disabled-border-color);
+}
+
+.option[aria-disabled='true'] .box erp-icon {
+  color: var(--erp-color-text-disabled);
+}
+
+@media (forced-colors: active) {
+  .option[aria-selected='true'] .box {
+    border-color: highlight;
+    background: highlight;
+    color: highlighttext;
+  }
+}

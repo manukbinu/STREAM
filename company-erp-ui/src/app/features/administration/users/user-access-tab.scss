@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.access,
+.loading {
+  display: grid;
+  gap: var(--erp-space-5);
+  min-width: 0;
+}
+
+.loading {
+  gap: var(--erp-space-3);
+}
+
+.part {
+  display: grid;
+  gap: var(--erp-space-2);
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--erp-font-size-base);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.companies {
+  display: grid;
+  gap: var(--erp-space-3);
+}
+
+// A company and what is chosen inside it: flat, a list that repeats gets no depth.
+.company {
+  display: grid;
+  gap: var(--erp-space-2);
+  padding: var(--erp-space-3);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-md);
+  min-width: 0;
+}
+
+.branches {
+  display: grid;
+  gap: var(--erp-space-2);
+  padding-inline-start: var(--erp-space-5);
+  min-width: 0;
+}
+
+.starts {
+  display: grid;
+  gap: var(--erp-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

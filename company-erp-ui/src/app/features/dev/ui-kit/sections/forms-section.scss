@@ -77,3 +77,35 @@
   font-size: var(--erp-font-size-sm);
   font-weight: var(--erp-font-weight-semibold);
 }
+
+// A control that is not wide, so that what does not fit is "+N more" and what is long is cut.
+.narrow {
+  max-width: 18rem;
+}
+
+// A field in a row of filters.
+.in-bar {
+  width: 16rem;
+}
+
+.demo {
+  display: grid;
+  align-content: start;
+  gap: var(--erp-space-2);
+  min-width: 0;
+}
+
+.caption {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// A bar of filters, as in a list's header.
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-2);
+  margin-block-end: var(--erp-space-2);
+}

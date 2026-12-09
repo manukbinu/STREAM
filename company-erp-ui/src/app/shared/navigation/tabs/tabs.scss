@@ -1,0 +1,231 @@
+@use '../../styles/mixins';
+
+// Tabs are flat: "read me, and press me" without depth (docs/adr/0014), because the row scrolls and a scrolling thing carries no depth or blur.
+// The chosen tab has heavier, darker words and a line in the brand colour beside it, which is active navigation and stands out from every
+// surface; so it is never colour alone.
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.tabs {
+  display: grid;
+  gap: var(--erp-tab-panel-gap);
+  min-width: 0;
+}
+
+.tabs[data-orientation='vertical'] {
+  grid-template-columns: var(--erp-tab-vertical-width) minmax(0, 1fr);
+  align-items: start;
+}
+
+// --- the row ---------------------------------------------------------------------------------------------------------------------
+
+.bar {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border-block-end: var(--erp-tab-divider-width) solid var(--erp-tab-divider-color);
+}
+
+.tabs[data-orientation='vertical'] .bar {
+  flex-direction: column;
+  border-block-end: 0;
+  border-inline-end: var(--erp-tab-divider-width) solid var(--erp-tab-divider-color);
+}
+
+.list {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--erp-tab-gap);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs[data-orientation='vertical'] .list {
+  flex-direction: column;
+  overflow-x: visible;
+  overflow-y: auto;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--erp-tab-icon-gap);
+  height: var(--erp-control-height-md);
+  margin: 0;
+  padding: 0 var(--erp-tab-padding-x);
+  border: 0;
+  // The corners at the edge the line is on are square, so that the line meets the divider cleanly; these follow the direction of writing.
+  border-start-start-radius: var(--erp-tab-radius);
+  border-start-end-radius: var(--erp-tab-radius);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  background: transparent;
+  color: var(--erp-tab-color);
+  font: inherit;
+  font-size: var(--erp-tab-font-size);
+  font-weight: var(--erp-tab-font-weight);
+  line-height: var(--erp-line-height-none);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color var(--erp-duration-fast) var(--erp-easing),
+    background-color var(--erp-duration-fast) var(--erp-easing);
+}
+
+.tabs[data-orientation='vertical'] .tab {
+  justify-content: flex-start;
+  border-start-end-radius: 0;
+  border-end-start-radius: var(--erp-tab-radius);
+}
+
+// The line that says which is chosen: along the bottom edge of a row, and down the end edge of a column, over the divider.
+.tab::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(var(--erp-tab-divider-width) * -1);
+  height: var(--erp-tab-indicator-size);
+  border-radius: var(--erp-tab-indicator-size);
+  background: transparent;
+}
+
+.tabs[data-orientation='vertical'] .tab::after {
+  inset-block: 0;
+  inset-inline: auto calc(var(--erp-tab-divider-width) * -1);
+  width: var(--erp-tab-indicator-size);
+  height: auto;
+}
+
+.tab:hover:not(:disabled) {
+  background: var(--erp-tab-bg-hover);
+  color: var(--erp-tab-color-hover);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--erp-tab-color-selected);
+  font-weight: var(--erp-tab-font-weight-selected);
+}
+
+.tab[aria-selected='true']::after {
+  background: var(--erp-tab-indicator-color);
+}
+
+// The ring is drawn inside the tab: the row scrolls, and would clip a ring drawn outside it.
+.tab:focus-visible {
+  outline-offset: calc(var(--erp-focus-ring-width) * -1);
+}
+
+.tab:disabled {
+  color: var(--erp-tab-color-disabled);
+  cursor: not-allowed;
+}
+
+// The words are drawn once more in the weight of the chosen tab, hidden, so that the width of a tab does not change as it is chosen.
+.name {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.name::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  font-weight: var(--erp-tab-font-weight-selected);
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.icon {
+  flex: none;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: calc(var(--erp-space-1) / 2) var(--erp-tab-badge-padding-x);
+  border-radius: var(--erp-tab-badge-radius);
+  background: var(--erp-tab-badge-bg);
+  color: var(--erp-tab-badge-color);
+  font-size: var(--erp-tab-badge-font-size);
+  font-weight: var(--erp-font-weight-semibold);
+  line-height: var(--erp-line-height-none);
+}
+
+// Something in it is wrong: the icon, and for a screen reader the words.
+.alert {
+  flex: none;
+  color: var(--erp-tab-error-color);
+}
+
+.sr {
+  @include mixins.visually-hidden;
+}
+
+// --- the buttons at the ends of a row that is too wide ------------------------------------------------------------------------
+
+.scroll {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--erp-control-height-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--erp-tab-color);
+  cursor: pointer;
+}
+
+.scroll:hover {
+  background: var(--erp-tab-bg-hover);
+  color: var(--erp-tab-color-hover);
+}
+
+.scroll:dir(rtl) erp-icon {
+  transform: scaleX(-1);
+}
+
+// --- the panels ----------------------------------------------------------------------------------------------------------------
+
+// One grid cell for all of them: the group is as tall as the tallest panel, whichever is shown. What is not shown keeps its room (it is
+// hidden, not removed), cannot be reached or read (it is also inert), and does not catch the pointer.
+.panels {
+  display: grid;
+  min-width: 0;
+}
+
+.panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.panel:not([data-selected]) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .tab[aria-selected='true']::after {
+    background: highlight;
+  }
+
+  .tab:disabled {
+    color: graytext;
+  }
+}

@@ -21,6 +21,12 @@ public sealed record SecuritySnapshot(
     IReadOnlyList<string> Permissions,
     IReadOnlyList<long> RevokedSessionIds)
 {
+    /// <summary>
+    /// Where the person may work: the companies and branches they are assigned to. Checked beside the permissions on every request that names a company
+    /// or branch, so a permission is never enough to reach another company's data.
+    /// </summary>
+    public OrgScope Scope { get; init; } = OrgScope.None;
+
     /// <summary>Whether the user holds the permission. The list is sorted, so this is a binary search, not a scan.</summary>
     public bool Allows(string permission)
     {

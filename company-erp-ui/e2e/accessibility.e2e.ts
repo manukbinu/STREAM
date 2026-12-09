@@ -24,13 +24,31 @@ test.describe('no accessibility violations, with colour contrast', () => {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await signIn(page, USERS.administrator);
 
-      for (const path of ['/', '/settings/theme', '/settings/typography', '/administration/companies', '/nowhere']) {
+      for (const path of ['/', '/settings/theme', '/settings/typography', '/administration/companies', '/administration/branches', '/administration/users', '/administration/roles', '/nowhere']) {
         await page.goto(path);
         await expect(page.getByRole('main')).toBeVisible();
         expect(await violations(page), path).toEqual([]);
       }
     });
   }
+
+  test('a record open in the modal, to add and to look at', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await signIn(page, USERS.administrator);
+    await page.goto('/administration/companies');
+    await page.getByRole('button', { name: 'Add company' }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+
+    // The modal is a layer over the page: what is behind it is inert, so the rule about landmarks cannot apply to the dialog on its own.
+    expect(await violations(page, { ignore: ['region'] })).toEqual([]);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.goto('/administration/roles');
+    await page.getByRole('row').nth(1).getByRole('link').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await violations(page, { ignore: ['region'] })).toEqual([]);
+  });
 
   test('the drawer menu on a phone', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });

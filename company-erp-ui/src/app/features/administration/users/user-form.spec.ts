@@ -1,0 +1,271 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ApiError } from '@erp/core';
+import { ModalService, NotificationService, PERMISSION_CHECKER, type RecordModalData } from '@erp/ui';
+import { lastValueFrom, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { expectNoAxeViolations } from '../../../../testing/axe';
+import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
+import { UserForm } from './user-form';
+import type { UserAccess, UserDetail } from './user-models';
+import { UsersApi } from './users-api';
+
+const USER: UserDetail = {
+  id: 7,
+  username: 'ada',
+  displayName: 'Ada Lovelace',
+  email: 'ada@example.test',
+  isActive: true,
+  isDeleted: false,
+  isLockedOut: false,
+  mustChangePassword: false,
+  lastLoginAt: '2026-12-08T09:30:00Z',
+  roles: [{ id: 1, name: 'Accountant' }],
+  version: 41,
+  hasAllCompaniesAccess: false,
+  createdAt: '2026-12-01T09:00:00Z',
+  modifiedAt: null,
+};
+
+const ACCESS: UserAccess = {
+  version: 41,
+  hasAllCompanies: false,
+  roles: [
+    { id: 1, code: 'accountant', name: 'Accountant', isSystem: false, isActive: true, assigned: true, assignable: true },
+    { id: 2, code: 'buyer', name: 'Buyer', isSystem: false, isActive: true, assigned: false, assignable: true },
+  ],
+  companies: [
+    {
+      id: 10,
+      code: 'NWT',
+      name: 'Northwind',
+      isActive: true,
+      assigned: true,
+      allBranches: true,
+      assignable: true,
+      branches: [{ id: 101, code: 'HQ', name: 'Head office', isActive: true, assigned: true }],
+    },
+    { id: 20, code: 'CON', name: 'Contoso', isActive: true, assigned: false, allBranches: false, assignable: true, branches: [{ id: 201, code: 'CMB', name: 'Cambridge', isActive: true, assigned: false }] },
+  ],
+  defaultCompanyId: 10,
+  defaultBranchId: null,
+};
+
+describe('UserForm', () => {
+  const create = vi.fn();
+  const update = vi.fn();
+  const access = vi.fn();
+  const saveAccess = vi.fn();
+  let allowed: (code: string) => boolean;
+  let tab: string | null;
+
+  beforeEach(() => {
+    [create, update, access, saveAccess].forEach((call) => call.mockReset());
+    access.mockReturnValue(of(ACCESS));
+    allowed = () => true;
+    tab = null;
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UsersApi, useValue: { create, update, access, saveAccess } },
+        { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(tab === null ? {} : { tab }) } } },
+      ],
+    });
+  });
+
+  afterEach(() => TestBed.inject(ModalService).closeAll());
+
+  const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
+  const field = (label: string) => fieldByLabel(dialog(), label);
+
+  async function open(mode: 'create' | 'edit' | 'view', record: UserDetail | null = null, tabParam: string | null = null) {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { queryParamMap: convertToParamMap(tabParam === null ? {} : { tab: tabParam }) } } });
+    const ref = TestBed.inject(ModalService).open<UserForm, UserDetail, RecordModalData<UserDetail>>(UserForm, {
+      title: 'User',
+      mode,
+      size: 'lg',
+      data: { id: record?.id ?? null, record },
+    });
+    await vi.waitFor(() => expect(dialog().querySelector('form')).not.toBeNull());
+    return ref;
+  }
+
+  /** A company's own group in the access tab, so that "All branches" is the one of that company and not the first on the page. */
+  const companyGroup = (name: string) => dialog().querySelector(`[role="group"][aria-label="${name}"]`) as HTMLElement;
+  const tickCompany = async (name: string) => {
+    const box = [...dialog().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((candidate) => (candidate.closest('erp-checkbox') as HTMLElement).textContent?.includes(name)) as HTMLInputElement;
+    box.click();
+    await vi.waitFor(() => expect(textOf(companyGroup(name))).toContain('Chosen branches'));
+  };
+
+  const tabButton = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((candidate) => candidate.textContent?.includes(name)) as HTMLButtonElement;
+
+  describe('adding a person', () => {
+    it('asks who they are and for a first password, and has no tabs yet', async () => {
+      await open('create');
+
+      expect(field('Username').value).toBe('');
+      expect(field('First password')).toBeTruthy();
+      expect(dialog().querySelector('[role="tablist"]')).toBeNull();
+
+      buttonByName(dialog(), 'Save').click();
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Username is required.'));
+      expect(textOf(dialog())).toContain('Display name is required.');
+      expect(textOf(dialog())).toContain('First password is required.');
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('sends what was typed, blanks as nothing, and closes with the person that was saved', async () => {
+      create.mockReturnValue(of({ ...USER, id: 9, username: 'grace' }));
+      const ref = await open('create');
+
+      typeInto(field('Username'), ' grace ');
+      typeInto(field('Display name'), 'Grace Hopper');
+      typeInto(field('First password'), 'a first password 1');
+      buttonByName(dialog(), 'Save').click();
+
+      expect((await lastValueFrom(ref.closed))?.id).toBe(9);
+      expect(create).toHaveBeenCalledExactlyOnceWith({ username: 'grace', displayName: 'Grace Hopper', email: null, password: 'a first password 1' });
+      expect(TestBed.inject(NotificationService).toasts().map((toast) => toast.message)[0]).toContain('User added.');
+    });
+
+    it('puts a refused username beside the username and a refused password beside the password', async () => {
+      create.mockReturnValue(throwError(() => new ApiError(409, 'user.username_taken', 'Another person already has this username.')));
+      await open('create');
+      typeInto(field('Username'), 'ada');
+      typeInto(field('Display name'), 'Ada Two');
+      typeInto(field('First password'), 'a first password 1');
+
+      buttonByName(dialog(), 'Save').click();
+
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Another person already has this username.'));
+      expect(dialog()).toBeTruthy();
+    });
+  });
+
+  describe('changing a person', () => {
+    it('has a Profile tab and a Roles and access tab, shows the username but does not let it change', async () => {
+      await open('edit', USER);
+
+      expect(tabButton('Profile')).toBeTruthy();
+      expect(tabButton('Roles and access')).toBeTruthy();
+      expect(field('Username').value).toBe('ada');
+      expect(field('Username').disabled).toBe(true);
+      expect(field('Display name').value).toBe('Ada Lovelace');
+      expect(textOf(dialog())).toContain('The account');
+    });
+
+    it('sends the profile with the version it was loaded with when only the profile changed, and does not touch the access', async () => {
+      update.mockReturnValue(of({ ...USER, displayName: 'Ada L.', version: 42 }));
+      const ref = await open('edit', USER);
+
+      typeInto(field('Display name'), 'Ada L.');
+      buttonByName(dialog(), 'Save').click();
+
+      expect((await lastValueFrom(ref.closed))?.displayName).toBe('Ada L.');
+      expect(update).toHaveBeenCalledExactlyOnceWith(7, { displayName: 'Ada L.', email: 'ada@example.test', version: 41 });
+      expect(saveAccess).not.toHaveBeenCalled();
+    });
+
+    it('loads the access only when its tab is shown, and shows what the person has', async () => {
+      await open('edit', USER);
+      expect(access).not.toHaveBeenCalled();
+
+      tabButton('Roles and access').click();
+      await vi.waitFor(() => expect(access).toHaveBeenCalledExactlyOnceWith(7));
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Northwind (NWT)'));
+
+      expect(textOf(dialog())).toContain('Accountant');
+      expect(textOf(dialog())).toContain('Contoso (CON)');
+    });
+
+    it('opens on the access tab when the address asks for it', async () => {
+      await open('edit', USER, 'access');
+
+      await vi.waitFor(() => expect(access).toHaveBeenCalledWith(7));
+      expect(tabButton('Roles and access').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('saves a change of access against the person\'s version, and not the profile that did not change', async () => {
+      saveAccess.mockReturnValue(of({ ...ACCESS, version: 42 }));
+      const ref = await open('edit', USER, 'access');
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Contoso (CON)'));
+
+      // Give the second company: all of its branches.
+      await tickCompany('Contoso');
+      buttonByName(companyGroup('Contoso'), 'All branches').click();
+      buttonByName(dialog(), 'Save').click();
+
+      await lastValueFrom(ref.closed);
+      expect(update).not.toHaveBeenCalled();
+      expect(saveAccess).toHaveBeenCalledTimes(1);
+      const [id, request] = saveAccess.mock.calls[0] as [number, { version: number; roleIds: number[]; companies: { companyId: number; allBranches: boolean }[] }];
+      expect(id).toBe(7);
+      expect(request.version).toBe(41);
+      expect(request.roleIds).toEqual([1]);
+      expect(request.companies.map((company) => company.companyId)).toEqual([10, 20]);
+    });
+
+    it('says what was done and what was not when the access is refused after the profile was saved', async () => {
+      update.mockReturnValue(of({ ...USER, displayName: 'Ada L.', version: 42 }));
+      saveAccess.mockReturnValue(throwError(() => new ApiError(403, 'access.role_exceeds_your_permissions', 'You cannot give that role.')));
+      await open('edit', USER, 'access');
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Contoso (CON)'));
+      tabButton('Profile').click();
+      await vi.waitFor(() => expect(field('Display name')).toBeTruthy());
+      typeInto(field('Display name'), 'Ada L.');
+      tabButton('Roles and access').click();
+      await tickCompany('Contoso');
+      buttonByName(companyGroup('Contoso'), 'All branches').click();
+
+      buttonByName(dialog(), 'Save').click();
+
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('The details were saved, but the roles and access were not.'));
+      expect(update).toHaveBeenCalledTimes(1);
+      // The access is saved against the version the profile left, not the one it was loaded with.
+      expect((saveAccess.mock.calls[0] as [number, { version: number }])[1].version).toBe(42);
+    });
+
+    it('asks for a branch, or all of them, before it sends a company that has none', async () => {
+      const ref = await open('edit', USER, 'access');
+      void ref;
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Contoso (CON)'));
+      await tickCompany('Contoso');
+      buttonByName(companyGroup('Contoso'), 'Chosen branches').click();
+
+      buttonByName(dialog(), 'Save').click();
+
+      await vi.waitFor(() => expect(textOf(dialog())).toMatch(/Choose at least one branch/));
+      expect(saveAccess).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('looking at a person', () => {
+    it('shows them as text, with Edit for a person who may change either half and no Save', async () => {
+      await open('view', USER);
+
+      expect(buttonByName(dialog(), 'Edit')).toBeTruthy();
+      expect(() => buttonByName(dialog(), 'Save')).toThrow();
+    });
+
+    it('hides the access tab from a person who may not see access', async () => {
+      allowed = (code) => !code.includes('.access.');
+      await open('edit', USER);
+
+      expect(tabButton('Roles and access')).toBeUndefined();
+    });
+
+    it('lets a person who may change access but not people change only the access', async () => {
+      allowed = (code) => code !== 'administration.basic.users.user.edit';
+      await open('edit', USER);
+
+      expect(field('Display name').disabled).toBe(true);
+    });
+  });
+
+  it('has nothing an accessibility check can fault', async () => {
+    await open('edit', USER);
+
+    await expectNoAxeViolations(dialog());
+  });
+});

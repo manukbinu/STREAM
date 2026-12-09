@@ -1,0 +1,46 @@
+@use '../well';
+
+// A lookup is a text field (an inset well that is typed into, docs/adr/0014) with a chevron at its end, and a button before the chevron that
+// empties it. The list is `lookup-list`.
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+@include well.well;
+
+// The text keeps clear of what sits over the end of the well: the chevron, and the button when there is one.
+.native {
+  padding-inline-end: calc(var(--erp-input-padding-x) + var(--erp-icon-size-md) + var(--erp-input-icon-gap));
+}
+
+.well[data-clear] .native {
+  padding-inline-end: calc(var(--erp-input-padding-x) + var(--erp-icon-size-md) + var(--erp-control-height-sm));
+}
+
+.chevron {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--erp-input-padding-x);
+  margin-block: auto;
+  color: var(--erp-input-placeholder);
+  pointer-events: none;
+  transition: transform var(--erp-duration-fast) var(--erp-easing);
+}
+
+.well[data-open] .chevron {
+  transform: rotate(180deg);
+}
+
+.well[data-disabled] .chevron {
+  color: inherit;
+}
+
+.clear {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(var(--erp-input-padding-x) + var(--erp-icon-size-md) - var(--erp-space-1));
+  display: flex;
+  align-items: center;
+}

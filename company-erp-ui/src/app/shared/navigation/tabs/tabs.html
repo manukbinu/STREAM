@@ -1,0 +1,74 @@
+<div class="tabs" [attr.data-orientation]="orientation()">
+  <div class="bar">
+    @if (moreBefore()) {
+      <!-- For the pointer only: the arrows of the keyboard bring a tab into view by themselves, so this is not another stop. -->
+      <button class="scroll" type="button" tabindex="-1" aria-hidden="true" [attr.aria-label]="text.tabsScrollStart" (click)="scrollBy(-1)">
+        <erp-icon name="chevron-left" size="sm" />
+      </button>
+    }
+
+    <div
+      #list
+      class="list"
+      role="tablist"
+      [attr.aria-label]="label()"
+      [attr.aria-orientation]="orientation()"
+      (scroll)="measure()"
+    >
+      @for (tab of tabs(); track tab) {
+        <button
+          #item
+          type="button"
+          role="tab"
+          class="tab"
+          [id]="tabId(tab)"
+          [disabled]="tab.disabled()"
+          [attr.aria-selected]="tab === current() ? 'true' : 'false'"
+          [attr.aria-controls]="panelId(tab)"
+          [attr.tabindex]="tab === current() ? 0 : -1"
+          [attr.data-error]="tab.error() ? '' : null"
+          (click)="select(tab)"
+          (keydown)="onKeydown($event)"
+        >
+          @if (tab.icon(); as icon) {
+            <erp-icon class="icon" [name]="icon" size="sm" />
+          }
+          <!-- The label is drawn twice, the second time hidden and in the heavier weight, so that choosing a tab does not widen it. -->
+          <span class="name" [attr.data-label]="tab.label()">{{ tab.label() }}</span>
+          <!-- The spaces are not seen, because the parts are flex items; they are what keeps "Address", "3" and "has errors" from running together in the name. -->
+          @if (hasBadge(tab)) {
+            &ngsp;<span class="badge">{{ tab.badge() }}</span>
+          }
+          @if (tab.error()) {
+            <erp-icon class="alert" name="circle-alert" size="sm" />
+            &ngsp;<span class="sr">{{ text.tabError }}</span>
+          }
+        </button>
+      }
+    </div>
+
+    @if (moreAfter()) {
+      <button class="scroll" type="button" tabindex="-1" aria-hidden="true" [attr.aria-label]="text.tabsScrollEnd" (click)="scrollBy(1)">
+        <erp-icon name="chevron-right" size="sm" />
+      </button>
+    }
+  </div>
+
+  <!-- The panels share one grid cell, so the group is as tall as the tallest of them whichever is shown. What is not shown is inert. -->
+  <div class="panels">
+    @for (tab of tabs(); track tab) {
+      <div
+        class="panel"
+        role="tabpanel"
+        [id]="panelId(tab)"
+        [attr.aria-labelledby]="tabId(tab)"
+        [attr.data-selected]="tab === current() ? '' : null"
+        [attr.inert]="tab === current() ? null : ''"
+      >
+        @if (exists(tab)) {
+          <ng-container [ngTemplateOutlet]="tab.content()?.template ?? null" />
+        }
+      </div>
+    }
+  </div>
+</div>

@@ -100,7 +100,7 @@ public sealed class ManifestTests
     {
         var menus = Manifest("administration").Nodes().Where(node => node.Type == ManifestNodeType.Menu).Select(node => node.Name);
 
-        menus.ShouldBe(["Companies", "Branches", "Users", "Roles", "Activity Log"]);
+        menus.ShouldBe(["Company", "Branch", "User", "Role", "Activity Log"]);
     }
 
     [Fact]
@@ -148,9 +148,7 @@ public sealed class ManifestTests
         ["administration.basic.companies.company"] = "/administration/companies",
         ["administration.basic.branches.branch"] = "/administration/branches",
         ["administration.basic.users.user"] = "/administration/users",
-        ["administration.basic.users.access"] = "/administration/users/access",
         ["administration.basic.roles.role"] = "/administration/roles",
-        ["administration.basic.roles.permissions"] = "/administration/roles/permissions",
         ["administration.activity.activity-logs.activity-log"] = "/administration/activity-log",
         ["settings.typography.typography"] = "/settings/typography",
         ["settings.theme.theme"] = "/settings/theme",
@@ -178,7 +176,14 @@ public sealed class ManifestTests
         var withRoute = AllNodes().Where(node => node.Route is not null).ToDictionary(node => node.Code, node => node.Route!);
 
         withRoute.ShouldBe(Routes, ignoreOrder: true);
-        AllNodes().Where(node => node.Type == ManifestNodeType.Page).ShouldAllBe(node => node.Route != null);
+    }
+
+    [Fact]
+    public void The_pages_without_a_route_are_the_tabs_of_a_record_and_nothing_else()
+    {
+        // A user's access and a role's permissions open inside the user's and the role's record (docs/adr/0015): permissions to give apart, not places to go.
+        AllNodes().Where(node => node.Type == ManifestNodeType.Page && node.Route is null).Select(node => node.Code).Order().ToList().ShouldBe(
+            [PermissionCodes.Administration.Basic.Roles.Permissions.Page, PermissionCodes.Administration.Basic.Users.Access.Page]);
     }
 
     [Fact]

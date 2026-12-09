@@ -23,6 +23,7 @@ import {
   type PermissionChecker,
 } from '@erp/ui';
 import { DemoForm, demoFields, type DemoFormData } from './demo-form';
+import { KitDataSection } from './sections/data-section';
 import { KitDisplaySection } from './sections/display-section';
 import { KitFormsSection } from './sections/forms-section';
 import { KitNavigationSection } from './sections/navigation-section';
@@ -73,6 +74,7 @@ const RESTRICTED = 'demo.restricted';
     IconButton,
     Skeleton,
     Spinner,
+    KitDataSection,
     KitDisplaySection,
     KitFormsSection,
     KitNavigationSection,

@@ -1,0 +1,51 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  @if (creating) {
+    <ng-container [formGroup]="profile">
+      <erp-form-section heading="Who they are" description="They sign in with this username and the password below, and must choose their own password the first time.">
+        <erp-text-input label="Username" formControlName="username" required maxlength="100" autocomplete="off" />
+        <erp-text-input label="Display name" formControlName="displayName" required maxlength="200" />
+        <erp-text-input label="Email" type="email" formControlName="email" maxlength="254" autocomplete="off" />
+        <erp-password-input label="First password" formControlName="password" required autocomplete="new-password" />
+      </erp-form-section>
+    </ng-container>
+  } @else {
+    <erp-tabs label="User" [(selected)]="tab">
+      <erp-tab id="profile" label="Profile" icon="user">
+        <ng-template erpTabContent>
+          <ng-container [formGroup]="profile">
+            <erp-form-section heading="Who they are">
+              <erp-text-input label="Username" formControlName="username" hint="A username does not change." />
+              <erp-text-input label="Display name" formControlName="displayName" required maxlength="200" />
+              <erp-text-input label="Email" type="email" formControlName="email" maxlength="254" autocomplete="off" />
+            </erp-form-section>
+          </ng-container>
+
+          @if (record; as user) {
+            <erp-description-list heading="The account" columns="2">
+              <erp-description-item label="Status" [value]="user.isDeleted ? 'Deleted' : user.isActive ? 'Active' : 'Inactive'" />
+              <erp-description-item label="Sign-in" [value]="user.isLockedOut ? 'Locked after too many wrong passwords' : user.mustChangePassword ? 'Must choose a new password' : 'Ordinary'" />
+              <erp-description-item label="Last sign-in" [value]="user.lastLoginAt ? (user.lastLoginAt | date: 'd MMM y, HH:mm') : 'Never'" />
+              <erp-description-item label="Companies" [value]="user.hasAllCompaniesAccess ? 'Every company' : 'As given in Roles and access'" />
+              <erp-description-item label="Added" [value]="user.createdAt | date: 'd MMM y, HH:mm'" />
+              <erp-description-item label="Last changed" [value]="user.modifiedAt ? (user.modifiedAt | date: 'd MMM y, HH:mm') : 'Not since it was added'" />
+            </erp-description-list>
+          }
+        </ng-template>
+      </erp-tab>
+
+      @if (canViewAccess()) {
+        <erp-tab id="access" label="Roles and access" icon="shield-check">
+          <ng-template erpTabContent>
+            <erp-user-access-tab [userId]="record!.id" [group]="accessGroup" [editable]="canEditAccess()" (loaded)="accessLoaded($event)" />
+          </ng-template>
+        </erp-tab>
+      }
+    </erp-tabs>
+  }
+</erp-form-modal>

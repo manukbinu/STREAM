@@ -1,0 +1,22 @@
+:host {
+  display: inline;
+  min-width: 0;
+}
+
+.link {
+  color: var(--erp-color-link);
+  font-weight: var(--erp-font-weight-medium);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.link:focus-visible {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: var(--erp-focus-ring-offset);
+  border-radius: var(--erp-radius-sm);
+}

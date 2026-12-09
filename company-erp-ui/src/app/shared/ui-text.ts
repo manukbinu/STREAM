@@ -70,6 +70,90 @@ export interface UiText {
   readonly offlineDescription: string;
   /** The word before the number an error page shows for support: "Reference: 8f2a-91". */
   readonly referenceLabel: string;
+
+  // --- records (Stage 5): opening a record in the modal ---
+  /** Said when a record that was asked for by its address (or a link) no longer exists or may not be seen. */
+  readonly recordNotFound: string;
+  /** Said when a record could not be opened for any other reason and the server gave no words of its own. */
+  readonly recordLoadFailed: string;
+
+  // --- data (Stage 5): data table, paginator, filter bar, row actions, list page, description list ---
+  // [data-text-begin] the owner of the data group adds its words between these markers.
+  // Sentences with a `{name}` in them take their values from the component that says them (`fillText` in shared/data/format.ts), so a
+  // language that puts the words in another order is a different sentence here, not different code.
+
+  /** The data table: the button in the message shown when the list could not be loaded, and that message's heading. */
+  readonly tableRetry: string;
+  readonly tableLoadFailed: string;
+  /** The heading of an empty table, until the screen that shows it says something more specific. */
+  readonly tableEmptyTitle: string;
+  /** Said once, politely, when a person sorts a table: "Sorted by Name, ascending". `{column}` is the name of the column. */
+  readonly tableSortedAscending: string;
+  readonly tableSortedDescending: string;
+
+  /** The paginator: the name of its landmark, the page-size control, and the range it shows ("1–25 of 132"). */
+  readonly paginatorLabel: string;
+  readonly paginatorRowsPerPage: string;
+  /** `{start}`, `{end}` and `{total}` are numbers, already written for the person's language. */
+  readonly paginatorRange: string;
+  /** What it says when everything fits one page, or there is nothing: just the count. `{total}` is the number. */
+  readonly paginatorNoResults: string;
+  readonly paginatorOneResult: string;
+  readonly paginatorResults: string;
+  readonly paginatorFirstPage: string;
+  readonly paginatorPreviousPage: string;
+  readonly paginatorNextPage: string;
+  readonly paginatorLastPage: string;
+
+  /** The filter bar: the name of its landmark, its search box, and the button that puts the filters back. `{count}` is a number. */
+  readonly filterBarLabel: string;
+  readonly filterBarSearch: string;
+  readonly filterBarClearSearch: string;
+  readonly filterBarClear: string;
+  readonly filterBarActiveOne: string;
+  readonly filterBarActive: string;
+
+  /** The accessible name of the menu that holds the rest of a row's actions. */
+  readonly rowActionsMore: string;
+  // [data-text-end]
+
+  // --- containers (Stage 5): multi-select, lookup, tabs, drawer ---
+  // [containers-text-begin] the owner of this group adds its words between these markers.
+  // A text with a `{name}` in it has that part filled in when it is shown (see `formatText`), so another language can put it where it belongs.
+  /** The accessible name of the button on a chip that takes it away, in a multi-select: "Remove {label}". */
+  readonly multiSelectRemove: string;
+  /** What a multi-select says it holds when its chips are not shown (and to a screen reader): "{count} selected". */
+  readonly multiSelectCount: string;
+  /** The mark for the chips that did not fit: "+{count} more". */
+  readonly multiSelectMore: string;
+  /** The accessible name of the list of chips. */
+  readonly multiSelectChips: string;
+  /** The two buttons at the top of the list of a multi-select (inputs `showSelectAll`), and the name of the group they are in. */
+  readonly multiSelectSelectAll: string;
+  readonly multiSelectClear: string;
+  readonly multiSelectActions: string;
+  /** What the list says when no more can be chosen: "Choose at most {count}." */
+  readonly multiSelectMax: string;
+  /** What a lookup shows while it is empty. */
+  readonly lookupPlaceholder: string;
+  /** What its list says before a search has been made, and when the search is asked to wait for more letters: "{count}" is how many. */
+  readonly lookupIdle: string;
+  readonly lookupMinChars: string;
+  /** What its list says when the search found nothing, when it failed, and the row that tries it again. */
+  readonly lookupNoResults: string;
+  readonly lookupError: string;
+  readonly lookupRetry: string;
+  /** What a screen reader is told when the results arrive: "1 result available." and "{count} results available." */
+  readonly lookupOneResult: string;
+  readonly lookupResults: string;
+  /** The names of the two buttons that scroll a row of tabs that is wider than its room. */
+  readonly tabsScrollStart: string;
+  readonly tabsScrollEnd: string;
+  /** What a screen reader hears after the name of a tab that has something wrong in it. */
+  readonly tabError: string;
+  /** The accessible name of the button that closes a drawer. */
+  readonly drawerClose: string;
+  // [containers-text-end]
 }
 
 export const DEFAULT_UI_TEXT: UiText = {
@@ -114,6 +198,60 @@ export const DEFAULT_UI_TEXT: UiText = {
   offlineTitle: 'You are offline',
   offlineDescription: 'Check your connection. This page works again as soon as you are back online.',
   referenceLabel: 'Reference',
+
+  recordNotFound: 'That record no longer exists, or you may not open it.',
+  recordLoadFailed: 'That record could not be opened. Try again in a moment.',
+
+  // [data-defaults-begin]
+  tableRetry: 'Retry',
+  tableLoadFailed: 'This list could not be loaded',
+  tableEmptyTitle: 'Nothing to show',
+  tableSortedAscending: 'Sorted by {column}, ascending',
+  tableSortedDescending: 'Sorted by {column}, descending',
+
+  paginatorLabel: 'Pagination',
+  paginatorRowsPerPage: 'Rows per page',
+  paginatorRange: '{start}–{end} of {total}',
+  paginatorNoResults: 'No results',
+  paginatorOneResult: '1 result',
+  paginatorResults: '{total} results',
+  paginatorFirstPage: 'First page',
+  paginatorPreviousPage: 'Previous page',
+  paginatorNextPage: 'Next page',
+  paginatorLastPage: 'Last page',
+
+  filterBarLabel: 'Filters',
+  filterBarSearch: 'Search',
+  filterBarClearSearch: 'Clear search',
+  filterBarClear: 'Clear filters',
+  filterBarActiveOne: '1 filter active',
+  filterBarActive: '{count} filters active',
+
+  rowActionsMore: 'More actions',
+  // [data-defaults-end]
+
+  // [containers-defaults-begin]
+  multiSelectRemove: 'Remove {label}',
+  multiSelectCount: '{count} selected',
+  multiSelectMore: '+{count} more',
+  multiSelectChips: 'Selected',
+  multiSelectSelectAll: 'Select all',
+  multiSelectClear: 'Clear',
+  multiSelectActions: 'Selection',
+  multiSelectMax: 'Choose at most {count}.',
+  lookupPlaceholder: 'Search',
+  lookupIdle: 'Type to search.',
+  lookupMinChars: 'Type at least {count} characters to search.',
+  lookupNoResults: 'No results.',
+  lookupError: 'The search failed.',
+  lookupRetry: 'Try again',
+  lookupOneResult: '1 result available.',
+  lookupResults: '{count} results available.',
+  tabsScrollStart: 'Show earlier tabs',
+  tabsScrollEnd: 'Show later tabs',
+  tabError: 'has errors',
+  drawerClose: 'Close drawer',
+  // [containers-defaults-end]
 };
 
 export const UI_TEXT = new InjectionToken<UiText>('UI_TEXT', { factory: () => DEFAULT_UI_TEXT });

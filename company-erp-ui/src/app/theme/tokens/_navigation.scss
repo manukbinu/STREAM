@@ -28,6 +28,24 @@
   --erp-breadcrumb-font-size: var(--erp-font-size-sm);
   --erp-breadcrumb-gap: var(--erp-space-1);
   --erp-breadcrumb-item-max-width: 14rem;
+
+  // Tabs: a flat row (or column) of names with a line beside the chosen one. Nothing in it is raised or blurred, because the row
+  // scrolls when it is wider than its room. The height of a tab is the height of a medium control (`--erp-control-height-md`).
+  --erp-tab-gap: var(--erp-space-1);
+  --erp-tab-padding-x: var(--erp-space-4);
+  --erp-tab-radius: var(--erp-radius-sm);
+  --erp-tab-font-size: var(--erp-font-size-sm);
+  --erp-tab-font-weight: var(--erp-font-weight-medium);
+  --erp-tab-font-weight-selected: var(--erp-font-weight-semibold);
+  --erp-tab-icon-gap: var(--erp-space-2);
+  --erp-tab-indicator-size: 0.1875rem;
+  --erp-tab-divider-width: var(--erp-border-width);
+  // The count or word on a tab, and the room between the row and the panels under it.
+  --erp-tab-badge-radius: var(--erp-radius-full);
+  --erp-tab-badge-padding-x: var(--erp-space-2);
+  --erp-tab-badge-font-size: var(--erp-font-size-xs);
+  --erp-tab-panel-gap: var(--erp-space-4);
+  --erp-tab-vertical-width: 12rem;
 }
 
 @mixin theme {
@@ -48,6 +66,19 @@
   --erp-breadcrumb-color: var(--erp-color-text-muted);
   --erp-breadcrumb-color-hover: var(--erp-color-text);
   --erp-breadcrumb-color-current: var(--erp-color-text);
+
+  // Tabs. The chosen one is told by its heavier, darker words and by the line beside it, so colour is not the only signal; the line is
+  // the brand colour (active navigation), which stands out from every surface (3:1, audited). The badge is a brand tint with brand text.
+  --erp-tab-color: var(--erp-color-text-muted);
+  --erp-tab-color-hover: var(--erp-color-text);
+  --erp-tab-color-selected: var(--erp-color-text);
+  --erp-tab-color-disabled: var(--erp-color-text-disabled);
+  --erp-tab-bg-hover: var(--erp-color-hover);
+  --erp-tab-indicator-color: var(--erp-color-primary);
+  --erp-tab-divider-color: var(--erp-color-border);
+  --erp-tab-badge-bg: var(--erp-color-primary-subtle);
+  --erp-tab-badge-color: var(--erp-color-primary-text);
+  --erp-tab-error-color: var(--erp-color-danger-text);
 }
 
 @mixin density($density) {

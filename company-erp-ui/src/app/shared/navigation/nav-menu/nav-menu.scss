@@ -196,3 +196,13 @@ ul {
     color: HighlightText;
   }
 }
+
+// A section the client has not defined yet: not a link and not a heading, so it looks like what it is, a note.
+.note {
+  padding: var(--erp-space-1) var(--erp-nav-item-padding-x) var(--erp-space-1) calc(var(--erp-nav-item-padding-x) + var(--erp-nav-indent));
+  color: var(--erp-nav-heading-color);
+  font-size: var(--erp-nav-heading-size);
+  font-style: italic;
+  line-height: var(--erp-line-height-tight);
+  list-style: none;
+}

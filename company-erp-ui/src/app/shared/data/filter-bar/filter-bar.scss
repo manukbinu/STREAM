@@ -1,0 +1,76 @@
+@use '../../forms/well';
+@use '../../styles/mixins';
+
+// The filters sit on the page, not on a panel: inset wells ("type here") and small raised controls on the canvas, in one wrapping row.
+
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-filter-bar-gap);
+}
+
+.search {
+  flex: 1 1 var(--erp-filter-bar-search-basis);
+  min-inline-size: 0;
+  max-inline-size: min(100%, var(--erp-filter-bar-search-max-width));
+}
+
+// The label is for a screen reader: the box says what it is for in its placeholder, for the eye.
+.name {
+  @include mixins.visually-hidden;
+}
+
+@include well.well;
+
+// The well of a search box is as wide as the room it is given.
+.well {
+  inline-size: 100%;
+}
+
+// A browser draws a cross of its own in a search box; there is one of ours.
+.native::-webkit-search-cancel-button,
+.native::-webkit-search-decoration {
+  appearance: none;
+}
+
+.reset {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--erp-space-1);
+  display: flex;
+  align-items: center;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-filter-bar-gap);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-2) var(--erp-space-3);
+  margin-inline-start: auto;
+}
+
+.count {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+
+  &:empty {
+    display: none;
+  }
+}

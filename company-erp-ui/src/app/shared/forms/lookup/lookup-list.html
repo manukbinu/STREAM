@@ -1,0 +1,58 @@
+<!-- Pressing a row must not take the focus from the input: that would end "typing" and make the field "touched". -->
+<div
+  class="listbox"
+  role="listbox"
+  tabindex="-1"
+  [id]="listboxId()"
+  [attr.aria-label]="name()"
+  [attr.aria-busy]="loading() ? 'true' : null"
+  [hidden]="options().length === 0 && !retry()"
+  (mousedown)="$event.preventDefault()"
+>
+  @for (option of options(); track $index) {
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+    <div
+      class="option"
+      role="option"
+      [id]="optionId($index)"
+      [attr.aria-selected]="isSelected()(option) ? 'true' : 'false'"
+      [attr.data-active]="$index === activeIndex() ? '' : null"
+      (click)="picked.emit(option)"
+    >
+      <span class="option-text">
+        <span class="option-label">{{ option.label }}</span>
+        @if (option.description) {
+          <span class="option-description">{{ option.description }}</span>
+        }
+      </span>
+      @if (isSelected()(option)) {
+        <erp-icon class="option-check" name="check" />
+      }
+    </div>
+  }
+  @if (retry()) {
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+    <div
+      class="option retry"
+      role="option"
+      aria-selected="false"
+      [id]="optionId(options().length)"
+      [attr.data-active]="options().length === activeIndex() ? '' : null"
+      (click)="retried.emit()"
+    >
+      <erp-icon class="option-icon" name="refresh-cw" />
+      <span class="option-text">{{ text.lookupRetry }}</span>
+    </div>
+  }
+</div>
+
+<!-- Always there, so that a change in it is announced. What is not for the eyes (how many results) is for the ears. -->
+<div class="status" role="status" [attr.data-empty]="status() ? null : ''">
+  @if (loading()) {
+    <erp-spinner size="sm" label="" />
+  }
+  {{ status() }}
+  @if (announcement()) {
+    <span class="sr">{{ announcement() }}</span>
+  }
+</div>

@@ -45,7 +45,7 @@ Both are built: the tokens, the restyled components and the modal core are the S
 | Guards | `core/auth/auth-guards.ts` | `authenticatedGuard`, `guestGuard`, `passwordChangeGuard`, `permissionGuard(...codes)`; `returnUrl` is only ever a path inside the application (`safeReturnUrl`) |
 | Permissions | `core/authz` (`PermissionStore`) | Provided as the library's `PERMISSION_CHECKER`, so `erp-button permission="..."` and `*erpHasPermission` follow the server; refetched when a response carries a newer `X-Authz-Version` |
 | The menu | `core/navigation` (`NavigationService`) | `GET /me/navigation`: what the person may open, in order, with icons and routes. Logout is added by the shell and is always last. A route the menu lists but nothing answers yet is a placeholder |
-| The working context | `core/context` (`WorkingContextStore`), `layout/context-bar` | Company, branch, financial year and period, shown in the header with every state (loading, error, no company yet, nothing assigned, closed or locked period). The store is a stub until Stages 5 and 5B |
+| The working context | `core/context` (`WorkingContextStore`, `WorkingContextApi`), `layout/context-bar` | Company and branch (the year and period arrive in Stage 5B) chosen in the header, with every state (loading, error, no company yet, something to choose, nothing assigned, closed or locked period). **Per tab**: the choice lives in the tab's `sessionStorage`, goes out as three headers on every request, and is validated by the server each time it changes and when access changes; `key()` changes with it so a list loads again. When something is missing the selection dialog asks (once per gap); on a phone one button stands for the selects. [`adr/0026`](adr/0026-where-a-person-may-work.md) |
 | Preferences | `core/preferences`, `layout/appearance` | A person's theme, brand colour, effects and text size, kept on the server and applied by the theme engine; the Settings screens preview live and save, and leaving with an unsaved preview asks first |
 | The shell | `layout/shell` | Glass sidebar and top bar, a drawer below tablet width, a skip link, focus moved to the page after each navigation. Loaded by the router, not by the sign-in page |
 
@@ -137,7 +137,19 @@ Built so far (Stage 2 and its addendum, and Stage 4). Each stage adds the ones i
 | `*erpHasPermission` | Shows a template only with a permission (a code or a list, `any` or `all`), and follows the permissions as they change |
 | `erp-breadcrumb`, `erp-nav-menu` | The trail to the current page; the main menu: module headings, sections, links, menus that open to their pages, and actions pinned below the scrolling list (Logout). Entries it cannot draw are left out, an unknown icon is a neutral dot, the current page is marked by the router's address (exact path), and the keyboard has one Tab stop with arrow keys inside |
 
-Still to come, by stage: data table, paginator, filters, tabs, drawer (Stage 5); the permission tree (6); the date range picker, colour picker, slider and image upload (8). `erp-button-group` and `erp-row-actions` wait for the table.
+| `erp-data-table`, `erp-column`, `erpCell` | The one table of the application (a native `<table>` lives only here), flat: hairlines and a tint under the pointer. `label`, `rows`, `rowKey`, `loading`, `error` (with Retry), `sort` (a `model`: the table asks, the screen sorts), `emptyTitle`/`emptyDescription`, `rowTone` (`muted`, `removed`, `highlight`). Columns say `id`, `header`, `sortable`, `primary` (its cells are row headers), `align`, `hideBelow` (a container query on the table's own width), `width`, `headerHidden`. Loading with rows keeps them, muted, under a progress line: never opacity, which fails contrast. The scrolling box is a keyboard-reachable region only while it overflows |
+| `erp-paginator` | "1–25 of 132", first / previous / next / last and rows per page; owns nothing (`page`, `pageSize`, `total`, `pageSizes` in, `pageChange`, `pageSizeChange` out). One page only shows the count |
+| `erp-filter-bar` | A search box (`[(search)]`, debounced, Enter at once) and the filters of a list (`erp-select variant="chip"`, a segmented control); "N filters active" and Clear filters when `activeCount` > 0 |
+| `erp-row-actions` | What can be done with a row: the first two are icon buttons with tooltips, the rest are in a "More actions" menu. `RowAction { id, label, icon, permission?, tone?, disabled?: boolean \| reason, hidden? }`; the accessible names carry the row (`context`); a disabled action says why |
+| `erp-list-page` | `erp-page` with the places of a list: `heading`, `description`, and the slots `erpListActions` (the one filled action), `erpListFilters`, the table, `erpListFooter` (the paginator) |
+| `erp-description-list`, `erp-description-item` | A record read, as a real `<dl>`: `label`, `value` or content; a missing value shows a dash and "Not set" |
+| `injectListQuery(config)` | The state of a list in the address: `page`, `pageSize`, `sort=name:asc`, `q` and one key per filter, defaults left out, Back works, a bad address means the default. `params` is what to ask the API for |
+| `erp-multi-select` | Any number of the things in a list; a form control whose value is an array. `variant="field"` is an inset well of removable chips ("+N more" for the ones that do not fit), `variant="chip"` the select's pill for a bar of filters. The open list is the select's, with a check per option, a search box above `searchThreshold` options, "Select all" and "Clear" (`showSelectAll`) and `maxSelected`. A value no option has (a deleted role) stays visible as a dashed chip, so it can be removed |
+| `erp-lookup` | One choice from a list too long to hold, asked of the server: `[search]` returns an observable or a promise (debounced; a newer question drops an older one), `[resolve]` names a value already held. States idle, searching, no results, failed (with "Try again") |
+| `erp-tabs`, `erp-tab`, `erpTabContent` | Flat tabs with a badge and an error mark. A panel is made when first shown and kept, all panels share one grid cell so switching moves nothing; a record modal that holds tabs asks for `xl`. `[(selected)]` holds the id, `TABS` is the array for `imports` |
+| `DrawerService`, `injectDrawer()`, `erpDrawerFooter` | A glass sheet from the start, the end or the bottom for a secondary task (the filters of a list on a phone, the working-context sheet). Focus trap, focus back, the page behind inert; one at a time and never over a modal |
+
+Still to come, by stage: the date picker (5B); the permission tree (6); the date range picker, diff viewer and timeline (7); the colour picker, slider and image upload (8). `erp-button-group` has not been needed yet.
 
 **Overlays are in the browser's top layer.** The CDK 22 draws every overlay, the modal included, as a native popover, so the `--erp-z-*` scale does not order them and a `z-index` cannot lift a toast above a modal. The toast list is a `popover="manual"` that is raised on each new toast, and again when a modal or a list opens after it (not for a tooltip), so a "Saved" toast is never
 under the scrim of the modal that has just closed. Where there is no popover support `--erp-z-toast` is the fallback. Providing `OVERLAY_DEFAULT_CONFIG { usePopover: false }` app-wide would restore z-index ordering; the library works either way.
@@ -175,7 +187,53 @@ protected readonly modal = injectModal<CompanyFormData, Company>();   // mode, d
 - **Focus.** The first field of a form, or what has `erpModalAutofocus`; in a read-only view the first thing in the footer. A question starts on its safe answer.
 - **Phones.** Every modal is a full-screen sheet; a question is a sheet from the bottom.
 - **The form modal** (`erp-form-modal`, Stage 4) is what a record form puts around its fields; see its row in the table above. It must be inside a modal, because it reads the modal's handle; a field that appears after the first render does not count towards the modal's size.
-- **Not built yet:** the browser's Back button is not intercepted (the CDK closes the modal on navigation, without the question); that is done with the `?view=` and `?edit=` deep links in Stage 5, together with `defineRecordModal` and the list page.
+- **Records and the address** (Stage 5): a record opens from a list with `defineRecordModal`, and the address carries `?view=` and `?edit=`, so Back closes the modal (asking first) and a link opens the record: see "Records and lists" below.
+
+### Records and lists (Stage 5)
+
+A screen that manages records is a list component, one form component and one record definition ([`adr/0028`](adr/0028-records-open-in-the-modal-from-the-address.md)).
+
+```ts
+// the definition: how a record opens
+export const companyModal = defineRecordModal<CompanyDetail, CompanyDetail>({
+  component: CompanyForm,
+  load: (id) => inject(CompaniesApi).get(id),                   // runs in an injection context
+  header: (mode, company) => ({ title: mode === 'create' ? 'Add company' : 'Company', recordLabel: company?.code }),
+  saveAndNew: true,
+});
+
+// in the list component
+protected readonly records = injectRecordRouting(companyModal, { onSaved: () => this.list.reload() });
+//   records.create()  records.view(id)  records.edit(id)      (view and edit only change the address; the modal follows it)
+
+// in the form component
+protected readonly context = injectRecordModal<CompanyDetail, CompanyDetail>();   // mode, id, record, requestEdit()
+```
+
+- **The record is loaded first**, so the form has it at its first render and the modal sizes itself from the fields; a record that cannot be had is a toast and no modal. A new record opens at once.
+- **The address is the source of truth.** `?view=ID` and `?edit=ID` open the record over the list (cold start, bookmark, shared link). Opening adds one history entry and closing takes it away again; Back asks about unsaved work; a view that goes on to edit replaces its entry; other
+  query parameters are left alone. A change of company or branch closes every modal and drops both parameters.
+- **A list lives in the address too** (`injectListQuery`): page, size, sort, search and the list's filters, defaults left out. The page, the table, the paginator, the filter bar, the row actions and a record's read-only view are the shared components of the "data" group (their rows are in the table above).
+
+```html
+<erp-list-page heading="Companies" description="The companies you work for.">
+  <erp-add-button erpListActions permission="administration.basic.companies.company.create" (action)="records.create()">Add company</erp-add-button>
+  <erp-filter-bar erpListFilters searchLabel="Search companies" [search]="query.search()" (searchChange)="query.setSearch($event)"
+                  [activeCount]="query.activeFilterCount()" (clear)="query.clearFilters()">
+    <erp-select variant="chip" icon="filter" ariaLabel="Status" [options]="statuses" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+  </erp-filter-bar>
+  <erp-data-table label="Companies" [rows]="items()" [rowKey]="byId" [loading]="loading()" [error]="error()" [sort]="query.sort()" (sortChange)="query.setSort($event)" (retry)="reload()">
+    <erp-column id="code" header="Code" sortable primary><ng-template erpCell let-row>{{ row.code }}</ng-template></erp-column>
+    <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+      <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="run($event, row)" /></ng-template>
+    </erp-column>
+  </erp-data-table>
+  <erp-paginator erpListFooter [page]="query.page()" [pageSize]="query.pageSize()" [total]="total()" (pageChange)="query.setPage($event)" (pageSizeChange)="query.setPageSize($event)" />
+</erp-list-page>
+```
+
+In Administration the same wiring is done once, by `injectRecordList` (`features/administration/data/record-list.ts`): it holds the list query, loads the page, reloads after a change, runs a row's switch-on, switch-off, delete and restore with their questions and messages, and says which row was just saved.
+- A person without the permission does not see the button or the row action, and the server refuses the call anyway; a record that is deleted offers only View and Restore.
 
 ### How they behave (the same everywhere)
 

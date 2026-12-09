@@ -1,5 +1,6 @@
 using CompanyERP.Common.Infrastructure.Outbox;
 using CompanyERP.Identity.Domain.Authorization;
+using CompanyERP.Identity.Domain.Organization;
 using CompanyERP.Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -15,10 +16,20 @@ public static class AuthzChangeRecorder
 {
     private static readonly Dictionary<Type, Action<EntityEntry, Subjects>> Handlers = new()
     {
-        // A user's own state: whether they may act, what they are called (the snapshot carries it), whether a password change is pending.
+        // A user's own state: whether they may act, what they are called (the snapshot carries it), whether a password change is pending, and where they may
+        // work (every company, or where they start: both are part of the scope in the snapshot).
         [typeof(User)] = (entry, subjects) =>
         {
-            if (Touches(entry, nameof(User.IsActive), nameof(User.MustChangePassword), nameof(User.Username), nameof(User.DisplayName), nameof(User.IsDeleted)))
+            if (Touches(
+                entry,
+                nameof(User.IsActive),
+                nameof(User.MustChangePassword),
+                nameof(User.Username),
+                nameof(User.DisplayName),
+                nameof(User.IsDeleted),
+                nameof(User.HasAllCompaniesAccess),
+                nameof(User.DefaultCompanyId),
+                nameof(User.DefaultBranchId)))
             {
                 subjects.Users.Add(((User)entry.Entity).Id);
             }
@@ -42,6 +53,14 @@ public static class AuthzChangeRecorder
                 subjects.Users.Add(((UserSession)entry.Entity).UserId);
             }
         },
+
+        // The companies and branches a person may work in are part of their snapshot (its scope).
+        [typeof(UserOrgAccess)] = (entry, subjects) => subjects.Users.Add(((UserOrgAccess)entry.Entity).UserId),
+
+        // A company or branch that is switched on or off, deleted or restored, or new, changes the scope of everyone assigned to it, and a new one the scope of
+        // everyone who may use every company; so the copy of either makes everyone's snapshot stale.
+        [typeof(OrgCompany)] = (_, subjects) => subjects.Everyone = true,
+        [typeof(OrgBranch)] = (_, subjects) => subjects.Everyone = true,
 
         // The catalog is shared by everyone: a page enabled, a module switched off, a new action.
         [typeof(PermissionNode)] = (_, subjects) => subjects.Everyone = true,

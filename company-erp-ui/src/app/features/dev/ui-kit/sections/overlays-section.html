@@ -208,3 +208,22 @@
     </div>
   </ng-template>
 </erp-card>
+
+<erp-card
+  heading="Drawer"
+  subheading="A glass sheet that comes in from an edge of the window over the page, for a secondary task that does not need a record's modal: the filters of a list on a phone, the working-context sheet. The page behind is inert, focus is trapped in the sheet and goes back to what opened it, and Escape, the close button and a press on the dimmed page close it."
+>
+  <ul class="demos">
+    @for (demo of drawerDemos; track demo.name) {
+      <li class="demos__item">
+        <erp-button icon="panel-right" (action)="demo.open()">{{ demo.name }}</erp-button>
+        <p class="caption">{{ demo.note }}</p>
+      </li>
+    }
+    <li class="demos__item">
+      <erp-button icon="layers" (action)="openModalWithDrawer()">From inside a modal</erp-button>
+      <p class="caption">One drawer at a time, and never over a modal: the second is refused, with the reason.</p>
+    </li>
+  </ul>
+  <p class="label" aria-live="polite">Result: {{ drawerResult() }}</p>
+</erp-card>

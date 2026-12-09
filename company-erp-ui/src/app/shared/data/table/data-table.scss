@@ -1,0 +1,221 @@
+@use '../../styles/mixins';
+
+// Flat: read me (docs/adr/0014). Hairlines between rows, a tint under the pointer, no depth and no blur. The table measures the room it is
+// given, not the window's, so the same table is a table in a page and a shorter one in a modal.
+
+:host {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+  container: erp-data-table / inline-size;
+  color: var(--erp-color-text);
+  font-size: var(--erp-data-table-font-size);
+}
+
+.notice {
+  padding: var(--erp-space-4);
+}
+
+.message {
+  margin: 0 0 var(--erp-space-3);
+}
+
+// The box that scrolls. It has a height of its own so that the header can stay in view over the rows; its own layer, so that the header
+// is over the rows of this table and over nothing else on the page.
+.scroll {
+  overflow: auto;
+  max-block-size: var(--erp-data-table-max-height);
+  isolation: isolate;
+
+  // A ring round the box would be cut off by whatever it sits in: it goes inside.
+  &:focus-visible {
+    outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+    outline-offset: calc(var(--erp-focus-ring-width) * -1);
+  }
+}
+
+.grid {
+  inline-size: 100%;
+  // Separate, not collapsed: a collapsed table loses the border of a header that sticks.
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+// --- the header -------------------------------------------------------------------------------------------------------------
+
+.head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--erp-z-sticky);
+  block-size: var(--erp-data-table-header-height);
+  padding: 0 var(--erp-data-table-cell-padding-x);
+  border-block-end: var(--erp-border-width) solid var(--erp-data-table-header-border-color);
+  background: var(--erp-data-table-header-bg);
+  color: var(--erp-data-table-header-color);
+  font-size: var(--erp-data-table-header-font-size);
+  font-weight: var(--erp-data-table-header-weight);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  text-align: start;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+// The sorted column reads a little stronger than the others, and has an arrow: not colour alone.
+.head[aria-sort] {
+  color: var(--erp-data-table-header-color-sorted);
+}
+
+// The header of a sortable column is a button with the look of its text: quiet until the pointer or the keyboard is on it.
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-space-1);
+  max-inline-size: calc(100% + var(--erp-space-4));
+  margin: 0 calc(var(--erp-space-2) * -1);
+  padding: var(--erp-space-1) var(--erp-space-2);
+  border: 0;
+  border-radius: var(--erp-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  transition: background-color var(--erp-duration-fast) var(--erp-easing);
+}
+
+.sort:hover {
+  background: var(--erp-color-hover);
+  color: var(--erp-data-table-header-color-sorted);
+}
+
+.sort:active {
+  background: var(--erp-color-pressed);
+}
+
+// --- the rows ---------------------------------------------------------------------------------------------------------------
+
+.cell {
+  block-size: var(--erp-row-height);
+  padding: var(--erp-data-table-cell-padding-y) var(--erp-data-table-cell-padding-x);
+  border-block-end: var(--erp-border-width) solid var(--erp-data-table-row-border-color);
+  color: inherit;
+  font-weight: var(--erp-font-weight-regular);
+  line-height: var(--erp-line-height);
+  text-align: start;
+  vertical-align: middle;
+  // A long word breaks only where it has nowhere else to go; it does not make every column the width of its smallest piece.
+  overflow-wrap: break-word;
+}
+
+// The header of the row: what names it.
+th.cell {
+  font-weight: var(--erp-data-table-row-header-weight);
+}
+
+tbody tr:last-child .cell {
+  border-block-end: 0;
+}
+
+// (Not the placeholders of a table that is loading: they are not rows to point at.)
+tbody:not([aria-hidden='true']) tr:hover .cell {
+  background: var(--erp-data-table-row-hover-bg);
+}
+
+// How the screen sets a row apart (see RowTone). The tint is kept under the pointer, too.
+tr[data-tone='muted'] .cell,
+tr[data-tone='removed'] .cell {
+  color: var(--erp-data-table-row-muted-color);
+}
+
+tr[data-tone='removed'] .cell {
+  text-decoration: line-through;
+}
+
+tbody tr[data-tone='highlight'] .cell,
+tbody:not([aria-hidden='true']) tr[data-tone='highlight']:hover .cell {
+  background: var(--erp-data-table-row-highlight-bg);
+}
+
+// A reload with rows on screen: they stay until the new ones are there, quieter, with a line running along the top of the table.
+tbody[data-reloading] .cell {
+  color: var(--erp-data-table-row-muted-color);
+}
+
+.progress {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  // Over the header of the table, which is in a layer of its own.
+  z-index: var(--erp-z-sticky);
+  block-size: var(--erp-data-table-progress-height);
+  // A stretch of the brand colour (two fifths of the line) on a faint track, moving along it.
+  background:
+    linear-gradient(var(--erp-data-table-progress-color), var(--erp-data-table-progress-color)) -40% 0 / 40% 100% no-repeat,
+    var(--erp-data-table-progress-track);
+  animation: erp-data-table-progress var(--erp-data-table-progress-duration) var(--erp-easing) infinite;
+  pointer-events: none;
+}
+
+@keyframes erp-data-table-progress {
+  to {
+    background-position-x: 140%, 0;
+  }
+}
+
+// A line that does not move still says that something is going on.
+@media (prefers-reduced-motion: reduce) {
+  .progress {
+    background-size: 100% 100%, auto;
+    background-position-x: 0, 0;
+    animation: none;
+  }
+}
+
+// --- columns ----------------------------------------------------------------------------------------------------------------
+
+[data-align='center'] {
+  text-align: center;
+}
+
+[data-align='end'] {
+  text-align: end;
+  // Figures line up: the digits are all as wide as each other.
+  font-variant-numeric: tabular-nums;
+}
+
+[data-width='fit'] {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+// A column gives way when the table is narrower than its breakpoint.
+@container erp-data-table (width < 30rem) {
+  [data-hide-below='sm'] {
+    display: none;
+  }
+}
+
+@container erp-data-table (width < 40rem) {
+  [data-hide-below='md'] {
+    display: none;
+  }
+}
+
+@container erp-data-table (width < 56rem) {
+  [data-hide-below='lg'] {
+    display: none;
+  }
+}
+
+@container erp-data-table (width < 72rem) {
+  [data-hide-below='xl'] {
+    display: none;
+  }
+}
+
+// A header that is only for a screen reader, and the place where the table says what it is doing.
+.hidden,
+.status {
+  @include mixins.visually-hidden;
+}

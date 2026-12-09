@@ -1,0 +1,134 @@
+@if (variant() === 'chip') {
+  <ng-container [ngTemplateOutlet]="control" />
+} @else {
+  <erp-form-field
+    [label]="label()"
+    [labelId]="labelId"
+    [controlId]="id"
+    [required]="isRequired()"
+    [hint]="hint()"
+    [hintId]="hintId"
+    [messages]="errorMessages()"
+    [messageId]="messageId"
+    [readonly]="isReadonly()"
+    [reserve]="reserve()"
+  >
+    @if (isReadonly()) {
+      <!-- Read-only: the chips alone, flat, with no buttons. A record in a view shows them like this. -->
+      @if (drawn().length > 0) {
+        <ul class="chips" data-readonly data-erp-focus tabindex="-1" role="list" [attr.aria-label]="text.multiSelectChips">
+          @for (chip of drawn(); track chip.key) {
+            <li class="chip" [attr.data-unknown]="chip.known ? null : ''">
+              <erp-multi-select-chip [label]="chip.label" [unknown]="!chip.known" [wrap]="true" />
+            </li>
+          }
+        </ul>
+      } @else {
+        <erp-field-value />
+      }
+    } @else {
+      <ng-container [ngTemplateOutlet]="control" />
+    }
+  </erp-form-field>
+}
+
+<ng-template #control>
+  <!-- A press anywhere on the control opens the list. The keyboard has its own way, on the button, which is the one stop in the tab order. -->
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+  <div
+    #box
+    class="well"
+    [attr.data-variant]="variant()"
+    [attr.data-size]="shownSize()"
+    [attr.data-open]="open() ? '' : null"
+    [style.--_height]="'var(--erp-control-height-' + shownSize() + ')'"
+    [style.--_font-size]="'var(--erp-control-font-size-' + shownSize() + ')'"
+    [style.--_chip]="'var(--erp-chip-height-' + shownSize() + ')'"
+    [attr.data-invalid]="showErrors() ? '' : null"
+    [attr.data-disabled]="isDisabled() ? '' : null"
+    [attr.data-readonly]="isReadonly() ? '' : null"
+    (click)="onControlClick($event)"
+  >
+    <!-- The select-only combobox of the WAI-ARIA Authoring Practices: the focus stays here while the list is open. Under the chips. -->
+    <button
+      #trigger
+      class="trigger"
+      type="button"
+      role="combobox"
+      aria-haspopup="listbox"
+      data-erp-focus
+      [id]="id"
+      [disabled]="isDisabled()"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? listboxId : null"
+      [attr.aria-activedescendant]="searchable() ? null : activeId()"
+      [attr.aria-labelledby]="labelledBy()"
+      [attr.aria-label]="accessibleName()"
+      [attr.aria-describedby]="describedBy()"
+      [attr.aria-invalid]="showErrors() ? 'true' : null"
+      [attr.aria-required]="isRequired() ? 'true' : null"
+      [attr.aria-readonly]="isReadonly() ? 'true' : null"
+      [attr.aria-busy]="loading() ? 'true' : null"
+      (keydown)="onTriggerKeydown($event)"
+      (keyup)="onTriggerKeyup($event)"
+      (blur)="onTriggerBlur()"
+    >
+      @if (variant() === 'chip' && icon(); as leading) {
+        <erp-icon class="leading" [name]="leading" />
+      }
+      <!-- What it holds, in words: the placeholder, or how many. With chips on show it is for a screen reader only. -->
+      <span class="value" [class.placeholder]="empty() || heldBack()" [class.sr]="variant() === 'field' && !empty() && !heldBack()">{{ summary() }}</span>
+      @if (!isReadonly()) {
+        <erp-icon class="chevron" name="chevron-down" />
+      }
+    </button>
+
+    <!-- No chips, no list: an empty list is not worth announcing. -->
+    @if (variant() === 'field' && drawn().length > 0) {
+      <ul #row class="chips" role="list" [attr.aria-label]="text.multiSelectChips">
+        @for (chip of drawn(); track chip.key; let index = $index) {
+          <li class="chip" [attr.data-key]="chip.key" [attr.data-overflow]="index >= shown() ? '' : null" [attr.data-unknown]="chip.known ? null : ''" [attr.data-locked]="chip.locked ? '' : null">
+            <erp-multi-select-chip
+              [label]="chip.label"
+              [removable]="true"
+              [removeLabel]="removeLabel(chip)"
+              [disabled]="isDisabled() || chip.locked"
+              [locked]="chip.locked"
+              [unknown]="!chip.known"
+              [cut]="isCut(chip)"
+              (removed)="remove(chip)"
+            />
+          </li>
+        }
+      </ul>
+      @if (hidden() > 0) {
+        <span #more class="more">{{ moreText() }}</span>
+      }
+      <!-- The widest the mark can be, to reserve its room: never seen, never read. -->
+      <span #probe class="more probe" aria-hidden="true">{{ moreProbe() }}</span>
+    }
+  </div>
+</ng-template>
+
+<!-- The list, drawn by the popover in the overlay container. -->
+<ng-template #panel>
+  <erp-multi-select-list
+    [rows]="rows()"
+    [activeIndex]="nav.activeIndex()"
+    [idPrefix]="id"
+    [listboxId]="listboxId"
+    [labelledBy]="labelledBy()"
+    [name]="listName()"
+    [searchable]="searchable()"
+    [query]="searchText()"
+    [loading]="loading()"
+    [status]="statusText()"
+    [actions]="actions()"
+    (toggled)="toggle($event)"
+    (searched)="onSearch($event)"
+    (searchKeydown)="onSearchKeydown($event)"
+    (selectedAll)="selectAll()"
+    (cleared)="clear()"
+    (left)="onActionsLeft($event)"
+  />
+</ng-template>

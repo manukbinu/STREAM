@@ -37,6 +37,19 @@
   --erp-toast-offset: var(--erp-space-4);
   --erp-toast-gap: var(--erp-space-2);
   --erp-toast-padding: var(--erp-space-3);
+
+  // A drawer: a glass sheet that slides in from an edge of the window, for a secondary task over the page (filters, the working context).
+  // A sheet from the start or the end edge has a width; one from the bottom has a height. It floats a little off the edge, as the
+  // shell's own sidebar does, and on a phone it is the whole screen.
+  --erp-drawer-width-sm: 20rem;
+  --erp-drawer-width-md: 26rem;
+  --erp-drawer-width-lg: 38rem;
+  --erp-drawer-height-sm: 16rem;
+  --erp-drawer-height-md: 26rem;
+  --erp-drawer-height-lg: 38rem;
+  --erp-drawer-margin: var(--erp-space-2);
+  --erp-drawer-radius: var(--erp-radius-xl);
+  --erp-drawer-title-size: var(--erp-font-size-lg);
 }
 
 @mixin theme {
@@ -50,7 +63,11 @@
 @mixin density($density) {
   @if $density == compact {
     --erp-menu-item-height: var(--erp-control-height-sm);
+    --erp-drawer-padding-x: var(--erp-space-4);
+    --erp-drawer-padding-y: var(--erp-space-3);
   } @else {
     --erp-menu-item-height: var(--erp-control-height-md);
+    --erp-drawer-padding-x: var(--erp-space-5);
+    --erp-drawer-padding-y: var(--erp-space-4);
   }
 }

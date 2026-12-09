@@ -1,0 +1,71 @@
+@if (searchable()) {
+  <div class="search">
+    <erp-icon name="search" size="sm" />
+    <input
+      class="search-input"
+      type="text"
+      role="combobox"
+      aria-expanded="true"
+      aria-autocomplete="list"
+      autocomplete="off"
+      spellcheck="false"
+      [attr.aria-controls]="listboxId()"
+      [attr.aria-activedescendant]="activeId()"
+      [attr.aria-label]="text.selectSearch"
+      [placeholder]="text.selectSearch"
+      [value]="query()"
+      (input)="onInput($event)"
+      (keydown)="searchKeydown.emit($event)"
+    />
+  </div>
+}
+
+@if (actions(); as buttons) {
+  <!-- Pressing a button with the mouse must not take the focus from the control (or the search box); Tab is what goes into them. -->
+  <div class="actions" role="group" [attr.aria-label]="text.multiSelectActions" (mousedown)="$event.preventDefault()" (keydown)="onActionsKeydown($event)">
+    <erp-button size="sm" variant="ghost" [disabled]="!buttons.selectAll" (action)="selectedAll.emit()">{{ text.multiSelectSelectAll }}</erp-button>
+    <erp-button size="sm" variant="ghost" [disabled]="!buttons.clear" (action)="cleared.emit()">{{ text.multiSelectClear }}</erp-button>
+  </div>
+}
+
+<!-- Pressing an option must not take the focus from the control (or the search box): that would end "typing" and "touched". -->
+<div
+  class="listbox"
+  role="listbox"
+  aria-multiselectable="true"
+  tabindex="-1"
+  [id]="listboxId()"
+  [attr.aria-labelledby]="labelledBy()"
+  [attr.aria-label]="name()"
+  [attr.aria-busy]="loading() ? 'true' : null"
+  [hidden]="rows().length === 0"
+  (mousedown)="$event.preventDefault()"
+>
+  @for (row of rows(); track $index) {
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+    <div
+      class="option"
+      role="option"
+      [id]="optionId($index)"
+      [attr.aria-selected]="row.selected ? 'true' : 'false'"
+      [attr.aria-disabled]="row.disabled ? 'true' : null"
+      [attr.data-active]="$index === activeIndex() ? '' : null"
+      (click)="toggled.emit(row.option)"
+    >
+      <span class="box" aria-hidden="true"><erp-icon name="check" size="sm" /></span>
+      <span class="option-text">
+        <span class="option-label">{{ row.option.label }}</span>
+        @if (row.option.description) {
+          <span class="option-description">{{ row.option.description }}</span>
+        }
+      </span>
+    </div>
+  }
+</div>
+
+<div class="status" role="status" [attr.data-empty]="status() ? null : ''">
+  @if (loading()) {
+    <erp-spinner size="sm" label="" />
+  }
+  {{ status() }}
+</div>

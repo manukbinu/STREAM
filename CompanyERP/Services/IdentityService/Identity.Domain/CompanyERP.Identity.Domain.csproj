@@ -4,4 +4,11 @@
     <ProjectReference Include="../../../BuildingBlocks/SharedKernel/CompanyERP.SharedKernel.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Giving a person every company is for the seed and the migrator (Infrastructure) and for tests. The Application project, and so every request, does not see it. -->
+    <InternalsVisibleTo Include="CompanyERP.Identity.Infrastructure" />
+    <InternalsVisibleTo Include="CompanyERP.Identity.Tests" />
+    <InternalsVisibleTo Include="CompanyERP.Services.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

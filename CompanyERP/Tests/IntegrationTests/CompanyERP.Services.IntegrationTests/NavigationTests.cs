@@ -66,14 +66,12 @@ public sealed class NavigationTests(PlatformFixture platform)
             "  administration.basic [section] icon=- route=-",
             "    administration.basic.companies [menu] icon=building route=/administration/companies",
             "    administration.basic.branches [menu] icon=map-pin route=/administration/branches",
-            "    administration.basic.users [menu] icon=users route=-",
-            "      administration.basic.users.user [page] icon=- route=/administration/users",
-            "      administration.basic.users.access [page] icon=- route=/administration/users/access",
-            "    administration.basic.roles [menu] icon=shield-check route=-",
-            "      administration.basic.roles.role [page] icon=- route=/administration/roles",
-            "      administration.basic.roles.permissions [page] icon=- route=/administration/roles/permissions",
+            "    administration.basic.users [menu] icon=users route=/administration/users",
+            "    administration.basic.roles [menu] icon=shield-check route=/administration/roles",
             "  administration.activity [section] icon=- route=-",
             "    administration.activity.activity-logs [menu] icon=history route=/administration/activity-log",
+            "  administration.report [section] icon=- route=-",
+            "  administration.settings [section] icon=- route=-",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
             "  settings.login-page [menu] icon=log-in route=/settings/login-page",
@@ -104,6 +102,8 @@ public sealed class NavigationTests(PlatformFixture platform)
             "administration [module] icon=building-2 route=-",
             "  administration.basic [section] icon=- route=-",
             "    administration.basic.companies [menu] icon=building route=/administration/companies",
+            "  administration.report [section] icon=- route=-",
+            "  administration.settings [section] icon=- route=-",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
         ]);
@@ -121,18 +121,20 @@ public sealed class NavigationTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task A_grant_on_a_whole_menu_shows_all_of_its_pages_and_a_direct_denial_takes_one_away()
+    public async Task A_grant_on_a_whole_menu_shows_its_page_and_a_direct_denial_takes_it_away()
     {
         var role = await TestAccounts.CreateRoleAsync(Identity, (PermissionCodes.Administration.Basic.Users.Menu, "view"));
         var visitor = await Visitor.SignInAsync(platform, roleCodes: role);
 
-        (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldContain("      administration.basic.users.access [page] icon=- route=/administration/users/access");
+        // The access page is a tab of the user record, not a place to go: the menu has one entry, the user page.
+        var (granted, _, _) = await MenuAsync(await visitor.AtIdentityAsync(Url));
+        granted.ShouldContain("    administration.basic.users [menu] icon=users route=/administration/users");
+        granted.ShouldNotContain(line => line.Contains("users.access", StringComparison.Ordinal));
 
-        await TestAccounts.RuleAsync(Identity, visitor.User.Id, PermissionCodes.Administration.Basic.Users.Access.Page, "view", PermissionEffect.Deny);
+        await TestAccounts.RuleAsync(Identity, visitor.User.Id, PermissionCodes.Administration.Basic.Users.User.Page, "view", PermissionEffect.Deny);
 
         var (lines, _, _) = await MenuAsync(await visitor.AtIdentityAsync(Url));
-        lines.ShouldContain("    administration.basic.users [menu] icon=users route=/administration/users", "one page is left, so the menu is that page");
-        lines.ShouldNotContain(line => line.Contains("users.access", StringComparison.Ordinal));
+        lines.ShouldNotContain(line => line.Contains("administration.basic.users", StringComparison.Ordinal), "the only page that can be opened was denied");
     }
 
     [Fact]
@@ -248,9 +250,9 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         Collect(body.GetProperty("modules"));
 
-        items.Count.ShouldBe(20, "2 modules, 2 sections, 12 menus and the 4 pages of the two menus that have several");
+        items.Count.ShouldBe(18, "2 modules, 4 sections (Report and Settings have no menus yet and show as to be defined) and 12 menus: the access and permissions pages are tabs of a record, not entries");
         items.ShouldAllBe(item => item.PropertyNames().SequenceEqual(new[] { "code", "name", "kind", "icon", "route", "items" }));
-        items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "page", "section"]);
+        items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "section"]);
         items.ShouldAllBe(item => item.StringProperty("name") != null && item.GetProperty("items").ValueKind == JsonValueKind.Array);
         items.ShouldNotContain(item => item.StringProperty("code")!.Contains("logout", StringComparison.OrdinalIgnoreCase) || item.StringProperty("name")!.Contains("sign out", StringComparison.OrdinalIgnoreCase), "signing out is added by the application");
     }
@@ -267,8 +269,9 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         administration.StringProperty("name").ShouldBe("Administration");
         basic.StringProperty("name").ShouldBe("Basic");
-        users.StringProperty("name").ShouldBe("Users");
-        users.GetProperty("items").EnumerateArray().Select(page => page.StringProperty("name")).ShouldBe(["User", "User access"]);
+        users.StringProperty("name").ShouldBe("User");
+        users.StringProperty("route").ShouldBe("/administration/users");
+        users.GetProperty("items").GetArrayLength().ShouldBe(0, "a menu with one page to open is that page");
         body.GetProperty("modules")[1].StringProperty("name").ShouldBe("Settings");
     }
 

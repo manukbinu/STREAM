@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { APPEARANCE_STORAGE, ThemeService, type AppearanceStorage } from '@erp/theme';
 import { ACTION_PRESETS, ICON_NAMES, ModalService } from '@erp/ui';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -29,7 +30,7 @@ describe('UiKitPage', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [{ provide: APPEARANCE_STORAGE, useValue: new MemoryStorage() }] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: APPEARANCE_STORAGE, useValue: new MemoryStorage() }] });
   });
 
   afterEach(() => {
@@ -237,9 +238,12 @@ describe('UiKitPage', () => {
       vi.restoreAllMocks();
     });
 
+    /** The Modals card alone: the overlays section has demonstrations of its own (the drawers) with some of the same names. */
+    const modalCard = (element: HTMLElement) => element.querySelector('erp-card[heading="Modals"]') as HTMLElement;
+
     async function open(name: string) {
       const view = render();
-      view.buttonLabelled(name, view.element.querySelector('.demos') as HTMLElement).click();
+      view.buttonLabelled(name, modalCard(view.element)).click();
       await settle();
       return view;
     }
@@ -247,7 +251,7 @@ describe('UiKitPage', () => {
     it('has a demonstration for each size and each flow', () => {
       const { element } = render();
 
-      expect([...element.querySelectorAll('.demos__item button')].map((button) => button.textContent?.trim())).toEqual([
+      expect([...modalCard(element).querySelectorAll('.demos__item button')].map((button) => button.textContent?.trim())).toEqual([
         'Small',
         'Medium',
         'Large',

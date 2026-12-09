@@ -1,5 +1,145 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, inject, signal } from '@angular/core';
-import { Breadcrumb, Button, Card, NavMenu, type BreadcrumbItem, type NavNode } from '@erp/ui';
+import { Component, DestroyRef, ElementRef, InjectionToken, afterNextRender, computed, inject, signal, type WritableSignal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  Breadcrumb,
+  Button,
+  CancelButton,
+  Card,
+  Checkbox,
+  FormActions,
+  FormGrid,
+  FormSpan,
+  ModalFooter,
+  ModalService,
+  NavMenu,
+  SaveButton,
+  TABS,
+  TextInput,
+  Textarea,
+  injectModal,
+  type BreadcrumbItem,
+  type NavNode,
+} from '@erp/ui';
+
+/** How many panels of the lazy tabs have been made, which the demonstration shows. */
+const PANELS_MADE = new InjectionToken<WritableSignal<number>>('PANELS_MADE');
+
+/** What a panel of the lazy tabs holds: it counts itself, to show that it is not made until its tab is first shown, and not again. */
+@Component({
+  selector: 'erp-kit-made',
+  template: `<p class="made">This panel was made when its tab was first shown, and is kept. Anything typed in it stays.</p>`,
+  styles: ':host { display: block; } .made { margin: 0; color: var(--erp-color-text-muted); font-size: var(--erp-font-size-sm); }',
+})
+export class KitMade {
+  constructor() {
+    const made = inject(PANELS_MADE);
+    afterNextRender(() => made.update((count) => count + 1));
+  }
+}
+
+/**
+ * A record form with tabs, as a modal holds it. The panels are all made at once (`eager`), so the modal is as tall as the tallest of them
+ * from the start and does not move when another is chosen; a tab says there is something wrong in it with an icon and, to a screen reader,
+ * in words.
+ */
+@Component({
+  selector: 'erp-kit-tabs-modal',
+  imports: [ReactiveFormsModule, TABS, TextInput, Textarea, Checkbox, FormGrid, FormSpan, CancelButton, SaveButton, FormActions, ModalFooter],
+  template: `
+    <erp-tabs label="Company sections" [eager]="true" [(selected)]="tab">
+      <erp-tab id="profile" label="Profile" icon="building-2">
+        <ng-template erpTabContent>
+          <erp-form-grid>
+            <erp-text-input label="Company name" [formControl]="form.controls.name" />
+            <erp-text-input label="Code" [formControl]="form.controls.code" />
+            <erp-checkbox label="Active" [formControl]="form.controls.active" />
+          </erp-form-grid>
+        </ng-template>
+      </erp-tab>
+      <erp-tab id="address" label="Address" icon="map-pin" [error]="addressWrong()">
+        <ng-template erpTabContent>
+          <erp-form-grid>
+            <erp-text-input label="Address line 1" erpFormSpan="full" [formControl]="form.controls.line1" />
+            <erp-text-input label="Address line 2" erpFormSpan="full" [formControl]="form.controls.line2" />
+            <erp-text-input label="City" [formControl]="form.controls.city" />
+            <erp-text-input label="State" [formControl]="form.controls.state" />
+            <erp-text-input label="Postal code" [formControl]="form.controls.postal" />
+            <erp-text-input label="Country" [formControl]="form.controls.country" />
+          </erp-form-grid>
+        </ng-template>
+      </erp-tab>
+      <erp-tab id="notes" label="Notes">
+        <ng-template erpTabContent>
+          <erp-textarea label="Notes" [rows]="3" [formControl]="form.controls.notes" />
+        </ng-template>
+      </erp-tab>
+    </erp-tabs>
+    <ng-template erpModalFooter>
+      <erp-form-actions>
+        <erp-cancel-button (action)="modal.requestClose()" />
+        <erp-save-button (action)="save()" />
+      </erp-form-actions>
+    </ng-template>
+  `,
+})
+export class KitTabsModal {
+  protected readonly modal = injectModal<unknown, string>();
+  protected readonly tab = signal<string | null>('profile');
+  protected readonly form = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    code: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    active: new FormControl(true, { nonNullable: true }),
+    line1: new FormControl('', { nonNullable: true }),
+    line2: new FormControl('', { nonNullable: true }),
+    city: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    state: new FormControl('', { nonNullable: true }),
+    postal: new FormControl('', { nonNullable: true }),
+    country: new FormControl('', { nonNullable: true }),
+    notes: new FormControl('', { nonNullable: true }),
+  });
+  private readonly events = toSignal(this.form.events);
+  /** The tab is marked when the person has been through a field of it that is wrong, or has tried to save. */
+  protected readonly addressWrong = computed(() => {
+    this.events();
+    return this.form.controls.city.invalid && this.form.controls.city.touched;
+  });
+
+  constructor() {
+    this.form.valueChanges.subscribe(() => this.modal.setDirty());
+  }
+
+  protected save(): void {
+    this.form.markAllAsTouched();
+    if (this.form.valid) {
+      this.modal.close('saved');
+    } else if (this.form.controls.name.invalid || this.form.controls.code.invalid) {
+      this.tab.set('profile');
+    } else {
+      this.tab.set('address');
+    }
+  }
+}
+
+interface DemoTab {
+  readonly id: string;
+  readonly label: string;
+  readonly icon?: 'user' | 'shield-check' | 'map-pin' | 'building-2';
+  readonly badge?: number | string;
+  readonly error?: boolean;
+  readonly disabled?: boolean;
+  /** How many lines of text its panel has, so that the panels are not all the same height. */
+  readonly lines: number;
+}
+
+const DEMO_TABS: readonly DemoTab[] = [
+  { id: 'profile', label: 'Profile', icon: 'user', lines: 2 },
+  { id: 'address', label: 'Address', icon: 'map-pin', error: true, lines: 6 },
+  { id: 'access', label: 'Access', icon: 'shield-check', badge: 3, lines: 4 },
+  { id: 'history', label: 'History', disabled: true, lines: 1 },
+];
+
+const MANY_TABS: readonly DemoTab[] = Array.from({ length: 10 }, (_, index) => ({ id: `tab-${index + 1}`, label: `A section called ${index + 1}`, lines: 1 }));
 
 const node = (id: string, label: string, kind: NavNode['kind'], extra: Partial<NavNode> = {}): NavNode => ({ id, label, kind, ...extra });
 
@@ -73,13 +213,29 @@ const PLACES: readonly Place[] = [
  */
 @Component({
   selector: 'erp-kit-navigation',
-  imports: [Breadcrumb, Button, Card, NavMenu],
+  imports: [Breadcrumb, Button, Card, NavMenu, TABS, KitMade],
   templateUrl: './navigation-section.html',
   styleUrl: './navigation-section.scss',
+  providers: [{ provide: PANELS_MADE, useFactory: () => signal(0) }],
 })
 export class KitNavigationSection {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly modals = inject(ModalService);
+  protected readonly made = inject(PANELS_MADE);
+
+  // --- tabs ---
+  protected readonly demoTabs = DEMO_TABS;
+  protected readonly manyTabs = MANY_TABS;
+  protected readonly lineNumbers = (count: number): readonly number[] => Array.from({ length: count }, (_, index) => index + 1);
+  protected readonly tab = signal<string | null>('profile');
+  protected readonly verticalTab = signal<string | null>('profile');
+  protected readonly scrollingTab = signal<string | null>('tab-1');
+  protected readonly lazyTab = signal<string | null>('one');
+  protected readonly eager = signal(false);
+  /** The tabs that have been shown for the first time, in order: the event a tab loads its data on. */
+  protected readonly firstShown = signal<readonly string[]>([]);
+  protected readonly modalResult = signal('Nothing opened yet.');
 
   protected readonly menu = MENU;
   protected readonly awkward = AWKWARD;
@@ -111,6 +267,19 @@ export class KitNavigationSection {
       element.addEventListener('click', this.keepHere, { capture: true });
       this.destroyRef.onDestroy(() => element.removeEventListener('click', this.keepHere, { capture: true }));
     });
+  }
+
+  protected shownFirst(id: string): void {
+    this.firstShown.update((shown) => [...shown, id]);
+  }
+
+  protected openTabsModal(): void {
+    const ref = this.modals.open<KitTabsModal, string>(KitTabsModal, {
+      title: 'Edit company',
+      description: 'A record with tabs asks for an extra large modal. Choose Address, then Profile: nothing moves. Save with the City empty.',
+      mode: 'edit',
+    });
+    ref.closed.subscribe((result) => this.modalResult.set(result ? `Closed with "${result}".` : 'Dismissed, nothing saved.'));
   }
 
   protected onAction(node: NavNode): void {

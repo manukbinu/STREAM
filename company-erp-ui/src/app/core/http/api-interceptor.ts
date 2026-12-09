@@ -45,6 +45,7 @@ export const apiInterceptor: HttpInterceptorFn = (request, next) => {
     if (value && Number.isFinite(version)) {
       permissions.observe(version);
       navigation.observe(version);
+      context.observeAuthz(version);
     }
   };
 
@@ -62,6 +63,9 @@ export const apiInterceptor: HttpInterceptorFn = (request, next) => {
       const apiError = ApiError.from(error, correlationId);
       if (apiError.code === 'auth.password_change_required') {
         auth.requirePasswordChange();
+      }
+      if (apiError.code.startsWith('context.')) {
+        context.refused(apiError.code);
       }
       return throwError(() => apiError);
     }),

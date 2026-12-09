@@ -1,10 +1,12 @@
 using CompanyERP.Common.Infrastructure.Persistence;
 using CompanyERP.Identity.Application.Abstractions;
 using CompanyERP.Identity.Domain.Authorization;
+using CompanyERP.Identity.Domain.Organization;
 using CompanyERP.Identity.Domain.Users;
 using CompanyERP.SharedKernel.Entities;
 using CompanyERP.SharedKernel.Organization;
 using Microsoft.EntityFrameworkCore;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace CompanyERP.Identity.Infrastructure.Persistence;
 
@@ -34,6 +36,12 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     public DbSet<UserPermissionRule> UserPermissionRules => Set<UserPermissionRule>();
 
     public DbSet<AuthzChange> AuthzChanges => Set<AuthzChange>();
+
+    public DbSet<OrgCompany> OrgCompanies => Set<OrgCompany>();
+
+    public DbSet<OrgBranch> OrgBranches => Set<OrgBranch>();
+
+    public DbSet<UserOrgAccess> UserOrgAccess => Set<UserOrgAccess>();
 
     // Every save notes, in the same transaction, which users and roles it may have changed the permissions of (see AuthzChangeRecorder).
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -70,6 +78,17 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             {
                 entity.HasOne(typeof(User)).WithMany().HasForeignKey(column).OnDelete(DeleteBehavior.Restrict);
             }
+        }
+
+        // The copies of Administration's companies and branches keep the id of the company or branch they copy: it is given, never generated here. The platform
+        // gives every table an id from the schema's sequence, which is right for everything Identity owns and wrong for these two, so it is switched off for them.
+        foreach (var copy in new[] { typeof(OrgCompany), typeof(OrgBranch) })
+        {
+            var id = modelBuilder.Entity(copy).Property(nameof(Entity.Id));
+            id.ValueGeneratedNever();
+            id.Metadata.SetValueGenerationStrategy(NpgsqlValueGenerationStrategy.None);
+            id.Metadata.SetHiLoSequenceName(null);
+            id.Metadata.SetHiLoSequenceSchema(null);
         }
     }
 }

@@ -11,6 +11,8 @@ export interface MenuItem {
   /** What `itemSelected` reports. */
   readonly id: string;
   readonly label: string;
+  /** A quieter line under the label, for a word about the entry: why it is switched off. A screen reader has it as the entry's description. */
+  readonly description?: string;
   readonly icon?: IconName;
   readonly disabled?: boolean;
   /** `danger` is for what cannot be taken back: it is drawn in the danger colour, with its icon and text, never colour alone. */
@@ -62,6 +64,8 @@ export class MenuButton {
   readonly description = input<string | undefined>(undefined);
   readonly placement = input<PopoverPlacement>('bottom-end');
   readonly variant = input<MenuButtonVariant | undefined>(undefined);
+  /** `sm` is for a row of a table, where a button as tall as a form control would make the row taller. */
+  readonly size = input<'sm' | 'md'>('md');
 
   /** The `id` of the item that was chosen. */
   readonly itemSelected = output<MenuItem['id']>();

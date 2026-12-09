@@ -271,6 +271,75 @@ public sealed class NavigationBuilderTests
         menu.Items.Count.ShouldBe(2);
     }
 
+    // --- pages without a route, and sections not defined yet -----------------------------------------------------------------------
+
+    [Fact]
+    public void A_page_without_a_route_is_never_a_menu_entry()
+    {
+        var catalog = With(Catalog(), 6, page => page with { Route = null });
+
+        // The other page of the menu is the whole menu: it collapses into it.
+        Build(catalog, "biz.one.beta.first.view", "biz.one.beta.second.view").ShouldContain("    biz.one.beta [menu] icon=b route=/biz/beta/second");
+
+        // With nothing but the page that has no route, there is nothing to open, so neither the menu nor the module is shown.
+        Build(catalog, "biz.one.beta.first.view").ShouldNotContain(line => line.StartsWith("biz", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_section_with_no_menu_in_the_catalog_is_shown_empty_when_its_module_shows_something_else()
+    {
+        var catalog = Catalog();
+        catalog.Add(Info(60, 1, NodeType.Section, "biz.undefined", order: 5));
+
+        Build(catalog, "biz.one.alpha.page.view").ShouldBe(
+        [
+            "biz [module] icon=briefcase route=-",
+            "  biz.one [section] icon=- route=-",
+            "    biz.one.alpha [menu] icon=a route=/biz/alpha",
+            "  biz.undefined [section] icon=- route=-",
+            "sys [module] icon=cog route=-",
+            "  sys.theme [menu] icon=palette route=/sys/theme",
+        ]);
+    }
+
+    [Fact]
+    public void An_undefined_section_is_shown_where_it_stands_in_the_order_of_its_module()
+    {
+        var catalog = Catalog();
+        catalog.Add(Info(60, 1, NodeType.Section, "biz.undefined", order: 0, active: true));
+        catalog.Add(Info(61, 1, NodeType.Section, "biz.later", order: 7));
+
+        var sections = NavigationBuilder.Build(catalog, ["biz.two.gamma.page.view"]).Single(module => module.Code == "biz").Items.Select(section => section.Code);
+
+        // biz.one has pages the person may not view, so it is hidden (it is defined, just not for them); the two undefined ones keep their places.
+        sections.ShouldBe(["biz.undefined", "biz.two", "biz.later"]);
+    }
+
+    [Fact]
+    public void An_undefined_section_alone_does_not_make_its_module_appear()
+    {
+        var catalog = Catalog();
+        catalog.Add(Info(60, 1, NodeType.Section, "biz.undefined", order: 5));
+
+        Build(catalog).ShouldNotContain(line => line.StartsWith("biz", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_switched_off_section_is_not_shown_as_undefined()
+    {
+        var catalog = Catalog();
+        catalog.Add(Info(60, 1, NodeType.Section, "biz.off", order: 5, active: false));
+
+        Build(catalog, "biz.one.alpha.page.view").ShouldNotContain(line => line.Contains("biz.off", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_section_whose_menus_are_all_hidden_from_this_person_is_hidden_not_shown_as_undefined()
+    {
+        // biz.two has a menu, which this person may not view: the section is defined, so it is not "to be defined" for them.
+        Build(Catalog(), "biz.one.alpha.page.view").ShouldNotContain(line => line.Contains("biz.two", StringComparison.Ordinal));
+    }
+
     // --- order -----------------------------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -434,14 +503,12 @@ public sealed class NavigationBuilderTests
             "  administration.basic [section] icon=- route=-",
             "    administration.basic.companies [menu] icon=building route=/administration/companies",
             "    administration.basic.branches [menu] icon=map-pin route=/administration/branches",
-            "    administration.basic.users [menu] icon=users route=-",
-            "      administration.basic.users.user [page] icon=- route=/administration/users",
-            "      administration.basic.users.access [page] icon=- route=/administration/users/access",
-            "    administration.basic.roles [menu] icon=shield-check route=-",
-            "      administration.basic.roles.role [page] icon=- route=/administration/roles",
-            "      administration.basic.roles.permissions [page] icon=- route=/administration/roles/permissions",
+            "    administration.basic.users [menu] icon=users route=/administration/users",
+            "    administration.basic.roles [menu] icon=shield-check route=/administration/roles",
             "  administration.activity [section] icon=- route=-",
             "    administration.activity.activity-logs [menu] icon=history route=/administration/activity-log",
+            "  administration.report [section] icon=- route=-",
+            "  administration.settings [section] icon=- route=-",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
             "  settings.login-page [menu] icon=log-in route=/settings/login-page",
@@ -455,7 +522,7 @@ public sealed class NavigationBuilderTests
         var views = PermissionManifests.All.SelectMany(manifest => manifest.PermissionCodes()).Where(code => code.EndsWith(".view", StringComparison.Ordinal)).ToList();
 
         var shown = Flatten(NavigationBuilder.Build(RealCatalog(), views)).Where(item => item.Route is not null).Select(item => item.Route!).Order().ToList();
-        var routes = PermissionManifests.All.SelectMany(manifest => manifest.Nodes()).Where(node => node.Type == ManifestNodeType.Page).Select(node => node.Route!).Order().ToList();
+        var routes = PermissionManifests.All.SelectMany(manifest => manifest.Nodes()).Where(node => node.Type == ManifestNodeType.Page && node.Route is not null).Select(node => node.Route!).Order().ToList();
 
         shown.ShouldBe(routes);
     }
@@ -474,24 +541,22 @@ public sealed class NavigationBuilderTests
             "administration [module] icon=building-2 route=-",
             "  administration.basic [section] icon=- route=-",
             "    administration.basic.companies [menu] icon=building route=/administration/companies",
+            "  administration.report [section] icon=- route=-",
+            "  administration.settings [section] icon=- route=-",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
         ]);
     }
 
     [Fact]
-    public void A_menu_of_two_pages_shows_both_when_both_are_viewable_and_collapses_when_only_one_is()
+    public void The_users_access_page_is_a_tab_of_the_record_and_never_a_menu_entry()
     {
+        // Someone who may view the user page and its access tab has one entry, Users, which is the user page; the access tab adds nothing to the menu.
         Build(RealCatalog(), PermissionCodes.Administration.Basic.Users.User.View, PermissionCodes.Administration.Basic.Users.Access.View)
-            .Skip(2).Take(3).ShouldBe(
-            [
-                "    administration.basic.users [menu] icon=users route=-",
-                "      administration.basic.users.user [page] icon=- route=/administration/users",
-                "      administration.basic.users.access [page] icon=- route=/administration/users/access",
-            ]);
+            .Skip(2).Take(1).ShouldBe(["    administration.basic.users [menu] icon=users route=/administration/users"]);
 
-        Build(RealCatalog(), PermissionCodes.Administration.Basic.Users.Access.View).Skip(2).Take(1).ShouldBe(
-            ["    administration.basic.users [menu] icon=users route=/administration/users/access"]);
+        // Someone who may only view the access tab has nothing to open, so the module is not shown at all.
+        Build(RealCatalog(), PermissionCodes.Administration.Basic.Users.Access.View).ShouldBe(["settings [module] icon=settings route=-", .. PersonalMenus]);
     }
 
     [Fact]

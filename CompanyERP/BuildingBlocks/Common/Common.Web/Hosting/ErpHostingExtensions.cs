@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using CompanyERP.Contracts.Security;
 using CompanyERP.Common.Web.Errors;
 using CompanyERP.Common.Web.Health;
 using CompanyERP.Common.Web.Http;
@@ -42,6 +43,7 @@ public static class ErpHostingExtensions
         services.AddScoped<HttpCurrentUser>();
         services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<HttpCurrentUser>());
         services.AddScoped<IActingUserScope>(provider => provider.GetRequiredService<HttpCurrentUser>());
+        services.AddScoped<ICallerSecurity, HttpCallerSecurity>();
         services.AddErpForwardedHeaders(configuration);
         services.AddErpProblemDetails();
         services.AddErpHealthChecks();

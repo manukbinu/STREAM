@@ -1,5 +1,6 @@
 import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Observable, map, switchMap, throwError, timer } from 'rxjs';
 import {
   Button,
   Card,
@@ -7,7 +8,9 @@ import {
   FormGrid,
   FormSection,
   FormSpan,
+  Lookup,
   ModalService,
+  MultiSelect,
   PasswordInput,
   RadioGroup,
   SegmentedControl,
@@ -15,8 +18,10 @@ import {
   Textarea,
   type ControlSize,
   type IconName,
+  type LookupOption,
   type RadioOption,
   type SegmentedOption,
+  type SelectOption,
   type TextInputType,
 } from '@erp/ui';
 import { KitCompanyForm, type CompanyValue, type DemoFormData } from './forms-demo-form';
@@ -112,6 +117,95 @@ const COLOURS: readonly RadioOption<string>[] = [
   { value: 'black', label: 'Black', color: '#111827' },
 ];
 
+const ROLES: readonly SelectOption<number>[] = [
+  { value: 1, label: 'Administrator', description: 'Everything, in every module' },
+  { value: 2, label: 'Purchasing officer', description: 'Raises and approves purchase orders' },
+  { value: 3, label: 'Accountant', description: 'Posts and reconciles' },
+  { value: 4, label: 'Viewer', description: 'Reads, never changes' },
+  { value: 5, label: 'Auditor', description: 'Not available in this plan', disabled: true },
+];
+
+const BRANCH_NAMES = [
+  'Head Office',
+  'Dubai Marina',
+  'Abu Dhabi',
+  'Sharjah',
+  'Riyadh',
+  'Jeddah',
+  'Doha',
+  'Kuwait City',
+  'Muscat',
+  'Manama',
+  'Mumbai',
+  'Delhi',
+  'Singapore',
+  'London',
+];
+const BRANCHES: readonly SelectOption<number>[] = BRANCH_NAMES.map((label, index) => ({ value: index + 1, label }));
+const ALL_BRANCHES = BRANCHES.map((branch) => branch.value);
+
+const STATUSES: readonly SelectOption<number>[] = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+  { value: 3, label: 'Deleted' },
+];
+
+const LONG_OFFICES: readonly SelectOption<number>[] = [
+  { value: 1, label: 'Gulf Horizon Logistics and Trading International Limited, Northern Emirates and Sultanate of Oman' },
+  { value: 2, label: 'Short' },
+  { value: 3, label: 'Another office with a name that is a good deal longer than the width of the control' },
+];
+
+const SUPPLIER_NAMES = [
+  'Acme Industrial Supplies',
+  'Acme Logistics',
+  'Atlas Packaging',
+  'Bluewater Chemicals',
+  'Cedar Office Products',
+  'Crescent Steel Works',
+  'Desert Rose Catering',
+  'Gulf Horizon Logistics',
+  'Harbour Freight Services',
+  'Horizon Printing House',
+  'Indus Textiles',
+  'Jebel Ali Cold Storage',
+  'Keystone Fasteners',
+  'Lotus Electrical',
+  'Northwind Trading',
+  'Oasis Water Systems',
+  'Pearl Stationery',
+  'Quayside Marine',
+  'Riyadh Safety Equipment',
+  'Summit Tools',
+];
+const SUPPLIERS: readonly LookupOption<number>[] = SUPPLIER_NAMES.map((label, index) => ({
+  value: index + 1,
+  label,
+  description: ['Dubai', 'Riyadh', 'Mumbai', 'Doha'][index % 4],
+}));
+
+const matches = (term: string): readonly LookupOption<number>[] =>
+  SUPPLIERS.filter((supplier) => supplier.label.toLowerCase().includes(term.trim().toLowerCase())).slice(0, 8);
+
+interface MultiCase {
+  readonly label: string;
+  readonly control: FormControl<readonly number[]>;
+  readonly options?: readonly SelectOption<number>[];
+  readonly hint?: string;
+  readonly readonly?: boolean;
+  readonly narrow?: boolean;
+  readonly searchable?: boolean;
+}
+
+interface LookupCase {
+  readonly label: string;
+  readonly control: FormControl<number | null>;
+  readonly hint?: string;
+  readonly readonly?: boolean;
+  readonly icon?: IconName;
+  readonly clearable?: boolean;
+}
+
 /**
  * The UI kit's "forms" cards: every component of the shared library's forms group in every variant and state. Owned by that group;
  * the page (ui-kit.html) only places it.
@@ -121,7 +215,7 @@ const COLOURS: readonly RadioOption<string>[] = [
  */
 @Component({
   selector: 'erp-kit-forms',
-  imports: [ReactiveFormsModule, Button, Card, Checkbox, FormGrid, FormSection, FormSpan, PasswordInput, RadioGroup, SegmentedControl, TextInput, Textarea],
+  imports: [ReactiveFormsModule, Button, Card, Checkbox, FormGrid, FormSection, FormSpan, Lookup, MultiSelect, PasswordInput, RadioGroup, SegmentedControl, TextInput, Textarea],
   templateUrl: './forms-section.html',
   styleUrl: './forms-section.scss',
 })
@@ -240,6 +334,81 @@ export class KitFormsSection {
   protected readonly invalidNotes = control('', { required: true, touched: true });
   protected readonly disabledNotes = control('Not editable now.\nIt has two lines.', { disabled: true });
   protected readonly readonlyNotes = control('Delivered to the loading bay.\nCall the foreman on arrival.\nNo deliveries on Fridays.');
+
+  // --- multi-select ---
+  protected readonly roles = ROLES;
+  protected readonly branches = BRANCHES;
+  protected readonly statuses = STATUSES;
+  protected readonly multiStates: readonly MultiCase[] = [
+    { label: 'Roles', control: control<readonly number[]>([]), hint: 'What the user may do.' },
+    { label: 'Roles, some chosen', control: control<readonly number[]>([1, 3]) },
+    { label: 'Roles, required', control: control<readonly number[]>([], { required: true }), hint: 'Required: at least one.' },
+    { label: 'Roles, left empty', control: control<readonly number[]>([], { required: true, touched: true }) },
+    { label: 'Roles, refused by the server', control: control<readonly number[]>([2], { server: 'An administrator needs a second role.', touched: true }) },
+    { label: 'Roles, disabled', control: control<readonly number[]>([2, 4], { disabled: true }) },
+    { label: 'Roles, read-only', control: control<readonly number[]>([1, 2, 3]), readonly: true },
+    { label: 'Roles, read-only and empty', control: control<readonly number[]>([]), readonly: true },
+    { label: 'A role that has since been deleted', control: control<readonly number[]>([2, 99]), hint: 'The value is kept and shown as it is, so it can be seen and taken away.' },
+    { label: 'A role that cannot be changed', control: control<readonly number[]>([4, 5]), hint: 'The Auditor option is switched off, so its chip has no way out.' },
+    { label: 'Branches, more than fit', control: control<readonly number[]>(ALL_BRANCHES), options: BRANCHES, narrow: true, hint: 'The ones that do not fit are "+N more".' },
+    { label: 'Offices with long names', control: control<readonly number[]>([1, 2, 3]), options: LONG_OFFICES, narrow: true, hint: 'Cut with an ellipsis; the tooltip has the whole name.' },
+  ];
+  protected readonly searchable = control<readonly number[]>([2, 11]);
+  protected readonly withButtons = control<readonly number[]>([1]);
+  protected readonly atMostThree = control<readonly number[]>([2, 4]);
+  protected readonly loadingRoles = control<readonly number[]>([2, 3]);
+  protected readonly noRoles = control<readonly number[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly multiSmall = control<readonly number[]>([1, 2]);
+  protected readonly multiMedium = control<readonly number[]>([1, 2]);
+  protected readonly multiLarge = control<readonly number[]>([1, 2]);
+  // The pill, held in signals: no form is needed for a control that only reports a choice.
+  protected readonly statusFilter = signal<readonly number[] | null>([1]);
+  protected readonly branchFilter = signal<readonly number[] | null>([1, 2, 3]);
+  protected readonly roleFilter = signal<readonly number[] | null>([]);
+  protected readonly pillReadonly = signal<readonly number[] | null>([2, 4]);
+  protected readonly pillDisabled = signal<readonly number[] | null>([]);
+
+  // --- lookup ---
+  /** A server that takes its time, as one does: what is asked comes back half a second later. */
+  protected readonly findSuppliers = (term: string): Observable<readonly LookupOption<number>[]> => timer(500).pipe(map(() => matches(term)));
+  protected readonly supplierById = (id: number): Observable<LookupOption<number> | null> => timer(300).pipe(map(() => SUPPLIERS.find((supplier) => supplier.value === id) ?? null));
+  /** One that is slow for short words and quick for long ones, so that the answers come back in the wrong order, and the lookup is not fooled. */
+  protected readonly findOutOfOrder = (term: string): Observable<readonly LookupOption<number>[]> => timer(Math.max(200, 1800 - term.length * 500)).pipe(map(() => matches(term)));
+  /** One that fails the first time it is asked, and answers when it is asked again: the list says so, and offers to try again. */
+  private asked = 0;
+  protected readonly findAfterAFailure = (term: string): Observable<readonly LookupOption<number>[]> =>
+    this.asked++ === 0
+      ? timer(400).pipe(switchMap(() => throwError(() => new Error('The server did not answer.'))))
+      : timer(400).pipe(map(() => matches(term)));
+  protected readonly findNothing = (): Observable<readonly LookupOption<number>[]> => timer(300).pipe(map(() => []));
+  protected readonly findAlwaysFails = (): Observable<readonly LookupOption<number>[]> => throwError(() => new Error('The server is away.'));
+  protected readonly lookupStates: readonly LookupCase[] = [
+    { label: 'Supplier', control: control<number | null>(null), hint: 'Type a few letters: the server is asked once you stop.' },
+    { label: 'Supplier, already chosen', control: control<number | null>(7), hint: 'The label of the value comes from `resolve`, with no search.' },
+    { label: 'Supplier, required', control: control<number | null>(null, { required: true }) },
+    { label: 'Supplier, left empty', control: control<number | null>(null, { required: true, touched: true }) },
+    { label: 'Supplier, refused by the server', control: control<number | null>(3, { server: 'This supplier is blocked.', touched: true }) },
+    { label: 'Supplier, with an icon', control: control<number | null>(null), icon: 'building' },
+    { label: 'Supplier, not clearable', control: control<number | null>(2), clearable: false },
+    { label: 'Supplier, disabled', control: control<number | null>(5, { disabled: true }) },
+    { label: 'Supplier, read-only', control: control<number | null>(8), readonly: true },
+    { label: 'Supplier, read-only and empty', control: control<number | null>(null), readonly: true },
+  ];
+  protected readonly twoLetters = control<number | null>(null);
+  protected readonly outOfOrder = control<number | null>(null);
+  protected readonly afterAFailure = control<number | null>(null);
+  protected readonly nothing = control<number | null>(null);
+  protected readonly alwaysFails = control<number | null>(null);
+  protected readonly unknownValue = control<number | null>(404);
+
+  protected toggleLoading(): void {
+    this.loading.update((loading) => !loading);
+  }
+
+  protected failAgain(): void {
+    this.asked = 0;
+  }
 
   // --- layout ---
   protected readonly layout = {

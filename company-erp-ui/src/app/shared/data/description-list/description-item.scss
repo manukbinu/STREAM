@@ -1,0 +1,31 @@
+@use '../../styles/mixins';
+
+// These elements are drawn in the list's `<dd>`, from this component's template, so this is where they are styled.
+
+.value {
+  color: var(--erp-color-text);
+  font-size: var(--erp-control-font-size-md);
+  font-weight: var(--erp-font-weight-medium);
+  line-height: var(--erp-line-height);
+  // A long word, an address of a page, a code: they wrap instead of making the list wider than its room.
+  overflow-wrap: anywhere;
+}
+
+.value[data-multiline] {
+  white-space: pre-wrap;
+}
+
+// Not set: shown only when there is neither text nor anything written inside the item. The words are always in the markup, so that they are
+// what a screen reader reads when the dash is what is shown; when something is there they are not drawn, and so not read.
+.none {
+  display: none;
+  color: var(--erp-color-text-muted);
+}
+
+.text:empty + .content:empty + .none {
+  display: inline;
+}
+
+.hidden {
+  @include mixins.visually-hidden;
+}

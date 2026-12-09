@@ -40,6 +40,13 @@
   background: var(--erp-color-pressed);
 }
 
+// The size of a control in a row of a table. Before the variants below, so that `plain`, which is as big as what is put in it, still is.
+.trigger[data-size='sm'] {
+  --_size: var(--erp-control-height-sm);
+
+  font-size: var(--erp-control-font-size-sm);
+}
+
 // The three dots are for when nothing is put inside the button.
 .content:not(:empty) ~ .dots {
   display: none;
@@ -164,6 +171,20 @@
 .item-label {
   flex: 1 1 auto;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// An entry with a word under its label (why it is switched off): the word is quieter, and stays readable on an entry that is not usable.
+.item-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--erp-space-1);
+}
+
+.item-description {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
   overflow-wrap: anywhere;
 }
 

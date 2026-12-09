@@ -26,12 +26,16 @@ public static class AuthenticationSetup
         return services;
     }
 
-    /// <summary>Authentication, the response header that tells the browser its permissions changed, then authorization. Call it after routing.</summary>
+    /// <summary>
+    /// Authentication, the response header that tells the browser its permissions changed, authorization, then the working context (company and branch
+    /// headers checked against the person's scope). What a person may do is decided first, and where they may do it second. Call it after routing.
+    /// </summary>
     public static WebApplication UseErpSecurity(this WebApplication app)
     {
         app.UseAuthentication();
         app.UseMiddleware<AuthzVersionMiddleware>();
         app.UseAuthorization();
+        app.UseMiddleware<OrgContextMiddleware>();
         return app;
     }
 

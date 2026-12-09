@@ -1,0 +1,76 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="loading" aria-busy="true">
+      <span class="visually-hidden">Loading roles and access</span>
+      <erp-skeleton height="2.5rem" width="100%" />
+      <erp-skeleton height="2.5rem" width="100%" />
+      <erp-skeleton height="2.5rem" width="60%" />
+    </div>
+  }
+  @case ('error') {
+    <erp-alert tone="danger" heading="Roles and access could not be loaded">
+      {{ failure() }}
+      <erp-button size="sm" icon="refresh-cw" (action)="retry()">Try again</erp-button>
+    </erp-alert>
+  }
+  @case ('ready') {
+    @let data = access()!;
+    <div class="access" [formGroup]="group()">
+      @if (data.hasAllCompanies) {
+        <erp-alert tone="info" heading="Can use every company">This person can use every company, present and future. The list below only matters if that is ever taken away.</erp-alert>
+      }
+
+      <section class="part" aria-labelledby="access-roles">
+        <h4 class="heading" id="access-roles">Roles</h4>
+        <p class="note">What a person may do comes from their roles. A role you cannot give is shown but cannot be changed: it grants more than you hold.</p>
+        <erp-multi-select label="Roles" formControlName="roleIds" [options]="roleOptions()" placeholder="No role" />
+      </section>
+
+      <section class="part" aria-labelledby="access-companies">
+        <h4 class="heading" id="access-companies">Companies and branches</h4>
+        <p class="note">Where the person may work. Give a company with all its branches (including branches added later) or with chosen ones.</p>
+
+        <div class="companies" formArrayName="companies">
+          @for (row of companyGroups(); track $index) {
+            @let company = companyOf($index);
+            <div class="company" role="group" [attr.aria-label]="company.name" [formGroupName]="$index">
+              <erp-checkbox
+                [label]="company.name + ' (' + company.code + ')'"
+                formControlName="assigned"
+                [hint]="!company.assignable ? 'Outside the companies you may give.' : !company.isActive ? 'This company is switched off.' : undefined"
+              />
+              @if (isAssigned($index)) {
+                <div class="branches">
+                  <erp-segmented-control ariaLabel="Branches of {{ company.name }}" size="sm" [options]="branchScope" formControlName="allBranches" [showLabel]="false" />
+                  @if (!isAllBranches($index)) {
+                    <erp-multi-select label="Branches of {{ company.name }}" formControlName="branchIds" [options]="branchOptions(company)" placeholder="Choose branches" />
+                  }
+                </div>
+              }
+            </div>
+          } @empty {
+            <p class="note">There are no companies you may give yet.</p>
+          }
+        </div>
+      </section>
+
+      @if (defaultCompanyOptions().length > 0) {
+        <section class="part" aria-labelledby="access-start">
+          <h4 class="heading" id="access-start">Where the person starts</h4>
+          <p class="note">On their first sign-in, and when nothing is remembered. Optional.</p>
+          <div class="starts">
+            <erp-select label="Company" formControlName="defaultCompanyId" [options]="defaultCompanyOptions()" [clearable]="true" placeholder="No preference" />
+            <erp-select
+              label="Branch"
+              formControlName="defaultBranchId"
+              [options]="defaultBranchOptions()"
+              [clearable]="true"
+              placeholder="No preference"
+              emptyText="Choose a company first"
+            />
+          </div>
+        </section>
+      }
+    </div>
+  }
+}

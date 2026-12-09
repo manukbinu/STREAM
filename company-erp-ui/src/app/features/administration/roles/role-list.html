@@ -1,0 +1,70 @@
+<erp-list-page heading="Roles" description="Named bundles of permission that people are given. What a role allows is chosen in the permission matrix.">
+  <erp-add-button erpListActions label="Add role" [permission]="permissions.create" (action)="records.create()" />
+
+  <erp-filter-bar
+    erpListFilters
+    label="Filter roles"
+    searchLabel="Search roles"
+    searchPlaceholder="Code or name"
+    [search]="query.search()"
+    (searchChange)="query.setSearch($event)"
+    [activeCount]="query.activeFilterCount()"
+    (clear)="query.clearFilters()"
+  >
+    <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+  </erp-filter-bar>
+
+  <erp-data-table
+    label="Roles"
+    [rows]="list.rows()"
+    [rowKey]="rowKey"
+    [rowTone]="tone"
+    [loading]="list.loading()"
+    [error]="list.error()?.message"
+    [sort]="query.sort()"
+    (sortChange)="query.setSort($event)"
+    (retry)="list.reload()"
+    [emptyTitle]="query.activeFilterCount() > 0 ? 'No role matches' : 'No roles yet'"
+    [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filter, or clear them.' : 'Add a role, then give it to people.'"
+  >
+    <erp-column id="name" header="Name" sortable primary>
+      <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.name }}</erp-record-link></ng-template>
+    </erp-column>
+    <erp-column id="code" header="Code" sortable hideBelow="md">
+      <ng-template erpCell let-row>{{ row.code }}</ng-template>
+    </erp-column>
+    <erp-column id="description" header="Description" hideBelow="lg">
+      <ng-template erpCell let-row>{{ row.description }}</ng-template>
+    </erp-column>
+    <erp-column id="userCount" header="People" sortable align="end" hideBelow="sm">
+      <ng-template erpCell let-row>{{ row.userCount }}</ng-template>
+    </erp-column>
+    <erp-column id="isActive" header="Status" sortable width="fit">
+      <ng-template erpCell let-row>
+        @if (row.isSystem) {
+          <erp-status-badge tone="info" label="System role" />
+        } @else {
+          <erp-status-badge [tone]="status(row).tone" [label]="status(row).label" />
+        }
+      </ng-template>
+    </erp-column>
+    <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+      <ng-template erpCell let-row>
+        <erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="act($event, row)" />
+      </ng-template>
+    </erp-column>
+
+    <erp-add-button erpTableEmpty label="Add role" [permission]="permissions.create" (action)="records.create()" />
+  </erp-data-table>
+
+  <erp-paginator
+    erpListFooter
+    label="Roles"
+    [page]="query.page()"
+    [pageSize]="query.pageSize()"
+    [pageSizes]="query.pageSizes"
+    [total]="list.total()"
+    (pageChange)="query.setPage($event)"
+    (pageSizeChange)="query.setPageSize($event)"
+  />
+</erp-list-page>

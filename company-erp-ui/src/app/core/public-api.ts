@@ -31,7 +31,16 @@ export {
   type PeriodOption,
   type PeriodStatus,
 } from './context/context-models';
-export { WorkingContextStore } from './context/working-context-store';
+export {
+  WorkingContextApi,
+  type ContextChoice,
+  type ContextOptionsResponse,
+  type ContextPart,
+  type ContextRef,
+  type PeriodRef,
+  type WorkingContextResponse,
+} from './context/working-context-api';
+export { CONTEXT_STORAGE, WorkingContextStore, type ContextChangeResult, type ContextStorage } from './context/working-context-store';
 
 export { ApiError, type FieldErrors } from './http/api-error';
 export { API_PREFIX, ErpHeaders } from './http/api-paths';

@@ -1,0 +1,22 @@
+// The end of a row: a few small buttons and, last, the menu. Flat, as everything in a row is: the buttons are the ghost ones.
+
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--erp-row-actions-gap);
+  vertical-align: middle;
+}
+
+.slot {
+  display: inline-flex;
+}
+
+// A button that is switched off passes the pointer through to the span, which tells the person why.
+.slot[data-disabled] {
+  cursor: not-allowed;
+}
+
+.slot[data-disabled] > * {
+  pointer-events: none;
+}

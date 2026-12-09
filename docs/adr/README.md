@@ -20,6 +20,8 @@ which stage implements it; a decision can be accepted before it is built.
 | [0013](0013-design-tokens-and-the-theme-engine.md) | Design tokens, the theme engine and the brand colour guarantee (builds on 0009) | Stage 2 |
 | [0014](0014-neumorphic-glass-visual-identity.md) | One visual identity: glass layers, neumorphic controls (builds on 0009, 0013) | Stage 2 addendum |
 | [0015](0015-modal-first-record-forms.md) | Records are created, edited and viewed in the shared modal; no form pages | Stage 2 addendum (core), Stages 4 and 5 |
+| [0016](0016-working-context.md) | The working context: company, branch and financial period on every request and transactional table (refines 0003, 0004) | Stages 3B, 5 and 5B |
+| [0017](0017-financial-years-and-periods.md) | Financial years and periods: one calendar per company, one life cycle | Stage 5B |
 | [0018](0018-access-tokens-and-signing-keys.md) | Access tokens: ES256, `at+jwt`, two claims, ten minutes; one signer, published keys (refines 0006) | Stage 3 |
 | [0019](0019-sessions-refresh-tokens-and-sign-in.md) | Sessions, rotating refresh tokens with theft detection, the cookie, lockout, the password gate | Stage 3 |
 | [0020](0020-the-permission-catalog-and-the-evaluator-as-built.md) | The permission catalog as manifests and the evaluator as built (refines 0006) | Stage 3 (screens in Stage 6) |
@@ -28,5 +30,10 @@ which stage implements it; a decision can be accepted before it is built.
 | [0023](0023-the-angular-session.md) | The Angular session: token in memory, refresh on use and one at a time, every tab in step (builds on 0018, 0019) | Stage 4 |
 | [0024](0024-the-menu-preferences-and-appearance.md) | The server-built menu, a person's own preferences, the appearance sync and the text size (refines 0006, 0013) | Stage 4 |
 | [0025](0025-keeping-the-first-load-small.md) | Keeping the first load small: icon data, a tokens entry point, lazy pages (refines 0009) | Stage 4 |
+| [0026](0026-where-a-person-may-work.md) | Where a person may work: the scope in the snapshot, the context check on every request, the working-context API (refines 0016) | Stage 5 |
+| [0027](0027-identitys-copy-of-companies-and-branches.md) | Identity's copy of companies and branches: events through the outbox, newest change wins, creators are given access | Stage 5 |
+| [0028](0028-records-open-in-the-modal-from-the-address.md) | Records open in the modal from the address: one definition per record, the list in the address (refines 0015) | Stage 5 |
+| [0029](0029-people-roles-and-access-as-built.md) | People, roles and access as built: safeguards, one version for a person, what an administrator may give | Stage 5 |
+| [0030](0030-companies-branches-and-the-working-context-as-built.md) | Companies, branches and the working context as built: who sees what, a branch without a foreign key, one remembered choice per person and company | Stage 5 |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

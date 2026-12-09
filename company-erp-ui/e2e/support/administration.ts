@@ -1,0 +1,114 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { field } from './app';
+
+/** A code or name that no other run has used, so a test never meets what a previous run left behind. */
+export function unique(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.slice(0, 28);
+}
+
+/** The text a toast shows, found where a screen reader finds it. */
+export const toast = (page: Page, text: string | RegExp): Locator => page.getByRole('region', { name: 'Notifications' }).getByText(text);
+
+/** The row of a list that holds `text`. */
+export const rowWith = (page: Page, text: string | RegExp): Locator => page.getByRole('row').filter({ hasText: text });
+
+/** Opens a list with its search filled in, so that what a test has just made is on the first page however long the list has become. */
+export async function openList(page: Page, path: string, search: string): Promise<void> {
+  await page.goto(`${path}?q=${encodeURIComponent(search)}`);
+}
+
+/** The modal that is open over the page. */
+export const dialog = (page: Page): Locator => page.getByRole('dialog');
+
+/** Presses a row's action: one of the buttons, or one in the "More actions" menu. */
+export async function rowAction(page: Page, row: Locator, action: string): Promise<void> {
+  // The list may still be loading: look for the buttons only once the row is there.
+  await expect(row.first()).toBeVisible();
+  const button = row.getByRole('button', { name: new RegExp(`^${action},`) });
+  if (await button.count()) {
+    await button.first().click();
+    return;
+  }
+  await row.getByRole('button', { name: /^More actions/ }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${action}`) }).click();
+}
+
+/** Answers the question a screen asks before it does something that changes what people can do. */
+export async function confirm(page: Page, answer: string): Promise<void> {
+  await page.getByRole('alertdialog').getByRole('button', { name: answer }).click();
+}
+
+/** Fills the fields of a form in a modal, by label, and leaves what is not named as it is. */
+export async function fill(page: Page, values: Record<string, string>): Promise<void> {
+  for (const [label, value] of Object.entries(values)) {
+    await field(page, label).fill(value);
+  }
+}
+
+/** Presses Save in the open modal and waits for the modal to go. */
+export async function save(page: Page): Promise<void> {
+  await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog(page)).toBeHidden();
+}
+
+/** Chooses an option of a select (a combobox) by its label. */
+export async function choose(page: Page, label: string, option: string | RegExp): Promise<void> {
+  await dialog(page).or(page.locator('main')).getByRole('combobox', { name: new RegExp(`^${label}`) }).first().click();
+  await page.getByRole('option', { name: option }).first().click();
+}
+
+/** The company select of the header. */
+export const companySelect = (page: Page): Locator => page.getByRole('combobox', { name: 'Company' });
+
+/** The branch select of the header. */
+export const branchSelect = (page: Page): Locator => page.getByRole('combobox', { name: 'Branch' });
+
+/**
+ * Chooses a company in the header. A company that was only just added reaches the header after it has travelled to Identity and back, so this waits for
+ * it. The header shows the choice at once; it is kept (for this tab, and for the next sign-in) when the server has answered, so that is what is waited for.
+ */
+export async function workIn(page: Page, company: string): Promise<void> {
+  if ((await companySelect(page).innerText()).includes(company)) {
+    return;
+  }
+  await expect(async () => {
+    await companySelect(page).click();
+    const answered = page.waitForResponse((response) => response.url().includes('/me/working-context') && response.request().method() === 'PUT', { timeout: 6_000 }).catch(() => null);
+    await page.getByRole('option', { name: new RegExp(company) }).click({ timeout: 1_500 });
+    const response = await answered;
+    expect(response?.ok()).toBe(true);
+    const chosen = ((await response!.json()) as { current: { company: { id: number } } }).current.company.id;
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('erp.context'))).toContain(`"companyId":${chosen}`);
+  }).toPass({ timeout: 30_000, intervals: [1_000, 2_000, 3_000] });
+  await expect(companySelect(page)).toContainText(company);
+}
+
+/** Adds a company through its screen, as a person does, and returns what it was given. */
+export async function addCompany(page: Page, prefix = 'E2E'): Promise<{ code: string; name: string }> {
+  const code = unique(prefix);
+  const name = `Company ${code}`;
+  await page.goto('/administration/companies');
+  await page.getByRole('button', { name: 'Add company' }).first().click();
+  await fill(page, { Code: code, Name: name, Email: 'office@example.test' });
+  await save(page);
+  await expect(toast(page, 'Company added.')).toBeVisible();
+  return { code, name };
+}
+
+/** Adds a branch to the company the person is working in, through its screen, and returns what it was given. */
+export async function addBranch(page: Page, code: string, name: string): Promise<void> {
+  await page.goto('/administration/branches');
+  await page.getByRole('button', { name: 'Add branch' }).first().click();
+  await fill(page, { Code: code, Name: name });
+  await save(page);
+  await expect(toast(page, 'Branch added.')).toBeVisible();
+}
+
+/** Adds a company and, in it, a branch, and leaves the person working in that company. */
+export async function addCompanyWithBranch(page: Page, prefix: string): Promise<{ company: string; branch: string; code: string }> {
+  const { code, name: company } = await addCompany(page, prefix);
+  await workIn(page, company);
+  const branch = `Branch ${code}`;
+  await addBranch(page, `${code}-B1`, branch);
+  return { company, branch, code };
+}

@@ -1,0 +1,99 @@
+@if (error(); as message) {
+  <div class="notice">
+    <erp-alert tone="danger" [heading]="text.tableLoadFailed">
+      <p class="message">{{ message }}</p>
+      <erp-button size="sm" icon="refresh-cw" (action)="onRetry()">{{ text.tableRetry }}</erp-button>
+    </erp-alert>
+  </div>
+}
+
+@if (reloading()) {
+  <!-- The rows are on screen and are being replaced: a line runs along the top of the table. It is only to be seen; `aria-busy` and the words say it. -->
+  <div class="progress" aria-hidden="true"></div>
+}
+
+<!-- The box that scrolls. When there is more to scroll to than it shows it is a named region that the keyboard can reach (a box that cannot
+     be scrolled by keys is a violation); when not, it is only a place the focus can be put by a script (after Retry). -->
+<div
+  #scroller
+  class="scroll"
+  [attr.role]="overflowing() ? 'region' : null"
+  [attr.aria-label]="overflowing() ? label() : null"
+  [attr.tabindex]="overflowing() ? 0 : -1"
+>
+  @if (showTable()) {
+    <table #grid class="grid" [attr.aria-label]="label()" [attr.aria-busy]="loading() ? 'true' : null">
+      <thead>
+        <tr>
+          @for (column of columns(); track column) {
+            <th
+              scope="col"
+              class="head"
+              [attr.aria-sort]="ariaSort(column)"
+              [attr.data-align]="column.align()"
+              [attr.data-width]="column.width()"
+              [attr.data-hide-below]="column.hideBelow() ?? null"
+            >
+              @if (column.sortable()) {
+                <button type="button" class="sort" (click)="toggleSort(column)">
+                  <span class="label" [class.hidden]="column.headerHidden()">{{ column.header() }}</span>
+                  <erp-icon class="sort-icon" size="sm" [name]="sortIcon(column)" />
+                </button>
+              } @else {
+                <span class="label" [class.hidden]="column.headerHidden()">{{ column.header() }}</span>
+              }
+            </th>
+          }
+        </tr>
+      </thead>
+
+      @if (showSkeleton()) {
+        <!-- Placeholders are decoration: the table says it is busy, once. -->
+        <tbody aria-hidden="true">
+          @for (row of skeleton(); track row) {
+            <tr>
+              @for (column of columns(); track column; let position = $index) {
+                @if (column === rowHeader()) {
+                  <th scope="row" class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null">
+                    <erp-skeleton [width]="skeletonWidth(row, position)" />
+                  </th>
+                } @else {
+                  <td class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null">
+                    <erp-skeleton [width]="skeletonWidth(row, position)" />
+                  </td>
+                }
+              }
+            </tr>
+          }
+        </tbody>
+      } @else {
+        <tbody [attr.data-reloading]="reloading() ? '' : null">
+          @for (row of list(); track keyOf(row); let index = $index) {
+            <tr [attr.data-tone]="toneOf(row)">
+              @for (column of columns(); track column) {
+                @if (column === rowHeader()) {
+                  <th scope="row" class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null">
+                    <ng-container [ngTemplateOutlet]="column.cell()?.template ?? null" [ngTemplateOutletContext]="{ $implicit: row, row: row, index: index }" />
+                  </th>
+                } @else {
+                  <td class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null">
+                    <ng-container [ngTemplateOutlet]="column.cell()?.template ?? null" [ngTemplateOutletContext]="{ $implicit: row, row: row, index: index }" />
+                  </td>
+                }
+              }
+            </tr>
+          }
+        </tbody>
+      }
+    </table>
+  }
+</div>
+
+@if (showEmpty()) {
+  <erp-empty-state [icon]="emptyIcon()" [heading]="emptyTitle() ?? text.tableEmptyTitle" [description]="emptyDescription()">
+    <ng-container erpEmptyStateActions><ng-content select="[erpTableEmpty]" /></ng-container>
+  </erp-empty-state>
+}
+
+<!-- What a person who cannot see the table is told: that it is loading, and what the last sort did. -->
+<div class="status" role="status">{{ status() }}</div>

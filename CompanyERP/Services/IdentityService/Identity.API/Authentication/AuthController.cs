@@ -73,6 +73,7 @@ public sealed class AuthController(
     [HttpPost("change-password")]
     [Authorize]
     [AllowWhenPasswordChangeRequired]
+    [IgnoreOrgContext]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken) =>
         FromResult(await changePassword.HandleAsync(new ChangePasswordCommand(request.CurrentPassword, request.NewPassword), cancellationToken), _ => NoContent());
 

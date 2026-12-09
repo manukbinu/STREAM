@@ -1,0 +1,31 @@
+<nav class="paginator" [attr.aria-label]="label() ?? text.paginatorLabel" [attr.data-single]="fitsOnePage() ? '' : null">
+  @if (!fitsOnePage()) {
+    <div class="size">
+      <!-- The chip names itself ("Rows per page: 25"), so these words are only for the eye. -->
+      <span class="size-label" aria-hidden="true">{{ text.paginatorRowsPerPage }}</span>
+      <erp-select variant="chip" size="sm" [ariaLabel]="text.paginatorRowsPerPage" [options]="sizeOptions()" [value]="pageSize()" (valueChange)="onSize($event)" />
+    </div>
+  }
+
+  <div class="where">
+    <!-- The one live region: what it says changes with the page, the size and the total, and that is what is read out. -->
+    <p class="range" aria-live="polite" aria-atomic="true">{{ summary() }}</p>
+
+    @if (!fitsOnePage()) {
+      <div class="buttons">
+        <span class="nav" data-page-button="first">
+          <erp-icon-button icon="chevrons-left" variant="secondary" size="sm" [label]="text.paginatorFirstPage" [disabled]="atStart()" (action)="go('first')" />
+        </span>
+        <span class="nav" data-page-button="previous">
+          <erp-icon-button icon="chevron-left" variant="secondary" size="sm" [label]="text.paginatorPreviousPage" [disabled]="atStart()" (action)="go('previous')" />
+        </span>
+        <span class="nav" data-page-button="next">
+          <erp-icon-button icon="chevron-right" variant="secondary" size="sm" [label]="text.paginatorNextPage" [disabled]="atEnd()" (action)="go('next')" />
+        </span>
+        <span class="nav" data-page-button="last">
+          <erp-icon-button icon="chevrons-right" variant="secondary" size="sm" [label]="text.paginatorLastPage" [disabled]="atEnd()" (action)="go('last')" />
+        </span>
+      </div>
+    }
+  </div>
+</nav>

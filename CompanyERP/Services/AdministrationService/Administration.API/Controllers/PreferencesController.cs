@@ -3,6 +3,7 @@ using Asp.Versioning;
 using CompanyERP.Administration.Application.Preferences;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Common.Web.Controllers;
+using CompanyERP.Common.Web.Security;
 using CompanyERP.SharedKernel.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,9 +17,11 @@ public sealed record SavePreferencesRequest(Dictionary<string, JsonElement?>? Se
 
 /// <summary>
 /// The signed-in user's own appearance choices (mode, density, effects, colour, type size). Any signed-in person may keep their own and nobody
-/// else's: there is no permission to ask for, and no way to name another user, because whose they are comes from the access token.
+/// else's: there is no permission to ask for, and no way to name another user, because whose they are comes from the access token. They belong to the
+/// person, not to a company, so the working-context headers are not looked at (a person with no company, or a stale one, can still change their theme).
 /// </summary>
 [ApiVersion("1.0")]
+[IgnoreOrgContext]
 [Route("api/v{version:apiVersion}/settings/preferences")]
 public sealed class PreferencesController(
     IHandler<GetMyPreferencesQuery, MyPreferences> get,

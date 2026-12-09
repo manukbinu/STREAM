@@ -1,0 +1,41 @@
+<div class="bar" role="search" [attr.aria-label]="label() ?? text.filterBarLabel">
+  @if (searchable()) {
+    <div class="search">
+      <label class="name" [attr.for]="inputId">{{ name() }}</label>
+      <div class="well" data-icon [attr.data-trailing]="draft() !== '' ? '' : null">
+        <erp-icon class="icon" name="search" />
+        <input
+          #field
+          class="native"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          enterkeyhint="search"
+          [id]="inputId"
+          [value]="draft()"
+          [attr.placeholder]="placeholder()"
+          [attr.maxlength]="maxLength"
+          (input)="onInput($event)"
+          (keydown.enter)="flush()"
+          (blur)="flush()"
+        />
+        @if (draft() !== '') {
+          <!-- Pressing it with the mouse must not take the cursor out of the box. -->
+          <span class="reset" (mousedown)="$event.preventDefault()">
+            <erp-icon-button size="sm" icon="x" [label]="text.filterBarClearSearch" (action)="clearSearch()" />
+          </span>
+        }
+      </div>
+    </div>
+  }
+
+  <div class="controls"><ng-content /></div>
+
+  <div class="active">
+    <!-- Always there, so that a change in it is read out; it has words only while something is active. -->
+    <span class="count" role="status">{{ activeText() }}</span>
+    @if (activeCount() > 0) {
+      <erp-button size="sm" icon="rotate-ccw" (action)="onClear()">{{ text.filterBarClear }}</erp-button>
+    }
+  </div>
+</div>

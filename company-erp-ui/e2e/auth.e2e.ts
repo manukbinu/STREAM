@@ -8,9 +8,9 @@ test.describe('signing in and out', () => {
     await signIn(page, USERS.administrator);
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Ada');
-    await expect(mainMenu(page).getByRole('link', { name: 'Companies' })).toBeVisible(); // the menu is fetched after the page appears
+    await expect(mainMenu(page).getByRole('link', { name: 'Company' })).toBeVisible(); // the menu is fetched after the page appears
     const entries = await menuEntries(page);
-    expect(entries).toEqual(expect.arrayContaining(['Companies', 'Branches', 'Users', 'Roles', 'Activity Log', 'Typography', 'Theme']));
+    expect(entries).toEqual(expect.arrayContaining(['Company', 'Branch', 'User', 'Role', 'Activity Log', 'Typography', 'Theme']));
     expect(entries.at(-1)).toBe('Logout');
 
     await signOut(page);
@@ -23,7 +23,7 @@ test.describe('signing in and out', () => {
     await expect(mainMenu(page).getByRole('link', { name: 'Theme' })).toBeVisible();
     const entries = await menuEntries(page);
     expect(entries).toEqual(expect.arrayContaining(['Typography', 'Theme']));
-    expect(entries).not.toContain('Companies');
+    expect(entries).not.toContain('Company');
     expect(entries.at(-1)).toBe('Logout');
     await expect(page.getByText('You do not have access to any area yet')).toBeVisible();
   });
@@ -74,7 +74,7 @@ test.describe('signing in and out', () => {
 
     await expect(page).toHaveURL(/\/administration\/companies$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Companies');
-    await expect(page.getByText('This area is not built yet.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add company' })).toBeVisible();
   });
 
   test('an address that leaves the site is never followed after signing in', async ({ page }) => {

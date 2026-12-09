@@ -1,0 +1,158 @@
+// The cards of the data group of the UI kit. Everything here is the kit's own layout; the components are drawn from the library.
+
+:host {
+  display: contents;
+}
+
+.stack {
+  display: grid;
+  gap: var(--erp-space-6);
+}
+
+.group {
+  display: grid;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+}
+
+.group__title,
+.case__title {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.case__title {
+  font-weight: var(--erp-font-weight-medium);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  align-items: start;
+  gap: var(--erp-space-5) var(--erp-space-4);
+}
+
+.case {
+  display: grid;
+  gap: var(--erp-space-2);
+  min-inline-size: 0;
+}
+
+// The flat surface a table sits on in a list screen: the flat card.
+.panel {
+  min-inline-size: 0;
+  overflow: hidden;
+  border: var(--erp-card-border-width) solid var(--erp-card-flat-border-color);
+  border-radius: var(--erp-card-radius);
+  background: var(--erp-card-flat-bg);
+}
+
+.panel--pad {
+  padding: var(--erp-space-4);
+}
+
+// The content area of a screen: the canvas the pages sit on.
+.frame {
+  min-inline-size: 0;
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-color-bg);
+}
+
+// About as wide as a phone: what is inside measures this, not the window.
+.frame--phone {
+  max-inline-size: 22rem;
+  padding: var(--erp-space-3);
+}
+
+// A region with its own theme or density re-derives every token, so it paints its own canvas.
+.stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: var(--erp-space-4);
+}
+
+.stages--stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stage {
+  display: grid;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+  padding: var(--erp-space-4);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background:
+    var(--erp-canvas-art),
+    var(--erp-color-bg);
+  color: var(--erp-color-text);
+}
+
+.stage__name {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+// A few rows with their actions at the end.
+.rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-surface);
+  list-style: none;
+}
+
+.rows__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--erp-space-2) var(--erp-space-4);
+  padding: var(--erp-space-2) var(--erp-space-4);
+
+  & + & {
+    border-block-start: var(--erp-border-width) solid var(--erp-color-border);
+  }
+
+  > :first-child {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
+    font-size: var(--erp-font-size-sm);
+    overflow-wrap: anywhere;
+  }
+}
+
+.readout {
+  margin: 0;
+  padding: var(--erp-space-3) var(--erp-space-4);
+  overflow: auto;
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-surface-sunken);
+  color: var(--erp-color-text);
+  font-family: var(--erp-font-family-mono);
+  font-size: var(--erp-font-size-sm);
+}

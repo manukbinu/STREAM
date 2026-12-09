@@ -1,0 +1,30 @@
+<!-- The dimmed page is decoration: a press on it is a convenience for the mouse. The keyboard closes the drawer with Escape or the close button. -->
+<div #scrim class="scrim" role="presentation" [attr.data-side]="ref.side" (pointerdown)="scrimPressed($event)" (click)="scrimClicked($event)">
+  <section
+    class="panel"
+    [attr.data-side]="ref.side"
+    [attr.data-size]="ref.size"
+    [attr.data-more-above]="moreAbove() ? '' : null"
+    [attr.data-more-below]="moreBelow() ? '' : null"
+  >
+    <header class="header">
+      <div class="heading">
+        <h2 class="title" [id]="ref.titleId">{{ ref.header().title }}</h2>
+        @if (ref.header().description; as description) {
+          <p class="description" [id]="ref.descriptionId">{{ description }}</p>
+        }
+      </div>
+      <erp-icon-button class="close" icon="x" size="sm" [label]="text.drawerClose" (action)="ref.close()" />
+    </header>
+
+    <div #body class="body" (scroll)="measure()">
+      <ng-container [ngComponentOutlet]="component" [ngComponentOutletInjector]="injector" />
+    </div>
+
+    @if (ref.footer(); as footer) {
+      <footer class="footer">
+        <ng-container [ngTemplateOutlet]="footer" />
+      </footer>
+    }
+  </section>
+</div>

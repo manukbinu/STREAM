@@ -7,3 +7,8 @@ export { ToastHost } from './toast/toast-host';
 export { Select, type SelectOption, type SelectSize, type SelectVariant } from './select/select';
 export { MenuButton, type MenuButtonVariant, type MenuItem } from './menu-button/menu-button';
 export { Tooltip, type TooltipPlacement } from './tooltip/tooltip';
+export { DrawerService } from './drawer/drawer-service';
+export { DrawerRef } from './drawer/drawer-ref';
+export { injectDrawer } from './drawer/inject-drawer';
+export { DrawerFooter } from './drawer/drawer-directives';
+export type { DrawerConfig, DrawerHeader, DrawerSide, DrawerSize } from './drawer/drawer-types';

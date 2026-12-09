@@ -10,8 +10,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CompanyERP.Identity.API.Authentication;
 
-/// <summary>The signed-in user, and what they may do.</summary>
+/// <summary>
+/// The signed-in user, and what they may do. About the person and not about a company, so none of it reads the working-context headers: the menu and the permissions are
+/// how a tab whose remembered company is no longer valid finds out, and gets the chance, to choose another.
+/// </summary>
 [ApiVersion("1.0")]
+[IgnoreOrgContext]
 [Route("api/v{version:apiVersion}/me")]
 public sealed class MeController(
     IHandler<GetMeQuery, SignedInUser> me,

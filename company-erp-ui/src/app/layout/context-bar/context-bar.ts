@@ -1,7 +1,8 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { ContextLevel, ContextOption, ContextView, PeriodStatus } from '@erp/core';
-import { Button, Icon, Select, Skeleton, StatusBadge, type SelectOption, type StatusTone } from '@erp/ui';
+import { RouterLink } from '@angular/router';
+import type { ContextLevel, ContextOption, ContextSelection, ContextView, PeriodStatus } from '@erp/core';
+import { Button, HasPermission, Icon, Select, Skeleton, StatusBadge, type SelectOption, type StatusTone } from '@erp/ui';
 
 /** What the bar tells the person about the period they are working in; a draft period cannot be chosen, so it has none. */
 const PERIOD_BADGES: Readonly<Record<PeriodStatus, { readonly label: string; readonly tone: StatusTone } | null>> = {
@@ -29,7 +30,7 @@ const toOptions = (options: readonly ContextOption[]): readonly SelectOption<num
  */
 @Component({
   selector: 'erp-context-bar',
-  imports: [FormsModule, Button, Icon, Select, Skeleton, StatusBadge],
+  imports: [FormsModule, RouterLink, Button, HasPermission, Icon, Select, Skeleton, StatusBadge],
   templateUrl: './context-bar.html',
   styleUrl: './context-bar.scss',
 })
@@ -40,12 +41,29 @@ export class ContextBar {
   readonly selected = output<{ readonly level: ContextLevel; readonly id: number }>();
   /** The person asked to load the lists again. */
   readonly retried = output<void>();
+  /** The person pressed the one button that stands for the four selects on a phone: the shell opens the dialog that asks. */
+  readonly opened = output<void>();
+
+  /** The permission that makes "Add a company" worth offering to someone who has no company yet. */
+  protected readonly addCompanyPermission = 'administration.basic.companies.company.create';
 
   protected readonly companies = computed(() => toOptions(this.view().companies));
   protected readonly branches = computed(() => toOptions(this.view().branches));
   protected readonly years = computed(() => toOptions(this.view().years));
   protected readonly periods = computed(() => toOptions(this.view().periods));
-  protected readonly selection = computed(() => this.view().selection);
+  /**
+   * What the four selects show: what the store says, and what the person has just chosen until the store has answered. A select keeps the value
+   * its person gave it, so when a choice is refused the bar must be told to put the old one back; it is, because the store gives a new view then.
+   */
+  protected readonly selection = linkedSignal<ContextSelection>(() => this.view().selection);
+  protected readonly missingBranch = computed(() => this.view().missing?.includes('branch') ?? false);
+  /** What the one button on a phone says: where the person works, or that they have to choose. */
+  protected readonly summary = computed(() => {
+    const { companyId, branchId } = this.selection();
+    const company = this.view().companies.find((option) => option.id === companyId);
+    const branch = this.view().branches.find((option) => option.id === branchId);
+    return company === undefined ? 'Choose where you work' : branch === undefined ? company.label : `${company.label} · ${branch.label}`;
+  });
 
   protected readonly period = computed(() => this.view().periods.find((option) => option.id === this.selection().periodId));
   protected readonly periodBadge = computed(() => {
@@ -57,6 +75,7 @@ export class ContextBar {
 
   protected choose(level: ContextLevel, id: number | null): void {
     if (id !== null) {
+      this.selection.update((current) => ({ ...current, ...(level === 'company' ? { companyId: id } : level === 'branch' ? { branchId: id } : level === 'year' ? { yearId: id } : { periodId: id }) }));
       this.selected.emit({ level, id });
     }
   }

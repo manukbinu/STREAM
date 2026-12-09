@@ -2,7 +2,7 @@
 # One-time local database setup (safe to repeat). It:
 #   1. creates the roles, the databases mainDB and activitylog, their schemas and grants, and the same for the *_test databases
 #      (scripts/db/bootstrap.sql, idempotent, never drops anything),
-#   2. generates fresh random passwords for the five roles, the internal API keys of the Audit and Identity services, and the key Identity
+#   2. generates fresh random passwords for the five roles, the internal API keys of the Audit, Identity and Administration services, and the key Identity
 #      signs access tokens with (an ECDSA P-256 private key),
 #   3. stores all of them in dotnet user-secrets (outside the repository) so the services and the migrator can find them,
 #   4. on the first run only, generates the password of the initial administrator and shows it once (the account must change it at first
@@ -35,6 +35,7 @@ ACTIVITY_OWNER_PW="$(secret)"
 ACTIVITY_APP_PW="$(secret)"
 AUDIT_INTERNAL_KEY="$(openssl rand -hex 24)"   # 48 characters; the services require at least 32
 IDENTITY_INTERNAL_KEY="$(openssl rand -hex 24)"
+ADMINISTRATION_INTERNAL_KEY="$(openssl rand -hex 24)"
 JWT_SIGNING_KEY="$(openssl ecparam -name prime256v1 -genkey -noout)"
 
 echo "Creating roles, databases, schemas and grants..."
@@ -64,6 +65,10 @@ set_secret "$IDENTITY_API" "Outbox:Destinations:audit:ApiKey" "$AUDIT_INTERNAL_K
 
 set_secret "$ADMINISTRATION_API" "ConnectionStrings:Administration" "$(connection mainDB erp_administration_app "$ADMINISTRATION_APP_PW")"
 set_secret "$ADMINISTRATION_API" "Outbox:Destinations:audit:ApiKey" "$AUDIT_INTERNAL_KEY"
+# Administration tells Identity about every change of a company or branch: the key is the one Identity accepts on its internal port (set below).
+set_secret "$ADMINISTRATION_API" "Outbox:Destinations:identity:ApiKey" "$IDENTITY_INTERNAL_KEY"
+# ... and has an internal port of its own, which only the internal endpoint that republishes companies and branches uses.
+set_secret "$ADMINISTRATION_API" "Internal:ApiKeys:0" "$ADMINISTRATION_INTERNAL_KEY"
 
 set_secret "$AUDIT_API" "ConnectionStrings:Audit" "$(connection activitylog erp_activity_app "$ACTIVITY_APP_PW")"
 set_secret "$AUDIT_API" "Internal:ApiKeys:0" "$AUDIT_INTERNAL_KEY"
