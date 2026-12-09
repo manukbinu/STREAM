@@ -47,10 +47,10 @@
 
   // Shape. `--erp-radius-scale` is the one knob the Layout menu will turn: 0 is square, 1 is the default, 1.5 is soft.
   --erp-radius-scale: 1;
-  --erp-radius-sm: calc(0.25rem * var(--erp-radius-scale));
-  --erp-radius-md: calc(0.5rem * var(--erp-radius-scale));
-  --erp-radius-lg: calc(0.75rem * var(--erp-radius-scale));
-  --erp-radius-xl: calc(1rem * var(--erp-radius-scale));
+  --erp-radius-sm: calc(0.5rem * var(--erp-radius-scale));
+  --erp-radius-md: calc(0.75rem * var(--erp-radius-scale));
+  --erp-radius-lg: calc(1rem * var(--erp-radius-scale));
+  --erp-radius-xl: calc(1.25rem * var(--erp-radius-scale));
   --erp-radius-full: 9999px;
 
   --erp-border-width: 1px;
@@ -80,11 +80,14 @@
   --erp-button-radius: var(--erp-radius-md);
   --erp-button-font-weight: var(--erp-font-weight-medium);
   --erp-button-border-width: var(--erp-border-width);
-  --erp-button-shadow: none;
+  --erp-button-press-shift: 0.5px;
+  // What a control animates when it is hovered, pressed or toggled: its fill, its depth and its small shift.
+  --erp-control-transition:
+    background-color var(--erp-duration-fast) var(--erp-easing), box-shadow var(--erp-duration-fast) var(--erp-easing),
+    transform var(--erp-duration-fast) var(--erp-easing);
 
   --erp-card-radius: var(--erp-radius-lg);
   --erp-card-border-width: var(--erp-border-width);
-  --erp-card-shadow: none;
   --erp-card-title-size: var(--erp-font-size-lg);
   --erp-card-title-weight: var(--erp-font-weight-semibold);
 
@@ -97,12 +100,27 @@
   --erp-spinner-size-xl: 3.5rem;
   --erp-spinner-stroke-width: 4;
   --erp-spinner-duration: 0.8s;
+  --erp-spinner-pulse-duration: 1.6s;
+
+  --erp-skeleton-radius: var(--erp-radius-full);
+  --erp-skeleton-duration: 1.4s;
+
+  // Modal: the widths of the four sizes, and what is left round the panel. How the panel is coloured is in the semantic tier.
+  --erp-modal-width-sm: 26rem;
+  --erp-modal-width-md: 40rem;
+  --erp-modal-width-lg: 54rem;
+  --erp-modal-width-xl: 68rem;
+  --erp-modal-radius: var(--erp-radius-xl);
+  --erp-modal-margin: var(--erp-space-4);
+  --erp-modal-offset: 8vh;
+  --erp-modal-title-size: var(--erp-font-size-lg);
 
   // Motion. Users who ask for reduced motion get instant transitions without any component having to remember to check.
   --erp-duration-fast: 120ms;
   --erp-duration-base: 200ms;
   --erp-duration-slow: 320ms;
-  --erp-easing: cubic-bezier(0.2, 0, 0, 1);
+  --erp-easing: cubic-bezier(0.2, 0, 0, 1); // entering: quick to start, settles gently
+  --erp-easing-in: cubic-bezier(0.4, 0, 1, 1); // leaving
 }
 
 @media (prefers-reduced-motion: reduce) {

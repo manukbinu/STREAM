@@ -26,6 +26,14 @@ const rejectedInFeatures = [
   ['a literal font family', "a { font-family: 'Comic Sans MS'; }"],
   ['a literal shadow', 'a { box-shadow: 0 1px 2px black; }'],
   ['a literal z-index', 'a { z-index: 10; }'],
+  ['a literal radius', 'a { border-radius: 8px; }'],
+  ['a literal radius beside a token', 'a { border-radius: 0 0 4px var(--erp-radius-md); }'],
+  ['a literal blur', 'a { backdrop-filter: blur(12px); }'],
+  ['a literal prefixed blur', 'a { -webkit-backdrop-filter: blur(12px); }'],
+  ['a literal filter', 'a { filter: saturate(140%); }'],
+  ['a literal transition time', 'a { transition: opacity 200ms ease; }'],
+  ['a literal animation time', 'a { animation: spin 1.6s linear infinite; }'],
+  ['a literal transition duration', 'a { transition-duration: 0.2s; }'],
 ];
 
 for (const [name, code] of rejectedInFeatures) {
@@ -44,6 +52,11 @@ test('design tokens are accepted', async () => {
     '  font-family: var(--erp-font-family);',
     '  box-shadow: var(--erp-shadow-1);',
     '  z-index: var(--erp-z-dialog);',
+    '  border-radius: 0 0 var(--erp-radius-md) var(--erp-radius-md);',
+    '  backdrop-filter: var(--erp-glass-backdrop);',
+    '  -webkit-backdrop-filter: var(--erp-glass-backdrop);',
+    '  transition: opacity var(--erp-duration-fast) var(--erp-easing), transform var(--erp-duration-base);',
+    '  animation: turn var(--erp-spinner-duration) linear infinite;',
     '  border: 1px solid transparent;',
     '  padding: 0;',
     '}',
@@ -53,7 +66,7 @@ test('design tokens are accepted', async () => {
 });
 
 test('literals are allowed in the theme, where the tokens are defined', async () => {
-  const warnings = await lint('a { color: #ff0000; font-size: 14px; box-shadow: 0 1px 2px black; z-index: 10; }', 'src/app/theme/_tokens.scss');
+  const warnings = await lint('a { color: #ff0000; font-size: 14px; box-shadow: 0 1px 2px black; z-index: 10; border-radius: 8px; backdrop-filter: blur(12px); transition: opacity 200ms; }', 'src/app/theme/_tokens.scss');
   assert.deepEqual(warnings, []);
 });
 

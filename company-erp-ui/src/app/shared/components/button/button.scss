@@ -5,13 +5,20 @@
   vertical-align: middle;
 }
 
+// A button is a raised surface: "press me" (docs/adr/0014). It rests raised, lifts a little on hover and sinks when pressed. The
+// one filled button of a view is the primary action. A button is identified by its label, so its edge is a lit highlight and not
+// a boundary that has to reach 3:1; what it must reach, and is audited for, is the label on the fill.
 .button {
   // The colours of the variant and the size of the control, as private variables. Everything else reads tokens.
-  --_bg: var(--erp-color-surface);
-  --_bg-hover: var(--erp-color-surface-hover);
-  --_bg-active: var(--erp-color-surface-active);
+  --_bg: var(--erp-color-surface-raised);
+  --_bg-hover: var(--_bg);
+  --_bg-active: var(--_bg);
   --_fg: var(--erp-color-text);
-  --_border: var(--erp-color-border-strong);
+  --_border: var(--erp-color-edge);
+  // Hover and press change the depth only where a variant says so (the raised one); the others keep what they rest at.
+  --_shadow: var(--erp-button-shadow);
+  --_shadow-hover: var(--_shadow);
+  --_shadow-pressed: var(--_shadow);
   --_height: var(--erp-control-height-md);
   --_padding: var(--erp-control-padding-x-md);
   --_font-size: var(--erp-control-font-size-md);
@@ -28,7 +35,7 @@
   border-radius: var(--erp-button-radius);
   background: var(--_bg);
   color: var(--_fg);
-  box-shadow: var(--erp-button-shadow);
+  box-shadow: var(--_shadow);
   font: inherit;
   font-size: var(--_font-size);
   font-weight: var(--erp-button-font-weight);
@@ -37,9 +44,7 @@
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color var(--erp-duration-fast) var(--erp-easing),
-    border-color var(--erp-duration-fast) var(--erp-easing);
+  transition: var(--erp-control-transition);
 
   &[data-icon-end] {
     flex-direction: row-reverse;
@@ -67,12 +72,26 @@
 // --- variants ---------------------------------------------------------------------------------------------------------------
 // Filled variants have a transparent border: the fill shows through it, and Windows high-contrast mode still draws it.
 
+.button[data-variant='secondary'] {
+  --_shadow-hover: var(--erp-button-shadow-hover);
+  --_shadow-pressed: var(--erp-button-shadow-pressed);
+}
+
 .button[data-variant='primary'] {
   --_bg: var(--erp-color-primary);
   --_bg-hover: var(--erp-color-primary-hover);
   --_bg-active: var(--erp-color-primary-active);
   --_fg: var(--erp-color-on-primary);
   --_border: transparent;
+  --_shadow: var(--erp-shadow-primary);
+  --_shadow-pressed: var(--erp-shadow-primary-pressed);
+}
+
+.button[data-variant='danger'],
+.button[data-variant='success'] {
+  --_border: transparent;
+  --_shadow: var(--erp-shadow-flat);
+  --_shadow-pressed: var(--erp-shadow-primary-pressed);
 }
 
 .button[data-variant='danger'] {
@@ -80,7 +99,6 @@
   --_bg-hover: var(--erp-color-danger-hover);
   --_bg-active: var(--erp-color-danger-active);
   --_fg: var(--erp-color-on-danger);
-  --_border: transparent;
 }
 
 .button[data-variant='success'] {
@@ -88,31 +106,38 @@
   --_bg-hover: var(--erp-color-success-hover);
   --_bg-active: var(--erp-color-success-active);
   --_fg: var(--erp-color-on-success);
-  --_border: transparent;
 }
 
+// Flat: for the many small actions that must not compete with the one primary action.
 .button[data-variant='ghost'] {
   --_bg: transparent;
+  --_bg-hover: var(--erp-color-hover);
+  --_bg-active: var(--erp-color-pressed);
   --_border: transparent;
+  --_shadow: var(--erp-shadow-flat);
 }
 
 // --- states -----------------------------------------------------------------------------------------------------------------
 
 .button:hover {
   background: var(--_bg-hover);
+  box-shadow: var(--_shadow-hover);
 }
 
 .button:active {
   background: var(--_bg-active);
+  box-shadow: var(--_shadow-pressed);
+  transform: translateY(var(--erp-button-press-shift));
 }
 
-// A toggle that is on.
+// A toggle that is on: pressed into the surface, in the brand tint.
 .button[aria-pressed='true'] {
   --_bg: var(--erp-color-primary-subtle);
-  --_bg-hover: var(--erp-color-primary-subtle);
-  --_bg-active: var(--erp-color-primary-subtle);
   --_fg: var(--erp-color-primary-text);
   --_border: var(--erp-color-primary-border);
+  --_shadow: var(--erp-shadow-inset);
+  --_shadow-hover: var(--_shadow);
+  --_shadow-pressed: var(--_shadow);
 }
 
 // Work in progress: the button keeps its look, width and focus, and shows a spinner in place of its content. The content is made
@@ -126,12 +151,13 @@
   }
 }
 
-// Unavailable, whether natively disabled or switched off for lack of permission.
+// Unavailable, whether natively disabled or switched off for lack of permission: flat, with no depth to press.
 .button:disabled,
 .button[data-blocked] {
   --_bg: var(--erp-color-disabled-bg);
   --_fg: var(--erp-color-text-disabled);
   --_border: var(--erp-color-disabled-border);
+  --_shadow: var(--erp-shadow-flat);
 
   cursor: not-allowed;
 }
@@ -147,6 +173,8 @@
 .button[data-blocked]:hover,
 .button[data-blocked]:active {
   background: var(--_bg);
+  box-shadow: var(--_shadow);
+  transform: none;
 }
 
 .spinner {

@@ -1,0 +1,91 @@
+:host {
+  display: block;
+}
+
+.group + .group {
+  margin-top: var(--erp-space-5);
+}
+
+.group__title {
+  margin: 0 0 var(--erp-space-3);
+  padding-bottom: var(--erp-space-2);
+  border-bottom: var(--erp-border-width) solid var(--erp-color-border);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+// One column, two once the modal's body is wide enough: it asks the body it is in, not the window.
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-space-4);
+}
+
+@container erp-modal-body (min-width: 32rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .field--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.field {
+  display: grid;
+  gap: var(--erp-space-1);
+  align-content: start;
+}
+
+.field__label {
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-medium);
+}
+
+// Inset: "type here". The look the text input of Stage 4 will have.
+.well {
+  display: block;
+  min-height: var(--erp-control-height-md);
+  padding: var(--erp-space-2) var(--erp-space-3);
+  border: var(--erp-border-width) solid var(--erp-color-border-strong);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-surface-sunken);
+  box-shadow: var(--erp-shadow-inset);
+  color: var(--erp-color-text);
+  line-height: var(--erp-line-height);
+  white-space: pre-wrap;
+}
+
+.well--tall {
+  min-height: calc(var(--erp-control-height-md) * 2);
+}
+
+// Flat: "read me".
+.field__value {
+  font-weight: var(--erp-font-weight-medium);
+}
+
+.lines {
+  display: grid;
+  gap: var(--erp-space-3);
+}
+
+.lines__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--erp-space-4);
+  padding-block: var(--erp-space-2);
+  border-bottom: var(--erp-border-width) solid var(--erp-color-border);
+}
+
+.nested {
+  margin: var(--erp-space-5) 0 0;
+}
+
+.footer-actions {
+  flex: 1;
+}

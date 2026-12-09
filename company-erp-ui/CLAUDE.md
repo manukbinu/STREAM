@@ -62,8 +62,14 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - **Shared components only.** Every reusable UI element is an `erp-*` component in `src/app/shared`, imported from `@erp/ui`. A feature never writes a native
   `<button>`, `<input>`, `<select>`, `<textarea>` or `<table>`, never imports `@angular/cdk`, `@angular/aria` or an icon package, and never deep-imports the library
   folders. If something is missing, add it to the library first. `npm run lint` enforces all of this.
+- **Modal-first records** (`docs/adr/0015`). Create, Edit and View of a record open the shared modal over the list; never a page. A feature writes one form component (it reads its mode and data with
+  `injectModal()`) and opens it with `ModalService.open` (from Stage 5, through one `defineRecordModal({...})` definition per record); it never builds its own dialog, header, footer or close handling.
+  A form says `modal.setDirty()` when changed and `modal.setBusy()` while saving, and `modal.close(result)` when done; Cancel, Escape and the close button are `modal.requestClose()`. Leave `size` as `auto` unless the form sizes badly; use `fullscreen`
+  for a record with line items. A route path ending in `new`, `create`, `add` or `edit` and a native `<dialog>` fail lint.
+- **One visual identity** (`docs/adr/0014`). Glass for layers, neumorphic for controls, all through tokens (`--erp-shadow-raised`, `--erp-shadow-inset`, `--erp-glass-*`). Raised = press, inset = type, flat = read.
+  One primary (filled) action per view or modal. No depth or blur on table rows, list items or anything that scrolls. A component must look right at every `data-effects` level (`full`, `reduced`, `off`).
 - **Reactive Forms**, not Signal Forms: the specification mandates them. Build shared controls on the common `ControlValueAccessor` base so Signal Forms can be adopted later.
-- **Tokens only.** No colour, font-size, shadow or z-index literal outside `src/app/theme`, not even in `src/app/shared`; use `var(--erp-*)`. A component that needs a knob gets a tier 3 token in `src/app/theme/tokens`.
+- **Tokens only.** No colour, font-size, shadow, z-index, `border-radius`, `filter`, `backdrop-filter` or transition-time literal outside `src/app/theme`, not even in `src/app/shared`; use `var(--erp-*)`. A component that needs a knob gets a tier 3 token in `src/app/theme/tokens`.
   Change a brand or status colour by editing its seed in `tokens/_brand.scss` and running `node tools/derive-tones.mjs --write`; `npm run test:tools` audits WCAG AA in both themes.
 - **The theme engine** (`ThemeService`, `@erp/theme`) is for settings screens and the shell only. Components never inject it; they read tokens. `shared` may not import `@erp/theme` or any application code: it receives what it needs through injection tokens
   (`PERMISSION_CHECKER`, `UI_TEXT`).

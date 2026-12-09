@@ -26,6 +26,7 @@ for (const [tag, markup] of [
   ['select', '<select></select>'],
   ['textarea', '<textarea></textarea>'],
   ['table', '<table></table>'],
+  ['dialog', '<dialog open></dialog>'],
 ]) {
   test(`<${tag}> is rejected in a feature template`, async () => {
     const messages = await lint(markup, FEATURE_TEMPLATE);
@@ -130,4 +131,34 @@ test('the library may import its own folders with relative paths', async () => {
     'src/app/shared/components/button/button.ts',
   );
   assert.ok(!ruleIds(messages).includes('no-restricted-imports'), JSON.stringify(messages));
+});
+
+// --- Modal-first records (docs/adr/0015) -------------------------------------------------------------------------------------
+
+const FEATURE_ROUTES = 'src/app/features/example/example.routes.ts';
+const route = (path) =>
+  `import { Routes } from '@angular/router';\nexport const routes: Routes = [{ path: '${path}', loadComponent: () => import('./example') }];\n`;
+
+for (const path of ['new', 'companies/new', 'create', 'add', ':id/edit', 'companies/:id/Edit']) {
+  test(`a feature route '${path}' is rejected: records open in the shared modal`, async () => {
+    const messages = await lint(route(path), FEATURE_ROUTES);
+    assert.ok(ruleIds(messages).includes('erp/no-record-form-routes'), JSON.stringify(messages));
+  });
+}
+
+for (const path of ['', 'companies', 'companies/:id', 'news', 'editions', 'address-book']) {
+  test(`a feature route '${path}' is fine`, async () => {
+    const messages = await lint(route(path), FEATURE_ROUTES);
+    assert.ok(!ruleIds(messages).includes('erp/no-record-form-routes'), JSON.stringify(messages));
+  });
+}
+
+test('the route message points to the record modal', async () => {
+  const [message] = (await lint(route('new'), FEATURE_ROUTES)).filter((m) => m.ruleId === 'erp/no-record-form-routes');
+  assert.match(message.message, /defineRecordModal/);
+});
+
+test("an object that only happens to have a 'path' is not a route", async () => {
+  const messages = await lint("export const file = { path: 'uploads/new', size: 1 };\n", 'src/app/features/example/example.ts');
+  assert.ok(!ruleIds(messages).includes('erp/no-record-form-routes'), JSON.stringify(messages));
 });

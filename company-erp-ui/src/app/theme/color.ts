@@ -19,12 +19,25 @@ export const BLACK: Rgb = { r: 0, g: 0, b: 0 };
 export const INK: Rgb = { r: 0x0c, g: 0x12, b: 0x20 };
 
 /**
- * The surfaces the contrast guard measures against. They mirror `--erp-color-surface` in tokens/_semantic.scss; the token audit
- * fails if the two ever differ.
+ * The surface a brand FILL (a button, a selected state) is guaranteed to stand out from: the least favourable one it can sit on.
+ * It mirrors `--erp-color-reference` in tokens/_semantic.scss; the token audit fails if the two ever differ.
+ *
+ * Light: the canvas, which is the darkest light surface a fill sits on. Dark: the flat surface, which is the lightest dark one
+ * (a fill is never drawn on a raised control: it is its own surface).
  */
 export const SURFACE: Readonly<Record<'light' | 'dark', Rgb>> = {
-  light: { r: 0xff, g: 0xff, b: 0xff },
+  light: { r: 0xe8, g: 0xed, b: 0xf5 },
   dark: { r: 0x13, g: 0x1b, b: 0x2c },
+};
+
+/**
+ * The surface brand-coloured TEXT (a link, an active menu entry) is guaranteed readable on, and the one a subtle tint of the
+ * brand colour is mixed over. It mirrors `--erp-color-reference-text`. Text does sit on raised controls and cards, which are lighter
+ * than the flat surface on dark, so there the reference is the raised surface.
+ */
+export const TEXT_SURFACE: Readonly<Record<'light' | 'dark', Rgb>> = {
+  light: SURFACE.light,
+  dark: { r: 0x22, g: 0x2d, b: 0x45 },
 };
 
 /** WCAG 2.2 AA: normal text (1.4.3). */
@@ -139,7 +152,7 @@ export interface BrandTones {
   readonly active: string;
   /** The foreground on `fill`, `hover` and `active`: white or ink, at least 4.5:1 on all three. */
   readonly on: string;
-  /** The brand colour as text or an icon on the surface or on a subtle brand tint: at least 4.5:1 on both. */
+  /** The brand colour as text or an icon on the text surface or on a subtle brand tint: at least 4.5:1 on both. */
   readonly text: string;
 }
 
@@ -148,10 +161,12 @@ export interface BrandTones {
  * moved only as far as needed, so a good brand colour is used as it is, and a pale one becomes a deeper version of itself
  * instead of an unreadable button.
  *
+ * `textSurface` is the surface the `text` tone is measured on, when it differs from the one the fill is (see TEXT_SURFACE).
+ *
  * Neither white nor the ink colour reaches 4.5:1 on a mid-tone fill, so the fill is moved far enough for the label colour that
  * needs the smaller move and still stands out from the surface.
  */
-export function deriveBrandTones(seed: Rgb, surface: Rgb): BrandTones {
+export function deriveBrandTones(seed: Rgb, surface: Rgb, textSurface: Rgb = surface): BrandTones {
   const base = ensureContrast(seed, surface, MIN_FILL_CONTRAST);
   const options = [WHITE, INK].map((on) => ({ on, fill: ensureContrast(base, on, MIN_TEXT_CONTRAST + MARGIN) }));
   const standsOut = options.filter((option) => contrastRatio(option.fill, surface) >= MIN_FILL_CONTRAST);
@@ -163,8 +178,8 @@ export function deriveBrandTones(seed: Rgb, surface: Rgb): BrandTones {
 
   // Hover and active move away from the label colour, so the label's contrast can only grow.
   const away = on === WHITE ? BLACK : WHITE;
-  const subtle = snap(mix(surface, fill, SUBTLE_TINT));
-  const text = ensureContrast(ensureContrast(fill, surface, MIN_TEXT_CONTRAST + MARGIN), subtle, MIN_TEXT_CONTRAST + MARGIN);
+  const subtle = snap(mix(textSurface, fill, SUBTLE_TINT));
+  const text = ensureContrast(ensureContrast(fill, textSurface, MIN_TEXT_CONTRAST + MARGIN), subtle, MIN_TEXT_CONTRAST + MARGIN);
 
   return {
     fill: toHex(fill),

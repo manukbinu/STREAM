@@ -26,6 +26,24 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+// The canvas the glass layers float over (docs/adr/0014): soft tints, painted once on a fixed layer behind everything, so scrolling
+// never repaints them. `--erp-canvas-art` fades to nothing as the effects level goes down.
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--erp-canvas-art);
+  pointer-events: none;
+}
+
+// Dialogs, menus, popovers and tooltips are drawn by the CDK in one container appended to <body>. It is placed on the layer
+// scale like everything else. The extra `:root` is for specificity: the CDK adds its own rule for this class when the first
+// overlay opens, after this stylesheet, and would otherwise win.
+:root .cdk-overlay-container {
+  z-index: var(--erp-z-dialog);
+}
+
 // A component that sets `display` would otherwise defeat the `hidden` attribute.
 [hidden] {
   display: none !important;
@@ -46,9 +64,28 @@ body {
   outline-offset: var(--erp-focus-ring-offset);
 }
 
+// How a layered surface (a modal, later a menu, a popover, a toast) arrives: it fades in and settles up a little. Its duration and
+// easing are tokens, which go to nothing for people who ask for reduced motion. A surface plays it in reverse to leave.
+@keyframes erp-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes erp-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
+}
+
 @media print {
   body {
     min-height: 0;
     background: none;
+  }
+
+  body::before {
+    display: none;
   }
 }

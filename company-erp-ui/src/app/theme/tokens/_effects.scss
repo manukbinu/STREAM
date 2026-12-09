@@ -1,0 +1,67 @@
+// The effects level: how much depth, blur and translucency the interface uses (docs/adr/0014).
+//
+//   full      the identity as designed: neumorphic depth, glass blur, translucent layers
+//   reduced   shallower depth, less blur, more opaque glass: for weaker hardware and calmer taste
+//   off       opaque surfaces, plain borders, no blur: for readability, and what the operating system can ask for
+//
+// A level is nothing but a handful of inherited numbers. The theme mixins in _semantic.scss compose the shadows and the glass
+// colours from them, so every scoped `data-theme` region picks them up too, without any override having to know about regions.
+// `ThemeService` sets `data-effects` on <html>; the operating system's own preferences win over it, below.
+
+@mixin -level($depth, $blur, $opaque) {
+  --erp-depth: #{$depth};
+  --erp-depth-unit: #{5px * $depth};
+  --erp-blur-sm: #{2px * $blur};
+  --erp-blur-md: #{12px * $blur};
+  --erp-blur-lg: #{18px * $blur};
+  --erp-opaque: #{$opaque};
+  --erp-glass-backdrop: blur(var(--erp-blur-lg)) saturate(150%);
+  --erp-scrim-backdrop: blur(var(--erp-blur-sm));
+}
+
+@mixin -off {
+  @include -level(0, 0, 1);
+
+  // Not "blur(0)": that still makes the browser composite the layer behind it. `none` costs nothing.
+  --erp-glass-backdrop: none;
+  --erp-scrim-backdrop: none;
+}
+
+:root,
+[data-effects='full'] {
+  @include -level(1, 1, 0);
+}
+
+[data-effects='reduced'] {
+  @include -level(0.6, 0.45, 0.35);
+}
+
+[data-effects='off'] {
+  @include -off;
+}
+
+// Whatever the person chose in the application, a request made to the operating system or the browser is respected. These come
+// after the attribute rules above and have the same specificity, so they win.
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root,
+  [data-effects] {
+    @include -off;
+  }
+}
+
+// Printing is on paper: no glass, no depth.
+@media print {
+  :root,
+  [data-effects] {
+    @include -off;
+  }
+}
+
+// A browser that cannot blur would show translucent text panels over a busy background, which is the unreadable combination
+// this identity forbids. Without `backdrop-filter` the glass is opaque.
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  [data-effects] {
+    @include -off;
+  }
+}

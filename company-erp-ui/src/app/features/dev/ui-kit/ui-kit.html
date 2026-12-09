@@ -3,7 +3,7 @@
     <h1 class="kit__title">UI kit</h1>
     <p class="kit__lead">
       Every shared component in every variant and state, drawn from the same design tokens the application uses. Use the toolbar to
-      change the theme, density and brand colour of the whole page; "Side by side" shows them all at once.
+      change the theme, density, effects level and brand colour of the whole page; "Side by side" shows the themes and densities at once.
     </p>
   </header>
 
@@ -19,6 +19,13 @@
       <span class="group__label">Density</span>
       <erp-button size="sm" [pressed]="theme.density() === 'comfortable'" (action)="setDensity('comfortable')">Comfortable</erp-button>
       <erp-button size="sm" [pressed]="theme.density() === 'compact'" (action)="setDensity('compact')">Compact</erp-button>
+    </div>
+
+    <div class="group" role="group" aria-label="Effects">
+      <span class="group__label">Effects</span>
+      @for (effect of effectLevels; track effect.level) {
+        <erp-button size="sm" [pressed]="theme.effects() === effect.level" (action)="setEffects(effect.level)">{{ effect.name }}</erp-button>
+      }
     </div>
 
     <div class="group" role="group" aria-label="Brand colour">
@@ -41,6 +48,36 @@
           <ng-container *ngTemplateOutlet="sample" />
         </section>
       }
+    </div>
+  </erp-card>
+
+  <erp-card
+    heading="Surfaces and depth"
+    subheading="Three levels and nothing else: the canvas, glass layers on it, and neumorphic controls on those. Raised means press, inset means type, flat means read."
+  >
+    <div class="depth">
+      <div class="depth__stage" aria-hidden="true">
+        <span class="depth__art depth__art--a"></span>
+        <span class="depth__art depth__art--b"></span>
+        <div class="depth__glass">
+          <p class="depth__name">Glass</p>
+          <p class="depth__note">A layer over the canvas: translucent, blurred, a lit edge.</p>
+        </div>
+      </div>
+      <div class="depth__samples">
+        <div class="depth__sample depth__sample--raised">
+          <p class="depth__name">Raised</p>
+          <p class="depth__note">Press me: buttons, cards that act.</p>
+        </div>
+        <div class="depth__sample depth__sample--inset">
+          <p class="depth__name">Inset</p>
+          <p class="depth__note">Type here: inputs and wells.</p>
+        </div>
+        <div class="depth__sample depth__sample--flat">
+          <p class="depth__name">Flat</p>
+          <p class="depth__note">Read me: text, table rows, form bodies.</p>
+        </div>
+      </div>
     </div>
   </erp-card>
 
@@ -142,7 +179,7 @@
     </div>
   </erp-card>
 
-  <erp-card heading="Cards" subheading="Border, radius, shadow and padding come from the --erp-card-* tokens.">
+  <erp-card heading="Cards" subheading="Raised by default; flat for dense data. Border, radius, shadow and padding come from the --erp-card-* tokens.">
     <div class="cards">
       <erp-card heading="With everything" subheading="Heading, actions and footer" [headingLevel]="3">
         <erp-icon-button erpCardActions icon="pencil" label="Edit company" />
@@ -155,7 +192,10 @@
       <erp-card>
         <p class="kit__text">A card without a heading, just a surface for content.</p>
       </erp-card>
-      <erp-card heading="No padding" subheading="For content with its own edges" padding="none" [headingLevel]="3">
+      <erp-card variant="flat" heading="Flat" subheading="No depth: for panels of dense data, or inside another card" [headingLevel]="3">
+        <p class="kit__text">Read, don't press.</p>
+      </erp-card>
+      <erp-card variant="flat" heading="No padding" subheading="For content with its own edges" padding="none" [headingLevel]="3">
         <p class="flush">Full-bleed content, such as a table.</p>
       </erp-card>
     </div>
@@ -172,6 +212,34 @@
       } @else {
         <erp-button size="sm" (action)="noticeVisible.set(true)">Bring the notice back</erp-button>
       }
+    </div>
+  </erp-card>
+
+  <erp-card
+    heading="Modals"
+    subheading="Every record is created, edited and viewed in one shared modal. The form here is drawn as a wireframe: its fields say what they weigh, typing marks it as changed, Save makes it busy. Try Escape after typing."
+  >
+    <ul class="demos">
+      @for (demo of modalDemos; track demo.name) {
+        <li class="demos__item">
+          <erp-button (action)="demo.open()">{{ demo.name }}</erp-button>
+          <p class="demos__note">{{ demo.note }}</p>
+        </li>
+      }
+    </ul>
+    <p class="kit__label" aria-live="polite">Result: {{ modalResult() }}</p>
+  </erp-card>
+
+  <erp-card heading="Skeletons" subheading="What a region shows while it loads, in the shape of what is coming. The region says it is busy, once.">
+    <div class="skeletons" aria-busy="true">
+      <span class="visually-hidden">Loading</span>
+      <erp-skeleton shape="circle" />
+      <div class="skeletons__lines">
+        @for (width of skeletonRows; track $index) {
+          <erp-skeleton [width]="width + '%'" />
+        }
+      </div>
+      <erp-skeleton shape="block" height="4rem" />
     </div>
   </erp-card>
 

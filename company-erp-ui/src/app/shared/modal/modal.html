@@ -1,0 +1,48 @@
+<!-- The dimmed page is decoration: a click on it is a convenience for the mouse. The keyboard closes the modal with Escape or the close button. -->
+<div
+  #scrim
+  class="scrim"
+  role="presentation"
+  [attr.data-size]="ref.size()"
+  [attr.data-level]="ref.level + 1"
+  [attr.data-role]="ref.role"
+  (pointerdown)="scrimPressed($event)"
+  (click)="scrimClicked($event)"
+>
+  <section
+    class="panel"
+    [style.--_width]="width()"
+    [attr.data-size]="ref.size()"
+    [attr.data-mode]="ref.mode"
+    [attr.data-more-above]="moreAbove() ? '' : null"
+    [attr.data-more-below]="moreBelow() ? '' : null"
+  >
+    <header class="header">
+      <div class="heading">
+        <h2 class="title" [id]="ref.titleId">{{ ref.header().title }}</h2>
+        @if (ref.header().recordLabel; as record) {
+          <span class="record">{{ record }}</span>
+        }
+        @if (ref.header().status; as status) {
+          <span class="status" [attr.data-tone]="status.tone ?? 'neutral'">{{ status.label }}</span>
+        }
+        @if (ref.header().description; as description) {
+          <p class="description" [id]="ref.descriptionId">{{ description }}</p>
+        }
+      </div>
+      @if (ref.role === 'dialog') {
+        <erp-icon-button class="close" icon="x" size="sm" [label]="text.close" (action)="ref.requestClose()" />
+      }
+    </header>
+
+    <div #body class="body" (scroll)="measure()">
+      <ng-container [ngComponentOutlet]="component" [ngComponentOutletInjector]="injector" />
+    </div>
+
+    @if (ref.footer(); as footer) {
+      <footer class="footer">
+        <ng-container [ngTemplateOutlet]="footer" />
+      </footer>
+    }
+  </section>
+</div>

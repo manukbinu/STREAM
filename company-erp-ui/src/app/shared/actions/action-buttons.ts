@@ -18,6 +18,16 @@ export class SaveButton extends ActionButtonBase {
 }
 
 @Component({
+  selector: 'erp-save-and-new-button',
+  imports: [Button],
+  templateUrl: './action-button.html',
+  styles: ':host { display: contents; }',
+})
+export class SaveAndNewButton extends ActionButtonBase {
+  protected readonly presetName = fixed('saveAndNew');
+}
+
+@Component({
   selector: 'erp-cancel-button',
   imports: [Button],
   templateUrl: './action-button.html',
@@ -168,4 +178,4 @@ export class RejectButton extends ActionButtonBase {
 }
 
 /** All of them, for `imports: [ACTION_BUTTONS]` where a screen uses several. */
-export const ACTION_BUTTONS = [SaveButton, CancelButton, AddButton, EditButton, DeleteButton, RestoreButton, BackButton, CloseButton, ResetButton, SearchButton, RefreshButton, ExportButton, ImportButton, PrintButton, ApproveButton, RejectButton] as const;
+export const ACTION_BUTTONS = [SaveButton, SaveAndNewButton, CancelButton, AddButton, EditButton, DeleteButton, RestoreButton, BackButton, CloseButton, ResetButton, SearchButton, RefreshButton, ExportButton, ImportButton, PrintButton, ApproveButton, RejectButton] as const;

@@ -1,19 +1,27 @@
 // Tier 2, semantic tokens: what a colour is for ("surface", "text", "primary"), per theme.
 //
-// Everything that is derived from another token (hover tints, subtle backgrounds) is declared in the same rule as the colours it
-// is derived from. A custom property is resolved where it is declared, so a derived token declared once on :root would keep the
-// page's light colours inside an element that has its own `data-theme="dark"`. Declaring it here lets any element scope a theme.
+// Everything that is derived from another token (hover tints, subtle backgrounds, the neumorphic shadows, the glass fills) is
+// declared in the same rule as the colours it is derived from. A custom property is resolved where it is declared, so a derived
+// token declared once on :root would keep the page's light colours inside an element that has its own `data-theme="dark"`.
+// Declaring it here lets any element scope a theme. The effects level (_effects.scss) only supplies inherited numbers, so it
+// reaches every scoped region without an override having to know about them.
 //
 // Rules for the three selectors below:
 //   :root, [data-theme='light']   the default, and any element that asks for light
 //   [data-theme='dark']           any element that asks for dark (the engine sets it on <html>)
 //   @media (prefers-color-scheme) dark when nothing, not even the boot script, has chosen: a safety net, not the main path
+//
+// The look (docs/adr/0014): three depth levels. The canvas; glass layers on it (--erp-glass-*); neumorphic controls on those
+// (--erp-shadow-raised for "press me", --erp-shadow-inset for "type here", nothing for "read me").
 
 @use 'sass:map';
 @use 'brand';
 
 /// The tones of one hue for one mode. The brand colour prefers the engine's seed tones, so a user-chosen colour wins and the
 /// built-in colour is the fallback; status colours are fixed.
+///
+/// The tint and border are mixed over the reference surface the contrast guarantee is measured on (see `--erp-color-reference-text`
+/// below): they are opaque colours, and text in the hue is guaranteed readable on that tint.
 @mixin -hue($name, $mode) {
   $tones: map.get(brand.$tones, $name, $mode);
 
@@ -32,9 +40,9 @@
     --erp-color-on-#{$name}: #{map.get($tones, on)};
   }
 
-  // A tint of the hue over the surface (alerts, selected rows, badges) and a border that goes with it.
-  --erp-color-#{$name}-subtle: color-mix(in srgb, var(--erp-color-#{$name}) 12%, var(--erp-color-surface));
-  --erp-color-#{$name}-border: color-mix(in srgb, var(--erp-color-#{$name}) 40%, var(--erp-color-surface));
+  // A tint of the hue (alerts, selected rows, badges) and a border that goes with it.
+  --erp-color-#{$name}-subtle: color-mix(in srgb, var(--erp-color-#{$name}) 12%, var(--erp-color-reference-text));
+  --erp-color-#{$name}-border: color-mix(in srgb, var(--erp-color-#{$name}) 40%, var(--erp-color-reference-text));
 }
 
 @mixin -hues($mode) {
@@ -43,24 +51,77 @@
   }
 }
 
+/// Neumorphic depth, composed from the theme's two shade colours and the effects level. Raised is "press me", inset is
+/// "type here". With the effects off the unit is 0px and every one of these shadows paints nothing.
+@mixin -depth {
+  --erp-shadow-flat: none;
+  --erp-shadow-raised:
+    var(--erp-depth-unit) var(--erp-depth-unit) calc(var(--erp-depth-unit) * 2.4) var(--erp-neu-shade),
+    calc(var(--erp-depth-unit) * -1) calc(var(--erp-depth-unit) * -1) calc(var(--erp-depth-unit) * 2.4) var(--erp-neu-light);
+  --erp-shadow-raised-sm:
+    calc(var(--erp-depth-unit) * 0.5) calc(var(--erp-depth-unit) * 0.5) calc(var(--erp-depth-unit) * 1.3) var(--erp-neu-shade),
+    calc(var(--erp-depth-unit) * -0.5) calc(var(--erp-depth-unit) * -0.5) calc(var(--erp-depth-unit) * 1.3) var(--erp-neu-light);
+  --erp-shadow-inset:
+    inset calc(var(--erp-depth-unit) * 0.5) calc(var(--erp-depth-unit) * 0.5) calc(var(--erp-depth-unit) * 1.2) var(--erp-neu-shade),
+    inset calc(var(--erp-depth-unit) * -0.5) calc(var(--erp-depth-unit) * -0.5) calc(var(--erp-depth-unit) * 1.2) var(--erp-neu-light);
+
+  // The one filled action of a view: a soft glow in its own colour, and a highlight on its top edge.
+  --erp-shadow-primary:
+    inset 0 1px 0 rgb(255 255 255 / 28%), 0 calc(var(--erp-depth-unit) * 1.2) calc(var(--erp-depth-unit) * 3)
+    color-mix(in srgb, var(--erp-color-primary) 38%, transparent);
+  --erp-shadow-primary-pressed: inset 0 2px 6px rgb(0 0 0 / 30%);
+}
+
+/// The canvas the glass floats over: three soft tints on the page colour. The first follows the brand colour. Strengths are the
+/// most each tint ever reaches; the effects level fades them out together with the translucency.
+@mixin -canvas($tint-b, $tint-c, $strength-a, $strength-b, $strength-c) {
+  --erp-canvas-tint-b: #{$tint-b};
+  --erp-canvas-tint-c: #{$tint-c};
+  --erp-canvas-art:
+    radial-gradient(
+      70rem 42rem at 8% -12%,
+      color-mix(in oklab, var(--erp-color-primary) calc(#{$strength-a} * (1 - var(--erp-opaque))), transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      56rem 38rem at 104% 4%,
+      color-mix(in oklab, var(--erp-canvas-tint-b) calc(#{$strength-b} * (1 - var(--erp-opaque))), transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      60rem 44rem at 62% 112%,
+      color-mix(in oklab, var(--erp-canvas-tint-c) calc(#{$strength-c} * (1 - var(--erp-opaque))), transparent),
+      transparent 60%
+    );
+}
+
 @mixin light {
   color-scheme: light;
 
-  --erp-color-bg: var(--erp-neutral-50);
-  --erp-color-surface: var(--erp-neutral-0);
-  --erp-color-surface-raised: var(--erp-neutral-0);
-  --erp-color-surface-sunken: var(--erp-neutral-100);
+  // Surfaces. The canvas is a tinted off-white, never pure white, because neumorphic depth needs a mid-tone to work on.
+  --erp-color-bg: var(--erp-neutral-150);
+  --erp-color-surface: var(--erp-neutral-0); // flat reading surface: tables, long text, the fallback of solid glass
+  --erp-color-surface-raised: var(--erp-neutral-100); // neumorphic controls and cards
+  --erp-color-surface-sunken: var(--erp-neutral-200); // inset wells: inputs
   --erp-color-surface-hover: color-mix(in srgb, var(--erp-color-text) 6%, var(--erp-color-surface));
   --erp-color-surface-active: color-mix(in srgb, var(--erp-color-text) 12%, var(--erp-color-surface));
-  --erp-color-overlay: rgb(12 18 32 / 50%);
+  // The same tints without a surface, for hover and press on whatever the control happens to sit on.
+  --erp-color-hover: color-mix(in srgb, var(--erp-color-text) 6%, transparent);
+  --erp-color-pressed: color-mix(in srgb, var(--erp-color-text) 12%, transparent);
+
+  // The surfaces the brand tones are guaranteed against (docs/adr/0013, 0014): the least favourable one a fill, and one that holds
+  // brand-coloured text, can sit on. `src/app/theme/color.ts` holds the same two colours; tools/theme-tokens.test.mjs checks it.
+  --erp-color-reference: var(--erp-color-bg);
+  --erp-color-reference-text: var(--erp-color-bg);
 
   --erp-color-text: var(--erp-neutral-900);
   --erp-color-text-muted: var(--erp-neutral-600);
   --erp-color-text-disabled: var(--erp-neutral-400);
   --erp-color-text-inverse: var(--erp-neutral-0);
 
-  --erp-color-border: var(--erp-neutral-200);
-  --erp-color-border-strong: var(--erp-neutral-500);
+  --erp-color-border: rgb(19 27 44 / 12%); // a hairline between things
+  --erp-color-border-strong: var(--erp-neutral-500); // the boundary of a control that is not identified by its text: 3:1
+  --erp-color-edge: rgb(255 255 255 / 80%); // the lit edge of a raised surface
 
   --erp-color-disabled-bg: var(--erp-neutral-100);
   --erp-color-disabled-border: var(--erp-neutral-200);
@@ -70,34 +131,66 @@
   --erp-color-link: var(--erp-color-primary-text);
   --erp-color-focus-ring: var(--erp-color-primary-text);
 
-  --erp-shadow-1: 0 1px 2px rgb(12 18 32 / 6%);
-  --erp-shadow-2: 0 2px 4px rgb(12 18 32 / 8%), 0 1px 2px rgb(12 18 32 / 5%);
-  --erp-shadow-3: 0 6px 16px rgb(12 18 32 / 10%), 0 2px 4px rgb(12 18 32 / 6%);
-  --erp-shadow-4: 0 16px 40px rgb(12 18 32 / 16%), 0 4px 8px rgb(12 18 32 / 8%);
+  // Neumorphism.
+  --erp-neu-light: rgb(255 255 255 / 95%);
+  --erp-neu-shade: rgb(150 166 192 / calc(48% * var(--erp-depth)));
+  @include -depth;
 
-  // Component tokens that are only colours. A Layout or Navbar option later overrides these, not the semantic tokens.
-  --erp-card-bg: var(--erp-color-surface);
-  --erp-card-border-color: var(--erp-color-border);
+  // Glass: a translucent fill (two strengths: for chrome, and for panels that carry text), a lit border, a soft shadow.
+  --erp-glass-rgb: 255 255 255;
+  --erp-glass-alpha: calc(0.58 + 0.42 * var(--erp-opaque));
+  --erp-glass-solid-alpha: calc(0.84 + 0.16 * var(--erp-opaque));
+  --erp-glass-bg: rgb(var(--erp-glass-rgb) / var(--erp-glass-alpha));
+  --erp-glass-bg-solid: rgb(var(--erp-glass-rgb) / var(--erp-glass-solid-alpha));
+  --erp-glass-border: color-mix(in srgb, rgb(255 255 255 / 75%) calc(100% * (1 - var(--erp-opaque))), rgb(19 27 44 / 22%));
+  --erp-glass-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 60%), 0 calc(18px * var(--erp-depth)) calc(48px * var(--erp-depth)) rgb(40 60 100 / 14%),
+    0 calc(2px * var(--erp-depth)) calc(6px * var(--erp-depth)) rgb(40 60 100 / 8%);
+  --erp-color-scrim: rgb(20 30 50 / 34%);
+  --erp-shadow-scroll-top: 0 8px 8px -8px rgb(19 27 44 / 22%);
+  --erp-shadow-scroll-bottom: 0 -8px 8px -8px rgb(19 27 44 / 22%);
+
+  @include -canvas(#9678ff, #46bed7, 20%, 16%, 16%);
+
+  --erp-skeleton-bg: color-mix(in srgb, var(--erp-color-text) 9%, transparent);
+
+  // Component tokens that are only colours or shadows. A Layout or Navbar option later overrides these, not the semantic tokens.
+  --erp-card-bg: var(--erp-color-surface-raised);
+  --erp-card-border-color: var(--erp-color-edge);
+  --erp-card-shadow: var(--erp-shadow-raised);
+  --erp-card-flat-bg: var(--erp-color-surface);
+  --erp-card-flat-border-color: var(--erp-color-border);
+  --erp-button-shadow: var(--erp-shadow-raised-sm);
+  --erp-button-shadow-hover: var(--erp-shadow-raised);
+  --erp-button-shadow-pressed: var(--erp-shadow-inset);
 }
 
 @mixin dark {
   color-scheme: dark;
 
-  --erp-color-bg: var(--erp-neutral-950);
+  // Dark is designed on its own terms: a raised surface is a lighter one with a lit top edge, not an inverted shadow pair.
+  --erp-color-bg: var(--erp-neutral-925);
   --erp-color-surface: var(--erp-neutral-900);
-  --erp-color-surface-raised: var(--erp-neutral-850);
-  --erp-color-surface-sunken: var(--erp-neutral-1000);
+  --erp-color-surface-raised: var(--erp-neutral-825);
+  --erp-color-surface-sunken: var(--erp-neutral-950);
   --erp-color-surface-hover: color-mix(in srgb, var(--erp-color-text) 8%, var(--erp-color-surface));
   --erp-color-surface-active: color-mix(in srgb, var(--erp-color-text) 14%, var(--erp-color-surface));
-  --erp-color-overlay: rgb(0 0 0 / 60%);
+  --erp-color-hover: color-mix(in srgb, var(--erp-color-text) 8%, transparent);
+  --erp-color-pressed: color-mix(in srgb, var(--erp-color-text) 14%, transparent);
+
+  // On dark, fills sit on the flat surface and the canvas, but brand-coloured text also sits on raised controls and cards, which
+  // are lighter: so text is guaranteed on the raised surface and fills on the flat one.
+  --erp-color-reference: var(--erp-color-surface);
+  --erp-color-reference-text: var(--erp-color-surface-raised);
 
   --erp-color-text: var(--erp-neutral-50);
   --erp-color-text-muted: var(--erp-neutral-400);
   --erp-color-text-disabled: var(--erp-neutral-600);
   --erp-color-text-inverse: var(--erp-neutral-900);
 
-  --erp-color-border: var(--erp-neutral-800);
+  --erp-color-border: rgb(255 255 255 / 10%);
   --erp-color-border-strong: var(--erp-neutral-500);
+  --erp-color-edge: rgb(255 255 255 / 10%);
 
   --erp-color-disabled-bg: var(--erp-neutral-850);
   --erp-color-disabled-border: var(--erp-neutral-800);
@@ -107,13 +200,35 @@
   --erp-color-link: var(--erp-color-primary-text);
   --erp-color-focus-ring: var(--erp-color-primary-text);
 
-  --erp-shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
-  --erp-shadow-2: 0 2px 4px rgb(0 0 0 / 45%), 0 1px 2px rgb(0 0 0 / 30%);
-  --erp-shadow-3: 0 6px 16px rgb(0 0 0 / 50%), 0 2px 4px rgb(0 0 0 / 35%);
-  --erp-shadow-4: 0 16px 40px rgb(0 0 0 / 60%), 0 4px 8px rgb(0 0 0 / 40%);
+  --erp-neu-light: rgb(255 255 255 / calc(5% * var(--erp-depth)));
+  --erp-neu-shade: rgb(0 0 0 / calc(46% * var(--erp-depth)));
+  @include -depth;
 
-  --erp-card-bg: var(--erp-color-surface);
-  --erp-card-border-color: var(--erp-color-border);
+  --erp-glass-rgb: 24 33 53;
+  --erp-glass-alpha: calc(0.62 + 0.38 * var(--erp-opaque));
+  --erp-glass-solid-alpha: calc(0.86 + 0.14 * var(--erp-opaque));
+  --erp-glass-bg: rgb(var(--erp-glass-rgb) / var(--erp-glass-alpha));
+  --erp-glass-bg-solid: rgb(var(--erp-glass-rgb) / var(--erp-glass-solid-alpha));
+  --erp-glass-border: color-mix(in srgb, rgb(255 255 255 / 10%) calc(100% * (1 - var(--erp-opaque))), rgb(255 255 255 / 24%));
+  --erp-glass-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 7%), 0 calc(20px * var(--erp-depth)) calc(50px * var(--erp-depth)) rgb(0 0 0 / 45%),
+    0 calc(2px * var(--erp-depth)) calc(6px * var(--erp-depth)) rgb(0 0 0 / 30%);
+  --erp-color-scrim: rgb(4 8 16 / 58%);
+  --erp-shadow-scroll-top: 0 8px 8px -8px rgb(0 0 0 / 60%);
+  --erp-shadow-scroll-bottom: 0 -8px 8px -8px rgb(0 0 0 / 60%);
+
+  @include -canvas(#785af0, #1e96b4, 26%, 18%, 14%);
+
+  --erp-skeleton-bg: color-mix(in srgb, var(--erp-color-text) 9%, transparent);
+
+  --erp-card-bg: var(--erp-color-surface-raised);
+  --erp-card-border-color: var(--erp-color-edge);
+  --erp-card-shadow: var(--erp-shadow-raised);
+  --erp-card-flat-bg: var(--erp-color-surface);
+  --erp-card-flat-border-color: var(--erp-color-border);
+  --erp-button-shadow: var(--erp-shadow-raised-sm);
+  --erp-button-shadow-hover: var(--erp-shadow-raised);
+  --erp-button-shadow-pressed: var(--erp-shadow-inset);
 }
 
 :root,

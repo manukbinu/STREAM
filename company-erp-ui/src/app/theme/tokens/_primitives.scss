@@ -7,6 +7,7 @@
   --erp-neutral-0: #ffffff;
   --erp-neutral-50: #f6f8fb;
   --erp-neutral-100: #eef2f7;
+  --erp-neutral-150: #e8edf5; // the light canvas: the surface the glass layers float over
   --erp-neutral-200: #e1e7f0;
   --erp-neutral-300: #cbd5e3;
   --erp-neutral-400: #9aa8c0;
@@ -14,8 +15,10 @@
   --erp-neutral-600: #4d5b75;
   --erp-neutral-700: #364259;
   --erp-neutral-800: #26324a;
+  --erp-neutral-825: #222d45; // the dark raised surface: neumorphic controls and cards on a dark canvas
   --erp-neutral-850: #1a2438;
   --erp-neutral-900: #131b2c;
+  --erp-neutral-925: #0f1626; // the dark canvas
   --erp-neutral-950: #0c1220;
   --erp-neutral-1000: #070b14;
 }

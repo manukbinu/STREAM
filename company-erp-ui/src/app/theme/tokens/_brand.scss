@@ -15,27 +15,27 @@
 $tones: (
   primary: (
     seed: #2563eb,
-    light: (fill: #2563eb, hover: #2159d4, active: #1e51c1, on: #ffffff, text: #2460e4),
-    dark: (fill: #2c68ec, hover: #285ed4, active: #2455c2, on: #ffffff, text: #5a89f0),
+    light: (fill: #2563eb, hover: #2159d4, active: #1e51c1, on: #ffffff, text: #2157cf),
+    dark: (fill: #2c68ec, hover: #285ed4, active: #2455c2, on: #ffffff, text: #759cf2),
   ),
   success: (
     seed: #15803d,
-    light: (fill: #15803d, hover: #137337, active: #116932, on: #ffffff, text: #147b3b),
-    dark: (fill: #1a8341, hover: #17763b, active: #156b35, on: #ffffff, text: #4a9d69),
+    light: (fill: #15803d, hover: #137337, active: #116932, on: #ffffff, text: #126f35),
+    dark: (fill: #1a8341, hover: #17763b, active: #156b35, on: #ffffff, text: #67ac81),
   ),
   warning: (
     seed: #d97706,
-    light: (fill: #ce7106, hover: #d37f1f, active: #d78b33, on: #0c1220, text: #a35905),
-    dark: (fill: #d97706, hover: #dd851f, active: #e08f33, on: #0c1220, text: #d97706),
+    light: (fill: #b26105, hover: #a05705, active: #925004, on: #ffffff, text: #935005),
+    dark: (fill: #d97706, hover: #dd851f, active: #e08f33, on: #0c1220, text: #e08f31),
   ),
   danger: (
     seed: #dc2626,
-    light: (fill: #dc2626, hover: #c62222, active: #b41f1f, on: #ffffff, text: #ca2323),
-    dark: (fill: #dc2626, hover: #c62222, active: #b41f1f, on: #ffffff, text: #e55b5b),
+    light: (fill: #dc2626, hover: #c62222, active: #b41f1f, on: #ffffff, text: #b61f1f),
+    dark: (fill: #dc2626, hover: #c62222, active: #b41f1f, on: #ffffff, text: #e97676),
   ),
   info: (
     seed: #0369a1,
-    light: (fill: #0369a1, hover: #035f91, active: #025684, on: #ffffff, text: #0369a1),
-    dark: (fill: #1c78aa, hover: #196c99, active: #17628b, on: #ffffff, text: #4c94bc),
+    light: (fill: #0369a1, hover: #035f91, active: #025684, on: #ffffff, text: #036499),
+    dark: (fill: #1c78aa, hover: #196c99, active: #17628b, on: #ffffff, text: #69a6c7),
   ),
 );

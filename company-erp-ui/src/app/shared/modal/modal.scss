@@ -1,0 +1,197 @@
+// The modal shell: a glass panel over a dimmed page (docs/adr/0014, 0015). The CDK draws it in a pane that fills the window; the
+// scrim and the panel are drawn here, so no global stylesheet is needed. All values are tokens.
+
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.scrim {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: center;
+  align-items: start;
+  width: 100%;
+  height: 100%;
+  padding: var(--erp-modal-offset) var(--erp-modal-margin) var(--erp-modal-margin);
+  background: var(--erp-color-scrim);
+  backdrop-filter: var(--erp-scrim-backdrop);
+  animation: erp-fade-in var(--erp-duration-base) var(--erp-easing);
+}
+
+// A small modal sits in the middle; larger ones hang from the top, so a taller body grows downwards and the header never moves.
+.scrim[data-size='sm'],
+.scrim[data-size='fullscreen'] {
+  padding-top: var(--erp-modal-margin);
+}
+
+.scrim[data-size='sm'] {
+  align-items: center;
+}
+
+// A second modal over a first: it dims the first, sits a little lower, is narrower and does not blur again (two glass layers at most).
+.scrim[data-level='2'] {
+  --_cap: var(--erp-modal-width-md);
+
+  padding-top: calc(var(--erp-modal-offset) + var(--erp-space-6));
+}
+
+.scrim[data-level='2'],
+.scrim[data-level='2'] .panel {
+  backdrop-filter: none;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  // `--_width` is the width token of the size in force, bound by the shell; a modal over another is capped narrower (`--_cap`).
+  width: min(var(--_width, var(--erp-modal-width-md)), var(--_cap, 100%), 100%);
+  max-height: 100%;
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-modal-radius);
+  background: var(--erp-glass-bg-solid);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+  color: var(--erp-color-text);
+  overflow: hidden;
+  animation: erp-pop-in var(--erp-duration-base) var(--erp-easing);
+}
+
+.panel[data-size='fullscreen'] {
+  width: 100%;
+  height: 100%;
+}
+
+// --- header, body, footer ---------------------------------------------------------------------------------------------------
+
+.header,
+.footer {
+  position: relative;
+  z-index: var(--erp-z-sticky); // above the body, so the soft shadow that shows more is there to scroll falls on it
+  flex: none;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--erp-space-3);
+  padding: var(--erp-modal-padding-y) var(--erp-space-3) var(--erp-space-3) var(--erp-modal-padding-x);
+  border-bottom: var(--erp-border-width) solid var(--erp-color-border);
+}
+
+.heading {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-1) var(--erp-space-2);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--erp-modal-title-size);
+  font-weight: var(--erp-font-weight-semibold);
+  line-height: var(--erp-line-height-tight);
+  letter-spacing: var(--erp-letter-spacing-tight);
+}
+
+.description {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.record,
+.status {
+  padding: 0 var(--erp-space-2);
+  border-radius: var(--erp-radius-full);
+  background: var(--_bg, var(--erp-color-hover));
+  color: var(--_tone, var(--erp-color-text-muted));
+  font-size: var(--erp-font-size-xs);
+  font-weight: var(--erp-font-weight-semibold);
+  line-height: var(--erp-line-height-relaxed);
+  white-space: nowrap;
+}
+
+@each $tone in (info, success, warning, danger) {
+  .status[data-tone='#{$tone}'] {
+    --_tone: var(--erp-color-#{$tone}-text);
+    --_bg: var(--erp-color-#{$tone}-subtle);
+  }
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--erp-modal-padding-y) var(--erp-modal-padding-x);
+  overflow: auto;
+  overscroll-behavior: contain;
+  // What lays the fields out (one column or two) asks how wide this is, not how wide the window is.
+  container: erp-modal-body / inline-size;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-form-actions-gap);
+  padding: var(--erp-space-3) var(--erp-modal-padding-x);
+  border-top: var(--erp-border-width) solid var(--erp-color-border);
+}
+
+// A soft shadow under the header or over the footer, only while there is more to scroll in that direction.
+.panel[data-more-above] .header {
+  box-shadow: var(--erp-shadow-scroll-top);
+}
+
+.panel[data-more-below] .footer {
+  box-shadow: var(--erp-shadow-scroll-bottom);
+}
+
+// --- leaving, and small screens ---------------------------------------------------------------------------------------------
+
+.scrim[data-closing] {
+  pointer-events: none;
+}
+
+.scrim[data-closing],
+.scrim[data-closing] .panel {
+  animation-duration: var(--erp-duration-fast);
+  animation-timing-function: var(--erp-easing-in);
+  animation-direction: reverse;
+  animation-fill-mode: forwards;
+}
+
+// On a phone every modal is a sheet over the whole screen, and a question is a sheet from the bottom.
+@media (max-width: 48rem) {
+  .scrim,
+  .scrim[data-size] {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .panel {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .scrim[data-role='alertdialog'] {
+    align-items: end;
+  }
+
+  .scrim[data-role='alertdialog'] .panel {
+    height: auto;
+    max-height: 100%;
+    border-radius: var(--erp-modal-radius) var(--erp-modal-radius) 0 0;
+  }
+
+  .footer {
+    padding-bottom: calc(var(--erp-space-3) + env(safe-area-inset-bottom));
+  }
+}

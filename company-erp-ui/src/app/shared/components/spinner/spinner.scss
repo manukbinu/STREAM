@@ -59,7 +59,7 @@ circle {
 // Reduced motion keeps a calm sign of life instead of a spinning one: the person still sees that something is happening.
 @media (prefers-reduced-motion: reduce) {
   svg {
-    animation: pulse 1.6s ease-in-out infinite;
+    animation: pulse var(--erp-spinner-pulse-duration) ease-in-out infinite;
   }
 }
 

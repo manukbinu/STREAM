@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SURFACE, deriveBrandTones, parseHex } from '../src/app/theme/color.ts';
+import { SURFACE, TEXT_SURFACE, deriveBrandTones, parseHex } from '../src/app/theme/color.ts';
 
 const brandFile = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'src/app/theme/tokens/_brand.scss');
 const HUES = ['primary', 'success', 'warning', 'danger', 'info'];
@@ -18,7 +18,7 @@ const HUES = ['primary', 'success', 'warning', 'danger', 'info'];
 const source = readFileSync(brandFile, 'utf8');
 
 function tonesFor(seed, mode) {
-  const { fill, hover, active, on, text } = deriveBrandTones(parseHex(seed), SURFACE[mode]);
+  const { fill, hover, active, on, text } = deriveBrandTones(parseHex(seed), SURFACE[mode], TEXT_SURFACE[mode]);
   return `(fill: ${fill}, hover: ${hover}, active: ${active}, on: ${on}, text: ${text})`;
 }
 

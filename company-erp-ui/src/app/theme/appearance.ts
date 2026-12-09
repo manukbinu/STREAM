@@ -1,7 +1,7 @@
-import { SURFACE, deriveBrandTones, parseHex, toHex } from './color';
+import { SURFACE, TEXT_SURFACE, deriveBrandTones, parseHex, toHex } from './color';
 
 // The appearance settings: the one small, versioned object that describes how the interface looks. Today it holds the theme
-// mode, the density and the brand colour. The Settings module (Stages 4 and 8) grows it and layers organization defaults and
+// mode, the density, the effects level and the brand colour. The Settings module (Stages 4 and 8) grows it and layers organization defaults and
 // locks over it; the user's own choice is always the last layer.
 //
 // What is stored in the browser is a cache of this object for the next page load, never an authority: the server will own the
@@ -14,6 +14,7 @@ export const APPEARANCE_VERSION = 1;
 /** The attributes the engine sets on <html>; the tokens select on them. */
 export const THEME_ATTRIBUTE = 'data-theme';
 export const DENSITY_ATTRIBUTE = 'data-density';
+export const EFFECTS_ATTRIBUTE = 'data-effects';
 
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
@@ -23,10 +24,19 @@ export type ResolvedTheme = Exclude<ThemeMode, 'system'>;
 export const DENSITIES = ['comfortable', 'compact'] as const;
 export type Density = (typeof DENSITIES)[number];
 
+/**
+ * How much depth, blur and translucency the interface uses (docs/adr/0014): `full` is the identity as designed, `reduced` is
+ * calmer, `off` is opaque surfaces with plain borders. The operating system's own requests (reduced transparency, more contrast,
+ * forced colours) override it in CSS, whatever is chosen here.
+ */
+export const EFFECT_LEVELS = ['full', 'reduced', 'off'] as const;
+export type EffectsLevel = (typeof EFFECT_LEVELS)[number];
+
 export interface AppearanceSettings {
   readonly version: typeof APPEARANCE_VERSION;
   readonly mode: ThemeMode;
   readonly density: Density;
+  readonly effects: EffectsLevel;
   /** User-chosen colours as `#rrggbb`; `null` keeps the built-in colour. Only the primary colour can be changed so far. */
   readonly seeds: { readonly primary: string | null };
 }
@@ -35,6 +45,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   version: APPEARANCE_VERSION,
   mode: 'system',
   density: 'comfortable',
+  effects: 'full',
   seeds: { primary: null },
 };
 
@@ -64,11 +75,12 @@ export function parseAppearance(value: unknown): AppearanceSettings {
     return DEFAULT_APPEARANCE;
   }
 
-  const input = value as { mode?: unknown; density?: unknown; seeds?: { primary?: unknown } | null };
+  const input = value as { mode?: unknown; density?: unknown; effects?: unknown; seeds?: { primary?: unknown } | null };
   return {
     version: APPEARANCE_VERSION,
     mode: oneOf(THEME_MODES, input.mode, DEFAULT_APPEARANCE.mode),
     density: oneOf(DENSITIES, input.density, DEFAULT_APPEARANCE.density),
+    effects: oneOf(EFFECT_LEVELS, input.effects, DEFAULT_APPEARANCE.effects),
     seeds: { primary: normalizeSeed(input.seeds?.primary) },
   };
 }
@@ -86,7 +98,7 @@ export function seedVariables(seeds: AppearanceSettings['seeds']): Readonly<Reco
 
   const variables: Record<string, string> = {};
   for (const mode of ['light', 'dark'] as const) {
-    const tones = deriveBrandTones(rgb, SURFACE[mode]);
+    const tones = deriveBrandTones(rgb, SURFACE[mode], TEXT_SURFACE[mode]);
     for (const tone of TONES) {
       variables[`--erp-seed-primary-${mode}-${tone}`] = tones[tone];
     }

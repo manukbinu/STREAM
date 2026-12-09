@@ -32,6 +32,7 @@
 
   root.setAttribute('data-theme', dark ? 'dark' : 'light');
   root.setAttribute('data-density', settings.density === 'compact' ? 'compact' : 'comfortable');
+  root.setAttribute('data-effects', settings.effects === 'reduced' || settings.effects === 'off' ? settings.effects : 'full');
 
   // The brand colour's derived tones, written by ThemeService. Only names and values of exactly the expected shape are applied.
   var cache = settings.cache;

@@ -18,6 +18,8 @@ export interface ActionPreset {
 export const ACTION_PRESETS = {
   save: { label: 'Save', icon: 'save', variant: 'primary', type: 'submit' },
   cancel: { label: 'Cancel', icon: 'x', variant: 'secondary', type: 'button' },
+  // Create mode only: saves, then clears the form for the next record (docs/adr/0015). It is not a submit: the form modal decides.
+  saveAndNew: { label: 'Save and New', icon: 'copy-plus', variant: 'secondary', type: 'button' },
   add: { label: 'Add', icon: 'plus', variant: 'primary', type: 'button' },
   edit: { label: 'Edit', icon: 'pencil', variant: 'secondary', type: 'button' },
   delete: { label: 'Delete', icon: 'trash-2', variant: 'danger', type: 'button' },

@@ -1,8 +1,11 @@
 import { Component, input } from '@angular/core';
 
 /**
- * A bordered surface that groups related content. Its look (border, radius, shadow, padding) comes from the `--erp-card-*`
- * tokens, so the Layout menu can change every card in the application at once.
+ * A surface that groups related content. Its look (border, radius, shadow, padding) comes from the `--erp-card-*` tokens, so the
+ * Layout menu can change every card in the application at once.
+ *
+ * Two variants (docs/adr/0014): `raised`, the neumorphic card, for widgets and groups of controls; and `flat`, a plain bordered
+ * surface with no depth, for panels that hold dense data such as a table, or a card inside another card.
  *
  * Slots, besides the content itself:
  *  - `erpCardActions`  buttons at the end of the header (needs a `heading`);
@@ -29,4 +32,5 @@ export class Card {
   /** The level of the heading in the page's outline: 2 below the page title, 3 inside another card. */
   readonly headingLevel = input<2 | 3 | 4>(2);
   readonly padding = input<'md' | 'none'>('md');
+  readonly variant = input<'raised' | 'flat'>('raised');
 }

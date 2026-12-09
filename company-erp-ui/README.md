@@ -36,4 +36,5 @@ src/app/
 How the design system works, and how to add a component, is in [`docs/ui-library.md`](../docs/ui-library.md).
 
 **Reusable UI is built once, in `shared`.** A feature never writes its own button, input, select, textarea or table, never imports the CDK, Aria or an
-icon package, and never uses literal colours, font sizes, shadows or z-indexes. Lint fails the build if it does; see [`CLAUDE.md`](CLAUDE.md) for the full rules.
+icon package, never uses literal colours, font sizes, shadows, radii, blurs or z-indexes, and never builds a create or edit page: records open in the shared modal
+(`docs/adr/0015`). The look is one identity, glass layers with neumorphic controls (`docs/adr/0014`). Lint fails the build if it does; see [`CLAUDE.md`](CLAUDE.md) for the full rules.

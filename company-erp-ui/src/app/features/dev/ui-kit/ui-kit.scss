@@ -45,10 +45,11 @@
   align-items: center;
   gap: var(--erp-space-3) var(--erp-space-8);
   padding: var(--erp-space-3) var(--erp-space-4);
-  border: var(--erp-border-width) solid var(--erp-color-border);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
   border-radius: var(--erp-radius-lg);
-  background: var(--erp-color-surface-raised);
-  box-shadow: var(--erp-shadow-2);
+  background: var(--erp-glass-bg);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
 }
 
 .group {
@@ -97,7 +98,9 @@
   padding: var(--erp-space-4);
   border: var(--erp-border-width) solid var(--erp-color-border);
   border-radius: var(--erp-radius-lg);
-  background: var(--erp-color-bg);
+  background:
+    var(--erp-canvas-art),
+    var(--erp-color-bg);
   color: var(--erp-color-text);
 }
 
@@ -255,4 +258,144 @@
 
 .inherit {
   color: var(--erp-color-danger-text);
+}
+
+// --- surfaces and depth -----------------------------------------------------------------------------------------------------
+
+.depth {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--erp-space-5);
+}
+
+.depth__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 12rem;
+  padding: var(--erp-space-6);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-color-bg);
+  overflow: hidden;
+}
+
+// Colour behind the glass, so that the blur has something to blur.
+.depth__art {
+  position: absolute;
+  border-radius: var(--erp-radius-full);
+}
+
+.depth__art--a {
+  inset: 12% auto auto 20%;
+  width: 7rem;
+  height: 7rem;
+  background: var(--erp-color-primary);
+}
+
+.depth__art--b {
+  inset: auto 20% 8% auto;
+  width: 5rem;
+  height: 5rem;
+  background: var(--erp-canvas-tint-c);
+}
+
+.depth__glass {
+  position: relative;
+  max-width: 14rem;
+  padding: var(--erp-space-4);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-glass-bg);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+}
+
+.depth__samples {
+  display: grid;
+  gap: var(--erp-space-4);
+  align-content: center;
+}
+
+.depth__sample {
+  padding: var(--erp-space-4);
+  border: var(--erp-border-width) solid transparent;
+  border-radius: var(--erp-radius-lg);
+}
+
+.depth__sample--raised {
+  border-color: var(--erp-color-edge);
+  background: var(--erp-color-surface-raised);
+  box-shadow: var(--erp-shadow-raised);
+}
+
+.depth__sample--inset {
+  border-color: var(--erp-color-border-strong);
+  background: var(--erp-color-surface-sunken);
+  box-shadow: var(--erp-shadow-inset);
+}
+
+.depth__sample--flat {
+  border-color: var(--erp-color-border);
+  background: var(--erp-color-surface);
+}
+
+.depth__name {
+  margin: 0;
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.depth__note {
+  margin: var(--erp-space-1) 0 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// --- modals, skeletons ------------------------------------------------------------------------------------------------------
+
+.demos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--erp-space-4) var(--erp-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demos__item {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--erp-space-2);
+}
+
+.demos__note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
+}
+
+.skeletons {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--erp-space-3) var(--erp-space-4);
+
+  erp-skeleton[data-shape='block'] {
+    grid-column: 1 / -1;
+  }
+}
+
+.skeletons__lines {
+  display: grid;
+  gap: var(--erp-space-2);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

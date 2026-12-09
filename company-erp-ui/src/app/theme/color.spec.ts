@@ -3,6 +3,7 @@ import {
   MIN_FILL_CONTRAST,
   MIN_TEXT_CONTRAST,
   SURFACE,
+  TEXT_SURFACE,
   WHITE,
   contrastRatio,
   deriveBrandTones,
@@ -115,13 +116,50 @@ describe('deriveBrandTones', () => {
       hover: '#2159d4',
       active: '#1e51c1',
       on: '#ffffff',
-      text: '#2460e4',
+      text: '#2157cf',
     });
   });
 
   it('uses the dark label on a light brand colour', () => {
-    const tones = deriveBrandTones(hex('#0d9488'), SURFACE.light);
+    // A teal that is light enough to need it on the dark surface, where a fill has to be lighter to stand out.
+    const tones = deriveBrandTones(hex('#0d9488'), SURFACE.dark);
     expect(tones.on).toBe('#0c1220');
+  });
+
+  describe('with a separate surface for text', () => {
+    // On dark, brand-coloured text also sits on raised controls, which are lighter than the flat surface a fill sits on.
+    const fillSurface = SURFACE.dark;
+    const textSurface = TEXT_SURFACE.dark;
+
+    it('leaves the fill, hover, active and label as they are on the one surface', () => {
+      const one = deriveBrandTones(hex('#2563eb'), fillSurface);
+      const two = deriveBrandTones(hex('#2563eb'), fillSurface, textSurface);
+
+      expect({ ...two, text: '' }).toEqual({ ...one, text: '' });
+    });
+
+    it('moves only the text tone, and far enough for the lighter surface', () => {
+      const one = deriveBrandTones(hex('#2563eb'), fillSurface);
+      const two = deriveBrandTones(hex('#2563eb'), fillSurface, textSurface);
+
+      expect(contrastRatio(hex(one.text), textSurface)).toBeLessThan(MIN_TEXT_CONTRAST);
+      expect(contrastRatio(hex(two.text), textSurface)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      expect(contrastRatio(hex(two.text), fillSurface)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    });
+
+    it('keeps the text readable on the tint it is mixed over, on the text surface', () => {
+      const tones = deriveBrandTones(hex('#2563eb'), fillSurface, textSurface);
+      const subtle = mix(textSurface, hex(tones.fill), 0.12);
+
+      expect(contrastRatio(hex(tones.text), subtle)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    });
+  });
+
+  it('the surfaces the guard measures against are ordered as the identity needs them', () => {
+    // Light: the darkest surface a fill or text sits on, which is the canvas. Dark: the lightest, which is the raised surface for text.
+    expect(relativeLuminance(SURFACE.light)).toBeLessThan(1);
+    expect(relativeLuminance(TEXT_SURFACE.dark)).toBeGreaterThan(relativeLuminance(SURFACE.dark));
+    expect(TEXT_SURFACE.light).toEqual(SURFACE.light);
   });
 
   // The guarantees, over a sweep of colours that includes pastels, greys, near-black, near-white and every hue.
@@ -139,10 +177,13 @@ describe('deriveBrandTones', () => {
     }
   }
 
-  it.each(surfaces)('keeps every seed readable on the %s surface (WCAG AA)', (_, surface) => {
+  it.each(surfaces)('keeps every seed readable on the %s surface (WCAG AA)', (name, surface) => {
+    // Text is held to the text surface, which on dark is the lighter raised one.
+    const textSurface = TEXT_SURFACE[name];
+
     for (const seed of sweep) {
-      const tones = deriveBrandTones(seed, surface);
-      const subtle = mix(surface, hex(tones.fill), 0.12);
+      const tones = deriveBrandTones(seed, surface, textSurface);
+      const subtle = mix(textSurface, hex(tones.fill), 0.12);
 
       expect(contrastRatio(hex(tones.fill), surface), `fill for ${toHex(seed)}`).toBeGreaterThanOrEqual(MIN_FILL_CONTRAST);
       for (const background of [tones.fill, tones.hover, tones.active]) {
@@ -150,7 +191,8 @@ describe('deriveBrandTones', () => {
           MIN_TEXT_CONTRAST,
         );
       }
-      expect(contrastRatio(hex(tones.text), surface), `text for ${toHex(seed)}`).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      expect(contrastRatio(hex(tones.text), textSurface), `text for ${toHex(seed)}`).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      expect(contrastRatio(hex(tones.text), surface), `text on the fill surface for ${toHex(seed)}`).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
       expect(contrastRatio(hex(tones.text), subtle), `text on tint for ${toHex(seed)}`).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
     }
   });

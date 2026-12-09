@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE, SEED_VARIABLE_NAMES, serializeAppearance } from './appearance';
+import { SURFACE, TEXT_SURFACE, deriveBrandTones, parseHex, type Rgb } from './color';
 import { APPEARANCE_STORAGE, ThemeService, type AppearanceStorage } from './theme';
+
+/** What the engine writes for a brand colour's fill on the light surface: the seed, moved only as far as needed to stand out from it. */
+const lightFill = (seed: string) => deriveBrandTones(parseHex(seed) as Rgb, SURFACE.light, TEXT_SURFACE.light).fill;
 
 class MemoryStorage implements AppearanceStorage {
   value: string | null = null;
@@ -50,6 +54,7 @@ describe('ThemeService', () => {
   afterEach(() => {
     root.removeAttribute('data-theme');
     root.removeAttribute('data-density');
+    root.removeAttribute('data-effects');
     SEED_VARIABLE_NAMES.forEach((name) => root.style.removeProperty(name));
     Reflect.deleteProperty(window, 'matchMedia');
   });
@@ -63,6 +68,7 @@ describe('ThemeService', () => {
       expect(service.resolvedTheme()).toBe('light');
       expect(theme()).toBe('light');
       expect(root.getAttribute('data-density')).toBe('comfortable');
+      expect(root.getAttribute('data-effects')).toBe('full');
     });
 
     it('follows the operating system when nothing is saved: dark', () => {
@@ -79,13 +85,20 @@ describe('ThemeService', () => {
     });
 
     it('restores what was saved', () => {
-      storage.value = serializeAppearance({ ...DEFAULT_APPEARANCE, mode: 'dark', density: 'compact', seeds: { primary: '#0d9488' } });
+      storage.value = serializeAppearance({
+        ...DEFAULT_APPEARANCE,
+        mode: 'dark',
+        density: 'compact',
+        effects: 'reduced',
+        seeds: { primary: '#0d9488' },
+      });
       const service = create();
 
       expect(service.mode()).toBe('dark');
       expect(theme()).toBe('dark');
       expect(root.getAttribute('data-density')).toBe('compact');
-      expect(root.style.getPropertyValue('--erp-seed-primary-light-fill')).toBe('#0d9488');
+      expect(root.getAttribute('data-effects')).toBe('reduced');
+      expect(root.style.getPropertyValue('--erp-seed-primary-light-fill')).toBe(lightFill('#0d9488'));
     });
 
     it.each(['not json', '{"version":99}', '"dark"', 'null'])('ignores unusable saved data (%s)', (saved) => {
@@ -155,6 +168,20 @@ describe('ThemeService', () => {
     });
   });
 
+  describe('effects', () => {
+    it('is applied and saved, for each level', () => {
+      const service = create();
+
+      for (const level of ['reduced', 'off', 'full'] as const) {
+        service.setEffects(level);
+
+        expect(service.effects()).toBe(level);
+        expect(root.getAttribute('data-effects')).toBe(level);
+        expect(JSON.parse(storage.value as string)).toMatchObject({ effects: level });
+      }
+    });
+  });
+
   describe('brand colour', () => {
     it('writes the tones for both themes and caches them for the boot script', () => {
       const service = create();
@@ -197,6 +224,7 @@ describe('ThemeService', () => {
       const service = create();
       service.setMode('dark');
       service.setDensity('compact');
+      service.setEffects('off');
       service.setPrimarySeed('#7c3aed');
 
       service.reset();
@@ -204,6 +232,7 @@ describe('ThemeService', () => {
       expect(service.settings()).toEqual(DEFAULT_APPEARANCE);
       expect(theme()).toBe('light');
       expect(root.getAttribute('data-density')).toBe('comfortable');
+      expect(root.getAttribute('data-effects')).toBe('full');
       expect(root.style.getPropertyValue('--erp-seed-primary-light-fill')).toBe('');
       expect(storage.value).toBeNull();
     });

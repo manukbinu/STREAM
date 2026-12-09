@@ -10,11 +10,13 @@ import { ThemeService } from './theme';
 export {
   DEFAULT_APPEARANCE,
   DENSITIES,
+  EFFECT_LEVELS,
   THEME_MODES,
   normalizeSeed,
   parseAppearance,
   type AppearanceSettings,
   type Density,
+  type EffectsLevel,
   type ResolvedTheme,
   type ThemeMode,
 } from './appearance';

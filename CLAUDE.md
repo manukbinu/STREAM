@@ -12,7 +12,12 @@ Angular 22 + .NET 10 + PostgreSQL, microservices with Clean Architecture, built 
   alerts, page layouts) is an `erp-*` component in `company-erp-ui/src/app/shared`, imported from `@erp/ui`. A feature never writes a native
   `<button>`, `<input>`, `<select>`, `<textarea>` or `<table>`, and never imports `@angular/cdk`, `@angular/aria` or an icon package. Lint enforces
   this. If a feature needs something the library lacks, add it to the library first.
-- **Design tokens only.** No colour, font size, shadow or z-index literal outside `src/app/theme`, not even in `src/app/shared`: components read `var(--erp-*)`. Change a brand or status colour by editing its seed and running `node tools/derive-tones.mjs --write` in `company-erp-ui`, never by hand.
+- **Modal-first records.** Every Create opens the shared popup form (`ModalService`, `erp-form-modal`, from `@erp/ui`); Edit and View reuse it. No create or edit pages: a feature route ending in
+  `new`, `create`, `add` or `edit`, and a native `<dialog>`, fail lint. A feature supplies its form component (opened with `ModalService.open`, from Stage 5 through `defineRecordModal`); the library owns sizing, focus, the unsaved-changes
+  question and the footer. Size is `auto` unless a form needs otherwise; a very complex record uses `size: 'fullscreen'`, still not a page (`docs/adr/0015`).
+- **One visual identity.** Glass layers (shell, modals, popovers, toasts) with neumorphic controls (buttons, inputs, cards), in light and dark, as tokens. Raised means press, inset means type, flat
+  means read; one filled primary action per view; tables and form bodies are flat; never blur something that scrolls or repeats. Do not add another style or a per-feature look (`docs/adr/0014`).
+- **Design tokens only.** No colour, font size, shadow, z-index, radius, blur or transition-time literal outside `src/app/theme`, not even in `src/app/shared`: components read `var(--erp-*)`. Change a brand or status colour by editing its seed and running `node tools/derive-tones.mjs --write` in `company-erp-ui`, never by hand.
 - **Every database table** has the eight audit columns (`id`, `created_by`, `created_at`, `modified_by`, `modified_at`, `deleted_by`, `deleted_at`,
   `is_deleted`) and soft delete, from `AuditableEntity` and `ErpDbContext`; ids come from the schema's HiLo sequence. Time comes from an injected `TimeProvider`, never `DateTime.UtcNow`.
   Queries never use the parameterless `IgnoreQueryFilters()`. Services connect as their own least-privilege role and never migrate themselves (`scripts/db/migrate.sh`).

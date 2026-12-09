@@ -28,6 +28,15 @@
       ],
       "z-index": [
         "/^(?!var\\(|auto$|inherit$|unset$|initial$).+/"
+      ],
+      "border-radius": [
+        "/(^|\\s)(?!var\\(|calc\\(|0(\\s|$)|\\/(\\s|$)|inherit$|unset$|initial$)\\S+/"
+      ],
+      "/^(-webkit-)?(backdrop-)?filter$/": [
+        "/^(?!var\\(|none$|inherit$|unset$|initial$).+/"
+      ],
+      "/^(transition|animation)(-duration|-delay)?$/": [
+        "/(^|[\\s,])[\\d.]+m?s(\\s|,|$)/"
       ]
     }
   },

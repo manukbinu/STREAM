@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-effects="full" data-density="comfortable" data-accent="blue" data-depth="soft">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Company ERP: look preview (sample data)</title>
+<!--
+  Look sign-off for ADR 0014 (visual identity) and ADR 0015 (modal-first records). A static page with sample data: no build, no
+  Angular. The custom properties below are the values proposed for src/app/theme. Nothing here is production code.
+-->
+<style>
+/* ---------- tokens: scales (theme independent) ---------- */
+:root {
+  --font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --fs-caption: .75rem; --fs-label: .8125rem; --fs-body: .875rem; --fs-section: 1rem; --fs-title: 1.5rem;
+  --r-sm: .5rem; --r-md: .75rem; --r-lg: 1rem; --r-xl: 1.25rem; --r-full: 999px;
+  --fast: 120ms; --base: 180ms; --ease-out: cubic-bezier(.2, 0, 0, 1); --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --modal-sm: 26rem; --modal-md: 40rem; --modal-lg: 54rem; --modal-xl: 68rem;
+  --ctl-h: 2.5rem; --ctl-h-sm: 2rem; --row-h: 3rem; --pad: 1.5rem; --gap: 1rem;
+  --depth: 1; --blur: 18px;
+}
+[data-density='compact'] { --ctl-h: 2.125rem; --ctl-h-sm: 1.75rem; --row-h: 2.375rem; --pad: 1rem; --gap: .75rem; }
+[data-depth='strong'] { --depth: 1.5; }
+[data-effects='reduced'] { --depth: .6; --blur: 8px; }
+
+/* ---------- tokens: accent ---------- */
+[data-accent='blue']   { --accent: #2563eb; --accent-hover: #2159d4; --accent-text: #2460e4; --accent-text-dark: #6d97f3; }
+[data-accent='indigo'] { --accent: #5b4fd6; --accent-hover: #5146c2; --accent-text: #584cd2; --accent-text-dark: #9087ea; }
+[data-accent='teal']   { --accent: #0f766e; --accent-hover: #0d6a63; --accent-text: #0e736b; --accent-text-dark: #3fa79f; }
+
+/* ---------- tokens: light ---------- */
+:root {
+  color-scheme: light;
+  --canvas: #e8edf5;
+  --canvas-art:
+    radial-gradient(70rem 42rem at 8% -12%, color-mix(in oklab, var(--accent) 20%, transparent), transparent 62%),
+    radial-gradient(56rem 38rem at 104% 4%, rgb(150 120 255 / 16%), transparent 60%),
+    radial-gradient(60rem 44rem at 62% 112%, rgb(70 190 215 / 16%), transparent 60%);
+  --text: #131b2c; --muted: #4d5b75; --faint: #6b7a94;
+  --hairline: rgb(19 27 44 / 10%); --hairline-strong: rgb(19 27 44 / 22%);
+  --ctl: #edf1f8;            /* raised control surface */
+  --well: #e3e9f2;           /* inset surface */
+  --neu-light: rgb(255 255 255 / 95%);
+  --neu-shade: rgb(150 166 192 / calc(48% * var(--depth)));
+  --edge: rgb(255 255 255 / 80%);
+  --glass: rgb(255 255 255 / 58%);
+  --glass-solid: rgb(255 255 255 / 84%);
+  --glass-border: rgb(255 255 255 / 75%);
+  --glass-shadow: 0 1px 0 rgb(255 255 255 / 60%) inset, 0 18px 48px rgb(40 60 100 / 14%), 0 2px 6px rgb(40 60 100 / 8%);
+  --scrim: rgb(20 30 50 / 34%);
+  --row-hover: rgb(19 27 44 / 4%);
+  --accent-tint: color-mix(in srgb, var(--accent) 11%, transparent);
+  --link: var(--accent-text);
+  --ok: #147b3b; --ok-tint: rgb(21 128 61 / 12%); --danger: #ca2323; --danger-fill: #dc2626; --warn: #a35905;
+  --skeleton: rgb(19 27 44 / 9%);
+}
+/* ---------- tokens: dark (designed on its own: lighter raised surfaces, top-edge highlight) ---------- */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0f1626;
+  --canvas-art:
+    radial-gradient(70rem 42rem at 8% -12%, color-mix(in oklab, var(--accent) 34%, transparent), transparent 62%),
+    radial-gradient(56rem 38rem at 104% 4%, rgb(120 90 240 / 20%), transparent 60%),
+    radial-gradient(60rem 44rem at 62% 112%, rgb(30 150 180 / 16%), transparent 60%);
+  --text: #f1f4f9; --muted: #a9b5c9; --faint: #8593ab;
+  --hairline: rgb(255 255 255 / 9%); --hairline-strong: rgb(255 255 255 / 24%);
+  --ctl: #222d45;
+  --well: #121a2b;
+  --neu-light: rgb(255 255 255 / calc(5% * var(--depth)));
+  --neu-shade: rgb(0 0 0 / calc(46% * var(--depth)));
+  --edge: rgb(255 255 255 / 12%);
+  --glass: rgb(26 36 58 / 58%);
+  --glass-solid: rgb(24 33 53 / 86%);
+  --glass-border: rgb(255 255 255 / 10%);
+  --glass-shadow: 0 1px 0 rgb(255 255 255 / 7%) inset, 0 20px 50px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 30%);
+  --scrim: rgb(4 8 16 / 58%);
+  --row-hover: rgb(255 255 255 / 5%);
+  --accent-tint: color-mix(in srgb, var(--accent) 24%, transparent);
+  --link: var(--accent-text-dark);
+  --ok: #5fb37f; --ok-tint: rgb(74 157 105 / 18%); --danger: #ee7373; --danger-fill: #dc2626; --warn: #e39a3b;
+  --skeleton: rgb(255 255 255 / 9%);
+}
+/* ---------- tokens: composed depth ---------- */
+:root, [data-theme] {
+  --d: calc(5px * var(--depth));
+  --shadow-raised: var(--d) var(--d) calc(var(--d) * 2.4) var(--neu-shade), calc(var(--d) * -1) calc(var(--d) * -1) calc(var(--d) * 2.4) var(--neu-light);
+  --shadow-raised-sm: calc(var(--d) * .5) calc(var(--d) * .5) calc(var(--d) * 1.3) var(--neu-shade), calc(var(--d) * -.5) calc(var(--d) * -.5) calc(var(--d) * 1.3) var(--neu-light);
+  --shadow-inset: inset calc(var(--d) * .5) calc(var(--d) * .5) calc(var(--d) * 1.2) var(--neu-shade), inset calc(var(--d) * -.5) calc(var(--d) * -.5) calc(var(--d) * 1.2) var(--neu-light);
+  --shadow-primary: 0 1px 0 rgb(255 255 255 / 28%) inset, 0 calc(var(--d) * 1.2) calc(var(--d) * 3) color-mix(in srgb, var(--accent) 38%, transparent);
+  --backdrop: blur(var(--blur)) saturate(150%);
+}
+/* effects off: opaque surfaces, plain borders. Also what reduced-transparency, more-contrast, forced-colours and print get. */
+[data-effects='off'] {
+  --canvas-art: none; --backdrop: none;
+  --glass: var(--glass-flat); --glass-solid: var(--glass-flat); --glass-border: var(--hairline-strong);
+  --glass-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 10%); --shadow-raised-sm: none; --shadow-inset: none; --shadow-primary: none;
+  --edge: var(--hairline-strong); --hairline: var(--hairline-strong);
+}
+:root { --glass-flat: #ffffff; } [data-theme='dark'] { --glass-flat: #182135; }
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; font: 400 var(--fs-body)/1.5 var(--font); color: var(--text);
+  background: var(--canvas-art), var(--canvas); background-attachment: fixed;
+  -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
+}
+h1, h2, h3, p { margin: 0; }
+svg.i { width: 1.125rem; height: 1.125rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.muted { color: var(--muted); } .caption { font-size: var(--fs-caption); color: var(--muted); }
+.glass { background: var(--glass); -webkit-backdrop-filter: var(--backdrop); backdrop-filter: var(--backdrop); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); }
+
+/* ---------- shell ---------- */
+.app { display: grid; grid-template-columns: 15.5rem 1fr; gap: 1rem; height: 100%; padding: 1rem 1rem 5.25rem; }
+.sidebar { border-radius: var(--r-xl); display: flex; flex-direction: column; padding: 1rem .75rem; min-height: 0; }
+.brand { display: flex; align-items: center; gap: .625rem; padding: .25rem .5rem 1rem; font-weight: 650; font-size: var(--fs-section); letter-spacing: -.01em; }
+.brand-mark { width: 2rem; height: 2rem; border-radius: .625rem; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)); box-shadow: var(--shadow-primary); }
+.nav { display: flex; flex-direction: column; gap: .125rem; overflow: auto; flex: 1; }
+.nav-group { margin: .875rem .625rem .25rem; font-size: .6875rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.nav-item { display: flex; align-items: center; gap: .625rem; height: var(--ctl-h); padding: 0 .625rem; border: 1px solid transparent; border-radius: var(--r-md); background: none; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; text-align: start; transition: background var(--fast), color var(--fast); }
+.nav-item:hover { background: var(--row-hover); color: var(--text); }
+.nav-item[aria-current='page'] { background: var(--ctl); color: var(--link); border-color: var(--edge); box-shadow: var(--shadow-raised-sm); }
+.nav-item .count { margin-inline-start: auto; font-size: var(--fs-caption); color: var(--faint); }
+.nav-foot { border-top: 1px solid var(--hairline); padding-top: .5rem; margin-top: .5rem; }
+.main { display: flex; flex-direction: column; gap: 1rem; min-width: 0; min-height: 0; }
+.topbar { border-radius: var(--r-xl); display: flex; align-items: center; gap: .75rem; padding: .5rem .625rem .5rem 1rem; }
+.crumbs { display: flex; gap: .375rem; align-items: center; color: var(--muted); font-size: var(--fs-label); min-width: 0; white-space: nowrap; overflow: hidden; }
+.crumbs b { color: var(--text); font-weight: 600; }
+.spacer { flex: 1; }
+.avatar { width: var(--ctl-h); height: var(--ctl-h); border-radius: var(--r-full); display: grid; place-items: center; font-weight: 600; font-size: var(--fs-label); background: var(--ctl); border: 1px solid var(--edge); box-shadow: var(--shadow-raised-sm); }
+.content { flex: 1; min-height: 0; overflow: auto; padding: .25rem .25rem 1rem; }
+.view { display: none; } .view.on { display: block; animation: rise var(--base) var(--ease-out); }
+.page-head { display: flex; align-items: flex-end; gap: var(--gap); flex-wrap: wrap; margin: .5rem .25rem 1.125rem; }
+.page-head h1 { font-size: var(--fs-title); font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+.page-head .actions { margin-inline-start: auto; display: flex; gap: .625rem; align-items: center; flex-wrap: wrap; }
+
+/* ---------- controls: raised = press me ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: var(--ctl-h); padding: 0 1rem; border-radius: var(--r-md); border: 1px solid var(--edge); background: var(--ctl); color: var(--text); font: inherit; font-weight: 550; white-space: nowrap; cursor: pointer; box-shadow: var(--shadow-raised-sm); outline-offset: 2px; transition: box-shadow var(--fast) var(--ease-out), transform var(--fast) var(--ease-out), background var(--fast); }
+.btn:hover { box-shadow: var(--shadow-raised); }
+.btn:active, .btn[aria-pressed='true'] { box-shadow: var(--shadow-inset); transform: translateY(.5px); }
+.btn.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent)); color: #fff; border-color: transparent; box-shadow: var(--shadow-primary); }
+.btn.primary:hover { background: linear-gradient(180deg, var(--accent), var(--accent-hover)); }
+.btn.primary:active { box-shadow: inset 0 2px 6px rgb(0 0 0 / 30%); }
+.btn.danger { background: var(--danger-fill); color: #fff; border-color: transparent; box-shadow: none; }
+.btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+.btn.ghost:hover { background: var(--row-hover); color: var(--text); }
+.btn.icon { width: var(--ctl-h); padding: 0; } .btn.sm { height: var(--ctl-h-sm); padding: 0 .625rem; font-size: var(--fs-label); } .btn.sm.icon { width: var(--ctl-h-sm); padding: 0; }
+.btn[disabled] { opacity: .55; cursor: not-allowed; }
+.btn .spin { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid rgb(255 255 255 / 40%); border-top-color: #fff; animation: turn .7s linear infinite; }
+
+/* ---------- controls: inset = type here ---------- */
+.field { display: flex; flex-direction: column; gap: .3125rem; min-width: 0; }
+.field label { font-size: var(--fs-label); font-weight: 550; color: var(--text); }
+.field label .req { color: var(--danger); margin-inline-start: .125rem; }
+.input { height: var(--ctl-h); width: 100%; padding: 0 .75rem; border-radius: var(--r-md); border: 1px solid var(--hairline); background: var(--well); color: var(--text); font: inherit; box-shadow: var(--shadow-inset); transition: border-color var(--fast), box-shadow var(--fast); }
+textarea.input { height: auto; min-height: 5rem; padding: .5rem .75rem; resize: vertical; }
+select.input { appearance: none; padding-inline-end: 2rem; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 1.05rem) 50%, calc(100% - .75rem) 50%; background-size: .3rem .3rem; background-repeat: no-repeat; }
+.input::placeholder { color: var(--faint); }
+.input:hover { border-color: var(--hairline-strong); }
+.input:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; border-color: var(--link); }
+.msg { min-height: 1.125rem; font-size: var(--fs-caption); color: var(--muted); display: flex; gap: .25rem; align-items: center; }
+.field.invalid .input { border-color: var(--danger); } .field.invalid .msg { color: var(--danger); }
+.field.invalid .msg svg { width: .875rem; height: .875rem; }
+.readonly .input { background: transparent; box-shadow: none; border-color: transparent; padding-inline: 0; font-weight: 550; pointer-events: none; background-image: none; }
+.readonly .req, .readonly .msg, .readonly .legend { display: none; }
+.search { position: relative; } .search svg { position: absolute; inset-inline-start: .625rem; top: 50%; translate: 0 -50%; color: var(--faint); } .search .input { padding-inline-start: 2.125rem; width: 15rem; }
+.check { display: flex; gap: .5rem; align-items: center; font-size: var(--fs-body); } .check input { width: 1rem; height: 1rem; accent-color: var(--accent); }
+.switch { position: relative; width: 2.75rem; height: 1.5rem; border-radius: var(--r-full); border: 1px solid var(--hairline); background: var(--well); box-shadow: var(--shadow-inset); cursor: pointer; padding: 0; flex: none; transition: background var(--fast); }
+.switch::after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 1.125rem; height: 1.125rem; border-radius: 50%; background: var(--ctl); border: 1px solid var(--edge); box-shadow: var(--shadow-raised-sm); transition: translate var(--base) var(--ease-out); }
+.switch[aria-checked='true'] { background: var(--accent); } .switch[aria-checked='true']::after { translate: 1.25rem 0; background: #fff; }
+
+/* ---------- cards and data: flat = read me ---------- */
+.card { border-radius: var(--r-lg); background: var(--ctl); border: 1px solid var(--edge); box-shadow: var(--shadow-raised); padding: var(--pad); }
+.panel { border-radius: var(--r-lg); background: var(--glass-solid); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); overflow: hidden; }
+.table-wrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { position: sticky; top: 0; text-align: start; font-size: var(--fs-caption); font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); height: 2.5rem; padding: 0 1rem; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+td { height: var(--row-h); padding: 0 1rem; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+tbody tr { transition: background var(--fast); cursor: default; } tbody tr:hover { background: var(--row-hover); } tbody tr:last-child td { border-bottom: 0; }
+tbody tr.flash { animation: flash 2.2s var(--ease-out); }
+.num { text-align: end; } .code { font-weight: 600; color: var(--link); } .row-actions { display: flex; gap: .25rem; justify-content: flex-end; }
+.badge { display: inline-flex; align-items: center; gap: .375rem; height: 1.5rem; padding: 0 .5rem; border-radius: var(--r-full); font-size: var(--fs-caption); font-weight: 600; background: var(--row-hover); color: var(--muted); }
+.badge::before { content: ''; width: .4375rem; height: .4375rem; border-radius: 50%; background: currentColor; }
+.badge.ok { background: var(--ok-tint); color: var(--ok); }
+.panel-foot { display: flex; align-items: center; gap: .5rem; padding: .625rem 1rem; border-top: 1px solid var(--hairline); color: var(--muted); font-size: var(--fs-label); }
+.skel { height: .75rem; border-radius: var(--r-full); background: var(--skeleton); animation: pulse 1.4s ease-in-out infinite; }
+.empty { display: grid; place-items: center; text-align: center; gap: .75rem; padding: 4.5rem 1.5rem; }
+.empty .glyph { width: 4rem; height: 4rem; border-radius: var(--r-lg); display: grid; place-items: center; background: var(--well); box-shadow: var(--shadow-inset); color: var(--faint); } .empty .glyph svg { width: 1.75rem; height: 1.75rem; }
+.empty h2 { font-size: var(--fs-section); font-weight: 600; }
+
+/* ---------- dashboard ---------- */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.125rem; margin-bottom: 1.125rem; }
+.kpi .label { font-size: var(--fs-label); color: var(--muted); font-weight: 550; display: flex; align-items: center; gap: .5rem; }
+.kpi .chip { width: 2rem; height: 2rem; border-radius: .625rem; display: grid; place-items: center; background: var(--well); box-shadow: var(--shadow-inset); color: var(--link); }
+.kpi .value { font-size: 1.875rem; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; margin-top: .625rem; }
+.kpi .delta { font-size: var(--fs-caption); color: var(--ok); font-weight: 600; }
+.dash { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1.125rem; }
+.card h2 { font-size: var(--fs-section); font-weight: 600; margin-bottom: .25rem; }
+.bars { display: flex; align-items: flex-end; gap: .75rem; height: 10rem; margin-top: 1.25rem; padding: .75rem; border-radius: var(--r-md); background: var(--well); box-shadow: var(--shadow-inset); }
+.bars div { flex: 1; border-radius: .375rem .375rem .125rem .125rem; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent)); position: relative; min-height: .5rem; }
+.bars span { position: absolute; bottom: -1.5rem; inset-inline: 0; text-align: center; font-size: var(--fs-caption); color: var(--muted); }
+.feed { list-style: none; margin: .75rem 0 0; padding: 0; } .feed li { display: flex; gap: .625rem; padding: .625rem 0; border-bottom: 1px solid var(--hairline); } .feed li:last-child { border: 0; }
+.feed .dot { width: .5rem; height: .5rem; margin-top: .4rem; border-radius: 50%; background: var(--link); flex: none; }
+.pref { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem 0; }
+
+/* ---------- modal (glass layer) ---------- */
+.scrim { position: fixed; inset: 0; z-index: 100; display: grid; justify-items: center; align-items: start; padding: 8vh 1rem 1rem; background: var(--scrim); -webkit-backdrop-filter: blur(calc(var(--blur) * .1)); backdrop-filter: blur(calc(var(--blur) * .1)); animation: fade var(--base) var(--ease-out); }
+.scrim.center { align-items: center; padding-top: 1rem; }
+.scrim + .scrim { -webkit-backdrop-filter: none; backdrop-filter: none; } /* a second level dims its parent, it does not blur again */
+.scrim.closing { animation: fade var(--fast) var(--ease-in) reverse forwards; }
+.modal { width: min(var(--w), 100%); max-height: calc(100dvh - 8vh - 1rem); display: flex; flex-direction: column; border-radius: var(--r-xl); background: var(--glass-solid); animation: pop var(--base) var(--ease-out); overflow: hidden; }
+.scrim.center .modal { max-height: calc(100dvh - 2rem); }
+.scrim.closing .modal { animation: pop var(--fast) var(--ease-in) reverse forwards; }
+.modal-head { display: flex; align-items: flex-start; gap: .75rem; padding: 1.125rem 1.125rem .875rem 1.5rem; border-bottom: 1px solid var(--hairline); }
+.modal-head h2 { font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; line-height: 1.3; }
+.modal-head .titles { flex: 1; min-width: 0; }
+.modal-head .tag { font-size: .6875rem; font-weight: 600; color: var(--faint); border: 1px dashed var(--hairline-strong); border-radius: var(--r-full); padding: .0625rem .5rem; margin-inline-start: .5rem; vertical-align: middle; white-space: nowrap; }
+.modal-body { padding: 1.25rem 1.5rem .5rem; overflow: auto; container-type: inline-size; flex: 1; }
+.modal-foot { display: flex; align-items: center; gap: .625rem; padding: .875rem 1.5rem; border-top: 1px solid var(--hairline); }
+.modal-foot .lead { margin-inline-end: auto; }
+.grid { display: grid; grid-template-columns: 1fr; gap: .375rem var(--gap); }
+@container (min-width: 32rem) { .grid.two { grid-template-columns: 1fr 1fr; } .span-2 { grid-column: span 2; } }
+.section { font-size: var(--fs-label); font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: .5rem 0 .75rem; padding-bottom: .5rem; border-bottom: 1px solid var(--hairline); }
+.section:not(:first-child) { margin-top: 1rem; }
+.legend { font-size: var(--fs-caption); color: var(--muted); margin-bottom: .875rem; }
+
+/* ---------- toasts, preview controls ---------- */
+.toasts { position: fixed; top: 1.25rem; inset-inline-end: 1.25rem; z-index: 300; display: flex; flex-direction: column; gap: .625rem; }
+.toast { display: flex; align-items: center; gap: .625rem; padding: .75rem 1rem; border-radius: var(--r-md); background: var(--glass-solid); min-width: 16rem; font-weight: 550; animation: rise var(--base) var(--ease-out); }
+.toast svg { color: var(--ok); }
+.controls { position: fixed; bottom: 1rem; left: 50%; translate: -50% 0; z-index: 50; max-width: calc(100vw - 2rem); display: flex; gap: 1rem; align-items: center; padding: .5rem .875rem; border-radius: var(--r-full); overflow-x: auto; }
+.controls .lbl { font-size: .6875rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); margin-inline-end: .375rem; }
+.seg { display: flex; align-items: center; } .seg-box { display: flex; padding: 2px; border-radius: var(--r-full); background: var(--well); box-shadow: var(--shadow-inset); border: 1px solid var(--hairline); }
+.seg button { height: 1.75rem; padding: 0 .625rem; border: 1px solid transparent; border-radius: var(--r-full); background: none; color: var(--muted); font: inherit; font-size: var(--fs-label); font-weight: 550; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: .375rem; }
+.seg button[aria-pressed='true'] { background: var(--ctl); color: var(--text); border-color: var(--edge); box-shadow: var(--shadow-raised-sm); }
+.swatch { width: .75rem; height: .75rem; border-radius: 50%; }
+.menu-btn { display: none; }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes turn { to { rotate: 360deg; } }
+@keyframes pulse { 50% { opacity: .45; } }
+@keyframes flash { from { background: var(--accent-tint); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ---------- small screens: every modal is a full-screen sheet ---------- */
+@media (max-width: 52rem) {
+  .app { grid-template-columns: 1fr; padding: .5rem .5rem 4.75rem; gap: .5rem; }
+  .sidebar { position: fixed; inset: .5rem auto .5rem .5rem; width: 16rem; z-index: 60; translate: -110% 0; transition: translate var(--base) var(--ease-out); background: var(--glass-solid); }
+  .nav-open .sidebar { translate: 0 0; }
+  .menu-btn { display: inline-flex; } .crumbs span, .crumbs i { display: none; } .topbar .search { display: none; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: .75rem; } .dash { grid-template-columns: 1fr; }
+  .hide-sm { display: none; } .search .input { width: 100%; } .page-head .actions { width: 100%; } .page-head .search { flex: 1; }
+  .scrim, .scrim.center { padding: 0; align-items: stretch; }
+  .modal, .scrim.center .modal { width: 100%; max-height: none; height: 100dvh; border-radius: 0; border: 0; }
+  .scrim.center .modal.confirm { height: auto; align-self: end; border-radius: var(--r-xl) var(--r-xl) 0 0; }
+  .modal-foot { padding-bottom: calc(.875rem + env(safe-area-inset-bottom)); flex-wrap: wrap; } .modal-foot .btn { flex: 1; }
+  .toasts { inset-inline: .75rem; top: .75rem; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar glass" aria-label="Main menu">
+    <div class="brand"><span class="brand-mark"><i data-i="building"></i></span> Company ERP</div>
+    <nav class="nav">
+      <button class="nav-item" data-view="dashboard"><i data-i="grid"></i> Dashboard</button>
+      <div class="nav-group">Administration</div>
+      <button class="nav-item" data-view="companies"><i data-i="building"></i> Companies <span class="count" id="navCount"></span></button>
+      <button class="nav-item" data-view="branches"><i data-i="pin"></i> Branches</button>
+      <button class="nav-item" data-view="users"><i data-i="users"></i> Users</button>
+      <button class="nav-item" data-view="roles" disabled style="opacity:.5"><i data-i="shield"></i> Roles</button>
+      <button class="nav-item" data-view="activity" disabled style="opacity:.5"><i data-i="activity"></i> Activity Log</button>
+      <div class="nav-group">Settings</div>
+      <button class="nav-item" disabled style="opacity:.5"><i data-i="sliders"></i> Theme</button>
+    </nav>
+    <div class="nav-foot"><button class="nav-item" style="width:100%"><i data-i="logout"></i> Logout</button></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar glass">
+      <button class="btn ghost icon menu-btn" id="menuBtn" aria-label="Open menu"><i data-i="menu"></i></button>
+      <div class="crumbs"><span>Administration</span><i>/</i><span>Basic</span><i>/</i><b id="crumb">Companies</b></div>
+      <div class="spacer"></div>
+      <div class="search"><i data-i="search"></i><input class="input" placeholder="Search" aria-label="Search"></div>
+      <button class="btn ghost icon" aria-label="Notifications"><i data-i="bell"></i></button>
+      <div class="avatar" aria-label="Signed in as Administrator">AD</div>
+    </header>
+
+    <main class="content">
+      <!-- Companies: a dense list, Add New opens the popup -->
+      <section class="view" id="v-companies">
+        <div class="page-head">
+          <div><h1>Companies</h1><p class="muted" id="companySub"></p></div>
+          <div class="actions">
+            <div class="search"><i data-i="search"></i><input class="input" id="filter" placeholder="Filter companies" aria-label="Filter companies"></div>
+            <button class="btn hide-sm"><i data-i="download"></i> Export</button>
+            <button class="btn primary" id="addCompany"><i data-i="plus"></i> Add company</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="table-wrap"><table>
+            <thead><tr><th>Code</th><th>Company name</th><th class="hide-sm">Country</th><th class="hide-sm">Currency</th><th class="num hide-sm">Branches</th><th>Status</th><th class="hide-sm">Modified</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table></div>
+          <div class="panel-foot"><span id="pageInfo"></span><span class="spacer"></span><button class="btn sm" disabled>Previous</button><button class="btn sm">Next</button></div>
+        </div>
+        <p class="caption" style="margin:.75rem .25rem 0">Double-click a row, or use the eye, to view it. Type in a form and press Escape to see the unsaved-changes question.</p>
+      </section>
+
+      <!-- Dashboard: neumorphic widgets -->
+      <section class="view" id="v-dashboard">
+        <div class="page-head"><div><h1>Dashboard</h1><p class="muted">Sample figures for the preview</p></div></div>
+        <div class="kpis">
+          <div class="card kpi"><div class="label"><span class="chip"><i data-i="building"></i></span> Companies</div><div class="value">12</div><div class="delta">+2 this quarter</div></div>
+          <div class="card kpi"><div class="label"><span class="chip"><i data-i="pin"></i></span> Branches</div><div class="value">38</div><div class="delta">+5 this quarter</div></div>
+          <div class="card kpi"><div class="label"><span class="chip"><i data-i="users"></i></span> Active users</div><div class="value">214</div><div class="delta">+18 this month</div></div>
+          <div class="card kpi"><div class="label"><span class="chip"><i data-i="shield"></i></span> Roles</div><div class="value">9</div><div class="caption">No change</div></div>
+        </div>
+        <div class="dash">
+          <div class="card"><h2>Records changed this week</h2><p class="caption">All modules</p>
+            <div class="bars" role="img" aria-label="Bar chart: Monday 42, Tuesday 64, Wednesday 51, Thursday 88, Friday 73, Saturday 20, Sunday 12">
+              <div style="height:48%"><span>Mon</span></div><div style="height:73%"><span>Tue</span></div><div style="height:58%"><span>Wed</span></div><div style="height:100%"><span>Thu</span></div><div style="height:83%"><span>Fri</span></div><div style="height:23%"><span>Sat</span></div><div style="height:14%"><span>Sun</span></div>
+            </div><div style="height:1.5rem"></div>
+          </div>
+          <div style="display:grid;gap:1.125rem">
+            <div class="card"><h2>Recent activity</h2>
+              <ul class="feed">
+                <li><span class="dot"></span><div><b>Northwind Trading</b> was updated<div class="caption">4 minutes ago</div></div></li>
+                <li><span class="dot"></span><div>Branch <b>Dubai Marina</b> was added<div class="caption">1 hour ago</div></div></li>
+                <li><span class="dot"></span><div>Role <b>Purchasing Officer</b> changed<div class="caption">Yesterday</div></div></li>
+              </ul>
+            </div>
+            <div class="card"><h2>Quick preferences</h2>
+              <div class="pref"><span>Email me a daily summary</span><button class="switch" role="switch" aria-checked="true" aria-label="Email me a daily summary"></button></div>
+              <div class="pref"><span>Show inactive records</span><button class="switch" role="switch" aria-checked="false" aria-label="Show inactive records"></button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Branches: empty state -->
+      <section class="view" id="v-branches">
+        <div class="page-head"><div><h1>Branches</h1><p class="muted">Empty state</p></div></div>
+        <div class="panel"><div class="empty"><div class="glyph"><i data-i="inbox"></i></div><h2>No branches yet</h2><p class="muted">Branches belong to a company. Add the first one to get started.</p><button class="btn primary"><i data-i="plus"></i> Add branch</button></div></div>
+      </section>
+
+      <!-- Users: loading state, and the larger popup -->
+      <section class="view" id="v-users">
+        <div class="page-head"><div><h1>Users</h1><p class="muted">Loading state</p></div><div class="actions"><button class="btn primary" id="addUser"><i data-i="plus"></i> Add user</button></div></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Username</th><th>Name</th><th class="hide-sm">Role</th><th>Status</th></tr></thead><tbody id="skelRows"></tbody></table></div></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<div class="controls glass" role="toolbar" aria-label="Preview options">
+  <div class="seg" data-attr="theme"><span class="lbl">Theme</span><div class="seg-box"><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+  <div class="seg" data-attr="accent"><span class="lbl">Accent</span><div class="seg-box"><button data-v="blue"><span class="swatch" style="background:#2563eb"></span>Blue</button><button data-v="indigo"><span class="swatch" style="background:#5b4fd6"></span>Indigo</button><button data-v="teal"><span class="swatch" style="background:#0f766e"></span>Teal</button></div></div>
+  <div class="seg" data-attr="depth"><span class="lbl">Depth</span><div class="seg-box"><button data-v="soft">Soft</button><button data-v="strong">Strong</button></div></div>
+  <div class="seg" data-attr="effects"><span class="lbl">Effects</span><div class="seg-box"><button data-v="full">Full</button><button data-v="reduced">Reduced</button><button data-v="off">Off</button></div></div>
+  <div class="seg" data-attr="density"><span class="lbl">Density</span><div class="seg-box"><button data-v="comfortable">Comfortable</button><button data-v="compact">Compact</button></div></div>
+</div>
+
+<!-- Form bodies. The shared modal supplies header, footer, sizing and closing; a feature writes only this part. -->
+<template id="t-company">
+  <p class="legend"><span style="color:var(--danger)">*</span> Required</p>
+  <div class="grid">
+    <div class="field"><label for="c-name">Company name<span class="req">*</span></label><input class="input" id="c-name" name="name" required autocomplete="off"><div class="msg"></div></div>
+    <div class="field"><label for="c-code">Code<span class="req">*</span></label><input class="input" id="c-code" name="code" required maxlength="8" autocomplete="off"><div class="msg">Short and unique, for example NWT</div></div>
+    <div class="field"><label for="c-country">Country</label><select class="input" id="c-country" name="country"><option>United Arab Emirates</option><option>India</option><option>Saudi Arabia</option><option>United Kingdom</option><option>Singapore</option></select><div class="msg"></div></div>
+    <div class="field"><label for="c-currency">Currency</label><select class="input" id="c-currency" name="currency"><option>AED</option><option>INR</option><option>SAR</option><option>GBP</option><option>SGD</option></select><div class="msg"></div></div>
+  </div>
+</template>
+<template id="t-user">
+  <p class="legend"><span style="color:var(--danger)">*</span> Required</p>
+  <div class="section">Identity</div>
+  <div class="grid two">
+    <div class="field"><label for="u-first">First name<span class="req">*</span></label><input class="input" id="u-first" name="first" required><div class="msg"></div></div>
+    <div class="field"><label for="u-last">Last name<span class="req">*</span></label><input class="input" id="u-last" name="last" required><div class="msg"></div></div>
+    <div class="field"><label for="u-user">Username<span class="req">*</span></label><input class="input" id="u-user" name="username" required autocomplete="off"><div class="msg"></div></div>
+    <div class="field"><label for="u-mail">Email<span class="req">*</span></label><input class="input" id="u-mail" name="email" type="email" required><div class="msg"></div></div>
+    <div class="field"><label for="u-phone">Phone</label><input class="input" id="u-phone" name="phone"><div class="msg"></div></div>
+    <div class="field"><label for="u-title">Job title</label><input class="input" id="u-title" name="title"><div class="msg"></div></div>
+  </div>
+  <div class="section">Access</div>
+  <div class="grid two">
+    <div class="field"><label for="u-co">Company<span class="req">*</span></label><select class="input" id="u-co" name="company"><option>Northwind Trading</option><option>Gulf Horizon Logistics</option></select><div class="msg"></div></div>
+    <div class="field"><label for="u-br">Branch</label><select class="input" id="u-br" name="branch"><option>Head Office</option><option>Dubai Marina</option></select><div class="msg"></div></div>
+    <div class="field"><label for="u-role">Role<span class="req">*</span></label><select class="input" id="u-role" name="role"><option>Administrator</option><option>Purchasing Officer</option><option>Viewer</option></select><div class="msg"></div></div>
+    <div class="field"><label>&nbsp;</label><label class="check" style="height:var(--ctl-h)"><input type="checkbox" checked name="mustChange"> Must change password at first sign-in</label><div class="msg"></div></div>
+    <div class="field span-2"><label for="u-notes">Notes</label><textarea class="input" id="u-notes" name="notes"></textarea><div class="msg"></div></div>
+  </div>
+</template>
+
+<script>
+/* Icons: a small closed set, as in the shared library. */
+const ICONS = {
+  plus: 'M12 5v14M5 12h14', x: 'M18 6 6 18M6 6l12 12', search: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M21 21l-4.3-4.3',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',
+  pencil: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+  building: 'M6 2h12a2 2 0 0 1 2 2v18H4V4a2 2 0 0 1 2-2zM9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01',
+  pin: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 7a3 3 0 1 0 0 6a3 3 0 0 0 0-6',
+  users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8a4 4 0 0 0 0-8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z', activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
+  sliders: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6', logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  grid: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
+  check: 'M20 6 9 17l-5-5', alert: 'M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20M12 8v4M12 16h.01', menu: 'M4 6h16M4 12h16M4 18h16',
+  inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z',
+};
+const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+const paintIcons = (root) => root.querySelectorAll('i[data-i]').forEach((el) => (el.outerHTML = icon(el.dataset.i)));
+const $ = (selector, root = document) => root.querySelector(selector);
+
+/* Sample data. */
+let companies = [
+  ['NWT', 'Northwind Trading', 'United Arab Emirates', 'AED', 6, true, '4 min ago'], ['GHL', 'Gulf Horizon Logistics', 'United Arab Emirates', 'AED', 4, true, '2 h ago'],
+  ['SIM', 'Sapphire Industrial Materials', 'India', 'INR', 9, true, 'Yesterday'], ['RDS', 'Red Dune Supplies', 'Saudi Arabia', 'SAR', 3, true, 'Yesterday'],
+  ['ALB', 'Albion Procurement Services', 'United Kingdom', 'GBP', 2, false, '3 Dec 2026'], ['MPT', 'Merlion Pacific Traders', 'Singapore', 'SGD', 5, true, '1 Dec 2026'],
+  ['KCE', 'Kerala Coast Exports', 'India', 'INR', 4, true, '28 Nov 2026'], ['OAS', 'Oasis Building Systems', 'United Arab Emirates', 'AED', 1, false, '21 Nov 2026'],
+  ['HRF', 'Harbour Freight Solutions', 'Singapore', 'SGD', 2, true, '14 Nov 2026'], ['TBM', 'Thames Bridge Metals', 'United Kingdom', 'GBP', 1, true, '9 Nov 2026'],
+  ['DCC', 'Deccan Chemicals', 'India', 'INR', 1, true, '2 Nov 2026'], ['NJD', 'Najd Electrical', 'Saudi Arabia', 'SAR', 0, true, '30 Oct 2026'],
+].map(([code, name, country, currency, branches, active, modified]) => ({ code, name, country, currency, branches, active, modified }));
+
+function renderRows(flashCode) {
+  const term = $('#filter').value.trim().toLowerCase();
+  const list = companies.filter((c) => !term || (c.name + c.code + c.country).toLowerCase().includes(term));
+  $('#rows').innerHTML = list.map((c) => `
+    <tr data-code="${c.code}" class="${c.code === flashCode ? 'flash' : ''}">
+      <td class="code">${c.code}</td><td>${c.name}</td><td class="hide-sm">${c.country}</td><td class="hide-sm">${c.currency}</td><td class="num hide-sm">${c.branches}</td>
+      <td><span class="badge ${c.active ? 'ok' : ''}">${c.active ? 'Active' : 'Inactive'}</span></td><td class="muted hide-sm">${c.modified}</td>
+      <td><div class="row-actions"><button class="btn ghost sm icon" data-act="view" aria-label="View ${c.name}">${icon('eye')}</button><button class="btn ghost sm icon" data-act="edit" aria-label="Edit ${c.name}">${icon('pencil')}</button></div></td>
+    </tr>`).join('');
+  $('#companySub').textContent = `${companies.length} companies`;
+  $('#navCount').textContent = companies.length;
+  $('#pageInfo').textContent = `Showing ${list.length} of ${companies.length}`;
+}
+
+/* ---- The modal system in miniature: one shell, content-based size, one closing path, two levels at most. ---- */
+const stack = [];
+function sizeFor(body) {            // weight: a plain field 1, a tall control 2; sections push to at least lg
+  let weight = 0;
+  body.querySelectorAll('.field').forEach((f) => (weight += f.querySelector('textarea') ? 2 : 1));
+  const size = weight <= 4 ? 'sm' : weight <= 8 ? 'md' : weight <= 16 ? 'lg' : 'xl';
+  return { size, weight };
+}
+function openModal({ title, description, body, mode = 'create', size = 'auto', footer, confirm = false }) {
+  const opener = document.activeElement;
+  const scrim = document.createElement('div');
+  scrim.className = 'scrim';
+  const resolved = size === 'auto' ? sizeFor(body) : { size };
+  if (resolved.size === 'sm') scrim.classList.add('center');
+  const tag = confirm ? '' : `<span class="tag">size: ${size === 'auto' ? 'auto → ' + resolved.size + ' (' + resolved.weight + ')' : size}</span>`;
+  scrim.innerHTML = `
+    <div class="modal glass ${confirm ? 'confirm' : ''}" role="${confirm ? 'alertdialog' : 'dialog'}" aria-modal="true" aria-labelledby="mt${stack.length}" style="--w: var(--modal-${resolved.size})">
+      <div class="modal-head"><div class="titles"><h2 id="mt${stack.length}">${title}${tag}</h2>${description ? `<p class="muted">${description}</p>` : ''}</div>
+        ${confirm ? '' : `<button class="btn ghost icon sm" data-close aria-label="Close">${icon('x')}</button>`}</div>
+      <form class="modal-body ${mode === 'view' ? 'readonly' : ''}" novalidate></form>
+      <div class="modal-foot"></div>
+    </div>`;
+  const form = $('form', scrim);
+  form.append(body);
+  const ref = { scrim, form, mode, dirty: false, busy: false, opener, confirm,
+    close() { stack.splice(stack.indexOf(ref), 1); scrim.classList.add('closing'); setTimeout(() => scrim.remove(), 130); opener?.focus?.(); },
+    requestClose() {
+      if (ref.busy) return;
+      if (!ref.dirty) return ref.close();
+      const text = document.createElement('p'); text.textContent = 'You have changes that are not saved. If you close now they are lost.';
+      const question = openModal({ title: 'Discard changes?', body: text, size: 'sm', confirm: true,
+        footer: (q, foot) => { foot.innerHTML = '<span class="lead"></span><button class="btn" data-a="discard">Discard</button><button class="btn primary" data-a="keep">Keep editing</button>';
+          foot.onclick = (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; q.close(); if (a === 'discard') ref.close(); }; } });
+      $('[data-a="keep"]', question.scrim).focus();
+    } };
+  footer(ref, $('.modal-foot', scrim));
+  form.addEventListener('input', () => (ref.dirty = true));
+  scrim.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) ref.requestClose(); else if (e.target === scrim && (mode === 'view' || confirm)) ref.requestClose(); });
+  scrim.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); ref.requestClose(); }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('[data-a="save"]', scrim)?.click();
+    if (e.key === 'Tab') {             // focus stays inside the top modal
+      const items = [...scrim.querySelectorAll('button, input, select, textarea')].filter((el) => !el.disabled && el.offsetParent !== null);
+      const first = items[0], last = items.at(-1);
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+  document.body.append(scrim);
+  stack.push(ref);
+  (mode === 'view' || confirm ? $('.modal-foot .btn.primary, [data-close]', scrim) : $('.input', form))?.focus();
+  return ref;
+}
+
+function validate(form) {
+  let firstBad = null;
+  form.querySelectorAll('.field').forEach((field) => {
+    const input = field.querySelector('.input'); if (!input) return;
+    const msg = field.querySelector('.msg');
+    msg.dataset.hint ??= msg.textContent;
+    const bad = !input.checkValidity();
+    field.classList.toggle('invalid', bad);
+    input.setAttribute('aria-invalid', bad);
+    msg.innerHTML = bad ? icon('alert') + (input.validity.valueMissing ? 'This field is required' : 'Enter a valid value') : msg.dataset.hint;
+    if (bad) firstBad ??= input;
+  });
+  firstBad?.focus();
+  return !firstBad;
+}
+function toast(text) {
+  const el = document.createElement('div'); el.className = 'toast glass'; el.innerHTML = icon('check') + `<span>${text}</span>`;
+  const box = $('#toasts'); box.append(el); while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), 3600);
+}
+function formFooter(onSave, { saveAndNew }) {
+  return (ref, foot) => {
+    foot.innerHTML = `<span class="lead caption">${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} Enter to save</span><button class="btn" data-a="cancel">Cancel</button>${saveAndNew ? '<button class="btn" data-a="new">Save and New</button>' : ''}<button class="btn primary" data-a="save">Save</button>`;
+    foot.onclick = (e) => {
+      const button = e.target.closest('[data-a]'); if (!button || ref.busy) return;
+      if (button.dataset.a === 'cancel') return ref.requestClose();
+      if (!validate(ref.form)) return;
+      ref.busy = true; foot.querySelectorAll('.btn').forEach((b) => (b.disabled = true));
+      const save = $('[data-a="save"]', foot); save.innerHTML = '<span class="spin"></span> Saving';
+      setTimeout(() => {                 // stands in for the API call
+        onSave(Object.fromEntries(new FormData(ref.form)));
+        ref.busy = false; ref.dirty = false;
+        if (button.dataset.a === 'new') { ref.form.reset(); foot.querySelectorAll('.btn').forEach((b) => (b.disabled = false)); save.textContent = 'Save'; $('.input', ref.form).focus(); }
+        else ref.close();
+      }, 650);
+    };
+  };
+}
+function companyModal(mode, record) {
+  const body = $('#t-company').content.cloneNode(true);
+  const holder = document.createElement('div'); holder.append(body);
+  if (record) for (const key of ['name', 'code', 'country', 'currency']) $(`[name="${key}"]`, holder).value = record[key];
+  if (mode === 'view') holder.querySelectorAll('.input').forEach((i) => (i.tabIndex = -1));
+  const titles = { create: 'Add company', edit: 'Edit company', view: record?.name };
+  const save = (data) => {
+    data.code = data.code.toUpperCase();
+    if (record) Object.assign(record, data, { modified: 'Just now' }); else companies.unshift({ ...data, branches: 0, active: true, modified: 'Just now' });
+    renderRows(data.code); toast(record ? 'Company saved' : 'Company added');
+  };
+  openModal({ title: titles[mode], description: mode === 'view' ? `Company ${record.code}` : mode === 'edit' ? `Company ${record.code}` : 'A company owns branches, users and documents.', body: holder, mode,
+    footer: mode === 'view'
+      ? (ref, foot) => { foot.innerHTML = '<span class="lead"></span><button class="btn" data-a="edit">' + icon('pencil') + ' Edit</button><button class="btn primary" data-a="close">Close</button>';
+          foot.onclick = (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; ref.close(); if (a === 'edit') companyModal('edit', record); }; }
+      : formFooter(save, { saveAndNew: mode === 'create' }) });
+}
+function userModal() {
+  const holder = document.createElement('div'); holder.append($('#t-user').content.cloneNode(true));
+  openModal({ title: 'Add user', description: 'The user receives an email to set a password.', body: holder, footer: formFooter(() => toast('User added'), { saveAndNew: true }) });
+}
+
+/* ---- wiring ---- */
+function show(view) {
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.id === 'v-' + view));
+  document.querySelectorAll('.nav-item[data-view]').forEach((n) => (n.dataset.view === view ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current')));
+  $('#crumb').textContent = view[0].toUpperCase() + view.slice(1);
+  $('#app').classList.remove('nav-open');
+}
+document.querySelector('.nav').addEventListener('click', (e) => { const item = e.target.closest('[data-view]'); if (item && !item.disabled) show(item.dataset.view); });
+$('#menuBtn').onclick = () => $('#app').classList.toggle('nav-open');
+$('#addCompany').onclick = () => companyModal('create');
+$('#addUser').onclick = userModal;
+$('#filter').oninput = () => renderRows();
+$('#rows').addEventListener('click', (e) => { const act = e.target.closest('[data-act]'); if (act) companyModal(act.dataset.act, companies.find((c) => c.code === act.closest('tr').dataset.code)); });
+$('#rows').addEventListener('dblclick', (e) => { const row = e.target.closest('tr'); if (row && !e.target.closest('button')) companyModal('view', companies.find((c) => c.code === row.dataset.code)); });
+document.querySelectorAll('.switch').forEach((s) => (s.onclick = () => s.setAttribute('aria-checked', s.getAttribute('aria-checked') !== 'true')));
+document.querySelectorAll('.seg').forEach((seg) => {
+  const attr = 'data-' + seg.dataset.attr, sync = () => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === document.documentElement.getAttribute(attr)));
+  seg.onclick = (e) => { const b = e.target.closest('button'); if (b) { document.documentElement.setAttribute(attr, b.dataset.v); sync(); } };
+  sync();
+});
+$('#skelRows').innerHTML = [62, 48, 70, 55, 66, 44].map((w) => `<tr><td><div class="skel" style="width:${w}%"></div></td><td><div class="skel" style="width:${w + 20}%"></div></td><td class="hide-sm"><div class="skel" style="width:${w - 10}%"></div></td><td><div class="skel" style="width:3.5rem"></div></td></tr>`).join('');
+paintIcons(document);
+renderRows();
+show('companies');
+</script>
+</body>
+</html>

@@ -5,13 +5,14 @@
 // import CDK, Aria or an icon package directly; ESLint enforces it. If a feature needs something that is missing, add it
 // here first.
 //
-// Built so far (Stage 2): icon, spinner, button (and icon button), the named action buttons, form actions, card, alert.
-// Each stage adds the components it needs.
+// Built so far (Stage 2): icon, spinner, skeleton, button (and icon button), the named action buttons, form actions, card, alert,
+// and the modal system (docs/adr/0015) that every record form, edit and view opens in. Each stage adds the components it needs.
 
 export { Icon, type IconSize } from './components/icon/icon';
 export { ICON_NAMES, type IconName } from './components/icon/icons';
 
 export { Spinner, type SpinnerSize, type SpinnerTone } from './components/spinner/spinner';
+export { Skeleton, type SkeletonShape } from './components/skeleton/skeleton';
 
 export { Button, type ButtonSize, type ButtonType, type ButtonVariant } from './components/button/button';
 export { IconButton } from './components/button/icon-button';
@@ -34,6 +35,7 @@ export {
   RejectButton,
   ResetButton,
   RestoreButton,
+  SaveAndNewButton,
   SaveButton,
   SearchButton,
 } from './actions/action-buttons';
@@ -41,6 +43,21 @@ export { FormActions } from './actions/form-actions';
 
 export { Card } from './components/card/card';
 export { Alert, type AlertTone } from './components/alert/alert';
+
+export { ConfirmService, ModalService } from './modal/modal-service';
+export { ModalRef } from './modal/modal-ref';
+export { injectModal } from './modal/inject-modal';
+export { ModalAutofocus, ModalFooter, ModalMinSize, ModalWeight } from './modal/modal-directives';
+export { MODAL_SIZE_LIMITS, ModalSizing, modalSizeForWeight, type ContentModalSize } from './modal/modal-sizing';
+export type {
+  ConfirmOptions,
+  ModalConfig,
+  ModalHeader,
+  ModalMode,
+  ModalSize,
+  ModalStatus,
+  ModalStatusTone,
+} from './modal/modal-types';
 
 export {
   PERMISSION_CHECKER,

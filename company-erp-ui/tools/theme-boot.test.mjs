@@ -26,7 +26,7 @@ registerHooks({
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const appearance = await import('../src/app/theme/appearance.ts');
-const { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE, DENSITY_ATTRIBUTE, SEED_VARIABLE_NAMES, THEME_ATTRIBUTE, serializeAppearance } = appearance;
+const { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE, DENSITY_ATTRIBUTE, EFFECTS_ATTRIBUTE, SEED_VARIABLE_NAMES, THEME_ATTRIBUTE, serializeAppearance } = appearance;
 
 const script = readFileSync(join(root, 'public/theme-boot.js'), 'utf8');
 
@@ -76,6 +76,13 @@ test('the saved density is applied', () => {
   assert.equal(boot({ stored: saved({ density: 'comfortable' }) }).attributes[DENSITY_ATTRIBUTE], 'comfortable');
 });
 
+test('the saved effects level is applied, and anything else is the full effects', () => {
+  assert.equal(boot({}).attributes[EFFECTS_ATTRIBUTE], 'full');
+  assert.equal(boot({ stored: saved({ effects: 'reduced' }) }).attributes[EFFECTS_ATTRIBUTE], 'reduced');
+  assert.equal(boot({ stored: saved({ effects: 'off' }) }).attributes[EFFECTS_ATTRIBUTE], 'off');
+  assert.equal(boot({ stored: saved({ effects: 'glittery' }) }).attributes[EFFECTS_ATTRIBUTE], 'full');
+});
+
 test('a chosen brand colour is painted from the cache the engine wrote, with no colour maths of its own', () => {
   const { variables } = boot({ stored: saved({ seeds: { primary: '#7c3aed' } }) });
 
@@ -115,6 +122,7 @@ for (const [name, input] of [
 
     assert.ok(['light', 'dark'].includes(attributes[THEME_ATTRIBUTE]));
     assert.ok(['comfortable', 'compact'].includes(attributes[DENSITY_ATTRIBUTE]));
+    assert.ok(['full', 'reduced', 'off'].includes(attributes[EFFECTS_ATTRIBUTE]));
   });
 }
 
@@ -123,6 +131,7 @@ test('unusable settings fall back to light and comfortable', () => {
 
   assert.equal(attributes[THEME_ATTRIBUTE], 'light');
   assert.equal(attributes[DENSITY_ATTRIBUTE], 'comfortable');
+  assert.equal(attributes[EFFECTS_ATTRIBUTE], 'full');
 });
 
 test('index.html loads it as a blocking script before the application', () => {

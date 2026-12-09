@@ -20,6 +20,7 @@ import {
   RejectButton,
   ResetButton,
   RestoreButton,
+  SaveAndNewButton,
   SaveButton,
   SearchButton,
 } from './action-buttons';
@@ -28,6 +29,7 @@ import { FormActions } from './form-actions';
 /** Every named button and the preset it stands for. */
 const NAMED: readonly [Type<unknown>, string, Exclude<ActionName, 'logout'>][] = [
   [SaveButton, 'erp-save-button', 'save'],
+  [SaveAndNewButton, 'erp-save-and-new-button', 'saveAndNew'],
   [CancelButton, 'erp-cancel-button', 'cancel'],
   [AddButton, 'erp-add-button', 'add'],
   [EditButton, 'erp-edit-button', 'edit'],
@@ -50,6 +52,7 @@ const NAMED: readonly [Type<unknown>, string, Exclude<ActionName, 'logout'>][] =
   imports: [ACTION_BUTTONS],
   template: `
     <erp-save-button />
+    <erp-save-and-new-button />
     <erp-cancel-button />
     <erp-add-button />
     <erp-edit-button />
@@ -73,6 +76,7 @@ class DefaultsHost {}
   imports: [ACTION_BUTTONS],
   template: `
     <erp-save-button>Custom words</erp-save-button>
+    <erp-save-and-new-button>Custom words</erp-save-and-new-button>
     <erp-cancel-button>Custom words</erp-cancel-button>
     <erp-add-button>Custom words</erp-add-button>
     <erp-edit-button>Custom words</erp-edit-button>

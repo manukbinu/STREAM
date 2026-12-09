@@ -82,7 +82,12 @@ module.exports = defineConfig([
   {
     files: ['src/app/**/*.ts'],
     ignores: ['src/app/shared/**'],
-    rules: { 'no-restricted-imports': ['error', { patterns: outsideTheLibrary }] },
+    plugins: { erp },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: outsideTheLibrary }],
+      // Modal-first records (docs/adr/0015): no create or edit pages.
+      'erp/no-record-form-routes': 'error',
+    },
   },
   {
     files: ['src/app/shared/**/*.ts'],

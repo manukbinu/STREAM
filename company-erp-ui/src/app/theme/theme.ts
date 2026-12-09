@@ -3,6 +3,7 @@ import {
   APPEARANCE_STORAGE_KEY,
   DEFAULT_APPEARANCE,
   DENSITY_ATTRIBUTE,
+  EFFECTS_ATTRIBUTE,
   SEED_VARIABLE_NAMES,
   THEME_ATTRIBUTE,
   parseAppearance,
@@ -11,6 +12,7 @@ import {
   serializeAppearance,
   type AppearanceSettings,
   type Density,
+  type EffectsLevel,
   type ResolvedTheme,
   type ThemeMode,
 } from './appearance';
@@ -62,7 +64,7 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
  * read tokens. Only the Settings screens and the shell (features and layout) inject it.
  *
  * What it does:
- *  - `data-theme` (light or dark) and `data-density` on <html>; `system` follows the operating system live;
+ *  - `data-theme` (light or dark), `data-density` and `data-effects` on <html>; `system` follows the operating system live;
  *  - for a chosen brand colour, the derived tones as `--erp-seed-primary-*`, guaranteed AA on both surfaces;
  *  - remembers the settings in the browser so the boot script can apply them before the first paint, and follows changes made
  *    in another tab.
@@ -78,6 +80,7 @@ export class ThemeService {
   readonly settings = this.state.asReadonly();
   readonly mode = computed(() => this.state().mode);
   readonly density = computed(() => this.state().density);
+  readonly effects = computed(() => this.state().effects);
   /** The chosen brand colour as `#rrggbb`, or `null` for the built-in one. */
   readonly primarySeed = computed(() => this.state().seeds.primary);
   /** The theme actually shown: `system` resolved against the operating system. */
@@ -99,6 +102,11 @@ export class ThemeService {
 
   setDensity(density: Density): void {
     this.change({ ...this.state(), density });
+  }
+
+  /** How much depth, blur and translucency to use. The operating system's reduced-transparency and contrast requests still win. */
+  setEffects(effects: EffectsLevel): void {
+    this.change({ ...this.state(), effects });
   }
 
   /** Sets the brand colour; `null` goes back to the built-in one. Anything that is not a hex colour is ignored. */
@@ -144,6 +152,7 @@ export class ThemeService {
 
     root.setAttribute(THEME_ATTRIBUTE, this.resolvedTheme());
     root.setAttribute(DENSITY_ATTRIBUTE, settings.density);
+    root.setAttribute(EFFECTS_ATTRIBUTE, settings.effects);
 
     const variables = seedVariables(settings.seeds);
     for (const name of SEED_VARIABLE_NAMES) {

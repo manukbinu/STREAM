@@ -1,0 +1,65 @@
+@for (group of groups; track $index) {
+  <section class="group">
+    @if (group.title) {
+      <h3 class="group__title">{{ group.title }}</h3>
+    }
+    <div class="grid">
+      @for (field of group.fields; track field.id) {
+        <div class="field" [class.field--wide]="field.tall" [erpModalWeight]="field.tall ? 2 : 1">
+          <span class="field__label" [id]="labelId(field)">{{ field.label }}</span>
+          @if (readonly) {
+            <span class="field__value">{{ values[field.id] || '—' }}</span>
+          } @else {
+            <span
+              class="well"
+              [class.well--tall]="field.tall"
+              role="textbox"
+              tabindex="0"
+              contenteditable="plaintext-only"
+              [attr.aria-labelledby]="labelId(field)"
+              [attr.aria-multiline]="field.tall ? 'true' : null"
+              (input)="modal.setDirty()"
+              >{{ values[field.id] }}</span
+            >
+          }
+        </div>
+      }
+    </div>
+  </section>
+}
+
+@if (data.lines) {
+  <section class="group" erpModalMinSize="xl">
+    <h3 class="group__title">Lines</h3>
+    <div class="lines" aria-hidden="true">
+      @for (width of lines; track $index) {
+        <div class="lines__row">
+          <erp-skeleton [width]="width + '%'" />
+          <erp-skeleton width="4rem" />
+          <erp-skeleton width="5rem" />
+        </div>
+      }
+    </div>
+  </section>
+}
+
+@if (data.nested) {
+  <p class="nested">
+    <erp-button icon="plus" (action)="openNested()">Open a second modal from here</erp-button>
+  </p>
+}
+
+<ng-template erpModalFooter>
+  <erp-form-actions class="footer-actions">
+    @if (readonly) {
+      <erp-edit-button (action)="edit()" />
+      <erp-button variant="primary" (action)="modal.close()">Done</erp-button>
+    } @else {
+      <erp-cancel-button [disabled]="modal.busy()" (action)="modal.requestClose()" />
+      @if (modal.config.saveAndNew && modal.mode === 'create') {
+        <erp-save-and-new-button [disabled]="modal.busy()" (action)="save(true)" />
+      }
+      <erp-save-button [loading]="modal.busy()" (action)="save(false)" />
+    }
+  </erp-form-actions>
+</ng-template>
