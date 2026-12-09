@@ -1,0 +1,57 @@
+<a class="skip-link" href="#main-content" (click)="skipToContent($event)">Skip to content</a>
+
+<div class="shell" [attr.data-drawer]="drawerActive() ? 'open' : null">
+  <div class="scrim" aria-hidden="true" (click)="closeDrawer()"></div>
+
+  <aside #sidebar class="sidebar" aria-label="Application">
+    <div class="brand">
+      <span class="mark"><erp-icon name="building-2" size="lg" /></span>
+      <span class="name">{{ branding.displayName() }}</span>
+      <erp-icon-button class="close-drawer" icon="x" size="sm" label="Close menu" (action)="closeDrawer()" />
+    </div>
+
+    <div class="menu-area">
+      @switch (navigation.status()) {
+        @case ('loading') {
+          <div class="loading" aria-busy="true">
+            <span class="visually-hidden">Loading the menu</span>
+            @for (width of [70, 55, 62, 48]; track $index) {
+              <erp-skeleton [width]="width + '%'" height="1rem" />
+            }
+          </div>
+        }
+        @case ('error') {
+          <erp-alert tone="danger" heading="The menu could not be loaded">
+            <erp-button size="sm" icon="refresh-cw" (action)="navigation.load()">Try again</erp-button>
+          </erp-alert>
+        }
+      }
+      <erp-nav-menu class="menu" [nodes]="nodes()" (action)="onMenuAction($event)" (navigated)="closeDrawer()" />
+    </div>
+  </aside>
+
+  <div class="main" [attr.inert]="drawerActive() ? '' : null">
+    <header class="topbar">
+      <erp-icon-button #toggle class="menu-toggle" icon="menu" label="Open menu" (action)="openDrawer()" />
+      <erp-breadcrumb class="crumbs" [items]="breadcrumb()" />
+      <erp-context-bar class="context" [view]="context.view()" (selected)="chooseContext($event)" (retried)="context.retry()" />
+      <div class="tools">
+        <erp-segmented-control
+          ariaLabel="Colour theme"
+          size="sm"
+          [iconOnly]="true"
+          [options]="themeOptions"
+          [ngModel]="theme.mode()"
+          (ngModelChange)="setThemeMode($event)"
+        />
+        <erp-menu-button label="Account menu" [items]="userMenu" [heading]="userName()" [description]="userDetail()" (itemSelected)="onUserMenu($event)">
+          <erp-avatar [name]="userName()" />
+        </erp-menu-button>
+      </div>
+    </header>
+
+    <main #main id="main-content" class="content" tabindex="-1" [attr.aria-label]="pageName()">
+      <router-outlet />
+    </main>
+  </div>
+</div>

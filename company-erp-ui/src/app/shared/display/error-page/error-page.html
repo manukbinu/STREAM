@@ -1,0 +1,8 @@
+<erp-page width="narrow">
+  <erp-empty-state size="lg" [icon]="icon()" [heading]="title()" [headingLevel]="1" [description]="sentence()">
+    @if (correlationId()) {
+      <p class="reference">{{ text.referenceLabel }}: <span class="code">{{ correlationId() }}</span></p>
+    }
+    <ng-container ngProjectAs="[erpEmptyStateActions]"><ng-content select="[erpErrorPageActions]" /></ng-container>
+  </erp-empty-state>
+</erp-page>

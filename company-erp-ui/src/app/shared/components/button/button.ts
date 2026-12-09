@@ -25,6 +25,7 @@ let nextHintId = 0;
  *  - `loading`     work is in progress: keeps focus and its width, shows a spinner, and does nothing when pressed again.
  *  - `permission`  a permission code; without it the button is hidden or shown inert (see PERMISSION_DENIED_BEHAVIOR).
  *  - `pressed`     makes it a toggle button; the value is its on/off state.
+ *  - `block`       fills the width it is given.
  *
  * Prefer the named action buttons (`erp-save-button`, `erp-cancel-button`, ...) for the standard actions, and
  * `erp-icon-button` for icon-only buttons.
@@ -34,7 +35,7 @@ let nextHintId = 0;
   imports: [Icon, Spinner],
   templateUrl: './button.html',
   styleUrl: './button.scss',
-  host: { '[hidden]': 'hidden()' },
+  host: { '[hidden]': 'hidden()', '[attr.data-block]': 'block() ? "" : null' },
 })
 export class Button {
   private readonly checker = inject(PERMISSION_CHECKER);
@@ -53,6 +54,8 @@ export class Button {
   readonly iconOnly = input(false, { transform: booleanAttribute });
   /** The accessible name when the visible content is not enough: icon-only buttons, or one of many "Edit" buttons in a table. */
   readonly label = input<string | undefined>(undefined);
+  /** Fills the width it is given, for the one action of a narrow card such as the sign-in page. */
+  readonly block = input(false, { transform: booleanAttribute });
   /** Turns the button into a toggle; the value is whether it is on. */
   readonly pressed = input<boolean | undefined>(undefined);
   /** The permission code the user needs. Without it the button is hidden, or inert if `whenDenied` says so. */

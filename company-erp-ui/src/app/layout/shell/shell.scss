@@ -1,0 +1,225 @@
+:host {
+  display: block;
+}
+
+// A skip link is the first thing the keyboard reaches; it is out of sight until it has focus.
+.skip-link {
+  position: fixed;
+  inset-block-start: var(--erp-space-2);
+  inset-inline-start: var(--erp-space-2);
+  z-index: var(--erp-z-tooltip);
+  padding: var(--erp-space-2) var(--erp-space-4);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-glass-bg-solid);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  color: var(--erp-color-text);
+  font-weight: var(--erp-font-weight-medium);
+  transform: translateY(calc(-100% - var(--erp-space-4)));
+
+  &:focus {
+    transform: none;
+  }
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--erp-sidebar-width) minmax(0, 1fr);
+  gap: var(--erp-space-4);
+  height: 100dvh;
+  padding: var(--erp-space-4);
+}
+
+// --- the two glass layers ---------------------------------------------------------------------------------------------------
+
+.sidebar,
+.topbar {
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-radius-xl);
+  background: var(--erp-glass-bg);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-2);
+  min-height: 0;
+  padding: var(--erp-space-4) var(--erp-space-3);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+  padding: var(--erp-space-1) var(--erp-space-2) var(--erp-space-3);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--erp-space-8);
+  height: var(--erp-space-8);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-primary);
+  color: var(--erp-color-on-primary);
+  box-shadow: var(--erp-shadow-primary);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--erp-font-size-lg);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  min-height: 0;
+}
+
+.menu {
+  flex: 1;
+  min-height: 0;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  padding: var(--erp-space-2);
+}
+
+// --- the page side -----------------------------------------------------------------------------------------------------------
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-4);
+  min-width: 0;
+  min-height: 0;
+}
+
+.topbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-2) var(--erp-space-4);
+  padding: var(--erp-space-2) var(--erp-space-3) var(--erp-space-2) var(--erp-space-4);
+}
+
+// The trail takes whatever room the other things leave, however little: it never forces them onto another row.
+.crumbs {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  // Focus moves here after navigating, for screen readers; it is not a control, so it needs no ring.
+  &:focus {
+    outline: none;
+  }
+}
+
+.menu-toggle,
+.close-drawer,
+.scrim {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+// --- tablet and phone: the menu is a drawer ------------------------------------------------------------------------------------
+
+@media (max-width: 64rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--erp-space-2);
+    padding: var(--erp-space-2);
+  }
+
+  .menu-toggle,
+  .close-drawer {
+    display: inline-flex;
+  }
+
+  .context {
+    order: 5;
+    flex-basis: 100%;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset-block: var(--erp-space-2);
+    inset-inline-start: var(--erp-space-2);
+    z-index: var(--erp-z-overlay);
+    width: min(var(--erp-sidebar-width), 85vw);
+    // Out of sight and out of reach (not focusable, not announced) until opened; it leaves with its own animation first.
+    visibility: hidden;
+    translate: calc(-100% - var(--erp-space-4)) 0;
+    background: var(--erp-glass-bg-solid);
+    // `visibility` changes at the end of the slide when leaving and at the start when arriving, so the drawer is never in the way.
+    transition:
+      translate var(--erp-duration-base) var(--erp-easing),
+      visibility var(--erp-duration-base);
+  }
+
+  // Opening has no transition on `visibility`, so the drawer is visible at once and can take focus in the same frame.
+  .shell[data-drawer='open'] .sidebar {
+    visibility: visible;
+    translate: 0 0;
+    transition: translate var(--erp-duration-base) var(--erp-easing);
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--erp-z-dropdown);
+    background: var(--erp-color-scrim);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--erp-duration-base) var(--erp-easing);
+  }
+
+  .shell[data-drawer='open'] .scrim {
+    display: block;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 40rem) {
+  .tools {
+    margin-inline-start: auto;
+  }
+}

@@ -1,0 +1,88 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mainMenu, signIn } from './support/app';
+import { USERS } from './support/users';
+
+const SIZES = {
+  desktop: { width: 1280, height: 800 },
+  tablet: { width: 768, height: 1024 },
+  phone: { width: 390, height: 844 },
+} as const;
+
+/** The page never scrolls sideways: whatever is too wide for the window is a bug. */
+async function expectNoSidewaysScroll(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+test.describe('from desktop to phone', () => {
+  test('the sign-in page fits every size', async ({ page }) => {
+    for (const [name, size] of Object.entries(SIZES)) {
+      await page.setViewportSize(size);
+      await page.goto('/login');
+
+      await expect(page.getByRole('button', { name: 'Sign in' }), name).toBeVisible();
+      await expectNoSidewaysScroll(page);
+    }
+  });
+
+  test('on a desktop the menu is always there; on a tablet and a phone it is a drawer that opens over the page', async ({ page }) => {
+    await signIn(page, USERS.administrator);
+
+    await expect(mainMenu(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden();
+    await expectNoSidewaysScroll(page);
+
+    for (const size of [SIZES.tablet, SIZES.phone]) {
+      await page.setViewportSize(size);
+      await expect(mainMenu(page)).toBeHidden();
+      await expectNoSidewaysScroll(page);
+
+      await page.getByRole('button', { name: 'Open menu' }).click();
+      await expect(mainMenu(page)).toBeVisible();
+      await expect(mainMenu(page).getByRole('button', { name: 'Logout' })).toBeVisible();
+      // The keyboard starts in the drawer, and the page behind it cannot be reached.
+      await expect(page.getByRole('complementary', { name: 'Application' }).locator(':focus')).toHaveCount(1);
+      // (`inert` is what takes the page out of reach of the keyboard and of assistive technology; the unit tests check where it is set.)
+      expect(await page.evaluate(() => document.querySelector('header')?.closest('[inert]') !== null)).toBe(true);
+
+      await page.keyboard.press('Escape');
+      await expect(mainMenu(page)).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
+    }
+  });
+
+  test('choosing something from the drawer goes there and closes it', async ({ page }) => {
+    await signIn(page, USERS.member);
+    await page.setViewportSize(SIZES.phone);
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await mainMenu(page).getByRole('link', { name: 'Typography' }).click();
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Typography');
+    await expect(mainMenu(page)).toBeHidden();
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('widening the window while the drawer is open puts the menu back beside the page', async ({ page }) => {
+    await signIn(page, USERS.member);
+    await page.setViewportSize(SIZES.tablet);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+
+    await page.setViewportSize(SIZES.desktop);
+
+    await expect(mainMenu(page)).toBeVisible();
+    expect(await page.evaluate(() => document.querySelector('main')?.closest('[inert]') === null)).toBe(true);
+    await page.getByRole('main').click();
+  });
+
+  test('every page of the application fits the phone', async ({ page }) => {
+    await page.setViewportSize(SIZES.phone);
+    await signIn(page, USERS.member);
+
+    for (const path of ['/', '/settings/theme', '/settings/typography', '/administration/companies', '/nowhere']) {
+      await page.goto(path);
+      await expect(page.getByRole('main')).toBeVisible();
+      await expectNoSidewaysScroll(page);
+    }
+  });
+});

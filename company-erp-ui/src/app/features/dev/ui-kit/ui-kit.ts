@@ -23,6 +23,11 @@ import {
   type PermissionChecker,
 } from '@erp/ui';
 import { DemoForm, demoFields, type DemoFormData } from './demo-form';
+import { KitDisplaySection } from './sections/display-section';
+import { KitFormsSection } from './sections/forms-section';
+import { KitNavigationSection } from './sections/navigation-section';
+import { KitOverlaysSection } from './sections/overlays-section';
+import { KitShellSection } from './sections/shell-section';
 
 interface Scene {
   readonly name: string;
@@ -56,7 +61,24 @@ const RESTRICTED = 'demo.restricted';
  */
 @Component({
   selector: 'erp-ui-kit',
-  imports: [NgTemplateOutlet, ACTION_BUTTONS, ActionButton, Alert, Button, Card, FormActions, Icon, IconButton, Skeleton, Spinner],
+  imports: [
+    NgTemplateOutlet,
+    ACTION_BUTTONS,
+    ActionButton,
+    Alert,
+    Button,
+    Card,
+    FormActions,
+    Icon,
+    IconButton,
+    Skeleton,
+    Spinner,
+    KitDisplaySection,
+    KitFormsSection,
+    KitNavigationSection,
+    KitOverlaysSection,
+    KitShellSection,
+  ],
   templateUrl: './ui-kit.html',
   styleUrl: './ui-kit.scss',
   // This page plays the part of the signed-in user's permissions, to show how buttons react to them.

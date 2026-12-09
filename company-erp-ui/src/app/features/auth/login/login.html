@@ -1,0 +1,51 @@
+<main class="page" [attr.data-has-background]="backgroundImage() ? '' : null" [style.--_background-image]="backgroundImage()">
+  <div class="appearance">
+    <erp-segmented-control
+      ariaLabel="Colour theme"
+      size="sm"
+      [iconOnly]="true"
+      [options]="themeOptions"
+      [ngModel]="theme.mode()"
+      (ngModelChange)="setThemeMode($event)"
+    />
+  </div>
+
+  <section class="card" aria-labelledby="login-heading">
+    <header class="brand">
+      @if (branding.branding().logoUrl; as logo) {
+        <img class="logo" alt="" width="40" height="40" [ngSrc]="logo" />
+      } @else {
+        <span class="mark"><erp-icon name="building-2" size="lg" /></span>
+      }
+      <p class="app-name">{{ branding.displayName() }}</p>
+    </header>
+
+    <div>
+      <h1 id="login-heading" class="heading">Sign in</h1>
+      <p class="lead">Use your username or email address.</p>
+    </div>
+
+    @if (notice(); as notice) {
+      <erp-alert [tone]="notice.tone" [dismissible]="true" (dismissed)="auth.dismissNotice()">{{ notice.message }}</erp-alert>
+    }
+
+    @if (failure(); as failure) {
+      <erp-alert tone="danger">
+        {{ failure.message }}
+        @if (failure.reference) {
+          <span class="reference">Reference: {{ failure.reference }}</span>
+        }
+      </erp-alert>
+    }
+
+    <form class="form" novalidate [formGroup]="form" (ngSubmit)="submit()">
+      <erp-text-input #username label="Username or email" autocomplete="username" formControlName="usernameOrEmail" />
+      <erp-password-input #password label="Password" autocomplete="current-password" formControlName="password" />
+      <erp-checkbox label="Remember me on this computer" formControlName="rememberMe" />
+
+      <div class="actions">
+        <erp-button type="submit" variant="primary" size="lg" block [loading]="submitting()">Sign in</erp-button>
+      </div>
+    </form>
+  </section>
+</main>

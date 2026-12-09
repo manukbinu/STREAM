@@ -1,0 +1,59 @@
+// Tier 3, navigation: the main menu (nav menu and nav item), the sidebar and top bar measurements, breadcrumbs.
+//
+//   rule below   plain values
+//   `theme`      colours and shadows, included by both theme mixins
+//   `density`    sizes that follow the density
+
+:root {
+  --erp-sidebar-width: 16rem;
+  --erp-sidebar-width-collapsed: 4.5rem;
+  --erp-topbar-height: 3.5rem;
+  --erp-nav-item-radius: var(--erp-radius-md);
+  --erp-nav-indent: var(--erp-space-4);
+
+  // The main menu. Rows are flat (a list that repeats has no depth); only the current one is raised.
+  --erp-nav-item-padding-x: var(--erp-space-3);
+  --erp-nav-item-gap: var(--erp-space-3);
+  --erp-nav-item-border-width: var(--erp-border-width);
+  --erp-nav-item-weight: var(--erp-font-weight-medium);
+  --erp-nav-list-gap: calc(var(--erp-space-1) / 2);
+  --erp-nav-group-gap: var(--erp-space-4);
+  --erp-nav-heading-size: var(--erp-font-size-xs);
+  --erp-nav-heading-weight: var(--erp-font-weight-semibold);
+  --erp-nav-heading-letter-spacing: var(--erp-letter-spacing-wide);
+  // The mark that stands in the icon's place when an entry has no icon, or one this build does not know.
+  --erp-nav-dot-size: 0.375rem;
+
+  // Breadcrumb: flat, muted text; long labels end in an ellipsis.
+  --erp-breadcrumb-font-size: var(--erp-font-size-sm);
+  --erp-breadcrumb-gap: var(--erp-space-1);
+  --erp-breadcrumb-item-max-width: 14rem;
+}
+
+@mixin theme {
+  // Only aliases of tier 2 colours and shadows, so the WCAG audit of those (on every surface and on the glass layers the menu sits
+  // on) already covers every pair used here.
+  --erp-nav-item-color: var(--erp-color-text-muted);
+  --erp-nav-item-color-hover: var(--erp-color-text);
+  --erp-nav-item-bg-hover: var(--erp-color-hover);
+  // The current page: the one raised row. Its edge is the glass border, which is a lit highlight with the effects on and a real
+  // hairline with them off, so the row still has an outline when there is no depth.
+  --erp-nav-item-bg-current: var(--erp-color-surface-raised);
+  --erp-nav-item-color-current: var(--erp-color-link);
+  --erp-nav-item-border-color-current: var(--erp-glass-border);
+  --erp-nav-item-shadow-current: var(--erp-shadow-raised-sm);
+  --erp-nav-heading-color: var(--erp-color-text-muted);
+  --erp-nav-divider-color: var(--erp-color-border);
+
+  --erp-breadcrumb-color: var(--erp-color-text-muted);
+  --erp-breadcrumb-color-hover: var(--erp-color-text);
+  --erp-breadcrumb-color-current: var(--erp-color-text);
+}
+
+@mixin density($density) {
+  @if $density == compact {
+    --erp-nav-item-height: var(--erp-control-height-sm);
+  } @else {
+    --erp-nav-item-height: var(--erp-control-height-md);
+  }
+}

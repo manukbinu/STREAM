@@ -324,7 +324,8 @@
           "CompanyERP.Administration.Domain": "[1.0.0, )",
           "CompanyERP.Common.Application": "[1.0.0, )",
           "CompanyERP.Contracts": "[1.0.0, )",
-          "CompanyERP.SharedKernel": "[1.0.0, )"
+          "CompanyERP.SharedKernel": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore": "[10.0.16, )"
         }
       },
       "companyerp.administration.domain": {
@@ -409,6 +410,14 @@
       },
       "companyerp.contracts": {
         "type": "Project"
+      },
+      "companyerp.dbmigrator": {
+        "type": "Project",
+        "dependencies": {
+          "CompanyERP.Administration.Infrastructure": "[1.0.0, )",
+          "CompanyERP.Audit.Infrastructure": "[1.0.0, )",
+          "CompanyERP.Identity.Infrastructure": "[1.0.0, )"
+        }
       },
       "companyerp.gateway": {
         "type": "Project",

@@ -1,0 +1,27 @@
+@use '../../styles/mixins';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// Flat: "read me". No well, no depth; the same size of text as the control it replaces.
+.value {
+  color: var(--erp-color-text);
+  font-size: var(--erp-control-font-size-md);
+  font-weight: var(--erp-font-weight-medium);
+  line-height: var(--erp-line-height);
+  overflow-wrap: anywhere;
+}
+
+.value[data-multiline] {
+  white-space: pre-wrap;
+}
+
+.value[data-empty] {
+  color: var(--erp-color-text-muted);
+}
+
+.hidden {
+  @include mixins.visually-hidden;
+}

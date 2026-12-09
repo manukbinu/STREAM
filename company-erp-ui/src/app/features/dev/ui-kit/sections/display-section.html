@@ -1,0 +1,224 @@
+<!-- Avatar -->
+<erp-card heading="Avatar" subheading="A round chip for a person: their picture, or the initials of their name. Decoration unless it has a label.">
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">Sizes, brand tint (the default) and neutral</p>
+      <div class="row">
+        @for (size of sizes; track size) {
+          <span class="labelled"><erp-avatar name="Ada Lovelace" [size]="size" /><span class="labelled__text">{{ size }}</span></span>
+        }
+        @for (size of sizes; track size) {
+          <span class="labelled"><erp-avatar name="Grace Hopper" tone="neutral" [size]="size" /><span class="labelled__text">neutral {{ size }}</span></span>
+        }
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Initials, worked out by <code>erpInitials</code>: at most two letters, whatever the name looks like</p>
+      <ul class="names">
+        @for (name of names; track $index) {
+          <li class="person">
+            <erp-avatar [name]="name" />
+            <span class="person__name">{{ name || '(empty)' }}</span>
+            <code class="person__result">{{ name | erpInitials }}</code>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Pictures: one that loads, one that cannot (it falls back to the initials), and an avatar that stands alone, so it has a label</p>
+      <div class="row">
+        <span class="labelled"><erp-avatar name="Ada Lovelace" size="lg" [src]="picture" /><span class="labelled__text">loads</span></span>
+        <span class="labelled"><erp-avatar name="Ada Lovelace" size="lg" [src]="brokenPicture" /><span class="labelled__text">cannot load</span></span>
+        <span class="labelled"><erp-avatar name="Ada Lovelace" size="lg" label="Signed in as Ada Lovelace" /><span class="labelled__text">labelled</span></span>
+        <span class="labelled"><erp-avatar name="" size="lg" /><span class="labelled__text">no name yet</span></span>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Status badge -->
+<erp-card heading="Status badge" subheading="A flat pill: the words say it, the dot and the tint only repeat it.">
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">Every tone</p>
+      <div class="row">
+        @for (badge of badges; track badge.tone) {
+          <erp-status-badge [tone]="badge.tone" [label]="badge.label" />
+        }
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Words written inside the tag, and in a row of a list</p>
+      <ul class="rows">
+        <li class="rows__item"><span>Northwind Trading</span><erp-status-badge tone="success">Active</erp-status-badge></li>
+        <li class="rows__item"><span>Contoso Ltd, with a name long enough to need more room than the row has to give it</span><erp-status-badge tone="neutral">Inactive</erp-status-badge></li>
+        <li class="rows__item"><span>Fabrikam</span><erp-status-badge tone="danger">Period closed</erp-status-badge></li>
+      </ul>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Empty state -->
+<erp-card heading="Empty state" subheading="What is shown where there is nothing to show. The glyph sits in an inset well.">
+  <div class="stack">
+    <div class="grid">
+      <erp-card variant="flat" padding="none">
+        <erp-empty-state heading="No companies yet" />
+      </erp-card>
+
+      <erp-card variant="flat" padding="none">
+        <erp-empty-state heading="No branches yet" description="A branch is a place where the company trades. Add the first one to start.">
+          <erp-add-button erpEmptyStateActions size="sm">Add branch</erp-add-button>
+        </erp-empty-state>
+      </erp-card>
+
+      <erp-card variant="flat" padding="none">
+        <erp-empty-state icon="search" heading="No results" description="Nothing matches the filters you have set.">
+          <erp-button erpEmptyStateActions size="sm" icon="rotate-ccw">Clear filters</erp-button>
+        </erp-empty-state>
+      </erp-card>
+
+      <erp-card variant="flat" padding="none">
+        <erp-empty-state icon="lock" heading="You cannot see this" description="Ask an administrator to give you access to the activity log." />
+      </erp-card>
+    </div>
+
+    <p class="group__title">Large, for a whole page, with something else written under the sentence and two actions</p>
+    <erp-card variant="flat" padding="none">
+      <erp-empty-state size="lg" icon="building-2" heading="Choose a company to start" description="Everything you see belongs to one company at a time.">
+        <p class="extra">You work for three companies.</p>
+        <erp-button erpEmptyStateActions variant="primary">Choose a company</erp-button>
+        <erp-button erpEmptyStateActions>Not now</erp-button>
+      </erp-empty-state>
+    </erp-card>
+  </div>
+</erp-card>
+
+<!-- Page and page header -->
+<erp-card heading="Page and page header" subheading="The container of a screen, and its top: one h1, a sentence, and the actions (one of them filled).">
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">A page with a header, a status, and two actions</p>
+      <div class="frame">
+        <erp-page>
+          <erp-page-header heading="Companies" description="The companies you work for. A company owns branches, users and documents.">
+            <erp-status-badge tone="success" label="3 active" />
+            <erp-export-button erpPageActions />
+            <erp-add-button erpPageActions>Add company</erp-add-button>
+          </erp-page-header>
+          <erp-card variant="flat"><p class="note">The page's content goes here, under the header, with the page's gap between blocks.</p></erp-card>
+        </erp-page>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">The narrow case: the same header in a space about as wide as a phone. The actions take a line of their own and a long title wraps.</p>
+      <div class="frame frame--phone">
+        <erp-page-header heading="Purchase orders awaiting approval by the finance department" description="Approve or reject each one.">
+          <erp-export-button erpPageActions />
+          <erp-add-button erpPageActions>Add order</erp-add-button>
+        </erp-page-header>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">A narrow page, for a form or a message (<code>width="narrow"</code>), centred</p>
+      <div class="frame">
+        <erp-page width="narrow">
+          <erp-page-header heading="Change password" />
+          <erp-card variant="flat"><p class="note">A narrow page keeps a form to a readable line length.</p></erp-card>
+        </erp-page>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Placeholder and error pages -->
+<erp-card heading="Placeholder and error pages" subheading="Whole pages: a menu entry whose screen is not built yet, and what is shown when something goes wrong.">
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">Placeholder page: the entry's own name, and a plain statement</p>
+      <div class="frame">
+        <erp-placeholder-page heading="Roles" />
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Error page, one for each kind. The way out is the application's own, so it is given as actions.</p>
+      <div class="grid">
+        @for (kind of errorKinds; track kind) {
+          <div class="frame">
+            <erp-error-page [kind]="kind" [correlationId]="kind === 'error' ? '8f2a-91c4-77d0' : undefined">
+              @if (kind === 'not-found' || kind === 'forbidden') {
+                <erp-button erpErrorPageActions variant="primary" icon="house">Go to the start</erp-button>
+              } @else if (kind === 'error') {
+                <erp-button erpErrorPageActions variant="primary" icon="refresh-cw">Try again</erp-button>
+              }
+            </erp-error-page>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">With words of its own</p>
+      <div class="frame">
+        <erp-error-page kind="not-found" heading="Company not found" description="There is no company with the number 4821. It may have been deleted." />
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- *erpHasPermission -->
+<erp-card heading="*erpHasPermission" subheading="Shows a piece of the page only to a person who has the permission, and follows the permissions while the page stays open.">
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">Switch what the person may do, and watch the blocks below</p>
+      <div class="row">
+        <erp-button [pressed]="has(codes.export)" (action)="toggle(codes.export)">The person may export</erp-button>
+        <erp-button [pressed]="has(codes.view)" (action)="toggle(codes.view)">The person may view orders</erp-button>
+        <erp-button [pressed]="has(codes.approve)" (action)="toggle(codes.approve)">The person may approve orders</erp-button>
+      </div>
+    </div>
+
+    <div class="permission-grid">
+      <div class="permission-case">
+        <p class="permission-case__code"><code>*erpHasPermission="'{{ codes.export }}'"</code></p>
+        <div class="permission-case__result">
+          <erp-export-button *erpHasPermission="codes.export" />
+        </div>
+        <p class="note">Hidden altogether without the permission.</p>
+      </div>
+
+      <div class="permission-case">
+        <p class="permission-case__code"><code>…; else noAccess</code></p>
+        <div class="permission-case__result">
+          <erp-status-badge *erpHasPermission="codes.export; else noAccess" tone="success" label="You can export" />
+          <ng-template #noAccess><erp-status-badge tone="neutral" label="You cannot export" /></ng-template>
+        </div>
+        <p class="note">Something else, in its place.</p>
+      </div>
+
+      <div class="permission-case">
+        <p class="permission-case__code"><code>[view, approve]</code> (any, the default)</p>
+        <div class="permission-case__result">
+          <erp-status-badge *erpHasPermission="[codes.view, codes.approve]; else none" tone="info" label="Orders: one of the two" />
+          <ng-template #none><erp-status-badge tone="neutral" label="Orders: neither" /></ng-template>
+        </div>
+        <p class="note">One of them is enough.</p>
+      </div>
+
+      <div class="permission-case">
+        <p class="permission-case__code"><code>[view, approve]; mode: 'all'</code></p>
+        <div class="permission-case__result">
+          <erp-status-badge *erpHasPermission="[codes.view, codes.approve]; mode: 'all'; else notBoth" tone="info" label="Orders: both" />
+          <ng-template #notBoth><erp-status-badge tone="neutral" label="Orders: not both" /></ng-template>
+        </div>
+        <p class="note">Every one is needed.</p>
+      </div>
+    </div>
+  </div>
+</erp-card>

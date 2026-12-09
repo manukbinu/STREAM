@@ -1,0 +1,35 @@
+<div
+  class="field"
+  [attr.data-readonly]="readonly() ? '' : null"
+  [attr.data-invalid]="isInvalid() ? '' : null"
+  [attr.data-unlabelled]="labelVisible() ? null : ''"
+>
+  @if (label()) {
+    <!-- No space between the words and the mark: the mark has its own margin. -->
+    <label class="label" [id]="labelId() ?? null" [attr.for]="readonly() ? null : (controlId() ?? null)" [class.hidden]="labelHidden()"
+      >{{ label()
+      }}@if (required() && !readonly()) {<span class="mark" aria-hidden="true">*</span><span class="hidden"> {{ text.required }}</span>}</label
+    >
+  }
+
+  <div class="control"><ng-content /></div>
+
+  @if (!readonly()) {
+    <div class="message" [attr.data-collapsed]="collapsed() ? '' : null">
+      <div class="lines">
+        @if (hint() && messages().length === 0) {
+          <p class="hint" [id]="hintElementId()">{{ hint() }}</p>
+        }
+        <div class="errors" [id]="messageElementId()" aria-live="polite">
+          @for (message of messages(); track $index) {
+            <p class="error">
+              <erp-icon class="icon" name="circle-alert" size="sm" />
+              <span>{{ message }}</span>
+            </p>
+          }
+        </div>
+      </div>
+      <ng-content select="[erpFieldAside]" />
+    </div>
+  }
+</div>

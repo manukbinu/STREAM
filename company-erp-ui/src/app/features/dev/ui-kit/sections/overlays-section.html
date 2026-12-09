@@ -1,0 +1,210 @@
+<erp-card
+  heading="Select"
+  subheading="A form control: a label, an inset well, a hint and one reserved line for the message. It follows the select-only combobox of the WAI-ARIA Authoring Practices: Enter, Space or an arrow opens it, the arrows, Home, End and typing move through it, Enter chooses, Escape closes."
+>
+  <div class="grid">
+    <div class="demo">
+      <erp-select label="Country" hint="Where the company is registered" placeholder="Choose a country" [options]="countries" [formControl]="basic" />
+      <p class="caption">Basic, with a hint and a placeholder. Typing on the closed control chooses, as a native select does.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Country" [options]="countries" [formControl]="required" />
+      <div class="row">
+        <erp-button size="sm" (action)="touchRequired()">Touch it</erp-button>
+        <erp-button size="sm" variant="ghost" (action)="required.reset()">Reset</erp-button>
+      </div>
+      <p class="caption">Required by its validator: the mark comes from it. Invalid and touched shows the message and the danger border.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Company code country" [options]="countries" [formControl]="server" />
+      <div class="row">
+        <erp-button size="sm" (action)="rejectOnTheServer()">Server says no</erp-button>
+        <erp-button size="sm" variant="ghost" (action)="clearServer()">Clear</erp-button>
+      </div>
+      <p class="caption">A message from the server (the <code>server</code> error) is shown at once.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Country" [searchable]="true" [options]="countriesWithCurrency" [formControl]="searchable" />
+      <p class="caption">Searchable: the focus goes to a search box that also matches the description (try "EUR" or "zur").</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Role" hint="What the user may do" [options]="roles" [formControl]="withDescriptions" />
+      <p class="caption">With descriptions and icons. The chosen option has a check; a disabled option is skipped.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Supplier" placeholder="Search 300 suppliers" [searchable]="true" [clearable]="true" [options]="longList" [formControl]="long" />
+      <p class="caption">A long list scrolls inside the panel; the search box stays at the top. Clearable.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Country" [clearable]="true" [options]="countries" [formControl]="clearable" />
+      <p class="caption">Clearable: a button empties it.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Supplier" [loading]="loading()" placeholder="Loading suppliers" [options]="loading() ? [] : roles" [formControl]="basic" />
+      <erp-button size="sm" (action)="toggleLoading()">{{ loading() ? 'Finish loading' : 'Load again' }}</erp-button>
+      <p class="caption">Loading: the list says it is busy.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Branch" emptyText="This company has no branches yet" placeholder="No branches" [options]="[]" [formControl]="basic" />
+      <p class="caption">Empty: the list says why.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Country" [options]="countries" [formControl]="disabled" />
+      <p class="caption">Disabled by its form control.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Country" [readonly]="true" [options]="countries" [formControl]="readonlyValue" />
+      <p class="caption">Read-only: the value as flat text, in a modal that is only viewing a record.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Country" hint="The value is not among the options: nothing is chosen" [options]="countries" [formControl]="unknown" />
+      <p class="caption">A value that is not in the list leaves the control blank and throws nothing.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Company" [options]="companyOptions" [compareWith]="sameCompany" [formControl]="objects" />
+      <p class="caption">Values that are objects, told apart with <code>compareWith</code>.</p>
+    </div>
+
+    <div class="demo">
+      <erp-select label="Office" [options]="longText" [formControl]="longTextValue" />
+      <p class="caption">Long text is cut with an ellipsis in the control and wraps in the list.</p>
+    </div>
+  </div>
+
+  <p class="label">Sizes</p>
+  <div class="grid">
+    <erp-select label="Small" size="sm" [options]="countries" [formControl]="small" />
+    <erp-select label="Medium" size="md" [options]="countries" [formControl]="medium" />
+    <erp-select label="Large" size="lg" [options]="countries" [formControl]="large" />
+  </div>
+</erp-card>
+
+<erp-card
+  heading="Select as a chip"
+  subheading="The same control as a small raised pill, for a bar of context. It has no label and no message; its accessible name is its ariaLabel and its value (&quot;Branch: Head Office&quot;)."
+>
+  <div class="bar">
+    <erp-select variant="chip" icon="building-2" ariaLabel="Company" [options]="companies" [(value)]="company" />
+    <erp-select variant="chip" icon="map-pin" ariaLabel="Branch" [options]="branches" [(value)]="branch" />
+    <erp-select variant="chip" icon="calendar-days" ariaLabel="Financial year" [options]="years" [(value)]="year" />
+    <erp-select variant="chip" icon="calendar" ariaLabel="Financial period" [options]="periods" [(value)]="period" />
+  </div>
+  <p class="caption">Company {{ company() }}, branch {{ branch() }}, year {{ year() }}, period {{ period() }}: held in signals with <code>[(value)]</code>, no form needed.</p>
+
+  <p class="label">States</p>
+  <div class="bar">
+    <erp-select variant="chip" icon="building-2" ariaLabel="Company" [readonly]="true" [options]="companies" [(value)]="onlyCompany" />
+    <erp-select variant="chip" icon="map-pin" ariaLabel="Branch" placeholder="No branch" [disabled]="true" [options]="[]" [value]="null" />
+    <erp-select variant="chip" icon="calendar" ariaLabel="Financial period" placeholder="No period" emptyText="This year has no periods yet" [options]="[]" [value]="null" />
+    <erp-select variant="chip" icon="building-2" ariaLabel="Company" [clearable]="true" [options]="companies" [(value)]="clearableChip" />
+    <erp-select variant="chip" icon="building-2" ariaLabel="Company" [options]="longChip" [(value)]="chipLong" />
+  </div>
+  <p class="caption">Read-only, disabled, empty, clearable and a long name (cut at a maximum width).</p>
+</erp-card>
+
+<erp-card
+  heading="Inside a modal"
+  subheading="A list is a layer of its own: it opens above a modal, Escape closes it without closing the modal, and focus goes back to the control."
+>
+  <erp-button icon="layers" (action)="openModal()">Open a modal with a select</erp-button>
+</erp-card>
+
+<erp-card
+  heading="Menu button"
+  subheading="Actions in a glass panel with flat rows. Enter, Space or Down opens it on the first item (Up on the last); the arrows go round; Escape closes it and returns to the button."
+>
+  <div class="row">
+    <div class="demo">
+      <erp-menu-button label="Row actions" [items]="rowMenu" (itemSelected)="chose('Row actions', $event)" />
+      <p class="caption">Nothing inside: three dots.</p>
+    </div>
+    <div class="demo">
+      <erp-menu-button label="Account menu" heading="Ada Lovelace" description="ada@example.com" [items]="accountMenu" (itemSelected)="chose('Account menu', $event)">
+        <erp-icon name="circle-user" size="xl" />
+      </erp-menu-button>
+      <p class="caption">With a heading, and what is put inside.</p>
+    </div>
+    <div class="demo">
+      <erp-menu-button label="More actions" variant="ghost" placement="bottom-start" [items]="shortMenu" (itemSelected)="chose('More actions', $event)">
+        More
+        <erp-icon name="chevron-down" size="sm" />
+      </erp-menu-button>
+      <p class="caption">Ghost, opening to the end.</p>
+    </div>
+    <div class="demo">
+      <erp-menu-button label="Filter" variant="plain" placement="top-start" [items]="shortMenu" (itemSelected)="chose('Filter', $event)">
+        <erp-icon name="filter" size="lg" />
+      </erp-menu-button>
+      <p class="caption">Plain, opening upwards.</p>
+    </div>
+  </div>
+  <p class="caption" aria-live="polite">{{ lastChoice() }}</p>
+</erp-card>
+
+<erp-card
+  heading="Tooltip"
+  subheading="A short explanation on hover (after a moment) and on keyboard focus, never on a click or a touch. It stays while the pointer is on it, and Escape dismisses it."
+>
+  <div class="row">
+    <erp-icon-button icon="pencil" label="Edit" erpTooltip="Edit this company" />
+    <erp-icon-button icon="trash-2" label="Delete" variant="secondary" erpTooltip="Delete this company" erpTooltipPlacement="bottom" />
+    <erp-icon-button icon="refresh-cw" label="Refresh" variant="secondary" erpTooltip="Refresh the list" erpTooltipPlacement="start" />
+    <erp-icon-button icon="printer" label="Print" variant="secondary" erpTooltip="Print the list" erpTooltipPlacement="end" />
+    <erp-button icon="download" erpTooltip="Everything in the list, as a spreadsheet">Export</erp-button>
+    <erp-delete-button permission="demo.restricted" whenDenied="disable" erpTooltip="You need permission to delete companies" />
+    <erp-icon-button icon="pencil" label="Edit" erpTooltip="Not shown" [erpTooltipDisabled]="true" />
+  </div>
+  <p class="caption">
+    Placements top, bottom, start and end; a text button; a button that is off for lack of permission and says why (it is
+    <code>aria-disabled</code>, so it can be hovered and focused); and one with its tooltip disabled.
+  </p>
+</erp-card>
+
+<erp-card
+  heading="Toasts"
+  subheading="A message that comes and goes, at the top end of the window. The clock stops while the pointer or the focus is on a toast. Each is announced once, in a live region that was already there."
+>
+  <div class="row">
+    <erp-button (action)="info()">Information</erp-button>
+    <erp-button (action)="success()">Success</erp-button>
+    <erp-button (action)="warning()">Warning</erp-button>
+    <erp-button (action)="error()">Error</erp-button>
+    <erp-button (action)="withAction()">With an action</erp-button>
+    <erp-button (action)="stays()">One that stays</erp-button>
+    <erp-button variant="ghost" (action)="dismissAll()">Dismiss all</erp-button>
+  </div>
+  <erp-toast-host />
+</erp-card>
+
+<erp-card
+  heading="Popover"
+  subheading="The anchored glass panel the others are built on, for anything else: a small dialog next to the control that opens it."
+>
+  <div class="row">
+    <erp-button #details="erpPopover" icon="info" [erpPopover]="detailsPanel" erpPopoverLabel="Company details">Details</erp-button>
+    <erp-button [erpPopover]="detailsPanel" erpPopoverLabel="Company details" erpPopoverPlacement="bottom-end">Bottom end</erp-button>
+    <erp-button [erpPopover]="detailsPanel" erpPopoverLabel="Company details" erpPopoverPlacement="top-start">Top start</erp-button>
+    <erp-button [erpPopover]="detailsPanel" erpPopoverLabel="Company details" erpPopoverPlacement="end-start">End</erp-button>
+  </div>
+  <p class="caption">It opens with a click, Enter, Space or Down; Escape and a click elsewhere close it; focus goes in, and Tab goes round inside.</p>
+
+  <ng-template #detailsPanel>
+    <div class="popover">
+      <p class="popover-title">Northwind Trading</p>
+      <p class="caption">Dubai, United Arab Emirates. Currency AED, fiscal year from January.</p>
+      <erp-button size="sm" variant="secondary" (action)="details.hide()">Got it</erp-button>
+    </div>
+  </ng-template>
+</erp-card>

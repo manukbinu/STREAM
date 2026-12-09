@@ -1,0 +1,50 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [controlId]="id"
+  [required]="isRequired()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="errorMessages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+>
+  @if (isReadonly()) {
+    <erp-field-value multiline [value]="readonlyText()" />
+  } @else {
+    <div
+      class="well"
+      [attr.data-size]="size()"
+      [attr.data-invalid]="showErrors() ? '' : null"
+      [attr.data-disabled]="isDisabled() ? '' : null"
+    >
+      <textarea
+        class="native"
+        data-erp-focus
+        [id]="id"
+        [rows]="rows()"
+        [value]="shown()"
+        [disabled]="isDisabled()"
+        [attr.name]="fieldName()"
+        [attr.placeholder]="placeholder() ?? null"
+        [attr.maxlength]="maxlength() ?? null"
+        [attr.autocomplete]="autocomplete() ?? null"
+        [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+        [attr.aria-required]="isRequired() ? 'true' : null"
+        [attr.aria-invalid]="showErrors() ? 'true' : null"
+        [attr.aria-describedby]="describedByAll()"
+        (input)="onInput($event)"
+        (compositionstart)="onCompositionStart()"
+        (compositionend)="onCompositionEnd($event)"
+        (blur)="onBlur()"
+      ></textarea>
+    </div>
+  }
+  <!-- A block with one element is matched against the slots of the field; this one goes to the end of the line under the control. -->
+  @if (counting() && !isReadonly()) {
+    <span erpFieldAside class="counter" [id]="counterId"
+      ><span aria-hidden="true">{{ counterText() }}</span
+      ><span class="hidden">{{ counterName() }}</span></span
+    >
+  }
+</erp-form-field>

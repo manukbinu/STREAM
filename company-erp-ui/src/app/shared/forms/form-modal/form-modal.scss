@@ -1,0 +1,22 @@
+:host {
+  display: block;
+}
+
+.form {
+  display: block;
+}
+
+// What the server said that no field could take: above the fields, and set apart from them.
+.alert {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+.message {
+  display: block;
+}
+
+// The footer's buttons go to the end of the modal's footer.
+.actions {
+  flex: 1;
+}

@@ -25,5 +25,8 @@ which stage implements it; a decision can be accepted before it is built.
 | [0020](0020-the-permission-catalog-and-the-evaluator-as-built.md) | The permission catalog as manifests and the evaluator as built (refines 0006) | Stage 3 (screens in Stage 6) |
 | [0021](0021-propagating-permission-changes.md) | Snapshot, change feed with a cursor that cannot skip, fail-closed, deny by default (refines 0006) | Stage 3 |
 | [0022](0022-the-working-context-foundation-as-built.md) | The working-context foundation as built: branch access, the period table, the share lock, named activities (refines 0016) | Stage 3B |
+| [0023](0023-the-angular-session.md) | The Angular session: token in memory, refresh on use and one at a time, every tab in step (builds on 0018, 0019) | Stage 4 |
+| [0024](0024-the-menu-preferences-and-appearance.md) | The server-built menu, a person's own preferences, the appearance sync and the text size (refines 0006, 0013) | Stage 4 |
+| [0025](0025-keeping-the-first-load-small.md) | Keeping the first load small: icon data, a tokens entry point, lazy pages (refines 0009) | Stage 4 |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

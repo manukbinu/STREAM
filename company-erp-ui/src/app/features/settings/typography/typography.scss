@@ -1,0 +1,26 @@
+:host {
+  display: contents;
+}
+
+.sample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.sample__title {
+  margin: 0;
+  font-size: var(--erp-font-size-xl);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.sample__text {
+  margin: 0;
+  font-size: var(--erp-font-size-base);
+}
+
+.sample__small {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}

@@ -26,7 +26,7 @@ registerHooks({
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const appearance = await import('../src/app/theme/appearance.ts');
-const { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE, DENSITY_ATTRIBUTE, EFFECTS_ATTRIBUTE, SEED_VARIABLE_NAMES, THEME_ATTRIBUTE, serializeAppearance } = appearance;
+const { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE, DENSITY_ATTRIBUTE, EFFECTS_ATTRIBUTE, SEED_VARIABLE_NAMES, TEXT_SCALES, TEXT_SCALE_VALUES, TEXT_SCALE_VARIABLE, THEME_ATTRIBUTE, serializeAppearance } = appearance;
 
 const script = readFileSync(join(root, 'public/theme-boot.js'), 'utf8');
 
@@ -81,6 +81,34 @@ test('the saved effects level is applied, and anything else is the full effects'
   assert.equal(boot({ stored: saved({ effects: 'reduced' }) }).attributes[EFFECTS_ATTRIBUTE], 'reduced');
   assert.equal(boot({ stored: saved({ effects: 'off' }) }).attributes[EFFECTS_ATTRIBUTE], 'off');
   assert.equal(boot({ stored: saved({ effects: 'glittery' }) }).attributes[EFFECTS_ATTRIBUTE], 'full');
+});
+
+test('the saved text size is applied as the engine would apply it, and the default adds nothing', () => {
+  for (const scale of TEXT_SCALES) {
+    const { variables } = boot({ stored: saved({ textScale: scale }) });
+
+    if (scale === 'default') {
+      assert.equal(variables[TEXT_SCALE_VARIABLE], undefined);
+    } else {
+      assert.equal(Number(variables[TEXT_SCALE_VARIABLE]), TEXT_SCALE_VALUES[scale], scale);
+    }
+  }
+});
+
+test('a text size it does not know, or one that is not text, changes nothing', () => {
+  for (const textScale of ['huge', 3, null, '1.25', '9999px']) {
+    const stored = JSON.stringify({ ...DEFAULT_APPEARANCE, textScale });
+
+    assert.deepEqual(boot({ stored }).variables, {}, String(textScale));
+  }
+});
+
+test('settings saved before the text size existed still apply', () => {
+  const { textScale: _ignored, ...older } = DEFAULT_APPEARANCE;
+  const { attributes, variables } = boot({ stored: JSON.stringify({ ...older, mode: 'dark' }) });
+
+  assert.equal(attributes[THEME_ATTRIBUTE], 'dark');
+  assert.deepEqual(variables, {});
 });
 
 test('a chosen brand colour is painted from the cache the engine wrote, with no colour maths of its own', () => {

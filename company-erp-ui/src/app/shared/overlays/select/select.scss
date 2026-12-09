@@ -1,0 +1,204 @@
+// Two looks of one control (docs/adr/0014). The `field` is an inset well, "type here", with the tokens of the text input, so the two sit
+// side by side as one family. The `chip` is a raised pill, "press me", with the tokens of the button. The open list is `select-list`.
+//
+// What differs between the looks and the states is kept in private variables (`--_border`, `--_shadow`, ...) that the trigger reads
+// once, so that a state is written once for both. The chip's rule is wrapped in `:where()`, which has no specificity: the states
+// (hover, open, disabled) are then stronger than the chip without having to be written again for it.
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host([data-variant='chip']) {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+// The measurements of the size (`--_height`, `--_padding`, `--_font-size`) are bound on this element by the template.
+.select {
+  display: grid;
+  gap: var(--erp-field-gap);
+  min-width: 0;
+}
+
+.label {
+  color: var(--erp-color-text);
+  font-size: var(--erp-field-label-size);
+  font-weight: var(--erp-field-label-weight);
+}
+
+.mark {
+  margin-inline-start: var(--erp-space-1);
+  color: var(--erp-input-invalid-color);
+}
+
+.control {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.trigger {
+  --_border: var(--erp-input-border-color);
+  --_border-hover: var(--erp-input-border-color-hover);
+  --_border-open: var(--erp-color-focus-ring); // the boundary takes the colour of the focus ring, so that the control the list belongs to is plain
+  --_shadow: var(--erp-input-shadow);
+  --_shadow-hover: var(--_shadow);
+  --_shadow-open: var(--_shadow);
+
+  display: flex;
+  align-items: center;
+  gap: var(--erp-input-icon-gap);
+  width: 100%;
+  min-width: 0;
+  height: var(--_height);
+  padding: 0 var(--_padding);
+  border: var(--erp-input-border-width) solid var(--_border);
+  border-radius: var(--erp-input-radius);
+  background: var(--erp-input-bg);
+  box-shadow: var(--_shadow);
+  color: var(--erp-input-text);
+  font: inherit;
+  font-size: var(--_font-size);
+  line-height: var(--erp-line-height-none);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--erp-duration-fast) var(--erp-easing),
+    box-shadow var(--erp-duration-fast) var(--erp-easing);
+}
+
+.value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.placeholder {
+  color: var(--erp-input-placeholder);
+}
+
+.leading,
+.chevron {
+  flex: none;
+  color: var(--erp-color-text-muted);
+}
+
+.chevron {
+  transition: transform var(--erp-duration-fast) var(--erp-easing);
+}
+
+.trigger[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+// The chip: a pill with the button's edge and the button's depth, as wide as its text up to a limit.
+:where(.select[data-variant='chip']) .trigger {
+  --_border: var(--erp-color-edge);
+  --_border-hover: var(--erp-color-edge);
+  --_border-open: var(--erp-color-edge);
+  --_shadow: var(--erp-button-shadow);
+  --_shadow-hover: var(--erp-button-shadow-hover);
+  --_shadow-open: var(--erp-button-shadow-pressed); // open is pressed in, as an on toggle is
+
+  width: auto;
+  max-width: var(--erp-select-chip-max-width);
+  border-width: var(--erp-button-border-width);
+  border-radius: var(--erp-radius-full);
+  background: var(--erp-color-surface-raised);
+  color: var(--erp-color-text);
+  font-weight: var(--erp-button-font-weight);
+  transition: var(--erp-control-transition);
+}
+
+:where(.select[data-variant='chip']) .control {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+// --- states ----------------------------------------------------------------------------------------------------------------
+
+.trigger:hover {
+  border-color: var(--_border-hover);
+  box-shadow: var(--_shadow-hover);
+}
+
+.trigger[aria-expanded='true'] {
+  border-color: var(--_border-open);
+  box-shadow: var(--_shadow-open);
+}
+
+.select[data-invalid] .trigger {
+  border-color: var(--erp-input-invalid-color);
+}
+
+// Shown, not changed: flat text, as a read-only field is everywhere.
+.select[data-readonly] .trigger {
+  padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: var(--erp-shadow-flat);
+  font-weight: var(--erp-font-weight-medium);
+  cursor: default;
+}
+
+.select[data-variant='chip'][data-readonly] .trigger {
+  padding-inline: var(--_padding);
+  border-color: var(--erp-color-border);
+}
+
+.trigger:disabled {
+  border-color: var(--erp-input-disabled-border-color);
+  background: var(--erp-input-disabled-bg);
+  box-shadow: var(--erp-shadow-flat);
+  color: var(--erp-color-text-disabled);
+  cursor: not-allowed;
+}
+
+.trigger:disabled :is(.placeholder, .leading, .chevron) {
+  color: inherit;
+}
+
+// --- the rest of the field -------------------------------------------------------------------------------------------------
+
+// The clear button sits over the field, just before the chevron. The text keeps clear of it, so that it never runs under it.
+.trigger[data-clearable] .value {
+  margin-inline-end: var(--erp-control-height-sm);
+}
+
+.clear {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(var(--_padding) + var(--erp-icon-size-md) + var(--erp-input-icon-gap));
+  display: flex;
+  align-items: center;
+}
+
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--erp-space-1);
+  // The line is reserved even when it is empty: a message coming and going moves nothing.
+  min-height: var(--erp-field-message-min-height);
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-field-message-size);
+}
+
+.select[data-invalid] .message {
+  color: var(--erp-input-invalid-color);
+}
+
+.message-icon {
+  margin-block-start: var(--erp-space-1);
+}
+
+@media (forced-colors: active) {
+  .trigger:disabled {
+    color: graytext;
+  }
+}

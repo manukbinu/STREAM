@@ -1,0 +1,48 @@
+@use '../../styles/mixins';
+
+// The host draws nothing itself: what it shows is fixed to the window.
+:host {
+  display: contents;
+}
+
+// The top end of the window, above everything, drawn once for the whole application. Only the toasts take the pointer; the gaps
+// between them, and the rest of the strip, let the page underneath be clicked.
+.toasts {
+  // The browser's own styles for a popover (a centred, bordered, scrolling box with a background) are all taken off: this one is a
+  // strip, and nothing about it is drawn. Where there is no popover, the `z-index` puts it on the layer scale.
+  position: fixed;
+  inset: auto;
+  inset-block-start: calc(var(--erp-toast-offset) + env(safe-area-inset-top));
+  inset-inline-end: var(--erp-toast-offset);
+  z-index: var(--erp-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-toast-gap);
+  width: min(var(--erp-toast-width), calc(100vw - 2 * var(--erp-toast-offset)));
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: inherit;
+  pointer-events: none;
+}
+
+// On a phone the toasts span the window, inset a little from each edge.
+@media (max-width: 48rem) {
+  .toasts {
+    inset-inline: var(--erp-space-3);
+    inset-block-start: calc(var(--erp-space-3) + env(safe-area-inset-top));
+    width: auto;
+  }
+}
+
+// Said to screen readers, not drawn. Fixed, so that once it is in <body> it can never add to the height of the page.
+.announcer {
+  @include mixins.visually-hidden;
+
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}

@@ -1,0 +1,5 @@
+<!-- Drawn by the stylesheet from the attribute, not written as text: they stand for a name that is always written beside them, so they must not count as the visible text of a button they sit in (WCAG 2.5.3, label in name). -->
+<span class="initials" aria-hidden="true" [attr.data-initials]="name() | erpInitials" [hidden]="!showInitials()"></span>
+@if (showImage()) {
+  <img class="photo" alt="" decoding="async" draggable="false" [src]="src()" (load)="onLoaded()" (error)="onFailed()" />
+}

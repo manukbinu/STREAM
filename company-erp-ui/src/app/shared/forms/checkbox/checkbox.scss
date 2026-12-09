@@ -1,0 +1,147 @@
+@use '../../styles/mixins';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// The whole line is the target: the box and its words, at least as tall as a control.
+.choice {
+  --_height: var(--erp-control-height-md);
+  --_font-size: var(--erp-control-font-size-md);
+
+  display: flex;
+  align-items: center;
+  gap: var(--erp-choice-gap);
+  min-height: var(--_height);
+  color: var(--erp-color-text);
+  font-size: var(--_font-size);
+  line-height: var(--erp-line-height);
+  cursor: pointer;
+}
+
+.choice[data-size='sm'] {
+  --_height: var(--erp-control-height-sm);
+  --_font-size: var(--erp-control-font-size-sm);
+}
+
+.choice[data-size='lg'] {
+  --_height: var(--erp-control-height-lg);
+  --_font-size: var(--erp-control-font-size-lg);
+}
+
+.box {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: var(--erp-checkbox-size);
+  height: var(--erp-checkbox-size);
+}
+
+// A small inset well at rest. The native input is the box: it keeps the keyboard and the semantics, and is drawn by the library.
+.native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: var(--erp-input-border-width) solid var(--erp-choice-border-color);
+  border-radius: var(--erp-checkbox-radius);
+  background: var(--erp-choice-bg);
+  box-shadow: var(--erp-choice-shadow);
+  cursor: inherit;
+  appearance: none;
+  transition: var(--erp-input-transition);
+}
+
+.native:hover {
+  border-color: var(--erp-input-border-color-hover);
+}
+
+// Ticked: filled with the brand colour, which is what it is for. The tick is an icon over the box.
+.native:checked,
+.native:indeterminate {
+  border-color: var(--erp-choice-checked-bg);
+  background: var(--erp-choice-checked-bg);
+  box-shadow: var(--erp-choice-checked-shadow);
+}
+
+.native[aria-invalid='true'] {
+  border-color: var(--erp-input-invalid-color);
+}
+
+.mark {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--erp-choice-checked-fg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.native:checked ~ .mark,
+.native:indeterminate ~ .mark {
+  opacity: 1;
+}
+
+.choice[data-disabled] {
+  color: var(--erp-color-text-disabled);
+  cursor: not-allowed;
+
+  .native {
+    border-color: var(--erp-input-disabled-border-color);
+    background: var(--erp-input-disabled-bg);
+    box-shadow: var(--erp-shadow-flat);
+  }
+
+  .native:checked,
+  .native:indeterminate {
+    background: var(--erp-input-disabled-border-color);
+  }
+
+  .mark {
+    color: var(--erp-color-text-disabled);
+  }
+}
+
+// Read-only: flat, "read me". What it holds is shown by the tick alone, in the brand colour on no fill.
+.choice[data-readonly] {
+  cursor: default;
+
+  .native,
+  .native:checked,
+  .native:indeterminate {
+    border-color: var(--erp-color-border);
+    background: transparent;
+    box-shadow: var(--erp-shadow-flat);
+  }
+
+  .mark {
+    color: var(--erp-color-primary-text);
+  }
+}
+
+.required {
+  margin-inline-start: var(--erp-space-1);
+  color: var(--erp-field-required-color);
+}
+
+.hidden {
+  @include mixins.visually-hidden;
+}
+
+@media (forced-colors: active) {
+  .native:checked,
+  .native:indeterminate {
+    border-color: highlight;
+    background: highlight;
+  }
+
+  .mark {
+    color: highlighttext;
+  }
+
+  .choice[data-disabled] {
+    color: graytext;
+  }
+}

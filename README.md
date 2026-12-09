@@ -17,14 +17,17 @@ It is built in stages, and each stage is reviewed before the next one starts. Th
 
 ## Current stage
 
-**Stage 3B – Working-context foundation: built, awaiting review.** Backend only. A table now takes the base entity that matches what it is (company, branch, financial period, or both), and the platform adds its columns, composite keys, indexes, stamping and write guards, so a row's company,
-branch and period cannot disagree, even through raw SQL. A user with no branch selected sees only their own branches. A row of a financial period is written only while the period is open and only on a date inside it; closing a period waits for writes already under way, and nothing
-is written after it. A status an entity changes itself writes exactly one named entry to the activity log, which now carries the financial period it is about. There are no screens yet: the checks are proved on a sample transactional table, on real PostgreSQL. The decisions are
-[`docs/adr/0016`](docs/adr/0016-working-context.md) and [`0022`](docs/adr/0022-the-working-context-foundation-as-built.md).
+**Stage 4 – Login page and UI foundation: built, awaiting review.** You can now sign in. The application opens on a branded sign-in page (light and dark, phone to desktop), and a first administrator who has to change their password is taken to do it before anything else. Signed in, you get the shell: a glass sidebar whose menu the server builds from what you may open
+(modules, then Settings, with **Logout always last**; a drawer on tablet and phone), a top bar with where you are, the working-context bar, a theme switch and the account menu. Settings has its first two screens: **Theme** (light, dark or match the device, a brand colour, how many visual effects) and **Typography** (text size). Both preview live, ask before throwing a preview away, and are saved to your account, so they follow you to any
+device. Menu entries whose screens come in later stages open a placeholder, and the working-context bar (company, branch, financial year and period) is built with every state while its store waits for the companies of Stage 5.
 
-Stage 3 (authentication, JWT and the authorization engine) is committed: sign-in, rotating refresh tokens, the permission catalog and evaluator, a change feed that reaches every service in about two seconds, deny by default ([`docs/adr/0018`](docs/adr/0018-access-tokens-and-signing-keys.md) to
-[`0021`](docs/adr/0021-propagating-permission-changes.md)). There is no login page yet (that is Stage 4); the first administrator signs in through the API, see [`docs/runbook-local.md`](docs/runbook-local.md). Stages 1 and 2 are in the first two commits. 565 .NET tests pass (a release build has no
-warnings); the Angular app was not changed by either stage.
+Behind it: the session lives in memory only and is renewed when you use the application, one renewal at a time across tabs, and tabs sign in and out together ([`adr/0023`](docs/adr/0023-the-angular-session.md)); new endpoints for the menu, a person's preferences and the public branding ([`0024`](docs/adr/0024-the-menu-preferences-and-appearance.md)); a development-only `create-user` command for people to sign in as; icons as data and a small start-up path, so the first load is 93 kB compressed ([`0025`](docs/adr/0025-keeping-the-first-load-small.md)).
+The shared library gained its form controls and the form modal, the select, menu, tooltip and toasts, and the page, avatar, badge, breadcrumb and navigation components (see [`docs/ui-library.md`](docs/ui-library.md)).
+
+Checked with 876 .NET tests (565 before), 1,513 Angular unit tests and 120 tool tests (lint rules, design-token contrast, icons), 44 end-to-end tests in a real Chrome against the running platform (sign in and out, the forced password change, several tabs, the appearance following the account to a second browser, desktop to phone, keyboard use of the context bar), and axe with colour contrast in the real page.
+A production build has no warnings.
+
+Stages 1 to 3B are committed (Stage 3: sign-in, rotating refresh tokens, the permission catalog and evaluator, a change feed that reaches every service in about two seconds, [`adr/0018`](docs/adr/0018-access-tokens-and-signing-keys.md) to [`0021`](docs/adr/0021-propagating-permission-changes.md); Stage 3B: company, branch and financial period on every request and every scoped table, [`0016`](docs/adr/0016-working-context.md), [`0022`](docs/adr/0022-the-working-context-foundation-as-built.md)).
 
 ## Quick start
 
@@ -40,7 +43,7 @@ scripts/dev/stop-all.sh             # stop them
 scripts/test-all.sh                 # .NET tests, then Angular lint, lint-rule tests and unit tests
 ```
 
-Open <http://localhost:4200> for the platform status, and <http://localhost:4200/dev/ui-kit> for the UI kit (development builds only).
+Open <http://localhost:4200> and sign in as `admin` (the first-run password is in the migrator's user-secrets, see [`docs/runbook-local.md`](docs/runbook-local.md)); <http://localhost:4200/dev/ui-kit> is the UI kit and <http://localhost:4200/dev/system-status> the platform status (development builds only). `npm run e2e` in `company-erp-ui` runs the end-to-end tests against the running platform.
 
 ## Ports
 

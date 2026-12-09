@@ -138,27 +138,33 @@ public static class PermissionCodes
     }
 }
 
-/// <summary>The modules the platform knows. Every service and the migrator read the same list.</summary>
+/// <summary>
+/// The modules the platform knows. Every service and the migrator read the same list. Beside the permissions, a manifest describes how the
+/// module appears in the navigation: the icon of a module or a menu, the route of a page, and which pages are personal (see <see cref="NodeSpec.IsPersonal"/>).
+/// </summary>
 public static class PermissionManifests
 {
     /// <summary>
     /// Administration: a business module, so it has the four standard sections. Report and Settings have no menus yet; the client has not
-    /// defined them, and the sections exist so that permission can already be granted on them.
+    /// defined them, and the sections exist so that permission can already be granted on them. The navigation shows a section only once it holds a page.
     /// </summary>
     public static PermissionManifest Administration { get; } = new(Node.Module("administration", "Administration",
         Node.Section("basic", "Basic",
-            Node.Menu("companies", "Companies", Node.Page("company", "Company", PermissionActions.Records)),
-            Node.Menu("branches", "Branches", Node.Page("branch", "Branch", PermissionActions.Records)),
+            Node.Menu("companies", "Companies",
+                Node.Page("company", "Company", PermissionActions.Records).Route("/administration/companies")).Icon("building"),
+            Node.Menu("branches", "Branches",
+                Node.Page("branch", "Branch", PermissionActions.Records).Route("/administration/branches")).Icon("map-pin"),
             Node.Menu("users", "Users",
-                Node.Page("user", "User", PermissionActions.Records),
-                Node.Page("access", "User access", PermissionActions.Settings)),
+                Node.Page("user", "User", PermissionActions.Records).Route("/administration/users"),
+                Node.Page("access", "User access", PermissionActions.Settings).Route("/administration/users/access")).Icon("users"),
             Node.Menu("roles", "Roles",
-                Node.Page("role", "Role", PermissionActions.Records),
-                Node.Page("permissions", "Role permissions", PermissionActions.Settings))),
+                Node.Page("role", "Role", PermissionActions.Records).Route("/administration/roles"),
+                Node.Page("permissions", "Role permissions", PermissionActions.Settings).Route("/administration/roles/permissions")).Icon("shield-check")),
         Node.Section("activity", "Activity",
-            Node.Menu("activity-logs", "Activity Log", Node.Page("activity-log", "Activity log", PermissionActions.Reports))),
+            Node.Menu("activity-logs", "Activity Log",
+                Node.Page("activity-log", "Activity log", PermissionActions.Reports).Route("/administration/activity-log")).Icon("history")),
         Node.Section("report", "Report"),
-        Node.Section("settings", "Settings")));
+        Node.Section("settings", "Settings")).Icon("building-2"));
 
     /// <summary>
     /// Settings: a system module, not a business area, so its menus are listed directly. The personal menus (typography, theme, navbar,
@@ -166,13 +172,24 @@ public static class PermissionManifests
     /// Login Page and Organization Defaults are administrators' pages and are permission-controlled like any other.
     /// </summary>
     public static PermissionManifest Settings { get; } = new(Node.Module("settings", "Settings",
-        Node.Menu("typography", "Typography", Node.Page("typography", "Typography", PermissionActions.Settings)),
-        Node.Menu("theme", "Theme", Node.Page("theme", "Theme", PermissionActions.Settings)),
-        Node.Menu("navbar", "Navbar", Node.Page("navbar", "Navbar", PermissionActions.Settings)),
-        Node.Menu("sidebar", "Sidebar", Node.Page("sidebar", "Sidebar", PermissionActions.Settings)),
-        Node.Menu("layout", "Layout", Node.Page("layout", "Layout", PermissionActions.Settings)),
-        Node.Menu("login-page", "Login Page", Node.Page("login-page", "Login page", PermissionActions.Settings)),
-        Node.Menu("organization-defaults", "Organization Defaults", Node.Page("organization-defaults", "Organization defaults", PermissionActions.Settings))));
+        Node.Menu("typography", "Typography",
+            Node.Page("typography", "Typography", PermissionActions.Settings).Route("/settings/typography").Personal()).Icon("type").Personal(),
+        Node.Menu("theme", "Theme",
+            Node.Page("theme", "Theme", PermissionActions.Settings).Route("/settings/theme").Personal()).Icon("palette").Personal(),
+        Node.Menu("navbar", "Navbar",
+            Node.Page("navbar", "Navbar", PermissionActions.Settings).Route("/settings/navbar").Personal()).Icon("panel-top").Personal(),
+        Node.Menu("sidebar", "Sidebar",
+            Node.Page("sidebar", "Sidebar", PermissionActions.Settings).Route("/settings/sidebar").Personal()).Icon("panel-left").Personal(),
+        Node.Menu("layout", "Layout",
+            Node.Page("layout", "Layout", PermissionActions.Settings).Route("/settings/layout").Personal()).Icon("layout-dashboard").Personal(),
+        Node.Menu("login-page", "Login Page",
+            Node.Page("login-page", "Login page", PermissionActions.Settings).Route("/settings/login-page")).Icon("log-in"),
+        Node.Menu("organization-defaults", "Organization Defaults",
+            Node.Page("organization-defaults", "Organization defaults", PermissionActions.Settings).Route("/settings/organization-defaults")).Icon("sliders-horizontal")).Icon("settings"));
 
+    /// <summary>
+    /// Every module, in the order the navigation shows them: the business modules in this order, then the system modules. The position here is
+    /// written into the catalog as the module's sort order, so a module is placed by where it is listed, not by an order stored apart from it.
+    /// </summary>
     public static IReadOnlyList<PermissionManifest> All { get; } = [Administration, Settings];
 }

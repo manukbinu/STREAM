@@ -1,0 +1,16 @@
+<nav class="breadcrumb" [attr.aria-label]="label() ?? text.breadcrumb">
+  <ol class="list">
+    @for (crumb of crumbs(); track $index) {
+      <li class="crumb" [class.early]="!crumb.recent">
+        @if (crumb.url) {
+          <a class="link" [routerLink]="crumb.url" [attr.title]="crumb.title">{{ crumb.label }}</a>
+        } @else {
+          <span class="name" [attr.aria-current]="crumb.current ? 'page' : null" [attr.title]="crumb.title">{{ crumb.label }}</span>
+        }
+        @if (!crumb.current) {
+          <erp-icon class="separator" name="chevron-right" size="sm" />
+        }
+      </li>
+    }
+  </ol>
+</nav>

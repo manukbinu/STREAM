@@ -1,0 +1,56 @@
+// Tier 3, overlays: popovers, menus, the select's list, tooltips and toasts. They are glass layers (docs/adr/0014): a translucent
+// panel with a lit border and a soft shadow, drawn by the CDK in the overlay container.
+//
+//   rule below   plain values
+//   `theme`      colours and shadows, included by both theme mixins
+//   `density`    sizes that follow the density
+//
+// The rows of a menu or a list are flat ("read me", "press me" without depth): they repeat and sit on a layer that is already glass,
+// so they get a tint on hover and a ring for the active one, never a shadow.
+
+:root {
+  // A panel: what a popover, a menu and the list of a select share.
+  --erp-popover-radius: var(--erp-radius-lg);
+  --erp-popover-offset: var(--erp-space-1);
+  --erp-popover-max-height: 20rem;
+  --erp-popover-max-width: 28rem;
+  --erp-popover-padding: var(--erp-space-1);
+
+  // The rows of a menu and the options of a select.
+  --erp-menu-min-width: 12rem;
+  --erp-menu-item-radius: var(--erp-radius-sm);
+  --erp-menu-item-padding-x: var(--erp-space-3);
+  --erp-menu-item-gap: var(--erp-space-2);
+
+  // A select drawn as a chip, in the working-context bar: it never grows wider than this, its text is cut with an ellipsis.
+  --erp-select-chip-max-width: 16rem;
+
+  --erp-tooltip-radius: var(--erp-radius-sm);
+  --erp-tooltip-offset: var(--erp-space-2);
+  --erp-tooltip-max-width: 20rem;
+  --erp-tooltip-padding-x: var(--erp-space-2);
+  --erp-tooltip-padding-y: var(--erp-space-1);
+  --erp-tooltip-font-size: var(--erp-font-size-sm);
+
+  --erp-toast-width: 24rem;
+  --erp-toast-radius: var(--erp-radius-md);
+  --erp-toast-offset: var(--erp-space-4);
+  --erp-toast-gap: var(--erp-space-2);
+  --erp-toast-padding: var(--erp-space-3);
+}
+
+@mixin theme {
+  // Only aliases of tier 2 colours, so the token audit already covers the pairs they make.
+  --erp-menu-item-hover-bg: var(--erp-color-hover);
+  --erp-menu-item-pressed-bg: var(--erp-color-pressed);
+  --erp-menu-item-selected-bg: var(--erp-color-primary-subtle);
+  --erp-menu-item-danger-hover-bg: var(--erp-color-danger-subtle);
+}
+
+@mixin density($density) {
+  @if $density == compact {
+    --erp-menu-item-height: var(--erp-control-height-sm);
+  } @else {
+    --erp-menu-item-height: var(--erp-control-height-md);
+  }
+}

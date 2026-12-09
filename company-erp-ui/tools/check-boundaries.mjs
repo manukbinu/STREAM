@@ -14,7 +14,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ALIASES = { '@erp/ui': 'shared', '@erp/core': 'core', '@erp/layout': 'layout', '@erp/theme': 'theme' };
+const ALIASES = { '@erp/ui': 'shared', '@erp/ui/tokens': 'shared', '@erp/core': 'core', '@erp/layout': 'layout', '@erp/theme': 'theme' };
 
 const MAY_IMPORT = {
   shared: ['shared'],

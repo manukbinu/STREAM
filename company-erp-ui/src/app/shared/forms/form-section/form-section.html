@@ -1,0 +1,7 @@
+<div class="section" role="group" [attr.aria-labelledby]="headingId">
+  <div class="heading" role="heading" [id]="headingId" [attr.aria-level]="headingLevel()">{{ heading() }}</div>
+  @if (description()) {
+    <p class="description">{{ description() }}</p>
+  }
+  <erp-form-grid [columns]="columns()"><ng-content /></erp-form-grid>
+</div>

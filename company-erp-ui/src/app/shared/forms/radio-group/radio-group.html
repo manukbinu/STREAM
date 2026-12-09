@@ -1,0 +1,84 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [labelHidden]="!showLabel()"
+  [required]="isRequired()"
+  [reserve]="isRequired() || !!hint() || showErrors()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="errorMessages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+>
+  @if (isReadonly()) {
+    <erp-field-value [value]="selected()?.label" />
+  } @else {
+    <div
+      class="group"
+      role="radiogroup"
+      [attr.aria-labelledby]="label() ? labelId : null"
+      [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+      [attr.aria-required]="isRequired() ? 'true' : null"
+      [attr.aria-invalid]="showErrors() ? 'true' : null"
+      [attr.aria-describedby]="describedBy()"
+      [attr.aria-disabled]="isDisabled() ? 'true' : null"
+      [attr.data-variant]="variant()"
+      [attr.data-size]="size()"
+      [attr.data-invalid]="showErrors() ? '' : null"
+      (focusout)="onFocusOut($event)"
+    >
+      @if (variant() === 'swatch') {
+        @for (option of options(); track $index) {
+          <button
+            #swatch
+            type="button"
+            class="swatch-option"
+            role="radio"
+            [attr.data-erp-focus]="$index === tabStop() ? '' : null"
+            [attr.aria-checked]="$index === selectedIndex()"
+            [attr.aria-label]="option.label"
+            [attr.title]="option.label"
+            [attr.tabindex]="$index === tabStop() ? 0 : -1"
+            [disabled]="!usable()[$index]"
+            (click)="choose($index)"
+            (keydown)="onKeydown($event)"
+          >
+            <span class="swatch" [style.--erp-swatch-color]="color(option)"></span>
+            @if ($index === selectedIndex()) {
+              <span class="tick"><erp-icon name="check" size="sm" /></span>
+            }
+          </button>
+        }
+      } @else {
+        @for (option of options(); track $index) {
+          <label class="choice" [attr.data-disabled]="!usable()[$index] ? '' : null">
+            <span class="radio">
+              <input
+                class="native"
+                type="radio"
+                [name]="id"
+                [attr.data-erp-focus]="$index === tabStop() ? '' : null"
+                [checked]="$index === selectedIndex()"
+                [disabled]="!usable()[$index]"
+                [attr.aria-describedby]="option.description ? id + '-description-' + $index : null"
+                (change)="choose($index)"
+              />
+              <span class="dot"></span>
+            </span>
+            <span class="text">
+              <span class="name">
+                @if (option.icon) {
+                  <erp-icon class="icon" [name]="option.icon" size="sm" />
+                }
+                {{ option.label }}
+              </span>
+              @if (option.description) {
+                <span class="description" [id]="id + '-description-' + $index">{{ option.description }}</span>
+              }
+            </span>
+          </label>
+        }
+      }
+    </div>
+  }
+</erp-form-field>

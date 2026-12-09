@@ -1,0 +1,81 @@
+<!-- Main menu -->
+<erp-card
+  heading="Main menu"
+  subheading="The menu of the sidebar: modules, sections, menus and pages, and the actions pinned at the end. It sits in the shell's glass sidebar, here a mock one of the real width."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">The page the menus show as current (in the application it is the router's). Pressing a link here does the same.</p>
+      <div class="row">
+        @for (place of places; track place.label) {
+          <erp-button size="sm" [pressed]="current() === place.route" (action)="go(place)">{{ place.label }}</erp-button>
+        }
+      </div>
+      <p class="note" aria-live="polite">{{ lastEvent() }}</p>
+    </div>
+
+    <div class="stages">
+      <div class="stage">
+        <p class="stage__name">Comfortable</p>
+        <div class="sidebar" data-demo-menu>
+          <p class="brand">Company ERP</p>
+          <erp-nav-menu label="Main menu, comfortable" [nodes]="menu" [currentRoute]="current()" (action)="onAction($event)" />
+        </div>
+      </div>
+
+      <div class="stage" data-density="compact">
+        <p class="stage__name">Compact</p>
+        <div class="sidebar" data-demo-menu>
+          <p class="brand">Company ERP</p>
+          <erp-nav-menu label="Main menu, compact" [nodes]="menu" [currentRoute]="current()" (action)="onAction($event)" />
+        </div>
+      </div>
+
+      <div class="stage" data-theme="dark">
+        <p class="stage__name">Dark</p>
+        <div class="sidebar" data-demo-menu>
+          <p class="brand">Company ERP</p>
+          <erp-nav-menu label="Main menu, dark" [nodes]="menu" [currentRoute]="current()" (action)="onAction($event)" />
+        </div>
+      </div>
+
+      <div class="stage">
+        <p class="stage__name">Entries the library cannot draw as described (no current page)</p>
+        <div class="sidebar sidebar--short">
+          <erp-nav-menu label="Main menu, awkward entries" [nodes]="awkward" [currentRoute]="null" />
+        </div>
+      </div>
+    </div>
+
+    <p class="note">
+      Keyboard: Tab enters the menu once, on the current page. Up and Down move between the items, Home and End jump to the first and last, Right opens a menu and Left closes it or goes back to it from
+      one of its pages. Tab leaves.
+    </p>
+  </div>
+</erp-card>
+
+<!-- Breadcrumb -->
+<erp-card heading="Breadcrumb" subheading="Where the page is. The last step is the current page and is not a link; long labels end in an ellipsis; in a narrow space only the last two steps show.">
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">Two steps, and one</p>
+      <div class="bar"><erp-breadcrumb label="Breadcrumb, two steps" [items]="short" /></div>
+      <div class="bar"><erp-breadcrumb label="Breadcrumb, one step" [items]="single" /></div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Four steps: a module, a section, a menu and a page</p>
+      <div class="bar"><erp-breadcrumb label="Breadcrumb, four steps" [items]="full" /></div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Long labels</p>
+      <div class="bar"><erp-breadcrumb label="Breadcrumb, long labels" [items]="long" /></div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">The same four steps in a narrow space: only the last two are left</p>
+      <div class="bar bar--narrow"><erp-breadcrumb label="Breadcrumb, narrow" [items]="full" /></div>
+    </div>
+  </div>
+</erp-card>

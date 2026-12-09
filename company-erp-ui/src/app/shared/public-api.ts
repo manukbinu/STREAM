@@ -9,7 +9,7 @@
 // and the modal system (docs/adr/0015) that every record form, edit and view opens in. Each stage adds the components it needs.
 
 export { Icon, type IconSize } from './components/icon/icon';
-export { ICON_NAMES, type IconName } from './components/icon/icons';
+export { ICON_NAMES, isIconName, type IconName } from './components/icon/icons';
 
 export { Spinner, type SpinnerSize, type SpinnerTone } from './components/spinner/spinner';
 export { Skeleton, type SkeletonShape } from './components/skeleton/skeleton';
@@ -66,3 +66,9 @@ export {
   type PermissionChecker,
 } from './permissions/permission';
 export { DEFAULT_UI_TEXT, UI_TEXT, type UiText } from './ui-text';
+
+// Groups added in Stage 4 (docs/ui-library.md): form controls, overlays, display and page scaffolding, navigation.
+export * from './forms';
+export * from './overlays';
+export * from './display';
+export * from './navigation';

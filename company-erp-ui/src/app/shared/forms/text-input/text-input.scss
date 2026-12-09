@@ -1,0 +1,8 @@
+@use '../well';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+@include well.well;

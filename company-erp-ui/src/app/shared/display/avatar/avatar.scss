@@ -1,0 +1,54 @@
+// A raised disc (docs/adr/0014): it can be pressed (it is the account menu's button), so it has the depth of a control and a lit edge.
+// The default is the brand tint, which is the one colour pair the audit measures for it: brand text on its own tint.
+
+:host {
+  --_size: var(--erp-avatar-size-md);
+  --_font-size: var(--erp-avatar-font-size-md);
+  --_bg: var(--erp-avatar-bg);
+  --_color: var(--erp-avatar-color);
+
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--_size);
+  block-size: var(--_size);
+  overflow: hidden;
+  border: var(--erp-avatar-border-width) solid var(--erp-avatar-border-color);
+  border-radius: var(--erp-radius-full);
+  background: var(--_bg);
+  box-shadow: var(--erp-avatar-shadow);
+  color: var(--_color);
+  font-size: var(--_font-size);
+  font-weight: var(--erp-avatar-font-weight);
+  line-height: var(--erp-line-height-none);
+  vertical-align: middle;
+  user-select: none;
+}
+
+:host([data-size='sm']) {
+  --_size: var(--erp-avatar-size-sm);
+  --_font-size: var(--erp-avatar-font-size-sm);
+}
+
+:host([data-size='lg']) {
+  --_size: var(--erp-avatar-size-lg);
+  --_font-size: var(--erp-avatar-font-size-lg);
+}
+
+:host([data-tone='neutral']) {
+  --_bg: var(--erp-avatar-neutral-bg);
+  --_color: var(--erp-avatar-neutral-color);
+}
+
+.initials::before {
+  content: attr(data-initials);
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}

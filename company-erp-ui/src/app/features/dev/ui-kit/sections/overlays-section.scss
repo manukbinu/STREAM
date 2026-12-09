@@ -1,0 +1,65 @@
+:host {
+  display: contents;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: var(--erp-space-4) var(--erp-space-6);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+// A bar of context, as in the top bar of the application.
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-2);
+}
+
+.demo {
+  display: grid;
+  align-content: start;
+  gap: var(--erp-space-2);
+  min-width: 0;
+}
+
+.label {
+  margin: var(--erp-space-6) 0 var(--erp-space-3);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.caption {
+  margin: var(--erp-space-2) 0 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.demo .caption {
+  margin: 0;
+}
+
+.popover {
+  display: grid;
+  gap: var(--erp-space-2);
+  max-width: 18rem;
+  padding: var(--erp-space-3);
+}
+
+.popover-title {
+  margin: 0;
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.popover .caption {
+  margin: 0;
+}

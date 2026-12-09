@@ -5,6 +5,7 @@ using CompanyERP.Identity.Application.Authentication;
 using CompanyERP.Identity.Domain.Users;
 using CompanyERP.SharedKernel.Identity;
 using CompanyERP.SharedKernel.Organization;
+using CompanyERP.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,6 +44,24 @@ public static class IdentityDatabase
                 logger,
                 cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Creates a person, or brings an existing one back to a known state (see <see cref="IdentitySeed.CreateOrUpdateUserAsync"/>), with the real password
+    /// hasher and the password policy of <c>Auth</c> in configuration. For the development and test command of the DbMigrator, and for tests that need
+    /// a person who signs in: it assumes the schema is already migrated and never migrates or seeds anything else.
+    /// </summary>
+    public static async Task<Result<NewUserOutcome>> CreateUserAsync(IServiceProvider services, NewUserRequest request, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.Migrator);
+
+        return await IdentitySeed.CreateOrUpdateUserAsync(
+            scope.ServiceProvider.GetRequiredService<IdentityDbContext>(),
+            scope.ServiceProvider.GetRequiredService<IPasswordService>(),
+            scope.ServiceProvider.GetRequiredService<AuthSettings>(),
+            request,
+            cancellationToken);
     }
 
     /// <summary>Makes sure the system identity exists (idempotent). Everything else in the platform can then point its audit columns at it.</summary>

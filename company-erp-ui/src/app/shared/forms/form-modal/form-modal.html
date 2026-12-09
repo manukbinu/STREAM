@@ -1,0 +1,37 @@
+<form
+  #formElement
+  class="form"
+  novalidate
+  [attr.aria-busy]="busy() ? 'true' : null"
+  (submit)="container.onSubmit($event)"
+  (reset)="container.onReset()"
+  (keydown)="onKeydown($event)"
+>
+  @if (failures().length > 0) {
+    <erp-alert class="alert" tone="danger">
+      @for (message of failures(); track $index) {
+        <span class="message">{{ message }}</span>
+      }
+    </erp-alert>
+  }
+
+  <ng-content />
+</form>
+
+<!-- The modal keeps the footer in view while the body scrolls: it is placed there, and keeps this component's context. -->
+<ng-template erpModalFooter>
+  <erp-form-actions class="actions">
+    @if (viewing) {
+      @if (canEdit()) {
+        <erp-edit-button (action)="editRequested.emit()" />
+      }
+      <erp-button variant="primary" (action)="modal.requestClose()">{{ text.close }}</erp-button>
+    } @else {
+      <erp-cancel-button [disabled]="busy()" (action)="modal.requestClose()" />
+      @if (offersSaveAndNew) {
+        <erp-save-and-new-button [disabled]="busy()" (action)="submit(true)" />
+      }
+      <erp-save-button [loading]="busy()" (action)="submit(false)" />
+    }
+  </erp-form-actions>
+</ng-template>

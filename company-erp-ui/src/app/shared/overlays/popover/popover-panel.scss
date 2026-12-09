@@ -1,0 +1,50 @@
+// A glass layer (docs/adr/0014): a translucent fill that carries text, a lit border, a soft shadow and a blur. The blur is on this
+// element only. What scrolls is `.body`, inside it, so the blurred layer itself never scrolls.
+
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: var(--_min-width, 0);
+  // Capped by the window, not by a percentage (see the tooltip): the CDK sizes the pane from what it measures before the text is laid out.
+  max-width: min(var(--erp-popover-max-width), calc(100vw - 2 * var(--erp-popover-offset)));
+  max-height: var(--erp-popover-max-height);
+  // The gap to the trigger. The CDK sizes the pane around the margin, so the panel keeps this distance from the edge of the window too.
+  margin: var(--erp-popover-offset);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-popover-radius);
+  background: var(--erp-glass-bg-solid);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-sm);
+  line-height: var(--erp-line-height);
+  overflow: hidden;
+  animation: erp-pop-in var(--erp-duration-base) var(--erp-easing);
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  outline: none;
+}
+
+.body.scrolls {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+// Leaving: the way in, backwards. It is a keyframe of its own, not the entrance played in reverse, so the browser starts it afresh
+// even though the entrance has long finished.
+:host([data-closing]) {
+  animation: leave var(--erp-duration-fast) var(--erp-easing-in) forwards;
+  pointer-events: none;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
+}

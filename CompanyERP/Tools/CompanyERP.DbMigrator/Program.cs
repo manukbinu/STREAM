@@ -3,6 +3,8 @@
 //
 //   dotnet run --project CompanyERP/Tools/CompanyERP.DbMigrator            migrates mainDB and activitylog
 //   dotnet run --project CompanyERP/Tools/CompanyERP.DbMigrator -- --test  migrates mainDB_test and activitylog_test
+//   ERP_NEW_USER_PASSWORD=... dotnet run --project CompanyERP/Tools/CompanyERP.DbMigrator -- create-user --username <name> ...
+//                                                                          makes a person to sign in as (development and tests only; see CreateUserCommand)
 //
 // Connection strings (ConnectionStrings:MainOwner, ConnectionStrings:ActivityOwner) come from user-secrets (written by
 // scripts/db/setup-local.sh) or environment variables (ConnectionStrings__MainOwner), never from a file in the repository.
@@ -11,13 +13,19 @@ using CompanyERP.Administration.Infrastructure;
 using CompanyERP.Administration.Infrastructure.Persistence;
 using CompanyERP.Audit.Infrastructure;
 using CompanyERP.Audit.Infrastructure.Persistence;
+using CompanyERP.DbMigrator;
 using CompanyERP.Identity.Infrastructure;
 using CompanyERP.Identity.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Npgsql;
+
+// A command of its own: it never reaches the migration and the seed below.
+if (args.Length > 0 && args[0] == CreateUserCommand.Name)
+{
+    return await CreateUserCommand.RunAsync(args[1..], Environment.GetEnvironmentVariable, Console.Out, Console.Error);
+}
 
 var useTestDatabases = args.Contains("--test");
 
@@ -26,24 +34,8 @@ var builder = Host.CreateApplicationBuilder();
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.None);
 builder.Configuration.AddUserSecrets<Program>(optional: true);
 
-string OwnerConnectionString(string name)
-{
-    var connectionString = builder.Configuration.GetConnectionString(name)
-        ?? throw new InvalidOperationException(
-            $"ConnectionStrings:{name} is not configured. In Development run scripts/db/setup-local.sh; elsewhere set the environment variable ConnectionStrings__{name} to the owner credentials.");
-
-    if (!useTestDatabases)
-    {
-        return connectionString;
-    }
-
-    var parts = new NpgsqlConnectionStringBuilder(connectionString);
-    parts.Database += "_test";
-    return parts.ConnectionString;
-}
-
-var mainOwner = OwnerConnectionString("MainOwner");
-var activityOwner = OwnerConnectionString("ActivityOwner");
+var mainOwner = OwnerConnections.Resolve(builder.Configuration, "MainOwner", useTestDatabases);
+var activityOwner = OwnerConnections.Resolve(builder.Configuration, "ActivityOwner", useTestDatabases);
 
 // The services' contexts are registered as they are at run time; only the credentials differ.
 builder.Configuration["ConnectionStrings:Identity"] = mainOwner;

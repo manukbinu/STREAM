@@ -1,0 +1,117 @@
+// What the two sign-in pages (login and change password) share: the branded canvas and the glass card in the middle of it.
+// Each page includes this with `@use '../auth-page'` and uses the classes below inside its own template.
+
+.page {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--erp-space-6) var(--erp-space-4);
+  // The company's own background picture, when it has one (Stage 8); a scrim keeps the card readable on any picture.
+  background-image: var(--_background-image, none);
+  background-position: center;
+  background-size: cover;
+}
+
+.page[data-has-background]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--erp-color-scrim);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-5);
+  width: min(var(--erp-auth-card-width), 100%);
+  padding: var(--erp-space-8) var(--erp-space-6);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-radius-xl);
+  background: var(--erp-glass-bg-solid);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+  color: var(--erp-color-text);
+  animation: erp-pop-in var(--erp-duration-base) var(--erp-easing);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--erp-space-10);
+  height: var(--erp-space-10);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-primary);
+  color: var(--erp-color-on-primary);
+  box-shadow: var(--erp-shadow-primary);
+}
+
+.logo {
+  flex: none;
+  border-radius: var(--erp-radius-md);
+  object-fit: contain;
+}
+
+.app-name {
+  margin: 0;
+  font-size: var(--erp-font-size-lg);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-tight);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--erp-font-size-2xl);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-tight);
+  line-height: var(--erp-line-height-tight);
+}
+
+.lead {
+  margin: var(--erp-space-1) 0 0;
+  color: var(--erp-color-text-muted);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-2);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  margin-top: var(--erp-space-3);
+}
+
+.reference {
+  display: block;
+  margin-top: var(--erp-space-1);
+  color: var(--erp-color-text-muted);
+  font-family: var(--erp-font-family-mono);
+  font-size: var(--erp-font-size-xs);
+}
+
+@media (max-width: 30rem) {
+  .page {
+    place-items: stretch;
+    padding: 0;
+  }
+
+  .card {
+    width: 100%;
+    border-width: 0;
+    border-radius: 0;
+    padding: var(--erp-space-8) var(--erp-space-5);
+    box-shadow: none;
+  }
+}

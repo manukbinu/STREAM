@@ -1,0 +1,68 @@
+@if (searchable()) {
+  <div class="search">
+    <erp-icon name="search" size="sm" />
+    <input
+      class="search-input"
+      type="text"
+      role="combobox"
+      aria-expanded="true"
+      aria-autocomplete="list"
+      autocomplete="off"
+      spellcheck="false"
+      [attr.aria-controls]="listboxId()"
+      [attr.aria-activedescendant]="activeId()"
+      [attr.aria-label]="text.selectSearch"
+      [placeholder]="text.selectSearch"
+      [value]="query()"
+      (input)="onInput($event)"
+      (keydown)="searchKeydown.emit($event)"
+    />
+  </div>
+}
+
+<!-- Pressing an option must not take the focus from the control (or the search box): that would end "typing" and "touched". -->
+<div
+  class="listbox"
+  role="listbox"
+  tabindex="-1"
+  [id]="listboxId()"
+  [attr.data-variant]="variant()"
+  [attr.aria-labelledby]="labelledBy()"
+  [attr.aria-label]="name()"
+  [attr.aria-busy]="loading() ? 'true' : null"
+  [hidden]="options().length === 0"
+  (mousedown)="$event.preventDefault()"
+>
+  @for (option of options(); track $index) {
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+    <div
+      class="option"
+      role="option"
+      [id]="optionId($index)"
+      [attr.aria-selected]="isSelected()(option) ? 'true' : 'false'"
+      [attr.aria-disabled]="option.disabled ? 'true' : null"
+      [attr.data-active]="$index === activeIndex() ? '' : null"
+      (click)="picked.emit(option)"
+    >
+      @if (option.icon) {
+        <erp-icon class="option-icon" [name]="option.icon" />
+      }
+      <span class="option-text">
+        <span class="option-label">{{ option.label }}</span>
+        @if (option.description) {
+          <span class="option-description">{{ option.description }}</span>
+        }
+      </span>
+      @if (isSelected()(option)) {
+        <erp-icon class="option-check" name="check" />
+      }
+    </div>
+  }
+</div>
+
+<div class="status" role="status" [attr.data-variant]="variant()" [attr.data-empty]="status() ? null : ''">
+  @if (loading()) {
+    <erp-spinner size="sm" label="" />
+  }
+  {{ status() }}
+</div>

@@ -115,6 +115,9 @@
   --erp-modal-offset: 8vh;
   --erp-modal-title-size: var(--erp-font-size-lg);
 
+  // The sign-in pages: the width of the card in the middle of the page.
+  --erp-auth-card-width: 26rem;
+
   // Motion. Users who ask for reduced motion get instant transitions without any component having to remember to check.
   --erp-duration-fast: 120ms;
   --erp-duration-base: 200ms;

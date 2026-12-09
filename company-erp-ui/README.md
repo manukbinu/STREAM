@@ -10,16 +10,17 @@ npm install
 npm start          # http://localhost:4200, proxies /api to the gateway (https://localhost:7100)
 ```
 
-The backend must be running for data to appear: `scripts/dev/run-all.sh` from the repository root starts everything. The UI kit does not need it: open <http://localhost:4200/dev/ui-kit>
+The backend must be running to sign in and for data to appear: `scripts/dev/run-all.sh` from the repository root starts everything, and you sign in at the same address. The UI kit does not need it: open <http://localhost:4200/dev/ui-kit>
 (development builds only) to see every shared component in light, dark and compact, and to try the theme engine.
 
 ## Check
 
 ```bash
 npm run lint                # eslint + stylelint + import boundaries
-npm run test:tools          # proves the lint rules themselves and audits the design tokens (WCAG AA, light and dark)
+npm run test:tools          # proves the lint rules themselves, audits the design tokens (WCAG AA, light and dark) and the icon data
 npm test -- --watch=false   # unit tests
 npm run build
+npm run e2e                 # Playwright, in the Google Chrome on this machine, against the running platform (see docs/runbook-local.md)
 ```
 
 ## Layout

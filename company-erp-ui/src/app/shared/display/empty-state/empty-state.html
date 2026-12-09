@@ -1,0 +1,9 @@
+<div class="empty">
+  <span class="glyph"><erp-icon [name]="icon()" [size]="size() === 'lg' ? 'xl' : 'lg'" /></span>
+  <div class="heading" role="heading" [attr.aria-level]="headingLevel()">{{ heading() }}</div>
+  @if (description()) {
+    <p class="description">{{ description() }}</p>
+  }
+  <div class="extra"><ng-content /></div>
+  <div class="actions"><ng-content select="[erpEmptyStateActions]" /></div>
+</div>

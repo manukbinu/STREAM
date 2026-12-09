@@ -1,0 +1,41 @@
+// A flat pill (docs/adr/0014: read, not pressed). Each tone is the hue's text colour on the hue's own tint; the neutral one is muted
+// text on a sunken surface. All of these pairs are in the token audit.
+
+:host {
+  --_bg: var(--erp-badge-neutral-bg);
+  --_color: var(--erp-badge-neutral-color);
+  --_border: var(--erp-badge-neutral-border-color);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-badge-gap);
+  min-block-size: var(--erp-badge-height);
+  padding: 0 var(--erp-badge-padding-x);
+  border: var(--erp-badge-border-width) solid var(--_border);
+  border-radius: var(--erp-radius-full);
+  background: var(--_bg);
+  box-shadow: var(--erp-shadow-flat);
+  color: var(--_color);
+  font-size: var(--erp-badge-font-size);
+  font-weight: var(--erp-badge-font-weight);
+  line-height: var(--erp-line-height-tight);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+@each $tone in (success, warning, danger, info) {
+  :host([data-tone='#{$tone}']) {
+    --_bg: var(--erp-color-#{$tone}-subtle);
+    --_color: var(--erp-color-#{$tone}-text);
+    --_border: var(--erp-color-#{$tone}-border);
+  }
+}
+
+// The dot takes the colour of the words, so it is as readable as they are.
+.dot {
+  flex: none;
+  inline-size: var(--erp-badge-dot-size);
+  block-size: var(--erp-badge-dot-size);
+  border-radius: var(--erp-radius-full);
+  background: currentcolor;
+}

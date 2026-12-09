@@ -33,6 +33,8 @@ public static partial class IdentitySeed
     /// <summary>
     /// Writes the modules' manifests into the catalog by code: new nodes and permissions are added, existing ones are updated in place, and
     /// anything that has disappeared from every manifest is switched off, never deleted (a switched-off node allows nothing beneath it).
+    /// What the navigation shows (name, icon, route, order, whether the page is personal) is rewritten on every run, existing rows included, so
+    /// the manifest stays the one place it is changed. A module's order is its position in <paramref name="manifests"/>.
     /// </summary>
     public static async Task SyncCatalogAsync(IdentityDbContext db, IReadOnlyList<PermissionManifest> manifests, CancellationToken cancellationToken = default)
     {
@@ -58,20 +60,24 @@ public static partial class IdentitySeed
         var wantedPermissions = new HashSet<string>(StringComparer.Ordinal);
         var permissionPlan = new List<(PermissionNode Page, string ActionCode, string Code)>();
 
-        foreach (var node in manifests.SelectMany(manifest => manifest.Nodes()))
+        var nodes = manifests.SelectMany((manifest, position) => manifest.Nodes().Select(node => (Node: node, Position: position)));
+        foreach (var (node, position) in nodes)
         {
             // Parents come before children, so the parent's id exists (the sequence hands out ids when an entity is added).
             long? parentId = node.ParentCode is null ? null : nodesByCode[node.ParentCode].Id;
 
+            // A module has no siblings in its manifest, so its place among the modules is where the manifest stands in the list.
+            var sortOrder = node.ParentCode is null ? position : node.SortOrder;
+
             PermissionNode entity;
             if (existingNodes.TryGetValue(node.Code, out var current))
             {
-                current.Update(node.Name, parentId, node.Icon, node.Route, node.SortOrder);
+                current.Update(node.Name, parentId, node.Icon, node.Route, sortOrder, node.IsPersonal);
                 entity = current;
             }
             else
             {
-                entity = PermissionNode.Create(ToDomain(node.Type), node.Code, node.Name, parentId, node.Icon, node.Route, node.SortOrder);
+                entity = PermissionNode.Create(ToDomain(node.Type), node.Code, node.Name, parentId, node.Icon, node.Route, sortOrder, node.IsPersonal);
                 db.PermissionNodes.Add(entity);
             }
 

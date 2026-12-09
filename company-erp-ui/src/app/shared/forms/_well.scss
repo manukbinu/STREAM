@@ -1,0 +1,127 @@
+// The inset well that holds what a person types (docs/adr/0014: inset means "type here"). The text input, the password input and the
+// text area each include it in their own stylesheet, because a component's styles reach only its own template.
+//
+// A well is a `div` with a real border (the 3:1 boundary, so that depth is never the only signal) and the native control inside it,
+// stripped of everything and filling it, so that a click anywhere in the well is a click in the field. An icon at the start and a
+// button at the end sit over its padding. The focus ring is drawn round the whole well, not round the bare input.
+
+@mixin well {
+  .well {
+    --_height: var(--erp-control-height-md);
+    --_font-size: var(--erp-control-font-size-md);
+
+    position: relative;
+    height: var(--_height);
+    border: var(--erp-input-border-width) solid var(--erp-input-border-color);
+    border-radius: var(--erp-input-radius);
+    background: var(--erp-input-bg);
+    box-shadow: var(--erp-input-shadow);
+    color: var(--erp-input-text);
+    font-size: var(--_font-size);
+    transition: var(--erp-input-transition);
+  }
+
+  .well[data-size='sm'] {
+    --_height: var(--erp-control-height-sm);
+    --_font-size: var(--erp-control-font-size-sm);
+  }
+
+  .well[data-size='lg'] {
+    --_height: var(--erp-control-height-lg);
+    --_font-size: var(--erp-control-font-size-lg);
+  }
+
+  .well:hover {
+    border-color: var(--erp-input-border-color-hover);
+  }
+
+  .well:has(.native:focus-visible) {
+    outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+    outline-offset: var(--erp-focus-ring-offset);
+  }
+
+  // Invalid keeps its place in the field: a danger border here, and the icon and the words under the control.
+  .well[data-invalid],
+  .well[data-invalid]:hover {
+    border-color: var(--erp-input-invalid-color);
+  }
+
+  .well[data-disabled] {
+    border-color: var(--erp-input-disabled-border-color);
+    background: var(--erp-input-disabled-bg);
+    box-shadow: var(--erp-shadow-flat);
+    color: var(--erp-color-text-disabled);
+  }
+
+  .native {
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0 var(--erp-input-padding-x);
+    border: 0;
+    border-radius: inherit;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    appearance: none;
+  }
+
+  .native::placeholder {
+    color: var(--erp-input-placeholder);
+    opacity: 1;
+  }
+
+  .native:disabled {
+    cursor: not-allowed;
+    opacity: 1;
+    -webkit-text-fill-color: var(--erp-color-text-disabled);
+  }
+
+  // A browser paints autofilled fields in colours of its own, which are unreadable in the dark theme: paint the well's colour over them.
+  .native:-webkit-autofill {
+    box-shadow: var(--erp-input-autofill-shadow);
+    -webkit-text-fill-color: var(--erp-input-text);
+    caret-color: var(--erp-input-text);
+  }
+
+  .native:autofill {
+    box-shadow: var(--erp-input-autofill-shadow);
+    -webkit-text-fill-color: var(--erp-input-text);
+  }
+
+  // An icon at the start: over the padding, which the text is moved over by. It lets clicks through to the field.
+  .icon {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: var(--erp-input-padding-x);
+    margin-block: auto;
+    color: var(--erp-input-placeholder);
+    pointer-events: none;
+  }
+
+  .well[data-icon] .native {
+    padding-inline-start: calc(var(--erp-input-padding-x) + var(--erp-icon-size-md) + var(--erp-input-icon-gap));
+  }
+
+  // A button at the end (show or hide the password): the text stops short of it.
+  .well[data-trailing] .native {
+    padding-inline-end: calc(var(--erp-control-height-sm) + var(--erp-space-1));
+  }
+
+  // A phone zooms the page into any field whose text is smaller than the base size.
+  @media (pointer: coarse) {
+    .well,
+    .well[data-size] {
+      --_font-size: var(--erp-font-size-base);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .well[data-disabled] {
+      border-color: graytext;
+      color: graytext;
+    }
+  }
+}

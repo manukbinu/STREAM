@@ -1,0 +1,20 @@
+<erp-page width="narrow">
+  <erp-page-header heading="Typography" description="How large the text is. Your choice follows you to any device you sign in on." />
+
+  <erp-card heading="Text size" subheading="Everything in the application grows or shrinks together.">
+    <erp-segmented-control label="Text size" [showLabel]="false" [options]="sizes" [ngModel]="theme.textScale()" (ngModelChange)="theme.setTextScale($event)" />
+  </erp-card>
+
+  <erp-card heading="Sample" subheading="What your choice looks like." variant="flat">
+    <div class="sample">
+      <h2 class="sample__title">Purchase order 2041</h2>
+      <p class="sample__text">
+        Ordered by the Lagos branch on the 14th. Delivery is expected within five working days, and the supplier has confirmed the
+        agreed prices.
+      </p>
+      <p class="sample__small">Last changed by Ada Lovelace, 3 minutes ago.</p>
+    </div>
+  </erp-card>
+
+  <erp-appearance-actions />
+</erp-page>

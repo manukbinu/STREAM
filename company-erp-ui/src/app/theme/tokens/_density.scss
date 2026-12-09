@@ -6,6 +6,11 @@
 //   comfortable   the default
 //   compact       denser tables and forms for people who work in the application all day
 
+@use 'display';
+@use 'forms';
+@use 'navigation';
+@use 'overlays';
+
 @mixin -sizes($density) {
   @if $density == compact {
     --erp-control-height-sm: 1.75rem;
@@ -36,6 +41,11 @@
     --erp-alert-padding: var(--erp-space-4);
     --erp-form-actions-gap: var(--erp-space-3);
   }
+
+  @include display.density($density);
+  @include forms.density($density);
+  @include navigation.density($density);
+  @include overlays.density($density);
 
   // Controls of one size line up, whatever they are: buttons, inputs and selects share these.
   --erp-control-font-size-sm: var(--erp-font-size-sm);

@@ -1,0 +1,93 @@
+<div
+  class="select"
+  [attr.data-variant]="variant()"
+  [attr.data-size]="shownSize()"
+  [attr.data-invalid]="invalid() ? '' : null"
+  [attr.data-disabled]="isDisabled() ? '' : null"
+  [attr.data-readonly]="readonly() ? '' : null"
+  [style.--_height]="'var(--erp-control-height-' + shownSize() + ')'"
+  [style.--_padding]="'var(--erp-control-padding-x-' + shownSize() + ')'"
+  [style.--_font-size]="'var(--erp-control-font-size-' + shownSize() + ')'"
+>
+  @if (variant() === 'field' && label()) {
+    <label class="label" [id]="labelId" [attr.for]="triggerId">
+      {{ label() }}
+      @if (isRequired()) {
+        <span class="mark" aria-hidden="true">*</span>
+      }
+    </label>
+  }
+
+  <div class="control">
+    <!-- The select-only combobox of the WAI-ARIA Authoring Practices: the focus stays here while the list is open. -->
+    <button
+      #trigger
+      class="trigger"
+      type="button"
+      role="combobox"
+      aria-haspopup="listbox"
+      [id]="triggerId"
+      [disabled]="isDisabled()"
+      [attr.data-clearable]="showClear() ? '' : null"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? listboxId : null"
+      [attr.aria-activedescendant]="searchable() ? null : activeId()"
+      [attr.aria-labelledby]="labelledBy()"
+      [attr.aria-label]="accessibleName()"
+      [attr.aria-describedby]="variant() === 'field' ? messageId : null"
+      [attr.aria-invalid]="invalid() ? 'true' : null"
+      [attr.aria-required]="isRequired() ? 'true' : null"
+      [attr.aria-readonly]="readonly() ? 'true' : null"
+      [attr.aria-busy]="loading() ? 'true' : null"
+      (click)="onTriggerClick()"
+      (keydown)="onTriggerKeydown($event)"
+      (keyup)="onTriggerKeyup($event)"
+      (blur)="onTriggerBlur()"
+    >
+      @if (leadingIcon(); as leading) {
+        <erp-icon class="leading" [name]="leading" />
+      }
+      <span class="value" [class.placeholder]="!hasValue()">{{ shownText() }}</span>
+      @if (!readonly()) {
+        <erp-icon class="chevron" name="chevron-down" />
+      }
+    </button>
+
+    @if (showClear()) {
+      <span class="clear"><erp-icon-button icon="x" size="sm" [label]="text.selectClear" (action)="clear()" /></span>
+    }
+  </div>
+
+  @if (variant() === 'field') {
+    <!-- One line, always: a message that comes and goes moves nothing below it. -->
+    <p class="message" [id]="messageId" aria-live="polite">
+      @if (invalid()) {
+        <erp-icon class="message-icon" name="circle-alert" size="sm" />
+        <span>{{ errorText() }}</span>
+      } @else if (hint()) {
+        <span>{{ hint() }}</span>
+      }
+    </p>
+  }
+</div>
+
+<!-- The list, drawn by the popover in the overlay container. -->
+<ng-template #panel>
+  <erp-select-list
+    [options]="visible()"
+    [isSelected]="selectedCheck"
+    [activeIndex]="nav.activeIndex()"
+    [idPrefix]="uid"
+    [listboxId]="listboxId"
+    [labelledBy]="labelledBy()"
+    [name]="listName()"
+    [variant]="variant()"
+    [searchable]="searchable()"
+    [query]="searchText()"
+    [loading]="loading()"
+    [status]="statusText()"
+    (picked)="choose($event)"
+    (searched)="onSearch($event)"
+    (searchKeydown)="onSearchKeydown($event)"
+  />
+</ng-template>

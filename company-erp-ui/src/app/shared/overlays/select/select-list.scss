@@ -1,0 +1,145 @@
+// The open list of a select, inside the popover's glass panel (docs/adr/0014). The rows are flat: they repeat, so they get a tint when
+// the pointer is on them and a ring for the one the keyboard is on, never depth. The search box is an inset well, as every text field is.
+
+// The panel is a column; the search box and the status keep their height and the list takes the rest and scrolls.
+:host {
+  display: contents;
+}
+
+.search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--erp-input-icon-gap);
+  height: var(--erp-control-height-sm);
+  margin: var(--erp-popover-padding) var(--erp-popover-padding) 0;
+  padding: 0 var(--erp-space-3);
+  border: var(--erp-input-border-width) solid var(--erp-input-border-color);
+  border-radius: var(--erp-input-radius);
+  background: var(--erp-input-bg);
+  box-shadow: var(--erp-input-shadow);
+  color: var(--erp-color-text-muted);
+}
+
+// The focus ring goes round the whole well, not round the bare text field inside it.
+.search:focus-within {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: var(--erp-focus-ring-offset);
+}
+
+.search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--erp-input-text);
+  font: inherit;
+  font-size: var(--erp-control-font-size-sm);
+}
+
+.search-input::placeholder {
+  color: var(--erp-input-placeholder);
+}
+
+.listbox {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--erp-popover-padding);
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+// A chip is narrow; its list is not.
+.listbox[data-variant='chip'],
+.status[data-variant='chip'] {
+  min-width: var(--erp-menu-min-width);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-menu-item-gap);
+  min-height: var(--erp-menu-item-height);
+  padding: var(--erp-space-1) var(--erp-menu-item-padding-x);
+  border-radius: var(--erp-menu-item-radius);
+  cursor: pointer;
+  user-select: none;
+}
+
+.option:hover {
+  background: var(--erp-menu-item-hover-bg);
+}
+
+.option[aria-selected='true'] {
+  background: var(--erp-menu-item-selected-bg);
+}
+
+// The option the keyboard is on: the focus is on the control, so the option shows it with the same ring a focused control has.
+.option[data-active] {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: calc(var(--erp-focus-ring-width) * -1);
+}
+
+.option[aria-disabled='true'] {
+  background: transparent;
+  color: var(--erp-color-text-disabled);
+  cursor: not-allowed;
+}
+
+.option-icon {
+  color: var(--erp-color-text-muted);
+}
+
+.option-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.option-label,
+.option-description {
+  overflow-wrap: anywhere;
+}
+
+.option-description {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
+}
+
+.option[aria-disabled='true'] .option-icon,
+.option[aria-disabled='true'] .option-description {
+  color: inherit;
+}
+
+// Chosen: a check, so that it is not colour alone.
+.option-check {
+  flex: none;
+  color: var(--erp-color-primary-text);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+  padding: var(--erp-space-3) var(--erp-menu-item-padding-x);
+  color: var(--erp-color-text-muted);
+}
+
+// It is always there, so that a change in it is announced; with nothing to say it takes no room.
+.status[data-empty] {
+  padding: 0;
+}
+
+@media (forced-colors: active) {
+  .option[aria-disabled='true'] {
+    color: graytext;
+  }
+
+  .option[aria-selected='true'] {
+    font-weight: var(--erp-font-weight-semibold);
+  }
+}

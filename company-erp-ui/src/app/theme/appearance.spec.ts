@@ -18,9 +18,9 @@ describe('parseAppearance', () => {
   );
 
   it('reads a valid object', () => {
-    const settings = parseAppearance({ version: 1, mode: 'dark', density: 'compact', effects: 'reduced', seeds: { primary: '#0D9488' } });
+    const settings = parseAppearance({ version: 1, mode: 'dark', density: 'compact', effects: 'reduced', textScale: 'large', seeds: { primary: '#0D9488' } });
 
-    expect(settings).toEqual({ version: 1, mode: 'dark', density: 'compact', effects: 'reduced', seeds: { primary: '#0d9488' } });
+    expect(settings).toEqual({ version: 1, mode: 'dark', density: 'compact', effects: 'reduced', textScale: 'large', seeds: { primary: '#0d9488' } });
   });
 
   it('replaces only the fields it does not understand', () => {
@@ -31,8 +31,17 @@ describe('parseAppearance', () => {
       mode: DEFAULT_APPEARANCE.mode,
       density: 'compact',
       effects: DEFAULT_APPEARANCE.effects,
+      textScale: DEFAULT_APPEARANCE.textScale,
       seeds: { primary: null },
     });
+  });
+
+  it('reads settings saved before the text size existed as the default size', () => {
+    expect(parseAppearance({ version: 1, mode: 'dark', density: 'compact', effects: 'full', seeds: { primary: null } }).textScale).toBe('default');
+  });
+
+  it.each(['huge', 3, null, '1.25'])('does not take %j for a text size', (textScale) => {
+    expect(parseAppearance({ version: 1, textScale }).textScale).toBe('default');
   });
 
   it('reads settings saved before the effects level existed as the full effects', () => {
@@ -42,7 +51,7 @@ describe('parseAppearance', () => {
   it('ignores unknown keys, including the boot cache, and cannot be tricked into carrying them', () => {
     const settings = parseAppearance({ version: 1, mode: 'light', cache: { '--erp-seed-primary-light-fill': '#000000' }, extra: 1 });
 
-    expect(Object.keys(settings).sort()).toEqual(['density', 'effects', 'mode', 'seeds', 'version']);
+    expect(Object.keys(settings).sort()).toEqual(['density', 'effects', 'mode', 'seeds', 'textScale', 'version']);
   });
 
   it('accepts short hex colours and normalises them', () => {
@@ -78,7 +87,7 @@ describe('seedVariables', () => {
 
 describe('serializeAppearance', () => {
   it('round-trips through parseAppearance', () => {
-    const settings: AppearanceSettings = { version: APPEARANCE_VERSION, mode: 'dark', density: 'compact', effects: 'off', seeds: { primary: '#7c3aed' } };
+    const settings: AppearanceSettings = { version: APPEARANCE_VERSION, mode: 'dark', density: 'compact', effects: 'off', textScale: 'larger', seeds: { primary: '#7c3aed' } };
 
     expect(parseAppearance(JSON.parse(serializeAppearance(settings)))).toEqual(settings);
   });

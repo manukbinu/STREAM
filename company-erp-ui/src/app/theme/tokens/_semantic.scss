@@ -16,6 +16,10 @@
 
 @use 'sass:map';
 @use 'brand';
+@use 'display';
+@use 'forms';
+@use 'navigation';
+@use 'overlays';
 
 /// The tones of one hue for one mode. The brand colour prefers the engine's seed tones, so a user-chosen colour wins and the
 /// built-in colour is the fallback; status colours are fixed.
@@ -152,6 +156,12 @@
 
   @include -canvas(#9678ff, #46bed7, 20%, 16%, 16%);
 
+  // Component tokens of each group of the shared library (tokens/_forms, _overlays, _display, _navigation).
+  @include display.theme;
+  @include forms.theme;
+  @include navigation.theme;
+  @include overlays.theme;
+
   --erp-skeleton-bg: color-mix(in srgb, var(--erp-color-text) 9%, transparent);
 
   // Component tokens that are only colours or shadows. A Layout or Navbar option later overrides these, not the semantic tokens.
@@ -218,6 +228,12 @@
   --erp-shadow-scroll-bottom: 0 -8px 8px -8px rgb(0 0 0 / 60%);
 
   @include -canvas(#785af0, #1e96b4, 26%, 18%, 14%);
+
+  // Component tokens of each group of the shared library (tokens/_forms, _overlays, _display, _navigation).
+  @include display.theme;
+  @include forms.theme;
+  @include navigation.theme;
+  @include overlays.theme;
 
   --erp-skeleton-bg: color-mix(in srgb, var(--erp-color-text) 9%, transparent);
 

@@ -1,0 +1,164 @@
+:host {
+  display: contents;
+}
+
+.stack {
+  display: grid;
+  gap: var(--erp-space-6);
+}
+
+.group {
+  display: grid;
+  gap: var(--erp-space-3);
+}
+
+.group__title {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-4);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.extra {
+  margin: 0;
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-sm);
+}
+
+// Something with its name under it.
+.labelled {
+  display: inline-grid;
+  justify-items: center;
+  gap: var(--erp-space-1);
+}
+
+.labelled__text {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
+}
+
+// --- avatars ----------------------------------------------------------------------------------------------------------------
+
+.names {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--erp-space-3) var(--erp-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+}
+
+.person__name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.person__result {
+  flex: none;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// --- badges -----------------------------------------------------------------------------------------------------------------
+
+.rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-surface);
+  list-style: none;
+}
+
+.rows__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--erp-space-4);
+  padding: var(--erp-space-3) var(--erp-space-4);
+
+  & + & {
+    border-block-start: var(--erp-border-width) solid var(--erp-color-border);
+  }
+
+  > :first-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+// --- empty states, pages ----------------------------------------------------------------------------------------------------
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+  gap: var(--erp-space-4);
+}
+
+// The content area of a screen: the canvas the pages sit on.
+.frame {
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-color-bg);
+}
+
+// About as wide as a phone.
+.frame--phone {
+  max-inline-size: 22rem;
+  padding: var(--erp-space-4);
+}
+
+// --- permissions ------------------------------------------------------------------------------------------------------------
+
+.permission-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--erp-space-4);
+}
+
+.permission-case {
+  display: grid;
+  align-content: start;
+  gap: var(--erp-space-2);
+  padding: var(--erp-space-4);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-surface);
+}
+
+.permission-case__code {
+  margin: 0;
+  font-size: var(--erp-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+// Room for the result, so the card does not jump when what it holds appears and goes.
+.permission-case__result {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--erp-control-height-md);
+}

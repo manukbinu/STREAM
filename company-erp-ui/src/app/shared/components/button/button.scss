@@ -5,6 +5,14 @@
   vertical-align: middle;
 }
 
+:host([data-block]) {
+  display: flex;
+
+  .button {
+    flex: 1;
+  }
+}
+
 // A button is a raised surface: "press me" (docs/adr/0014). It rests raised, lifts a little on hover and sinks when pressed. The
 // one filled button of a view is the primary action. A button is identified by its label, so its edge is a lit highlight and not
 // a boundary that has to reach 3:1; what it must reach, and is audited for, is the label on the fill.
@@ -70,7 +78,7 @@
 }
 
 // --- variants ---------------------------------------------------------------------------------------------------------------
-// Filled variants have a transparent border: the fill shows through it, and Windows high-contrast mode still draws it.
+// Filled variants have a transparent border: the fill shows through it, and forced colours still draw it.
 
 .button[data-variant='secondary'] {
   --_shadow-hover: var(--erp-button-shadow-hover);
@@ -108,7 +116,7 @@
   --_fg: var(--erp-color-on-success);
 }
 
-// Flat: for the many small actions that must not compete with the one primary action.
+// Flat: for the many small actions that must not compete with the primary one.
 .button[data-variant='ghost'] {
   --_bg: transparent;
   --_bg-hover: var(--erp-color-hover);
@@ -151,7 +159,7 @@
   }
 }
 
-// Unavailable, whether natively disabled or switched off for lack of permission: flat, with no depth to press.
+// Unavailable (disabled, or no permission): flat, with no depth to press.
 .button:disabled,
 .button[data-blocked] {
   --_bg: var(--erp-color-disabled-bg);
@@ -168,10 +176,7 @@
   --_border: transparent;
 }
 
-.button:disabled:hover,
-.button:disabled:active,
-.button[data-blocked]:hover,
-.button[data-blocked]:active {
+.button:is(:disabled, [data-blocked]):is(:hover, :active) {
   background: var(--_bg);
   box-shadow: var(--_shadow);
   transform: none;

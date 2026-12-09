@@ -12,9 +12,12 @@ for the theme, density, effects level and brand colour, and live demonstrations 
 |---|---|---|---|
 | `src/app/shared/` | `@erp/ui` | The component library: every reusable `erp-*` component | Itself only (plus Angular and the icon package) |
 | `src/app/theme/` | `@erp/theme` | Design tokens, global styles and the theme engine | Itself only |
-| `src/app/core/` | `@erp/core` | Authentication, authorization, interceptors, API clients (Stage 3) | `core`, `shared` |
-| `src/app/layout/` | `@erp/layout` | The application shell (Stage 4) | `layout`, `core`, `shared`, `theme` |
+| `src/app/core/` | `@erp/core` | The session, authorization, the menu, the working context, preferences and the HTTP plumbing (Stage 4; [`adr/0023`](adr/0023-the-angular-session.md), [`0024`](adr/0024-the-menu-preferences-and-appearance.md)) | `core`, `shared` |
+| `src/app/layout/` | `@erp/layout` | The shell, the working-context bar, the appearance sync, the page titles (Stage 4) | `layout`, `core`, `shared`, `theme` |
 | `src/app/features/` | | One folder per screen area | Its own folder, `core`, `shared`, `layout`, `theme`; never another feature |
+
+**The first load.** A module that imports `@erp/ui` is bundled with the whole library, because Angular components cannot be left out of a bundle one at a time. So what runs before the first page (the application's providers, the routes, the root component) must not import it: it takes its tokens from `@erp/ui/tokens`
+(the permission checker and the library's words), gets `provideLayout` from its own file, and loads the pages, the guards that need the library and the toast host lazily. The sign-in page then costs about 90 kB of JavaScript compressed in all (the build warns above 500 kB raw before the first page).
 
 The rules are enforced, not requested: `npm run lint` (ESLint, Stylelint and the import-boundary check) fails on a native `<button>`, `<input>`, `<select>`, `<textarea>` or `<table>` outside `shared`, on an inline `style`,
 on importing the CDK, Aria or the icon package outside `shared`, on deep imports into `shared`, on the library importing application code or the theme engine, and on a colour, font-size, shadow, z-index, radius, blur or transition-time literal in any stylesheet outside
@@ -29,7 +32,25 @@ The look to build to is [`design/preview.html`](design/preview.html): open it in
 **Records open in the shared modal** ([`adr/0015`](adr/0015-modal-first-record-forms.md)). Add New, Edit and View never navigate to a page. A feature provides a form component and a `defineRecordModal` definition; the
 library does the rest (size from content, focus, unsaved-changes question, footer, animation, deep links for View and Edit).
 
-Both are built: the tokens, the restyled components and the modal core are the Stage 2 addendum; the form modal and the form controls arrive in Stage 4, the list page and `defineRecordModal` in Stage 5.
+Both are built: the tokens, the restyled components and the modal core are the Stage 2 addendum; the form controls and the form modal are Stage 4; the list page and `defineRecordModal` arrive in Stage 5.
+
+## The application around the library (Stage 4)
+
+`shared` knows nothing of the application; these areas are where the application lives. A screen is written against them, not against HTTP.
+
+| What | Where | Notes |
+|---|---|---|
+| The session | `core/auth` (`AuthService`) | `signIn`, `signOut`, `changePassword` return `{ ok, ... }`; `status`, `user`, `isReady` are signals. The access token never leaves memory. A refresh happens only when the app is used, one at a time across tabs; the tabs tell each other about sign-in and sign-out. `SessionRouter` moves the person when the session ends or a new password is required. [`adr/0023`](adr/0023-the-angular-session.md) |
+| HTTP | `core/http` | Two interceptors (correlation id, working-context headers, `ApiError`; bearer token and renewal). Every failure is an `ApiError` with a stable `code`, `fieldErrors` and a `correlationId` |
+| Guards | `core/auth/auth-guards.ts` | `authenticatedGuard`, `guestGuard`, `passwordChangeGuard`, `permissionGuard(...codes)`; `returnUrl` is only ever a path inside the application (`safeReturnUrl`) |
+| Permissions | `core/authz` (`PermissionStore`) | Provided as the library's `PERMISSION_CHECKER`, so `erp-button permission="..."` and `*erpHasPermission` follow the server; refetched when a response carries a newer `X-Authz-Version` |
+| The menu | `core/navigation` (`NavigationService`) | `GET /me/navigation`: what the person may open, in order, with icons and routes. Logout is added by the shell and is always last. A route the menu lists but nothing answers yet is a placeholder |
+| The working context | `core/context` (`WorkingContextStore`), `layout/context-bar` | Company, branch, financial year and period, shown in the header with every state (loading, error, no company yet, nothing assigned, closed or locked period). The store is a stub until Stages 5 and 5B |
+| Preferences | `core/preferences`, `layout/appearance` | A person's theme, brand colour, effects and text size, kept on the server and applied by the theme engine; the Settings screens preview live and save, and leaving with an unsaved preview asks first |
+| The shell | `layout/shell` | Glass sidebar and top bar, a drawer below tablet width, a skip link, focus moved to the page after each navigation. Loaded by the router, not by the sign-in page |
+
+The pages built on them: sign in, change password (forced, or by choice from the account menu), home, Settings > Theme and Typography, and placeholders for everything the menu lists but nothing answers yet (`features/auth`, `home`, `settings`, `system`). Helpers for specs are in `src/testing` (`core.ts`, `dom.ts`, `axe.ts`);
+the end-to-end tests are in `e2e/` ([`runbook-local.md`](runbook-local.md#end-to-end-tests)).
 
 ## Design tokens
 
@@ -86,11 +107,11 @@ Components never inject `ThemeService`; they read tokens. Only settings screens 
 
 ## The components
 
-Built so far (Stage 2 and its addendum). Each stage adds the ones it needs.
+Built so far (Stage 2 and its addendum, and Stage 4). Each stage adds the ones it needs. Every one has an entry in the UI kit, a unit test and an axe check.
 
 | Component | Notes |
 |---|---|
-| `erp-icon` | A closed set, by name (`ICONS` in `components/icon/icons.ts`); decorative unless given a `label` |
+| `erp-icon` | A closed set, by name (`icon-names.json`, drawn from `icon-data.ts`); decorative unless given a `label` |
 | `erp-spinner` | Announces "Loading"; `label=""` makes it decoration; pulses instead of turning for reduced motion |
 | `erp-skeleton` | A placeholder in the shape of what is loading: `shape` `line` `block` `circle`, `width`, `height`. Decoration: the region that holds them says it is busy, once |
 | `erp-button` | Raised ("press me"); `primary` is the one filled action of a view. Variants `primary` `secondary` `ghost` `danger` `success`; sizes `sm` `md` `lg`; `disabled`, `loading`, `pressed` (toggle), `icon`, `permission` |
@@ -100,9 +121,26 @@ Built so far (Stage 2 and its addendum). Each stage adds the ones it needs.
 | `erp-card` | `variant` `raised` (default, neumorphic) or `flat` (no depth: dense data, or a card in a card); heading, subheading, `erpCardActions` and `erpCardFooter` slots, `padding="none"` for full-bleed content |
 | `ModalService`, `injectModal()`, `ConfirmService` | Every record form, edit and view: see "Modals" below |
 | `erp-alert` | `info` `success` `warning` `danger`; warnings and errors are announced as they appear; every tone has its own icon |
+| `erp-text-input`, `erp-password-input`, `erp-textarea` | Inset wells ("type here"): label, hint and one reserved line for the message are part of the control; `readonly` and a control inside a view-mode modal show a flat value. `erp-text-input` takes `type` (`text` `email` `search` `tel` `url`), `placeholder`, `autocomplete`, `inputmode`, `maxlength`, `icon`; the password input has a show/hide button and `autocomplete` (`current-password` or `new-password`); the textarea weighs 2 for the modal and can show a character counter |
+| `erp-checkbox` | A real native checkbox, styled; the label is the `label` input or the content; `[(indeterminate)]` |
+| `erp-segmented-control`, `erp-radio-group` | One choice among a few. The segmented control is a pill track (`iconOnly`, `stretch`); the radio group is a list or, with `variant="swatch"`, round colour choices (the colour is data on each option, and the label is always the name). Arrow keys, roving focus. `showLabel="false"` keeps the label as the accessible name only |
+| `erp-form-field`, `erp-form-grid`, `erpFormSpan`, `erp-form-section` | The chrome around a control (also for composite controls), a grid that is one column below 32 rem of its own width and two above, a field that spans it, and a titled group of fields |
+| `erp-form-modal` | What every record form is wrapped in ([`adr/0015`](adr/0015-modal-first-record-forms.md)): tells the modal when the form is dirty and busy, validates and focuses the first invalid field, saves through `save(value)` and maps the answer (`{ ok, value }` or `{ ok: false, fieldErrors }`) to a toast, the field messages and an alert, closes with the saved value or resets for Save and New, and draws the footer (Cancel, Save and New, Save; or Close and Edit in view mode) |
+| `VALIDATION_MESSAGES`, `applyServerErrors`, `focusFirstInvalid` | One registry of validation messages (`provideValidationMessages` adds or replaces one); the server's field errors placed on the controls they belong to (case-insensitive, dotted and indexed names), with what could not be placed returned; the first invalid control focused |
+| `erp-select` | A single choice, a select-only combobox (one `ControlValueAccessor`; `ngModel` and reactive forms; or `[(value)]` alone). `variant="field"` is an inset well with label, hint and message; `variant="chip"` is the compact raised pill with an icon that the working-context bar uses (its `ariaLabel` is required). Options carry a label, an optional description and icon, and can be disabled; `searchable`, `clearable`, `loading` and `emptyText`; arrows, Home, End, type-ahead, Escape (which closes only the list) |
+| `erp-menu-button` | The action menu (the account menu): projected content is the trigger, `items` are the entries (`tone="danger"`, `separatorBefore`), `heading` and `description` say who is signed in. WAI-ARIA menu button; it closes and returns focus to its button before `itemSelected` fires |
+| `erpPopover`, `erpTooltip` | A glass panel anchored to its trigger (the base of the select and the menu; roles `dialog`, `listbox`, `menu`), and the tooltip: hover and keyboard focus, hoverable and dismissable with Escape, attached to the host as its description |
+| `erp-toast-host`, `NotificationService` | `success`, `error`, `warning`, `info` or `show` raise a toast; the host, placed once in the root template, draws them (top end, pauses its clock while the pointer or focus is on a toast, at least one second after it leaves) and announces them through regions on `<body>`, which stay audible while a modal is open. A second host stays empty, so a toast is never shown twice |
+| `erp-avatar`, `erpInitials` | A raised disc with a picture or the initials of a name (drawn by the stylesheet, so they are not text in the button that holds them). Decoration unless given a `label` |
+| `erp-status-badge` | A dot and a word in a tone (`neutral` `success` `warning` `danger` `info`); never colour alone |
+| `erp-empty-state`, `erp-page`, `erp-page-header`, `erp-placeholder-page`, `erp-error-page` | A routed screen is `erp-page` with an `erp-page-header` (its one `<h1>`) and cards. The placeholder is what a menu entry opens before its screen exists; the error page has a title, a sentence and an icon for `not-found`, `forbidden`, `offline` and `error`, a way out in its `erpErrorPageActions` slot, and a reference for support |
+| `*erpHasPermission` | Shows a template only with a permission (a code or a list, `any` or `all`), and follows the permissions as they change |
+| `erp-breadcrumb`, `erp-nav-menu` | The trail to the current page; the main menu: module headings, sections, links, menus that open to their pages, and actions pinned below the scrolling list (Logout). Entries it cannot draw are left out, an unknown icon is a neutral dot, the current page is marked by the router's address (exact path), and the keyboard has one Tab stop with arrow keys inside |
 
-Still to come, by stage: inputs, the form modal, toast, menu, tooltip and the page scaffolding (Stage 4); data table, paginator, filters, tabs, drawer (Stage 5); the permission tree (6); the date range picker, diff viewer and timeline (7);
-colour picker, slider, segmented control and image upload (8). `erp-button-group`, `erp-menu-button` and `erp-row-actions` wait for the menu and the table.
+Still to come, by stage: data table, paginator, filters, tabs, drawer (Stage 5); the permission tree (6); the date range picker, colour picker, slider and image upload (8). `erp-button-group` and `erp-row-actions` wait for the table.
+
+**Overlays are in the browser's top layer.** The CDK 22 draws every overlay, the modal included, as a native popover, so the `--erp-z-*` scale does not order them and a `z-index` cannot lift a toast above a modal. The toast list is a `popover="manual"` that is raised on each new toast, and again when a modal or a list opens after it (not for a tooltip), so a "Saved" toast is never
+under the scrim of the modal that has just closed. Where there is no popover support `--erp-z-toast` is the fallback. Providing `OVERLAY_DEFAULT_CONFIG { usePopover: false }` app-wide would restore z-index ordering; the library works either way.
 
 ### Modals
 
@@ -128,7 +166,7 @@ protected readonly modal = injectModal<CompanyFormData, Company>();   // mode, d
 </ng-template>
 ```
 
-- **Size** is `auto` unless asked for. A field says what it weighs (the form fields of Stage 4 do it themselves; markup can use `erpModalWeight="2"`), and the modal becomes `sm` (up to weight 4, one column), `md` (up to 8, two columns), `lg` (up to 16) or `xl`;
+- **Size** is `auto` unless asked for. A field says what it weighs (the form controls do it themselves; markup can use `erpModalWeight="2"`), and the modal becomes `sm` (up to weight 4, one column), `md` (up to 8, two columns), `lg` (up to 16) or `xl`;
   a tab group or a table of lines says `erpModalMinSize="xl"`. `fullscreen` is only ever asked for (`size: 'fullscreen'`). The size is decided once, after the first render, and never changes, so a modal does not jump as a message appears.
   Columns follow the width of the modal's body (a container query named `erp-modal-body`), not the window.
 - **One way to close.** The close button, Escape and Cancel call `requestClose()`: refused while `busy`; asks "Discard changes?" (Keep editing is the default) if `dirty`; otherwise closes. A click on the dimmed page closes a read-only view, never a form.
@@ -136,8 +174,8 @@ protected readonly modal = injectModal<CompanyFormData, Company>();   // mode, d
 - **Stacking.** Two record modals at most (a form, and one opened from it), and one question (`ConfirmService.ask`) over either. The one below is inert and dimmed; the one above does not blur again. Focus goes back to what had it.
 - **Focus.** The first field of a form, or what has `erpModalAutofocus`; in a read-only view the first thing in the footer. A question starts on its safe answer.
 - **Phones.** Every modal is a full-screen sheet; a question is a sheet from the bottom.
-- **Not built yet:** the browser's Back button is not intercepted (the CDK closes the modal on navigation, without the question); that is done with the `?view=` and `?edit=` deep links in Stage 5. The form modal (`erp-form-modal`) that wires a
-  Reactive Form to `dirty`, the footer and the toast is Stage 4.
+- **The form modal** (`erp-form-modal`, Stage 4) is what a record form puts around its fields; see its row in the table above. It must be inside a modal, because it reads the modal's handle; a field that appears after the first render does not count towards the modal's size.
+- **Not built yet:** the browser's Back button is not intercepted (the CDK closes the modal on navigation, without the question); that is done with the `?view=` and `?edit=` deep links in Stage 5, together with `defineRecordModal` and the list page.
 
 ### How they behave (the same everywhere)
 
@@ -165,8 +203,11 @@ protected readonly modal = injectModal<CompanyFormData, Company>();   // mode, d
 
 ### Adding an icon
 
-Add one line to `ICONS` in `components/icon/icons.ts`: the name, and the Lucide icon's data (`LucideX.icon`). `IconName` is derived from it, so the compiler then accepts the name everywhere. Only icons listed there reach the bundle.
-Each icon costs a few kilobytes of raw JavaScript (about 3 kB; far less compressed) because the icon package ships each icon as an Angular component. If the set grows past about sixty icons, move to vendoring the icon data.
+Add the icon's name, as lucide.dev spells it, to `components/icon/icon-names.json` (keep it alphabetical) and run `node tools/generate-icons.mjs --write`. That reads the drawing from the icon package and writes `icon-data.ts`; `IconName` is derived from it, so the compiler then accepts the name
+everywhere. `npm run test:tools` fails if `icon-data.ts` is out of date with the list.
+
+The drawings are plain data (a few hundred bytes each), drawn by `erp-icon` itself. They are not imported from the package at run time: the package ships each icon as an Angular component of about 4 kB once compiled, so the seventy icons of Stage 4 would have been 285 kB of JavaScript on every page.
+The package is a development dependency, read only by the generator.
 
 ## Checking a change in a real browser
 

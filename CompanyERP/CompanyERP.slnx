@@ -70,6 +70,7 @@
     <Project Path="Tests/IntegrationTests/CompanyERP.Services.IntegrationTests/CompanyERP.Services.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/Tests/UnitTests/">
+    <Project Path="Tests/UnitTests/CompanyERP.Administration.Tests/CompanyERP.Administration.Tests.csproj" />
     <Project Path="Tests/UnitTests/CompanyERP.Architecture.Tests/CompanyERP.Architecture.Tests.csproj" />
     <Project Path="Tests/UnitTests/CompanyERP.Audit.Tests/CompanyERP.Audit.Tests.csproj" />
     <Project Path="Tests/UnitTests/CompanyERP.Identity.Tests/CompanyERP.Identity.Tests.csproj" />

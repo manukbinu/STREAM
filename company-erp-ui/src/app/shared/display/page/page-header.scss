@@ -1,0 +1,66 @@
+// The header measures the room it is given, not the window: the same header sits in a wide page and in a narrow one. Size containment
+// would make it zero wide wherever it is sized by its content, so it asks for the whole line, which a page (a grid) and a block give it.
+
+:host {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  container: erp-page-header / inline-size;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--erp-page-header-gap);
+}
+
+// The titles can wrap, so a long description never pushes the actions onto a line of their own while there is room beside it.
+.titles {
+  flex: 1 1 var(--erp-page-header-title-basis);
+  min-inline-size: 0;
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-1) var(--erp-space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--erp-page-title-size);
+  font-weight: var(--erp-page-title-weight);
+  line-height: var(--erp-line-height-tight);
+  letter-spacing: var(--erp-letter-spacing-tight);
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin: var(--erp-space-1) 0 0;
+  color: var(--erp-color-text-muted);
+}
+
+// Actions wrap and sit at the end of the line.
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--erp-page-actions-gap);
+  margin-inline-start: auto;
+
+  &:empty {
+    display: none;
+  }
+}
+
+// In a narrow space the actions take a line of their own, from the start.
+@container erp-page-header (max-width: 36rem) {
+  .actions {
+    inline-size: 100%;
+    justify-content: flex-start;
+    margin-inline-start: 0;
+  }
+}

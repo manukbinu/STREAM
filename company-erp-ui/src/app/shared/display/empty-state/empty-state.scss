@@ -1,0 +1,72 @@
+:host {
+  --_glyph-size: var(--erp-empty-state-glyph-size-md);
+  --_padding-y: var(--erp-empty-state-padding-y-md);
+  --_title-size: var(--erp-empty-state-title-size-md);
+
+  display: block;
+}
+
+:host([data-size='lg']) {
+  --_glyph-size: var(--erp-empty-state-glyph-size-lg);
+  --_padding-y: var(--erp-empty-state-padding-y-lg);
+  --_title-size: var(--erp-empty-state-title-size-lg);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--erp-empty-state-gap);
+  padding: var(--_padding-y) var(--erp-space-6);
+  text-align: center;
+}
+
+// The inset well: nothing here to press, and nothing to read but the words beneath it. With the effects off it has no depth, so its
+// hairline carries the shape.
+.glyph {
+  display: grid;
+  place-items: center;
+  inline-size: var(--_glyph-size);
+  block-size: var(--_glyph-size);
+  border: var(--erp-empty-state-glyph-border-width) solid var(--erp-empty-state-glyph-border-color);
+  border-radius: var(--erp-empty-state-glyph-radius);
+  background: var(--erp-empty-state-glyph-bg);
+  box-shadow: var(--erp-empty-state-glyph-shadow);
+  color: var(--erp-empty-state-glyph-color);
+}
+
+.heading {
+  margin: 0;
+  color: var(--erp-color-text);
+  font-size: var(--_title-size);
+  font-weight: var(--erp-font-weight-semibold);
+  line-height: var(--erp-line-height-tight);
+  letter-spacing: var(--erp-letter-spacing-tight);
+}
+
+.description {
+  max-inline-size: var(--erp-empty-state-text-width);
+  margin: 0;
+  color: var(--erp-empty-state-text-color);
+  font-size: var(--erp-font-size-sm);
+  line-height: var(--erp-line-height);
+}
+
+.extra,
+.actions {
+  &:empty {
+    display: none;
+  }
+}
+
+.extra {
+  max-inline-size: var(--erp-empty-state-text-width);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--erp-empty-state-actions-gap);
+  margin-block-start: var(--erp-space-1);
+}

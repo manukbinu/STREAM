@@ -1,0 +1,79 @@
+:host {
+  display: contents;
+}
+
+// The cards of this section follow one another with the rest of the page's rhythm (the page lays its children out in a grid).
+
+// A list of checkboxes is not a form grid: it has no wells beside it to line up with, so it keeps no room for a label above them.
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--erp-space-1) var(--erp-space-6);
+  margin-block-end: var(--erp-space-5);
+}
+
+// A heading for a group of such a list, the way a form section has one.
+.group {
+  margin: 0 0 var(--erp-space-2);
+  padding-block-end: var(--erp-space-2);
+  border-block-end: var(--erp-border-width) solid var(--erp-color-border);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.widths {
+  display: grid;
+  gap: var(--erp-space-6);
+  margin-block-end: var(--erp-space-6);
+}
+
+// A fixed width, so that the grid inside shows what it does at that width whatever the window is.
+.width {
+  max-width: 22rem;
+  padding: var(--erp-space-4);
+  border: var(--erp-border-width) dashed var(--erp-color-border-strong);
+  border-radius: var(--erp-radius-md);
+}
+
+.width--wide {
+  max-width: 44rem;
+}
+
+.width__name {
+  margin: 0 0 var(--erp-space-3);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.flows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--erp-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flows__item {
+  display: grid;
+  gap: var(--erp-space-2);
+  justify-items: start;
+  align-content: start;
+}
+
+.flows__note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.result {
+  margin: var(--erp-space-6) 0 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}

@@ -1,0 +1,77 @@
+// A toast is a small glass layer (docs/adr/0014): a message that comes and goes. The blur is on the toast itself; the list that holds
+// the toasts is not a layer.
+
+:host {
+  --_tone: var(--erp-color-info-text);
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--erp-space-3);
+  padding: var(--erp-toast-padding);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-toast-radius);
+  background: var(--erp-glass-bg-solid);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+  color: var(--erp-color-text);
+  // The list the toasts are in lets the page underneath be clicked; a toast itself is pressed.
+  pointer-events: auto;
+  animation: erp-pop-in var(--erp-duration-base) var(--erp-easing);
+}
+
+:host([data-tone='success']) {
+  --_tone: var(--erp-color-success-text);
+}
+
+:host([data-tone='warning']) {
+  --_tone: var(--erp-color-warning-text);
+}
+
+:host([data-tone='danger']) {
+  --_tone: var(--erp-color-danger-text);
+}
+
+// Colour is never the only sign of the tone: each has its own icon, and the title carries the colour as well.
+.icon {
+  margin-block-start: var(--erp-space-1);
+  color: var(--_tone);
+}
+
+.content {
+  display: grid;
+  gap: var(--erp-space-1);
+  justify-items: start;
+  min-width: 0;
+  padding-block: var(--erp-space-1);
+}
+
+.title,
+.message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  color: var(--_tone);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.message {
+  font-size: var(--erp-font-size-sm);
+}
+
+.action {
+  margin-block-start: var(--erp-space-1);
+}
+
+:host([data-leaving]) {
+  animation: leave var(--erp-duration-fast) var(--erp-easing-in) forwards;
+  pointer-events: none;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}

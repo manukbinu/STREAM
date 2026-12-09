@@ -15,7 +15,7 @@ node of the chain (for that verb or for `all`) denies; otherwise an explicit use
 
 ## Not yet
 
-Company and branch scope in the snapshot (planned in [0016](0016-working-context.md)), the role and permission management screens and their anti-escalation safeguards (Stage 6), and `/me/navigation` (Stage 4, when there is a menu to build).
+Company and branch scope in the snapshot (planned in [0016](0016-working-context.md)), the role and permission management screens and their anti-escalation safeguards (Stage 6), and the Settings pages beyond the first two (Stage 8). `/me/navigation` was built in Stage 4 ([0024](0024-the-menu-preferences-and-appearance.md)); the catalog gained `is_personal` for it.
 
 ## Consequences
 

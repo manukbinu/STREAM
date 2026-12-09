@@ -1,0 +1,57 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [labelHidden]="!showLabel()"
+  [required]="isRequired()"
+  [reserve]="isRequired() || !!hint() || showErrors()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="errorMessages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+>
+  @if (isReadonly()) {
+    <erp-field-value [value]="selectedLabel()" />
+  } @else {
+    <div
+      class="track"
+      role="radiogroup"
+      [attr.aria-labelledby]="label() ? labelId : null"
+      [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+      [attr.aria-required]="isRequired() ? 'true' : null"
+      [attr.aria-invalid]="showErrors() ? 'true' : null"
+      [attr.aria-describedby]="describedBy()"
+      [attr.aria-disabled]="isDisabled() ? 'true' : null"
+      [attr.data-size]="size()"
+      [attr.data-icon-only]="iconOnly() ? '' : null"
+      [attr.data-stretch]="stretch() ? '' : null"
+      [attr.data-invalid]="showErrors() ? '' : null"
+      [attr.data-disabled]="isDisabled() ? '' : null"
+      (focusout)="onFocusOut($event)"
+    >
+      @for (option of options(); track $index) {
+        <button
+          #choice
+          type="button"
+          class="option"
+          role="radio"
+          [attr.data-erp-focus]="$index === tabStop() ? '' : null"
+          [attr.aria-checked]="$index === selectedIndex()"
+          [attr.aria-label]="iconOnly() && option.icon ? option.label : null"
+          [attr.title]="iconOnly() && option.icon ? option.label : null"
+          [attr.tabindex]="$index === tabStop() ? 0 : -1"
+          [disabled]="!usable()[$index]"
+          (click)="choose($index)"
+          (keydown)="onKeydown($event)"
+        >
+          @if (option.icon) {
+            <erp-icon class="icon" [name]="option.icon" size="sm" />
+          }
+          @if (!iconOnly() || !option.icon) {
+            <span class="label" [attr.data-label]="option.label">{{ option.label }}</span>
+          }
+        </button>
+      }
+    </div>
+  }
+</erp-form-field>

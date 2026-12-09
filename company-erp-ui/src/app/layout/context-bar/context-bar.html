@@ -1,0 +1,80 @@
+<div class="bar" role="group" aria-label="Working context" [attr.aria-busy]="view().load === 'loading' ? 'true' : null">
+  @switch (view().load) {
+    @case ('loading') {
+      <span class="visually-hidden">Loading the working context</span>
+      @for (width of ['9rem', '8rem', '7rem', '7rem']; track $index) {
+        <erp-skeleton class="placeholder" height="2rem" [width]="width" />
+      }
+    }
+    @case ('error') {
+      <span class="note" data-tone="danger" role="alert">
+        <erp-icon name="circle-alert" size="sm" />
+        {{ view().message ?? 'The working context could not be loaded.' }}
+      </span>
+      <erp-button size="sm" variant="ghost" icon="refresh-cw" (action)="retried.emit()">Try again</erp-button>
+    }
+    @case ('empty') {
+      <span class="note" role="status">
+        <erp-icon name="building-2" size="sm" />
+        No company yet
+      </span>
+    }
+    @default {
+      <erp-select
+        variant="chip"
+        size="sm"
+        icon="building-2"
+        ariaLabel="Company"
+        placeholder="Company"
+        [options]="companies()"
+        [readonly]="companies().length <= 1"
+        [ngModel]="selection().companyId"
+        (ngModelChange)="choose('company', $event)"
+      />
+      <erp-select
+        variant="chip"
+        size="sm"
+        icon="map-pin"
+        ariaLabel="Branch"
+        placeholder="No branch"
+        emptyText="No branch is assigned to you in this company"
+        [options]="branches()"
+        [disabled]="branches().length === 0"
+        [ngModel]="selection().branchId"
+        (ngModelChange)="choose('branch', $event)"
+      />
+      <erp-select
+        variant="chip"
+        size="sm"
+        icon="calendar-days"
+        ariaLabel="Financial year"
+        placeholder="No financial year"
+        emptyText="This company has no financial year yet"
+        [options]="years()"
+        [disabled]="years().length === 0"
+        [ngModel]="selection().yearId"
+        (ngModelChange)="choose('year', $event)"
+      />
+      <erp-select
+        variant="chip"
+        size="sm"
+        icon="calendar"
+        ariaLabel="Financial period"
+        [placeholder]="noOpenPeriod() ? 'No open period' : 'No period'"
+        emptyText="This year has no periods yet"
+        [options]="periods()"
+        [disabled]="periods().length === 0"
+        [ngModel]="selection().periodId"
+        (ngModelChange)="choose('period', $event)"
+      />
+      @if (periodBadge(); as badge) {
+        <erp-status-badge [tone]="badge.tone" [label]="badge.label" />
+      }
+      @if (period(); as current) {
+        @if (current.status === 'closed' || current.status === 'locked') {
+          <span class="visually-hidden">This period is {{ current.status }}: new transactions cannot be posted in it.</span>
+        }
+      }
+    }
+  }
+</div>

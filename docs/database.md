@@ -59,6 +59,13 @@ Services never migrate themselves: the `DbMigrator` tool does, with the owner cr
 
 The housekeeping that keeps `authz_changes`, spent `refresh_tokens` and ended `user_sessions` from growing for ever runs hourly inside Identity (physical deletes of operational rows; the activity log is the durable record of who signed in and out). A migration backfills the normalised username of existing rows.
 
+## What Stage 4 added
+
+| Table | Holds |
+|---|---|
+| `identity.permission_nodes` (extended) | `is_personal`: the page is open to every signed-in user, so it needs no grant to appear in the menu (the personal Settings pages). Icon, route and order were already columns; the migrator now rewrites them on existing rows, so a manifest change reaches the database |
+| `administration.user_preferences` | One row per person with their explicit appearance choices as a JSON object (`settings`, `jsonb`, checked to be an object). `user_id` is a logical reference to `identity.users` (no foreign key across schemas) with a partial unique index among live rows. Saving the same set again writes nothing; resetting soft-deletes the row, and a later save adds a new one |
+
 ## The eight standard columns
 
 Every table carries them, from one base class (`AuditableEntity`) and one EF convention (`ErpDbContext`), so a new table cannot leave one out.

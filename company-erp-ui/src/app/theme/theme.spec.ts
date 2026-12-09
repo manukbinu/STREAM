@@ -182,6 +182,29 @@ describe('ThemeService', () => {
     });
   });
 
+  describe('text size', () => {
+    it('scales the whole interface by one number on the document, for each size, and saves it', () => {
+      const service = create();
+
+      for (const [scale, value] of [['small', '0.875'], ['large', '1.125'], ['larger', '1.25']] as const) {
+        service.setTextScale(scale);
+
+        expect(service.textScale()).toBe(scale);
+        expect(root.style.getPropertyValue('--erp-text-scale')).toBe(value);
+        expect(JSON.parse(storage.value as string)).toMatchObject({ textScale: scale });
+      }
+    });
+
+    it('adds nothing to the document at the default size, so the stylesheet default applies', () => {
+      const service = create();
+      service.setTextScale('large');
+
+      service.setTextScale('default');
+
+      expect(root.style.getPropertyValue('--erp-text-scale')).toBe('');
+    });
+  });
+
   describe('brand colour', () => {
     it('writes the tones for both themes and caches them for the boot script', () => {
       const service = create();
@@ -225,6 +248,7 @@ describe('ThemeService', () => {
       service.setMode('dark');
       service.setDensity('compact');
       service.setEffects('off');
+      service.setTextScale('larger');
       service.setPrimarySeed('#7c3aed');
 
       service.reset();
@@ -233,6 +257,7 @@ describe('ThemeService', () => {
       expect(theme()).toBe('light');
       expect(root.getAttribute('data-density')).toBe('comfortable');
       expect(root.getAttribute('data-effects')).toBe('full');
+      expect(root.style.getPropertyValue('--erp-text-scale')).toBe('');
       expect(root.style.getPropertyValue('--erp-seed-primary-light-fill')).toBe('');
       expect(storage.value).toBeNull();
     });

@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-2);
+  min-width: 0;
+}
+
+.note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+  padding-inline: var(--erp-space-3);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.note[data-tone='danger'] {
+  color: var(--erp-color-danger-text);
+}
+
+// Said to screen readers, not drawn.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

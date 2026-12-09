@@ -1,0 +1,21 @@
+// One column of blocks with the same gap everywhere. `minmax(0, 1fr)`, not the default `auto`: a wide table or a long word inside must
+// never make the page wider than the screen.
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--erp-page-gap);
+  inline-size: 100%;
+  max-inline-size: var(--erp-page-max-width);
+  margin-inline: auto;
+  padding: var(--erp-page-padding);
+}
+
+:host([data-width='narrow']) {
+  max-inline-size: var(--erp-page-max-width-narrow);
+}
+
+:host([data-width='full']) {
+  max-inline-size: none;
+}

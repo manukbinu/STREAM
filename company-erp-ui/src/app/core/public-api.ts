@@ -1,3 +1,50 @@
-// Application-wide singletons, imported as '@erp/core': authentication, authorization, interceptors, guards, API clients and
-// models. Arrives with Stage 3 (authentication). May use '@erp/ui' but never the layout or any feature.
-export {};
+// The application core, imported as '@erp/core': authentication, authorization, the menu, the working context, the preferences and the
+// HTTP plumbing they share. It knows the shared library (`@erp/ui`) and nothing of layout or features.
+
+export { AUTH_CHANNEL, type AuthChannel, type AuthMessage } from './auth/auth-channel';
+export { authenticatedGuard, guestGuard, passwordChangeGuard, permissionGuard } from './auth/auth-guards';
+export type {
+  AuthEvent,
+  AuthStatus,
+  ChangePasswordResult,
+  SessionNotice,
+  SessionResponse,
+  SignInRequest,
+  SignInResult,
+  SignOutReason,
+  SignedInUser,
+} from './auth/auth-models';
+export { AuthService } from './auth/auth-service';
+export { returnQuery, safeReturnUrl } from './auth/return-url';
+export { SessionRouter } from './auth/session-router';
+
+export { PermissionStore, type MyPermissions, type PermissionStatus } from './authz/permission-store';
+
+export {
+  EMPTY_CONTEXT,
+  NO_SELECTION,
+  type ContextLevel,
+  type ContextLoadState,
+  type ContextOption,
+  type ContextSelection,
+  type ContextView,
+  type PeriodOption,
+  type PeriodStatus,
+} from './context/context-models';
+export { WorkingContextStore } from './context/working-context-store';
+
+export { ApiError, type FieldErrors } from './http/api-error';
+export { API_PREFIX, ErpHeaders } from './http/api-paths';
+
+export { NavigationService, type NavigationKind, type NavigationNode, type NavigationResponse, type NavigationStatus } from './navigation/navigation-service';
+
+export {
+  PREFERENCE_KEYS,
+  PreferencesService,
+  type PreferenceKey,
+  type PreferenceValues,
+} from './preferences/preferences-service';
+
+export { provideCore } from './provide-core';
+
+export { BrandingService, DEFAULT_BRANDING, type Branding } from './branding/branding-service';

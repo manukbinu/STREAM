@@ -11,6 +11,8 @@ export {
   DEFAULT_APPEARANCE,
   DENSITIES,
   EFFECT_LEVELS,
+  TEXT_SCALES,
+  TEXT_SCALE_VALUES,
   THEME_MODES,
   normalizeSeed,
   parseAppearance,
@@ -18,6 +20,7 @@ export {
   type Density,
   type EffectsLevel,
   type ResolvedTheme,
+  type TextScale,
   type ThemeMode,
 } from './appearance';
 export { BRAND_PRESETS, type BrandPreset } from './brand-presets';

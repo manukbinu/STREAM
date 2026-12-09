@@ -54,7 +54,15 @@ public enum ManifestNodeType
 /// <summary>
 /// One node of a module's permission tree as its author writes it: a key (not a full code), a name, and either children or, for a page,
 /// the actions that make sense on it. Full codes are composed from the keys, so a code can never disagree with where its node sits.
+/// The navigation details are added with <see cref="NodeSpecExtensions.Icon"/> (module and menu), <see cref="NodeSpecExtensions.Route"/> (page)
+/// and <see cref="NodeSpecExtensions.Personal"/>.
 /// </summary>
+/// <param name="Icon">The name of the icon the menu shows (a module or a menu), such as <c>building-2</c>. Null for none.</param>
+/// <param name="Route">Where the application takes the user: the path of a page, such as <c>/administration/companies</c>. Null for a node that is only a container.</param>
+/// <param name="IsPersonal">
+/// Open to every signed-in user, whatever they have been granted: the person's own preferences (theme, typography). It changes what the navigation
+/// shows and nothing else; the permission codes of the page still exist, so what is granted or denied there is still honoured by whatever checks them.
+/// </param>
 public sealed record NodeSpec(
     ManifestNodeType Type,
     string Key,
@@ -62,7 +70,8 @@ public sealed record NodeSpec(
     IReadOnlyList<NodeSpec> Children,
     IReadOnlyList<string> Actions,
     string? Icon = null,
-    string? Route = null);
+    string? Route = null,
+    bool IsPersonal = false);
 
 /// <summary>A node with its composed code and its place in the tree, ready to be written into the catalog.</summary>
 public sealed record ManifestNode(
@@ -73,7 +82,8 @@ public sealed record ManifestNode(
     string? Icon,
     string? Route,
     int SortOrder,
-    IReadOnlyList<string> Actions);
+    IReadOnlyList<string> Actions,
+    bool IsPersonal = false);
 
 /// <summary>
 /// A module's permissions, described once. Adding a module means adding a manifest; nothing in the authorization engine changes. The migrator
@@ -99,7 +109,7 @@ public sealed record PermissionManifest(NodeSpec Root)
     private static void Walk(NodeSpec spec, string? parentCode, int order, List<ManifestNode> output)
     {
         var code = parentCode is null ? spec.Key : $"{parentCode}.{spec.Key}";
-        output.Add(new ManifestNode(code, parentCode, spec.Type, spec.Name, spec.Icon, spec.Route, order, spec.Actions));
+        output.Add(new ManifestNode(code, parentCode, spec.Type, spec.Name, spec.Icon, spec.Route, order, spec.Actions, spec.IsPersonal));
 
         for (var index = 0; index < spec.Children.Count; index++)
         {
@@ -122,4 +132,33 @@ public static class Node
 
     public static NodeSpec Page(string key, string name, IReadOnlyList<string> actions) =>
         new(ManifestNodeType.Page, key, name, [], actions);
+}
+
+/// <summary>
+/// The navigation details of a node, written after it: <c>Node.Menu("theme", "Theme", page).Icon("palette").Personal()</c>. They return a changed
+/// copy, so a node can be described in one expression.
+/// </summary>
+public static class NodeSpecExtensions
+{
+    /// <summary>The icon of a module or a menu, by name (an icon of the application's own set).</summary>
+    public static NodeSpec Icon(this NodeSpec spec, string icon)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(icon);
+        return spec with { Icon = icon };
+    }
+
+    /// <summary>Where the application takes the user for this page: an absolute path of the application, starting with a slash.</summary>
+    public static NodeSpec Route(this NodeSpec spec, string route)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(route);
+        if (route[0] != '/')
+        {
+            throw new ArgumentException($"A route is an absolute path of the application and starts with '/': '{route}'.", nameof(route));
+        }
+
+        return spec with { Route = route };
+    }
+
+    /// <summary>Open to every signed-in user: the navigation shows it without a permission. See <see cref="NodeSpec.IsPersonal"/>.</summary>
+    public static NodeSpec Personal(this NodeSpec spec) => spec with { IsPersonal = true };
 }

@@ -1,0 +1,12 @@
+<div class="header">
+  <div class="titles">
+    <div class="title-row">
+      <h1 class="title">{{ heading() }}</h1>
+      <ng-content />
+    </div>
+    @if (description()) {
+      <p class="description">{{ description() }}</p>
+    }
+  </div>
+  <div class="actions"><ng-content select="[erpPageActions]" /></div>
+</div>

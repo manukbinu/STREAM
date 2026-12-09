@@ -1,0 +1,23 @@
+@if (primary()) {
+  <!-- Not live: the toasts are read once, from the regions below, and not again when they appear here. -->
+  <!-- A popover only to be in the browser's top layer, where a modal is: the host shows it, raises it and puts it away. -->
+  <div #layer class="toasts" popover="manual" role="region" [attr.aria-label]="text.notifications" [hidden]="items().length === 0">
+    @for (item of items(); track item.toast.id) {
+      <erp-toast [toast]="item.toast" [leaving]="item.leaving" (dismissed)="dismiss(item.toast.id)" (gone)="remove(item.toast.id)" />
+    }
+  </div>
+
+  <!-- Moved to <body> once drawn. `aria-live` on it is what keeps a modal from hiding it; the regions inside are the live ones. -->
+  <div #announcer class="announcer" aria-live="off">
+    <div role="status" aria-live="polite" aria-atomic="false">
+      @for (toast of polite(); track toast.id) {
+        <p>{{ announcement(toast) }}</p>
+      }
+    </div>
+    <div role="alert" aria-live="assertive" aria-atomic="false">
+      @for (toast of assertive(); track toast.id) {
+        <p>{{ announcement(toast) }}</p>
+      }
+    </div>
+  </div>
+}

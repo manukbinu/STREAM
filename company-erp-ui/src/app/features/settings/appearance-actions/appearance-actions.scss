@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.status {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-form-actions-gap);
+}
+
+.spacer {
+  flex: 1;
+}

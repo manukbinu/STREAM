@@ -32,11 +32,25 @@ export type Density = (typeof DENSITIES)[number];
 export const EFFECT_LEVELS = ['full', 'reduced', 'off'] as const;
 export type EffectsLevel = (typeof EFFECT_LEVELS)[number];
 
+/**
+ * How large the text is, for the whole interface: every size is in rem, so one number scales them all (docs/ui-library.md). The names
+ * are the ones the server stores (`typography.scale`); the number is `--erp-text-scale`, which multiplies the browser's own font size,
+ * so a person's browser setting and zoom still apply on top.
+ */
+export const TEXT_SCALES = ['small', 'default', 'large', 'larger'] as const;
+export type TextScale = (typeof TEXT_SCALES)[number];
+
+export const TEXT_SCALE_VALUES: Readonly<Record<TextScale, number>> = { small: 0.875, default: 1, large: 1.125, larger: 1.25 };
+
+/** The custom property the engine writes on <html> for the text size. */
+export const TEXT_SCALE_VARIABLE = '--erp-text-scale';
+
 export interface AppearanceSettings {
   readonly version: typeof APPEARANCE_VERSION;
   readonly mode: ThemeMode;
   readonly density: Density;
   readonly effects: EffectsLevel;
+  readonly textScale: TextScale;
   /** User-chosen colours as `#rrggbb`; `null` keeps the built-in colour. Only the primary colour can be changed so far. */
   readonly seeds: { readonly primary: string | null };
 }
@@ -46,6 +60,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   mode: 'system',
   density: 'comfortable',
   effects: 'full',
+  textScale: 'default',
   seeds: { primary: null },
 };
 
@@ -75,12 +90,14 @@ export function parseAppearance(value: unknown): AppearanceSettings {
     return DEFAULT_APPEARANCE;
   }
 
-  const input = value as { mode?: unknown; density?: unknown; effects?: unknown; seeds?: { primary?: unknown } | null };
+  const input = value as { mode?: unknown; density?: unknown; effects?: unknown; textScale?: unknown; seeds?: { primary?: unknown } | null };
   return {
     version: APPEARANCE_VERSION,
     mode: oneOf(THEME_MODES, input.mode, DEFAULT_APPEARANCE.mode),
     density: oneOf(DENSITIES, input.density, DEFAULT_APPEARANCE.density),
     effects: oneOf(EFFECT_LEVELS, input.effects, DEFAULT_APPEARANCE.effects),
+    // Added after the first release of version 1: settings saved before it have none, which is the default.
+    textScale: oneOf(TEXT_SCALES, input.textScale, DEFAULT_APPEARANCE.textScale),
     seeds: { primary: normalizeSeed(input.seeds?.primary) },
   };
 }

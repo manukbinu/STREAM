@@ -1,0 +1,37 @@
+@use '../../styles/mixins';
+@use '../well';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+@include well.well;
+
+// The well grows with the text area, which is as tall as its rows and which the person can pull taller.
+.well {
+  height: auto;
+}
+
+.native {
+  height: auto;
+  min-height: calc(var(--erp-control-height-md) - 2 * var(--erp-input-border-width));
+  padding-block: var(--erp-space-2);
+  line-height: var(--erp-line-height);
+  resize: vertical;
+}
+
+.native:disabled {
+  resize: none;
+}
+
+.counter {
+  flex: none;
+  color: var(--erp-field-hint-color);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hidden {
+  @include mixins.visually-hidden;
+}

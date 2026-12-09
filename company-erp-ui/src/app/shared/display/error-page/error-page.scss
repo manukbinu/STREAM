@@ -1,0 +1,17 @@
+:host {
+  display: block;
+}
+
+// For support to read out or copy: small, muted, fixed-width. One click selects all of it.
+.reference {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-family: var(--erp-font-family-mono);
+  font-size: var(--erp-font-size-xs);
+  line-height: var(--erp-line-height);
+  overflow-wrap: anywhere;
+}
+
+.code {
+  user-select: all;
+}

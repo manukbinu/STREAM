@@ -34,6 +34,12 @@
   root.setAttribute('data-density', settings.density === 'compact' ? 'compact' : 'comfortable');
   root.setAttribute('data-effects', settings.effects === 'reduced' || settings.effects === 'off' ? settings.effects : 'full');
 
+  // The text size. A fixed table, never the stored text: only these values can ever reach the stylesheet. The default is no override.
+  var textScales = { small: '0.875', large: '1.125', larger: '1.25' };
+  if (Object.prototype.hasOwnProperty.call(textScales, settings.textScale)) {
+    root.style.setProperty('--erp-text-scale', textScales[settings.textScale]);
+  }
+
   // The brand colour's derived tones, written by ThemeService. Only names and values of exactly the expected shape are applied.
   var cache = settings.cache;
   if (cache && typeof cache === 'object') {

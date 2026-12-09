@@ -1,0 +1,15 @@
+<erp-card
+  heading="Working context"
+  subheading="Company, branch, financial year and financial period, chosen in the header. Every state it can be in; each bar works with the mouse and the keyboard."
+>
+  <div class="states">
+    @for (demo of demos; track demo.key) {
+      <section class="state" [attr.data-density]="demo.compact ? 'compact' : null" [attr.aria-labelledby]="'kit-context-' + demo.key">
+        <h3 class="state__name" [id]="'kit-context-' + demo.key">{{ demo.name }}</h3>
+        <p class="state__note">{{ demo.note }}</p>
+        <erp-context-bar [view]="views()[demo.key]" (selected)="choose(demo.key, $event)" (retried)="retry(demo.key)" />
+      </section>
+    }
+  </div>
+  <p class="last" role="status">Last choice: {{ last() }}</p>
+</erp-card>

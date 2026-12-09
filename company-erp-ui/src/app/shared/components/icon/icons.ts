@@ -1,62 +1,19 @@
-import {
-  LucideArrowLeft,
-  LucideCheck,
-  LucideCircleAlert,
-  LucideCircleCheck,
-  LucideCircleX,
-  LucideCopyPlus,
-  LucideDownload,
-  LucideInfo,
-  LucideLogOut,
-  LucideMonitor,
-  LucideMoon,
-  LucidePencil,
-  LucidePlus,
-  LucidePrinter,
-  LucideRefreshCw,
-  LucideRotateCcw,
-  LucideSave,
-  LucideSearch,
-  LucideSun,
-  LucideTrash2,
-  LucideTriangleAlert,
-  LucideUndo2,
-  LucideUpload,
-  LucideX,
-  type LucideIconData,
-} from '@lucide/angular';
+import { ICON_DATA, type IconDrawing } from './icon-data';
 
 /**
- * Every icon the application can show. An icon is added here, by name, when a component needs it: that is what keeps the
- * bundle to the icons actually used, and what makes `IconName` a closed list the compiler checks.
+ * Every icon the application can show: its name, and the shapes it is drawn with. The set is closed. To add an icon, add its name (as
+ * lucide.dev spells it) to `icon-names.json`, in alphabetical order, and run `node tools/generate-icons.mjs --write`, which writes
+ * `icon-data.ts` from the icon package. The drawings are data, not components: the package makes every icon a component of about 4 kB,
+ * and 70 of them were most of the application's JavaScript. `IconName` is a list the compiler checks.
  */
-export const ICONS = {
-  'arrow-left': LucideArrowLeft.icon,
-  check: LucideCheck.icon,
-  'circle-alert': LucideCircleAlert.icon,
-  'circle-check': LucideCircleCheck.icon,
-  'circle-x': LucideCircleX.icon,
-  'copy-plus': LucideCopyPlus.icon,
-  download: LucideDownload.icon,
-  info: LucideInfo.icon,
-  'log-out': LucideLogOut.icon,
-  monitor: LucideMonitor.icon,
-  moon: LucideMoon.icon,
-  pencil: LucidePencil.icon,
-  plus: LucidePlus.icon,
-  printer: LucidePrinter.icon,
-  'refresh-cw': LucideRefreshCw.icon,
-  'rotate-ccw': LucideRotateCcw.icon,
-  save: LucideSave.icon,
-  search: LucideSearch.icon,
-  sun: LucideSun.icon,
-  'trash-2': LucideTrash2.icon,
-  'triangle-alert': LucideTriangleAlert.icon,
-  'undo-2': LucideUndo2.icon,
-  upload: LucideUpload.icon,
-  x: LucideX.icon,
-} as const satisfies Record<string, LucideIconData>;
+export type IconName = keyof typeof ICON_DATA;
 
-export type IconName = keyof typeof ICONS;
+/** Typed by what a drawing can hold, not by what today's icons happen to hold, so the Icon component can draw any shape it knows. */
+export const ICONS: Readonly<Record<IconName, IconDrawing>> = ICON_DATA;
 
-export const ICON_NAMES = Object.keys(ICONS) as readonly IconName[];
+export const ICON_NAMES = Object.keys(ICON_DATA) as readonly IconName[];
+
+/** Whether `name` is in the set. For names that arrive as data, such as the icon the server gives a menu entry. */
+export function isIconName(name: string | null | undefined): name is IconName {
+  return typeof name === 'string' && Object.hasOwn(ICON_DATA, name);
+}

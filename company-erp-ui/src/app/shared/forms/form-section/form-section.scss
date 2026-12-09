@@ -1,0 +1,30 @@
+:host {
+  display: block;
+}
+
+// Sections after the first, or after something above them, are set apart.
+:host(:not(:first-child)) {
+  margin-block-start: var(--erp-form-section-gap);
+}
+
+// A small label over a hairline, as a section of the preview: it names what follows and does not compete with the fields.
+.heading {
+  padding-block-end: var(--erp-space-2);
+  border-block-end: var(--erp-border-width) solid var(--erp-color-border);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-form-section-heading-size);
+  font-weight: var(--erp-form-section-heading-weight);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  line-height: var(--erp-line-height-tight);
+  text-transform: uppercase;
+}
+
+.description {
+  margin: var(--erp-space-2) 0 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+erp-form-grid {
+  margin-block-start: var(--erp-space-3);
+}

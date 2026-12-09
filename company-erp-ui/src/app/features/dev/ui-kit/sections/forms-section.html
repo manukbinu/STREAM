@@ -1,0 +1,172 @@
+<erp-card
+  heading="Text input"
+  subheading="An inset well: type here. The boundary is a real border, and the focus ring goes round the whole well (press Tab). What is wrong shows once the field has been left, or the form saved."
+>
+  <erp-form-section heading="States">
+    @for (case of textStates; track case.label) {
+      <erp-text-input
+        [label]="case.label"
+        [hint]="case.hint"
+        [placeholder]="case.placeholder"
+        [icon]="case.icon"
+        [type]="case.type ?? 'text'"
+        [readonly]="case.readonly ?? false"
+        [formControl]="case.control"
+      />
+    }
+  </erp-form-section>
+  <erp-form-section heading="Sizes, from the control height tokens">
+    @for (case of textSizes; track case.label) {
+      <erp-text-input [label]="case.label" [size]="case.size ?? 'md'" [formControl]="case.control" />
+    }
+  </erp-form-section>
+  <erp-form-section heading="Types: the keyboard, and what a browser offers to fill in">
+    @for (case of textTypes; track case.label) {
+      <erp-text-input [label]="case.label" [type]="case.type ?? 'text'" [placeholder]="case.placeholder" [formControl]="case.control" />
+    }
+  </erp-form-section>
+</erp-card>
+
+<erp-card
+  heading="Password input"
+  subheading="The text input with its text hidden and a button that shows it. The button names the action and changes its name; pressed with the mouse it leaves the cursor in the field."
+>
+  <erp-form-section heading="States">
+    @for (case of passwordStates; track case.label) {
+      <erp-password-input
+        [label]="case.label"
+        [hint]="case.hint"
+        [autocomplete]="case.autocomplete"
+        [readonly]="case.readonly ?? false"
+        [formControl]="case.control"
+      />
+    }
+  </erp-form-section>
+</erp-card>
+
+<erp-card
+  heading="Checkbox"
+  subheading="A real checkbox, drawn by the library: an inset well that fills with the brand colour and a tick. The whole line is the target."
+>
+  <p class="group">States</p>
+  <div class="options">
+    @for (case of checkboxStates; track case.label) {
+      <erp-checkbox [label]="case.label" [hint]="case.hint" [readonly]="case.readonly ?? false" [formControl]="case.control" />
+    }
+    <erp-checkbox [formControl]="selectAll" [(indeterminate)]="indeterminate" hint="Some of them: a click clears the dash."
+      >Label from the content</erp-checkbox
+    >
+  </div>
+  <p class="group">Sizes</p>
+  <div class="options">
+    @for (case of checkboxSizes; track case.label) {
+      <erp-checkbox [label]="case.label" [size]="case.size ?? 'md'" [formControl]="case.control" />
+    }
+  </div>
+</erp-card>
+
+<erp-card
+  heading="Segmented control"
+  subheading="One choice among two to five: an inset track with the chosen one raised. Tab goes to the chosen option; the arrows (both axes, wrapping), Home and End move and choose."
+>
+  <erp-form-section heading="Variants">
+    <erp-segmented-control label="Words and icons" [options]="modes" [(value)]="mode" [hint]="'Chosen: ' + mode()" />
+    <erp-segmented-control label="Words only" [options]="levels" [(value)]="level" [hint]="'Chosen: ' + level()" />
+    <erp-segmented-control label="Icons only" [options]="modes" [iconOnly]="true" [(value)]="iconMode" [hint]="'Chosen: ' + iconMode()" />
+    <erp-segmented-control label="Stretched" [stretch]="true" [options]="levels" [(value)]="level" />
+    <erp-segmented-control label="A label that is not shown" [showLabel]="false" [options]="levels" [(value)]="level" />
+  </erp-form-section>
+  <erp-form-section heading="Sizes">
+    <erp-segmented-control label="Small" size="sm" [options]="levels" [(value)]="level" />
+    <erp-segmented-control label="Medium" size="md" [options]="levels" [(value)]="level" />
+    <erp-segmented-control label="Large" size="lg" [options]="levels" [(value)]="level" />
+  </erp-form-section>
+  <erp-form-section heading="States">
+    <erp-segmented-control label="Invalid" [options]="levels" [formControl]="requiredLevel" />
+    <erp-segmented-control label="An option disabled" [options]="levelsWithOneOff" [(value)]="level" />
+    <erp-segmented-control label="Disabled" [options]="modes" [formControl]="disabledMode" />
+    <erp-segmented-control label="Read-only" [readonly]="true" [options]="modes" [formControl]="readonlyMode" />
+    <erp-segmented-control label="Read-only, nothing chosen" [readonly]="true" [options]="modes" [formControl]="emptyReadonly" />
+  </erp-form-section>
+</erp-card>
+
+<erp-card
+  heading="Radio group"
+  subheading="The same options as a list of native radios with a description each, or as round colour swatches (the colour is data; every swatch is named by its label)."
+>
+  <erp-form-section heading="List">
+    <erp-radio-group label="Notify me by" [options]="channels" [(value)]="channel" [hint]="'Chosen: ' + channel()" />
+    <erp-radio-group label="An option disabled" [options]="channelsWithOneOff" [(value)]="channel" />
+    <erp-radio-group label="Invalid" [options]="channels" [formControl]="requiredChannel" />
+    <erp-radio-group label="Disabled" [options]="channels" [formControl]="disabledChannel" />
+    <erp-radio-group label="Read-only" [readonly]="true" [options]="channels" [formControl]="readonlyChannel" />
+  </erp-form-section>
+  <erp-form-section heading="Swatches">
+    <erp-radio-group variant="swatch" label="Brand colour" [options]="colours" [(value)]="colour" [hint]="'Chosen: ' + colour()" />
+    <erp-radio-group variant="swatch" label="Invalid" [options]="colours" [formControl]="requiredColour" />
+    <erp-radio-group variant="swatch" label="Disabled" [options]="colours" [formControl]="disabledColour" />
+    <erp-radio-group variant="swatch" label="Read-only" [readonly]="true" [options]="colours" [formControl]="readonlyColour" />
+    <erp-radio-group variant="swatch" size="sm" label="Small" [options]="colours" [(value)]="colour" />
+    <erp-radio-group variant="swatch" size="lg" label="Large" [options]="colours" [(value)]="colour" />
+  </erp-form-section>
+</erp-card>
+
+<erp-card heading="Text area" subheading="The well with a native text area in it, which the person can make taller. Enter is a new line. It weighs 2 when a modal sizes itself.">
+  <erp-form-section heading="States">
+    <erp-textarea label="Notes" placeholder="Anything worth knowing" [formControl]="notes" />
+    <erp-textarea label="With a counter" [rows]="3" maxlength="200" counter hint="At most 200 characters." [formControl]="counted" />
+    <erp-textarea label="Invalid" [formControl]="invalidNotes" />
+    <erp-textarea label="Disabled" [formControl]="disabledNotes" />
+    <erp-textarea label="Read-only" [readonly]="true" [formControl]="readonlyNotes" />
+    <erp-textarea label="Taller to begin with, across the row" [rows]="5" erpFormSpan="full" [formControl]="notes" />
+  </erp-form-section>
+</erp-card>
+
+<erp-card
+  heading="Form layout"
+  subheading="The grid follows its own width: one column below 32rem, two from there, so the same fields work in a small modal, a large one and on a page. A field with no label above it lines up with the ones beside it."
+>
+  <div class="widths">
+    <div class="width">
+      <p class="width__name">A narrow container (22rem)</p>
+      <erp-form-grid>
+        <erp-text-input label="Company name" [formControl]="layout.name" />
+        <erp-text-input label="Code" [formControl]="layout.code" />
+        <erp-checkbox label="Active" [formControl]="layout.active" />
+      </erp-form-grid>
+    </div>
+    <div class="width width--wide">
+      <p class="width__name">A wide container (44rem)</p>
+      <erp-form-grid>
+        <erp-text-input label="Company name" [formControl]="layout.name" />
+        <erp-text-input label="Code" [formControl]="layout.code" />
+        <erp-text-input label="Country" [formControl]="layout.country" />
+        <erp-checkbox label="Active" [formControl]="layout.active" />
+        <erp-textarea label="Address" erpFormSpan="full" [rows]="2" [formControl]="layout.address" />
+      </erp-form-grid>
+    </div>
+  </div>
+  <erp-form-section heading="A section" description="A heading over a hairline, an optional sentence, and the grid.">
+    <erp-text-input label="Company name" [formControl]="layout.name" />
+    <erp-text-input label="Code" [formControl]="layout.code" />
+  </erp-form-section>
+  <erp-form-section heading="Always one column" [columns]="1">
+    <erp-text-input label="Company name" [formControl]="layout.name" />
+    <erp-text-input label="Code" [formControl]="layout.code" />
+  </erp-form-section>
+</erp-card>
+
+<erp-card
+  heading="Form modal"
+  subheading="What every record form is: a small component with its fields in erp-form-modal. Save validates, focuses the first invalid field, shows the server's answer and the toast. Try Enter in a field, Escape after typing, and a field left empty."
+>
+  <ul class="flows">
+    @for (demo of modalDemos; track demo.name) {
+      <li class="flows__item">
+        <erp-button (action)="demo.open()">{{ demo.name }}</erp-button>
+        <p class="flows__note">{{ demo.note }}</p>
+      </li>
+    }
+  </ul>
+  <p class="result" aria-live="polite">Result: {{ modalResult() }}</p>
+</erp-card>

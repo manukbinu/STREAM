@@ -1,0 +1,339 @@
+using System.Globalization;
+using System.Text.Json;
+using CompanyERP.Contracts.Authorization;
+using CompanyERP.Identity.Domain.Authorization;
+using CompanyERP.Identity.Infrastructure.Persistence;
+using CompanyERP.Services.IntegrationTests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CompanyERP.Services.IntegrationTests;
+
+/// <summary>
+/// <c>GET /api/v1/me/navigation</c> through real HTTP, a real sign-in and the real catalog in the test database: the menu is what the person's
+/// permissions allow, and it follows them when they change.
+/// </summary>
+[Collection(SharedPlatform.Name)]
+public sealed class NavigationTests(PlatformFixture platform)
+{
+    private const string Url = "/api/v1/me/navigation";
+
+    private IServiceProvider Identity => platform.Identity.Services;
+
+    private static readonly string[] PersonalMenus =
+    [
+        "  settings.typography [menu] icon=type route=/settings/typography",
+        "  settings.theme [menu] icon=palette route=/settings/theme",
+        "  settings.navbar [menu] icon=panel-top route=/settings/navbar",
+        "  settings.sidebar [menu] icon=panel-left route=/settings/sidebar",
+        "  settings.layout [menu] icon=layout-dashboard route=/settings/layout",
+    ];
+
+    /// <summary>One line per item, indented by depth: code, kind, icon and route.</summary>
+    private static List<string> Outline(JsonElement items, int depth = 0)
+    {
+        var lines = new List<string>();
+        foreach (var item in items.EnumerateArray())
+        {
+            lines.Add($"{new string(' ', depth * 2)}{item.StringProperty("code")} [{item.StringProperty("kind")}] icon={item.StringProperty("icon") ?? "-"} route={item.StringProperty("route") ?? "-"}");
+            lines.AddRange(Outline(item.GetProperty("items"), depth + 1));
+        }
+
+        return lines;
+    }
+
+    private static async Task<(List<string> Lines, long Version, JsonElement Body)> MenuAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, response.Describe());
+        var body = await response.ReadJsonAsync();
+        return (Outline(body.GetProperty("modules")), body.GetProperty("version").GetInt64(), body);
+    }
+
+    private static async Task<string?> CodeAsync(HttpResponseMessage response) => (await response.ReadJsonAsync()).StringProperty("code");
+
+    // --- who sees what ---------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_system_administrator_sees_every_page_of_every_module_in_order()
+    {
+        var visitor = await Visitor.SignInAsync(platform, roleCodes: "system-administrator");
+
+        var (lines, _, _) = await MenuAsync(await visitor.AtIdentityAsync(Url));
+
+        lines.ShouldBe(
+        [
+            "administration [module] icon=building-2 route=-",
+            "  administration.basic [section] icon=- route=-",
+            "    administration.basic.companies [menu] icon=building route=/administration/companies",
+            "    administration.basic.branches [menu] icon=map-pin route=/administration/branches",
+            "    administration.basic.users [menu] icon=users route=-",
+            "      administration.basic.users.user [page] icon=- route=/administration/users",
+            "      administration.basic.users.access [page] icon=- route=/administration/users/access",
+            "    administration.basic.roles [menu] icon=shield-check route=-",
+            "      administration.basic.roles.role [page] icon=- route=/administration/roles",
+            "      administration.basic.roles.permissions [page] icon=- route=/administration/roles/permissions",
+            "  administration.activity [section] icon=- route=-",
+            "    administration.activity.activity-logs [menu] icon=history route=/administration/activity-log",
+            "settings [module] icon=settings route=-",
+            .. PersonalMenus,
+            "  settings.login-page [menu] icon=log-in route=/settings/login-page",
+            "  settings.organization-defaults [menu] icon=sliders-horizontal route=/settings/organization-defaults",
+        ]);
+    }
+
+    [Fact]
+    public async Task Someone_who_has_been_given_nothing_sees_only_the_personal_settings()
+    {
+        var visitor = await Visitor.SignInAsync(platform);
+
+        var (lines, _, _) = await MenuAsync(await visitor.AtIdentityAsync(Url));
+
+        lines.ShouldBe(["settings [module] icon=settings route=-", .. PersonalMenus]);
+    }
+
+    [Fact]
+    public async Task Someone_whose_role_grants_one_view_sees_that_page_and_the_personal_settings()
+    {
+        var role = await TestAccounts.CreateRoleAsync(Identity, (PermissionCodes.Administration.Basic.Companies.Company.Page, "view"));
+        var visitor = await Visitor.SignInAsync(platform, roleCodes: role);
+
+        var (lines, _, _) = await MenuAsync(await visitor.AtIdentityAsync(Url));
+
+        lines.ShouldBe(
+        [
+            "administration [module] icon=building-2 route=-",
+            "  administration.basic [section] icon=- route=-",
+            "    administration.basic.companies [menu] icon=building route=/administration/companies",
+            "settings [module] icon=settings route=-",
+            .. PersonalMenus,
+        ]);
+    }
+
+    [Fact]
+    public async Task A_grant_to_create_does_not_show_a_page_only_the_right_to_view_it_does()
+    {
+        var role = await TestAccounts.CreateRoleAsync(Identity, (PermissionCodes.Administration.Basic.Companies.Company.Page, "create"));
+        var visitor = await Visitor.SignInAsync(platform, roleCodes: role);
+
+        var (lines, _, _) = await MenuAsync(await visitor.AtIdentityAsync(Url));
+
+        lines.ShouldNotContain(line => line.Contains("administration", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_grant_on_a_whole_menu_shows_all_of_its_pages_and_a_direct_denial_takes_one_away()
+    {
+        var role = await TestAccounts.CreateRoleAsync(Identity, (PermissionCodes.Administration.Basic.Users.Menu, "view"));
+        var visitor = await Visitor.SignInAsync(platform, roleCodes: role);
+
+        (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldContain("      administration.basic.users.access [page] icon=- route=/administration/users/access");
+
+        await TestAccounts.RuleAsync(Identity, visitor.User.Id, PermissionCodes.Administration.Basic.Users.Access.Page, "view", PermissionEffect.Deny);
+
+        var (lines, _, _) = await MenuAsync(await visitor.AtIdentityAsync(Url));
+        lines.ShouldContain("    administration.basic.users [menu] icon=users route=/administration/users", "one page is left, so the menu is that page");
+        lines.ShouldNotContain(line => line.Contains("users.access", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_direct_grant_with_no_role_is_enough()
+    {
+        var visitor = await Visitor.SignInAsync(platform);
+        await TestAccounts.RuleAsync(Identity, visitor.User.Id, PermissionCodes.Administration.Basic.Branches.Branch.Page, "view", PermissionEffect.Grant);
+
+        (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldContain("    administration.basic.branches [menu] icon=map-pin route=/administration/branches");
+    }
+
+    // --- it follows the permissions ------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_menu_follows_a_change_of_permissions_on_the_next_request_and_its_version_moves()
+    {
+        var visitor = await Visitor.SignInAsync(platform);
+        var before = await MenuAsync(await visitor.AtIdentityAsync(Url));
+        before.Lines.ShouldNotContain(line => line.Contains("administration", StringComparison.Ordinal));
+
+        var role = await TestAccounts.CreateRoleAsync(Identity, (PermissionCodes.Administration.Module, ActionCodes.All));
+        await TestAccounts.AssignRoleAsync(Identity, visitor.User.Id, role);
+
+        var during = await MenuAsync(await visitor.AtIdentityAsync(Url));
+        during.Lines.ShouldContain("administration [module] icon=building-2 route=-");
+        during.Version.ShouldBeGreaterThan(before.Version);
+
+        await TestAccounts.RemoveRoleAsync(Identity, visitor.User.Id, role);
+
+        var after = await MenuAsync(await visitor.AtIdentityAsync(Url));
+        after.Lines.ShouldBe(before.Lines);
+        after.Version.ShouldBeGreaterThan(during.Version);
+    }
+
+    [Fact]
+    public async Task A_role_that_is_switched_off_stops_showing_its_pages()
+    {
+        var role = await TestAccounts.CreateRoleAsync(Identity, (PermissionCodes.Administration.Basic.Companies.Company.Page, "view"));
+        var visitor = await Visitor.SignInAsync(platform, roleCodes: role);
+        (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldContain("    administration.basic.companies [menu] icon=building route=/administration/companies");
+
+        await TestAccounts.SetRoleActiveAsync(Identity, role, active: false);
+
+        (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldNotContain(line => line.Contains("companies", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_page_that_is_switched_off_in_the_catalog_disappears_for_everyone_and_returns_when_it_is_switched_on()
+    {
+        var administrator = await Visitor.SignInAsync(platform, roleCodes: "system-administrator");
+        var personal = await Visitor.SignInAsync(platform);
+        (await MenuAsync(await administrator.AtIdentityAsync(Url))).Lines.ShouldContain("    administration.basic.companies [menu] icon=building route=/administration/companies");
+        (await MenuAsync(await personal.AtIdentityAsync(Url))).Lines.ShouldContain("  settings.theme [menu] icon=palette route=/settings/theme");
+
+        try
+        {
+            await SwitchOffAsync("administration.basic.companies.company");
+            await SwitchOffAsync("settings.theme");
+
+            var (adminLines, _, _) = await MenuAsync(await administrator.AtIdentityAsync(Url));
+            adminLines.ShouldNotContain(line => line.Contains("companies", StringComparison.Ordinal), "a page that is off is not shown, even to someone who holds everything");
+            adminLines.ShouldNotContain(line => line.Contains("settings.theme", StringComparison.Ordinal));
+            adminLines.ShouldContain("    administration.basic.branches [menu] icon=map-pin route=/administration/branches", "its neighbours are untouched");
+
+            (await MenuAsync(await personal.AtIdentityAsync(Url))).Lines.ShouldNotContain(line => line.Contains("settings.theme", StringComparison.Ordinal), "nor a personal page whose menu is off");
+        }
+        finally
+        {
+            // The sync is what puts the catalog right, as it does at every migration.
+            await using var scope = Identity.CreateAsyncScope();
+            await IdentitySeed.SyncCatalogAsync(scope.ServiceProvider.GetRequiredService<IdentityDbContext>(), PermissionManifests.All, Ct);
+        }
+
+        (await MenuAsync(await administrator.AtIdentityAsync(Url))).Lines.ShouldContain("    administration.basic.companies [menu] icon=building route=/administration/companies");
+        (await MenuAsync(await personal.AtIdentityAsync(Url))).Lines.ShouldContain("  settings.theme [menu] icon=palette route=/settings/theme");
+    }
+
+    private async Task SwitchOffAsync(string code)
+    {
+        await using var scope = Identity.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+
+        (await db.PermissionNodes.SingleAsync(candidate => candidate.Code == code, Ct)).Deactivate();
+        await db.SaveChangesAsync(Ct);
+    }
+
+    // --- the answer ----------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_answer_has_the_agreed_shape_is_never_stored_and_carries_the_version_of_the_permissions()
+    {
+        var visitor = await Visitor.SignInAsync(platform, roleCodes: "system-administrator");
+
+        using var response = await visitor.AtIdentityAsync(Url);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.ShouldBe("application/json");
+        response.Headers.GetValues("Cache-Control").Single().ShouldBe("no-store");
+
+        var body = await response.ReadJsonAsync();
+        body.PropertyNames().ShouldBe(["version", "modules"]);
+        body.GetProperty("version").GetInt64().ShouldBe(long.Parse(response.Headers.GetValues("X-Authz-Version").Single(), CultureInfo.InvariantCulture), "the number the application also reads from every response");
+
+        var items = new List<JsonElement>();
+        void Collect(JsonElement list)
+        {
+            foreach (var item in list.EnumerateArray())
+            {
+                items.Add(item);
+                Collect(item.GetProperty("items"));
+            }
+        }
+
+        Collect(body.GetProperty("modules"));
+
+        items.Count.ShouldBe(20, "2 modules, 2 sections, 12 menus and the 4 pages of the two menus that have several");
+        items.ShouldAllBe(item => item.PropertyNames().SequenceEqual(new[] { "code", "name", "kind", "icon", "route", "items" }));
+        items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "page", "section"]);
+        items.ShouldAllBe(item => item.StringProperty("name") != null && item.GetProperty("items").ValueKind == JsonValueKind.Array);
+        items.ShouldNotContain(item => item.StringProperty("code")!.Contains("logout", StringComparison.OrdinalIgnoreCase) || item.StringProperty("name")!.Contains("sign out", StringComparison.OrdinalIgnoreCase), "signing out is added by the application");
+    }
+
+    [Fact]
+    public async Task The_names_are_the_ones_the_catalog_gives_them()
+    {
+        var visitor = await Visitor.SignInAsync(platform, roleCodes: "system-administrator");
+
+        var body = (await MenuAsync(await visitor.AtIdentityAsync(Url))).Body;
+        var administration = body.GetProperty("modules")[0];
+        var basic = administration.GetProperty("items")[0];
+        var users = basic.GetProperty("items")[2];
+
+        administration.StringProperty("name").ShouldBe("Administration");
+        basic.StringProperty("name").ShouldBe("Basic");
+        users.StringProperty("name").ShouldBe("Users");
+        users.GetProperty("items").EnumerateArray().Select(page => page.StringProperty("name")).ShouldBe(["User", "User access"]);
+        body.GetProperty("modules")[1].StringProperty("name").ShouldBe("Settings");
+    }
+
+    // --- who may ask ---------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Without_signing_in_it_is_a_401_the_application_can_recognise()
+    {
+        using var response = await platform.Identity.CreateClient().GetAsync(Url, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await CodeAsync(response)).ShouldBe("auth.unauthenticated");
+    }
+
+    [Fact]
+    public async Task While_a_password_change_is_still_required_the_menu_is_refused_but_who_am_i_is_not()
+    {
+        var visitor = await Visitor.SignInAsync(platform, mustChangePassword: true, "system-administrator");
+
+        using (var menu = await visitor.AtIdentityAsync(Url))
+        {
+            menu.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await CodeAsync(menu)).ShouldBe("auth.password_change_required");
+        }
+
+        using var me = await visitor.AtIdentityAsync("/api/v1/me");
+        me.StatusCode.ShouldBe(HttpStatusCode.OK, "the one place a person with a pending change can see who they are");
+    }
+
+    [Fact]
+    public async Task Once_the_password_is_changed_the_menu_opens()
+    {
+        var visitor = await Visitor.SignInAsync(platform, mustChangePassword: true);
+        (await visitor.AtIdentityAsync(Url)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        using (var change = await visitor.Identity.PostAsync("/api/v1/auth/change-password", new { currentPassword = visitor.User.Password, newPassword = "chosen-for-the-menu-test-1" }))
+        {
+            change.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        // The change ended the other sessions and kept this one.
+        (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldBe(["settings [module] icon=settings route=-", .. PersonalMenus]);
+    }
+
+    [Fact]
+    public async Task An_expired_or_forged_token_is_refused_like_for_any_other_endpoint()
+    {
+        using var response = await platform.Identity.CreateClient().SendAsync(
+            new HttpRequestMessage(HttpMethod.Get, Url) { Headers = { Authorization = new("Bearer", "not.a.token") } }, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await CodeAsync(response)).ShouldBe("auth.invalid_token");
+    }
+
+    [Fact]
+    public async Task Through_the_gateway_the_menu_is_the_same_and_still_never_stored()
+    {
+        var visitor = await Visitor.SignInAsync(platform, roleCodes: "system-administrator");
+        var direct = await MenuAsync(await visitor.AtIdentityAsync(Url));
+
+        using var response = await visitor.ThroughTheGatewayAsync(HttpMethod.Get, Url);
+
+        var viaGateway = await MenuAsync(response);
+        viaGateway.Lines.ShouldBe(direct.Lines);
+        viaGateway.Version.ShouldBe(direct.Version);
+        response.Headers.GetValues("Cache-Control").Single().ShouldBe("no-store");
+    }
+}

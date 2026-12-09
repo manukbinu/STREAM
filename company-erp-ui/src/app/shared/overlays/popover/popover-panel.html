@@ -1,0 +1,10 @@
+<div
+  class="body"
+  [class.scrolls]="scrolls()"
+  [attr.id]="role() ? panelId() : null"
+  [attr.role]="role()"
+  [attr.aria-label]="role() ? (label() ?? null) : null"
+  [attr.tabindex]="role() ? -1 : null"
+>
+  <ng-container [ngTemplateOutlet]="template()" />
+</div>

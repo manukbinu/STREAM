@@ -1,0 +1,85 @@
+// Tier 3, display and page scaffolding: avatar, status badge, empty state, page and page header.
+//
+//   rule below   plain values
+//   `theme`      colours and shadows, included by both theme mixins
+//   `density`    sizes that follow the density
+
+:root {
+  --erp-avatar-size-sm: 2rem;
+  --erp-avatar-size-md: 2.5rem;
+  --erp-avatar-size-lg: 3.5rem;
+  --erp-badge-height: 1.5rem;
+  --erp-page-max-width: 80rem;
+  --erp-page-gap: var(--erp-space-6);
+
+  // Avatar: the initials grow with the disc.
+  --erp-avatar-font-size-sm: var(--erp-font-size-xs);
+  --erp-avatar-font-size-md: var(--erp-font-size-sm);
+  --erp-avatar-font-size-lg: var(--erp-font-size-xl);
+  --erp-avatar-font-weight: var(--erp-font-weight-semibold);
+  --erp-avatar-border-width: var(--erp-border-width);
+
+  // Status badge: a flat pill with a dot and a label.
+  --erp-badge-padding-x: var(--erp-space-2);
+  --erp-badge-gap: calc(var(--erp-space-1) * 1.5);
+  --erp-badge-dot-size: 0.4375rem;
+  --erp-badge-font-size: var(--erp-font-size-xs);
+  --erp-badge-font-weight: var(--erp-font-weight-semibold);
+  --erp-badge-border-width: var(--erp-border-width);
+
+  // Page and page header. `narrow` is for a form or a message; the default is for lists and dashboards; `full` has no limit.
+  --erp-page-max-width-narrow: 48rem;
+  --erp-page-header-gap: var(--erp-space-2) var(--erp-space-4);
+  // How much room the title and sentence ask for before the actions are allowed to wrap beneath them.
+  --erp-page-header-title-basis: 18rem;
+  --erp-page-title-size: var(--erp-font-size-2xl);
+  --erp-page-title-weight: var(--erp-font-weight-semibold);
+  --erp-page-actions-gap: var(--erp-space-3);
+
+  // Empty state: a glyph in an inset well, a heading, a sentence and the way out.
+  --erp-empty-state-gap: var(--erp-space-3);
+  --erp-empty-state-text-width: 28rem;
+  --erp-empty-state-glyph-size-md: 4rem;
+  --erp-empty-state-glyph-size-lg: 5rem;
+  --erp-empty-state-glyph-radius: var(--erp-radius-lg);
+  --erp-empty-state-glyph-border-width: var(--erp-border-width);
+  --erp-empty-state-title-size-md: var(--erp-font-size-base);
+  --erp-empty-state-title-size-lg: var(--erp-font-size-xl);
+  --erp-empty-state-actions-gap: var(--erp-space-3);
+}
+
+@mixin theme {
+  // Only aliases of tier 2 colours and shadows, so the WCAG audit of those already covers every pair used here.
+
+  // Avatar: the brand tint by default (brand text on its own tint); `neutral` is a plain raised disc. Both sit on a lit edge.
+  --erp-avatar-bg: var(--erp-color-primary-subtle);
+  --erp-avatar-color: var(--erp-color-primary-text);
+  --erp-avatar-neutral-bg: var(--erp-color-surface-raised);
+  --erp-avatar-neutral-color: var(--erp-color-text);
+  --erp-avatar-border-color: var(--erp-color-edge);
+  --erp-avatar-shadow: var(--erp-shadow-raised-sm);
+
+  // Status badge: the four tones read from the hue tokens themselves (text on its own tint); only `neutral` needs a pair of its own.
+  --erp-badge-neutral-bg: var(--erp-color-surface-sunken);
+  --erp-badge-neutral-color: var(--erp-color-text-muted);
+  --erp-badge-neutral-border-color: var(--erp-color-border);
+
+  // Empty state: the glyph is an inset well ("nothing to read here"), the sentence is muted.
+  --erp-empty-state-glyph-bg: var(--erp-color-surface-sunken);
+  --erp-empty-state-glyph-color: var(--erp-color-text-muted);
+  --erp-empty-state-glyph-border-color: var(--erp-color-border);
+  --erp-empty-state-glyph-shadow: var(--erp-shadow-inset);
+  --erp-empty-state-text-color: var(--erp-color-text-muted);
+}
+
+@mixin density($density) {
+  @if $density == compact {
+    --erp-page-padding: var(--erp-space-4);
+    --erp-empty-state-padding-y-md: var(--erp-space-8);
+    --erp-empty-state-padding-y-lg: var(--erp-space-12);
+  } @else {
+    --erp-page-padding: var(--erp-space-6);
+    --erp-empty-state-padding-y-md: var(--erp-space-12);
+    --erp-empty-state-padding-y-lg: var(--erp-space-16);
+  }
+}

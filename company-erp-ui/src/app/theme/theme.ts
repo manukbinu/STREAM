@@ -5,6 +5,8 @@ import {
   DENSITY_ATTRIBUTE,
   EFFECTS_ATTRIBUTE,
   SEED_VARIABLE_NAMES,
+  TEXT_SCALE_VALUES,
+  TEXT_SCALE_VARIABLE,
   THEME_ATTRIBUTE,
   parseAppearance,
   normalizeSeed,
@@ -14,6 +16,7 @@ import {
   type Density,
   type EffectsLevel,
   type ResolvedTheme,
+  type TextScale,
   type ThemeMode,
 } from './appearance';
 
@@ -81,6 +84,7 @@ export class ThemeService {
   readonly mode = computed(() => this.state().mode);
   readonly density = computed(() => this.state().density);
   readonly effects = computed(() => this.state().effects);
+  readonly textScale = computed(() => this.state().textScale);
   /** The chosen brand colour as `#rrggbb`, or `null` for the built-in one. */
   readonly primarySeed = computed(() => this.state().seeds.primary);
   /** The theme actually shown: `system` resolved against the operating system. */
@@ -109,6 +113,11 @@ export class ThemeService {
     this.change({ ...this.state(), effects });
   }
 
+  /** How large the text is everywhere; the browser's own font size and zoom still apply on top. */
+  setTextScale(textScale: TextScale): void {
+    this.change({ ...this.state(), textScale });
+  }
+
   /** Sets the brand colour; `null` goes back to the built-in one. Anything that is not a hex colour is ignored. */
   setPrimarySeed(seed: string | null): void {
     const primary = seed === null ? null : normalizeSeed(seed);
@@ -117,6 +126,11 @@ export class ThemeService {
     }
 
     this.change({ ...this.state(), seeds: { ...this.state().seeds, primary } });
+  }
+
+  /** Applies a whole set of settings at once, as when a person's saved preferences arrive after they sign in. */
+  replace(settings: AppearanceSettings): void {
+    this.change(settings);
   }
 
   /** Back to the defaults, and forgets what was remembered. Called when someone signs out, so the next person starts clean. */
@@ -153,6 +167,11 @@ export class ThemeService {
     root.setAttribute(THEME_ATTRIBUTE, this.resolvedTheme());
     root.setAttribute(DENSITY_ATTRIBUTE, settings.density);
     root.setAttribute(EFFECTS_ATTRIBUTE, settings.effects);
+    if (settings.textScale === 'default') {
+      root.style.removeProperty(TEXT_SCALE_VARIABLE);
+    } else {
+      root.style.setProperty(TEXT_SCALE_VARIABLE, String(TEXT_SCALE_VALUES[settings.textScale]));
+    }
 
     const variables = seedVariables(settings.seeds);
     for (const name of SEED_VARIABLE_NAMES) {

@@ -1,0 +1,32 @@
+// A glass layer (docs/adr/0014), as small as it can be. The pane around it takes the pointer, so it stays while the pointer is on it.
+
+:host {
+  display: block;
+  // Capped by the window, not by a percentage: the CDK measures the pane before it lays the text out, and a percentage of a width that
+  // depends on the text would measure as unlimited. The pane would then be wider than the tooltip, which would sit off-centre in it.
+  max-width: min(var(--erp-tooltip-max-width), calc(100vw - 2 * var(--erp-tooltip-offset)));
+  // The gap to the element it is about; it also keeps the tooltip off the edge of the window.
+  margin: var(--erp-tooltip-offset);
+  padding: var(--erp-tooltip-padding-y) var(--erp-tooltip-padding-x);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-tooltip-radius);
+  background: var(--erp-glass-bg-solid);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+  color: var(--erp-color-text);
+  font-size: var(--erp-tooltip-font-size);
+  line-height: var(--erp-line-height);
+  overflow-wrap: anywhere;
+  animation: erp-fade-in var(--erp-duration-fast) var(--erp-easing);
+}
+
+:host([data-closing]) {
+  animation: leave var(--erp-duration-fast) var(--erp-easing-in) forwards;
+  pointer-events: none;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}

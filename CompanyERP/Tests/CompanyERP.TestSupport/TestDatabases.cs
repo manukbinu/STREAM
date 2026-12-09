@@ -26,6 +26,13 @@ public static class TestDatabases
 
     private static readonly Lazy<Task> Migration = new(MigrateAsync, LazyThreadSafetyMode.ExecutionAndPublication);
 
+    /// <summary>
+    /// The key of the PostgreSQL advisory lock that lets one test process at a time bring <c>mainDB_test</c> up to date. The test assemblies run side
+    /// by side, and each starts by doing exactly this: migrations take their own lock, but the seed (the permission catalog is rewritten from the
+    /// manifests, existing rows included) does not, and two processes rewriting the same rows at once would make the slower one fail every test it runs.
+    /// </summary>
+    private const long MigrationLockKey = 0x4552_505F_5445_5354; // "ERP_TEST"
+
     public static string MainOwner => ConnectionString(DatabaseRoles.MainOwner, MainDatabase);
 
     public static string ActivityOwner => ConnectionString(DatabaseRoles.ActivityOwner, ActivityDatabase);
@@ -52,6 +59,16 @@ public static class TestDatabases
     /// </summary>
     public static Task EnsureMigratedAsync() => Migration.Value;
 
+    private static async Task ExecuteLockAsync(NpgsqlConnection gate, string function)
+    {
+        // The function is one of two constants of this class, never input.
+#pragma warning disable CA2100
+        await using var command = new NpgsqlCommand($"SELECT {function}(@key)", gate);
+#pragma warning restore CA2100
+        command.Parameters.AddWithValue("key", MigrationLockKey);
+        await command.ExecuteNonQueryAsync();
+    }
+
     private static async Task MigrateAsync()
     {
         try
@@ -76,9 +93,21 @@ public static class TestDatabases
             await using var provider = services.BuildServiceProvider();
             var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("TestDatabases");
 
-            await IdentityDatabase.MigrateAndSeedAsync(provider, logger, seedAdministrator: false);
-            await AdministrationDatabase.MigrateAndSeedAsync(provider, logger);
-            await AuditDatabase.MigrateAndSeedAsync(provider, logger);
+            // Held on a connection of its own, and let go of explicitly: a pooled connection that is closed is reset, but that is not something to rely on.
+            await using var gate = new NpgsqlConnection(MainOwner);
+            await gate.OpenAsync();
+            await ExecuteLockAsync(gate, "pg_advisory_lock");
+
+            try
+            {
+                await IdentityDatabase.MigrateAndSeedAsync(provider, logger, seedAdministrator: false);
+                await AdministrationDatabase.MigrateAndSeedAsync(provider, logger);
+                await AuditDatabase.MigrateAndSeedAsync(provider, logger);
+            }
+            finally
+            {
+                await ExecuteLockAsync(gate, "pg_advisory_unlock");
+            }
         }
         catch (NpgsqlException exception)
         {

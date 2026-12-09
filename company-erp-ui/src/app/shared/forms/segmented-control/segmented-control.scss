@@ -1,0 +1,137 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// An inset track (type here, choose here) with a real border, and the chosen option raised in it (press me).
+.track {
+  --_height: var(--erp-control-height-md);
+  --_font-size: var(--erp-control-font-size-md);
+
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  height: var(--_height);
+  padding: var(--erp-seg-padding);
+  border: var(--erp-input-border-width) solid var(--erp-input-border-color);
+  border-radius: var(--erp-seg-radius);
+  background: var(--erp-seg-track-bg);
+  box-shadow: var(--erp-seg-track-shadow);
+  font-size: var(--_font-size);
+  transition: var(--erp-input-transition);
+}
+
+.track[data-size='sm'] {
+  --_height: var(--erp-control-height-sm);
+  --_font-size: var(--erp-control-font-size-sm);
+}
+
+.track[data-size='lg'] {
+  --_height: var(--erp-control-height-lg);
+  --_font-size: var(--erp-control-font-size-lg);
+}
+
+.track[data-stretch] {
+  display: flex;
+  width: 100%;
+}
+
+.track[data-invalid] {
+  border-color: var(--erp-input-invalid-color);
+}
+
+.option {
+  position: relative;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--erp-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0 var(--erp-seg-option-padding-x);
+  border: var(--erp-input-border-width) solid transparent;
+  border-radius: var(--erp-seg-radius);
+  background: transparent;
+  color: var(--erp-color-text-muted);
+  font: inherit;
+  font-weight: var(--erp-font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: var(--erp-control-transition);
+}
+
+.track[data-stretch] .option {
+  flex: 1;
+}
+
+// Icons alone: a round button each.
+.track[data-icon-only] .option {
+  aspect-ratio: 1;
+  padding: 0;
+}
+
+.option:hover {
+  color: var(--erp-color-text);
+}
+
+// The chosen one is raised, lit at its edge, and its words are darker and heavier: depth is never the only sign.
+.option[aria-checked='true'] {
+  border-color: var(--erp-seg-selected-border-color);
+  background: var(--erp-seg-selected-bg);
+  box-shadow: var(--erp-seg-selected-shadow);
+  color: var(--erp-color-text);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.option:focus-visible {
+  outline-offset: 0;
+}
+
+// The words are drawn once in the weight of the chosen option, hidden, so that the width an option takes does not change as it is chosen.
+.label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.label::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  font-weight: var(--erp-font-weight-semibold);
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.track[data-disabled] {
+  border-color: var(--erp-input-disabled-border-color);
+  background: var(--erp-input-disabled-bg);
+  box-shadow: var(--erp-shadow-flat);
+}
+
+.option:disabled {
+  color: var(--erp-color-text-disabled);
+  cursor: not-allowed;
+}
+
+.track[data-disabled] .option[aria-checked='true'] {
+  border-color: var(--erp-input-disabled-border-color);
+  background: transparent;
+  box-shadow: var(--erp-shadow-flat);
+}
+
+@media (forced-colors: active) {
+  .option[aria-checked='true'] {
+    border-color: highlight;
+    background: highlight;
+    color: highlighttext;
+  }
+
+  .option:disabled {
+    color: graytext;
+  }
+}

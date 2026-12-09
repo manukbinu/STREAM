@@ -1,0 +1,92 @@
+@use '../../styles/mixins';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-field-gap);
+  min-width: 0;
+}
+
+// In a form grid, a field with nothing above its control still takes the room a label would, so that its control lines up with the
+// labelled ones beside it. The grid says how much; outside a grid there is nothing to line up with.
+.field[data-unlabelled] {
+  padding-block-start: var(--erp-form-grid-label-offset, 0);
+}
+
+.label {
+  color: var(--erp-color-text);
+  font-size: var(--erp-field-label-size);
+  font-weight: var(--erp-field-label-weight);
+  line-height: var(--erp-line-height);
+}
+
+// Read-only: a term and its value. The term is quieter, so that the pairs can be told apart, and each pair is set off from the next.
+.field[data-readonly] {
+  padding-block-end: var(--erp-space-2);
+
+  .label {
+    color: var(--erp-color-text-muted);
+  }
+}
+
+.hidden {
+  @include mixins.visually-hidden;
+}
+
+.mark {
+  margin-inline-start: var(--erp-space-1);
+  color: var(--erp-field-required-color);
+}
+
+.control {
+  min-width: 0;
+}
+
+// One line is always reserved for the hint or the messages, so that one appearing never moves what is below.
+.message {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--erp-space-3);
+  min-height: var(--erp-field-message-min-height);
+  font-size: var(--erp-field-message-size);
+  // A line of text is as tall as the line that is reserved for it, so a message appearing moves nothing, not even by a pixel.
+  line-height: var(--erp-field-message-min-height);
+}
+
+// A control that gave the line up (see `reserve`) takes no room for it, nor for the gap above it.
+.message[data-collapsed] {
+  min-height: 0;
+  margin-block-start: calc(var(--erp-field-gap) * -1);
+}
+
+.lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.hint,
+.error {
+  margin: 0;
+}
+
+.hint {
+  color: var(--erp-field-hint-color);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--erp-space-1);
+  color: var(--erp-field-error-color);
+}
+
+// The icon is centred on the first line of the message, whatever size the text is.
+.icon {
+  margin-block-start: calc((var(--erp-field-message-min-height) - var(--erp-icon-size-sm)) / 2);
+}

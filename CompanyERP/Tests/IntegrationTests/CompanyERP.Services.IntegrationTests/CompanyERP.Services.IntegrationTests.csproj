@@ -11,6 +11,7 @@
     <ProjectReference Include="../../../Services/AdministrationService/Administration.API/CompanyERP.Administration.API.csproj" />
     <ProjectReference Include="../../../Services/AuditService/Audit.API/CompanyERP.Audit.API.csproj" />
     <ProjectReference Include="../../../Gateway/CompanyERP.Gateway/CompanyERP.Gateway.csproj" />
+    <ProjectReference Include="../../../Tools/CompanyERP.DbMigrator/CompanyERP.DbMigrator.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Common/Common.Web/CompanyERP.Common.Web.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Contracts/CompanyERP.Contracts.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/SharedKernel/CompanyERP.SharedKernel.csproj" />

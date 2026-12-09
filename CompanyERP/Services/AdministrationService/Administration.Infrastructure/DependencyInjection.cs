@@ -1,3 +1,5 @@
+using CompanyERP.Administration.Application.Abstractions;
+using CompanyERP.Administration.Application.Branding;
 using CompanyERP.Administration.Infrastructure.Persistence;
 using CompanyERP.Common.Infrastructure.DependencyInjection;
 using CompanyERP.Common.Infrastructure.Persistence;
@@ -11,12 +13,17 @@ public static class DependencyInjection
 {
     /// <summary>
     /// Administration's persistence: its DbContext (connection string <c>ConnectionStrings:Administration</c>), the outbox
-    /// dispatcher that delivers its activity events, and the database and outbox health checks.
+    /// dispatcher that delivers its activity events, and the database and outbox health checks. Also the settings it reads
+    /// (<c>Branding</c>), so one registration is all a host needs.
     /// </summary>
     public static IServiceCollection AddAdministrationInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddErpPersistence<AdministrationDbContext>(ServiceNames.Administration, DatabaseSchemas.Administration, "Administration");
+        services.AddScoped<IAdministrationDb>(provider => provider.GetRequiredService<AdministrationDbContext>());
         services.AddErpOutbox<AdministrationDbContext>(configuration);
+
+        services.AddSingleton(configuration.GetSection(BrandingSettings.SectionName).Get<BrandingSettings>() ?? new BrandingSettings());
+
         return services;
     }
 }

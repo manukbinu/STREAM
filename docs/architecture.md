@@ -120,10 +120,13 @@ Angular 22, standalone, zoneless, signals. Everything visual comes from one plac
 ```
 src/app/theme/    design tokens (3 tiers) and the theme engine           @erp/theme
 src/app/shared/   the component library: every reusable erp-* component  @erp/ui
-src/app/core/     authentication, authorization, API clients             @erp/core   (Stage 4)
-src/app/layout/   the application shell                                  @erp/layout (Stage 4)
+src/app/core/     the session, permissions, the menu, the working context, HTTP   @erp/core
+src/app/layout/   the shell, the working-context bar, the appearance sync        @erp/layout
 src/app/features/ screens; never import each other
 ```
+
+The browser holds the access token in memory only and renews it when the application is used; tabs of one browser tell each other about sign-in and sign-out ([0023](adr/0023-the-angular-session.md)). The menu is built by the server from what the person may open, a person's own theme and text size are kept on the server and applied by the theme engine
+([0024](adr/0024-the-menu-preferences-and-appearance.md)), and what runs before the first page is kept out of the component library so the first load stays small ([0025](adr/0025-keeping-the-first-load-small.md)).
 
 A component reads design tokens and never contains a colour, size or shadow of its own, so the theme engine can restyle the whole interface by setting `data-theme`, `data-density` and a few custom properties on `<html>`.
 Lint enforces the rules. The living reference is the UI kit at `/dev/ui-kit` (development builds only). How it works, and how to add a component: [`ui-library.md`](ui-library.md).
@@ -132,5 +135,4 @@ Lint enforces the rules. The living reference is the UI kit at `/dev/ui-kit` (de
 
 | Stage | Adds |
 |---|---|
-| 4 | Login page, application shell, the Settings module's first menus, more shared components |
 | 5 to 9 | Administration module, RBAC screens, activity log screen, full personalization, hardening and the client demo |

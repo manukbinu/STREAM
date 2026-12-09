@@ -1,0 +1,48 @@
+<erp-page width="narrow">
+  <erp-page-header heading="Theme" description="How the application looks for you. Your choices follow you to any device you sign in on." />
+
+  <erp-card heading="Colour theme" subheading="Light, dark, or whatever your device is set to.">
+    <erp-segmented-control
+      label="Colour theme"
+      [showLabel]="false"
+      [options]="modes"
+      [ngModel]="theme.mode()"
+      (ngModelChange)="theme.setMode($event)"
+    />
+  </erp-card>
+
+  <erp-card heading="Brand colour" subheading="Buttons, links and highlights follow it. It is adjusted where needed so text stays easy to read.">
+    <erp-radio-group variant="swatch" label="Brand colour" [showLabel]="false" [options]="swatches" [ngModel]="colour()" (ngModelChange)="chooseColour($event)" />
+  </erp-card>
+
+  <erp-card heading="Visual effects" subheading="Depth, blur and see-through panels. Choose Reduced or Off on a slow computer, or if you find them distracting.">
+    <erp-segmented-control
+      label="Visual effects"
+      [showLabel]="false"
+      [options]="effects"
+      [ngModel]="theme.effects()"
+      (ngModelChange)="theme.setEffects($event)"
+    />
+  </erp-card>
+
+  <erp-card heading="Sample" subheading="What your choices look like." variant="flat">
+    <div class="sample">
+      <div class="row">
+        <erp-button variant="primary" icon="save">Primary</erp-button>
+        <erp-button>Secondary</erp-button>
+        <erp-button variant="ghost">Ghost</erp-button>
+        <erp-button variant="danger" icon="trash-2">Danger</erp-button>
+      </div>
+      <div class="row">
+        <erp-status-badge tone="success" label="Active" />
+        <erp-status-badge tone="warning" label="Pending" />
+        <erp-status-badge tone="danger" label="Rejected" />
+        <erp-status-badge tone="info" label="Draft" />
+        <erp-status-badge tone="neutral" label="Inactive" />
+      </div>
+      <erp-alert tone="info" heading="A notice">Messages that belong to the page look like this.</erp-alert>
+    </div>
+  </erp-card>
+
+  <erp-appearance-actions />
+</erp-page>

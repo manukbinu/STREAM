@@ -1,0 +1,108 @@
+:host {
+  display: contents;
+}
+
+.stack {
+  display: grid;
+  gap: var(--erp-space-6);
+}
+
+.group {
+  display: grid;
+  gap: var(--erp-space-3);
+}
+
+.group__title {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-2);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// --- the menu, in a mock sidebar --------------------------------------------------------------------------------------------
+
+.stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), max-content));
+  align-items: start;
+  gap: var(--erp-space-4);
+}
+
+// A region with its own theme or density re-derives every token, so it paints its own canvas for the glass to float over.
+.stage {
+  display: grid;
+  justify-items: start;
+  gap: var(--erp-space-3);
+  padding: var(--erp-space-4);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background:
+    var(--erp-canvas-art),
+    var(--erp-color-bg);
+  color: var(--erp-color-text);
+}
+
+.stage__name {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+// The shell's sidebar: a glass layer of the real width. The menu inside it fills the height and scrolls; what is pinned stays in view.
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-2);
+  inline-size: var(--erp-sidebar-width);
+  max-inline-size: 100%;
+  block-size: 27rem;
+  padding: var(--erp-space-4) var(--erp-space-3);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-radius-xl);
+  background: var(--erp-glass-bg);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+}
+
+.sidebar--short {
+  block-size: auto;
+}
+
+.brand {
+  margin: 0;
+  padding: var(--erp-space-1) var(--erp-space-2) var(--erp-space-3);
+  font-size: var(--erp-font-size-lg);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-tight);
+}
+
+// --- breadcrumbs, on the glass of the top bar -------------------------------------------------------------------------------
+
+.bar {
+  padding: var(--erp-space-3) var(--erp-space-4);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-glass-bg);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-glass-backdrop);
+}
+
+.bar--narrow {
+  max-inline-size: 22rem;
+}

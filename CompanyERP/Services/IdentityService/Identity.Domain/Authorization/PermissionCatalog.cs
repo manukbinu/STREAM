@@ -70,15 +70,24 @@ public sealed class PermissionNode : AuditableEntity
 
     public string Name { get; private set; } = string.Empty;
 
+    /// <summary>The name of the icon the menu shows for a module or a menu. Navigation data, from the manifest.</summary>
     public string? Icon { get; private set; }
 
+    /// <summary>The path the application opens for a page. Navigation data, from the manifest.</summary>
     public string? Route { get; private set; }
 
+    /// <summary>Where the node stands among its siblings (for a module, its position among the modules).</summary>
     public int SortOrder { get; private set; }
 
     public bool IsActive { get; private set; }
 
-    public static PermissionNode Create(NodeType type, string code, string name, long? parentId, string? icon, string? route, int sortOrder) => new()
+    /// <summary>
+    /// Open to every signed-in user: the navigation shows the page without a permission to view it (a person's own theme and typography). It changes
+    /// what the navigation shows and nothing else; the permissions of the page are still in the catalog.
+    /// </summary>
+    public bool IsPersonal { get; private set; }
+
+    public static PermissionNode Create(NodeType type, string code, string name, long? parentId, string? icon, string? route, int sortOrder, bool isPersonal) => new()
     {
         Type = type,
         Code = code,
@@ -88,15 +97,17 @@ public sealed class PermissionNode : AuditableEntity
         Route = route,
         SortOrder = sortOrder,
         IsActive = true,
+        IsPersonal = isPersonal,
     };
 
-    public void Update(string name, long? parentId, string? icon, string? route, int sortOrder)
+    public void Update(string name, long? parentId, string? icon, string? route, int sortOrder, bool isPersonal)
     {
         Name = name;
         ParentId = parentId;
         Icon = icon;
         Route = route;
         SortOrder = sortOrder;
+        IsPersonal = isPersonal;
         IsActive = true;
     }
 

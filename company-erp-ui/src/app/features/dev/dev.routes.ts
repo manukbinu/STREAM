@@ -10,4 +10,10 @@ export const DEV_ROUTES: Routes = [
     title: 'UI kit',
     loadComponent: () => import('./ui-kit/ui-kit').then((module) => module.UiKitPage),
   },
+  {
+    // The foundation page of Stage 1: whether the gateway and each service are up. A diagnostic for people running the platform.
+    path: 'dev/system-status',
+    title: 'System status',
+    loadComponent: () => import('./system-status/system-status').then((module) => module.SystemStatusPage),
+  },
 ];

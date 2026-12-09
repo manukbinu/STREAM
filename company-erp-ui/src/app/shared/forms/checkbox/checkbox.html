@@ -1,0 +1,42 @@
+<erp-form-field
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="errorMessages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+  [invalid]="showErrors()"
+  [reserve]="isRequired() || !!hint() || showErrors()"
+>
+  <label
+    class="choice"
+    [attr.data-size]="size()"
+    [attr.data-disabled]="isDisabled() ? '' : null"
+    [attr.data-readonly]="isReadonly() ? '' : null"
+  >
+    <span class="box">
+      <input
+        class="native"
+        type="checkbox"
+        data-erp-focus
+        [id]="id"
+        [checked]="checked()"
+        [indeterminate]="indeterminate()"
+        [disabled]="isDisabled()"
+        [attr.name]="ngControl?.name ?? null"
+        [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+        [attr.aria-required]="isRequired() && !isReadonly() ? 'true' : null"
+        [attr.aria-invalid]="showErrors() ? 'true' : null"
+        [attr.aria-readonly]="isReadonly() ? 'true' : null"
+        [attr.aria-describedby]="describedBy()"
+        (click)="onClick($event)"
+        (change)="onToggle($event)"
+        (blur)="touch()"
+      />
+      <erp-icon class="mark" [name]="indeterminate() ? 'minus' : 'check'" size="sm" />
+    </span>
+    <span class="text"
+      >{{ label()
+      }}<ng-content />@if (isRequired() && !isReadonly()) {<span class="required" aria-hidden="true">*</span><span class="hidden"> {{ text.required }}</span>}</span
+    >
+  </label>
+</erp-form-field>

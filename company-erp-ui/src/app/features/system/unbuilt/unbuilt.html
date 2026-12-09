@@ -1,0 +1,7 @@
+@if (entry(); as entry) {
+  <erp-placeholder-page [heading]="entry.name" />
+} @else {
+  <erp-error-page kind="not-found">
+    <erp-button erpErrorPageActions variant="primary" icon="house" (action)="goHome()">Go to the home page</erp-button>
+  </erp-error-page>
+}

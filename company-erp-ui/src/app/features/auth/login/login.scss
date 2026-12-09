@@ -1,0 +1,9 @@
+@use '../auth-page';
+
+// The theme control sits in the corner of the page, outside the card.
+.appearance {
+  position: absolute;
+  inset-block-start: var(--erp-space-4);
+  inset-inline-end: var(--erp-space-4);
+  z-index: var(--erp-z-sticky);
+}

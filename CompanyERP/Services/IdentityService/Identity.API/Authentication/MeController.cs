@@ -3,6 +3,7 @@ using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Common.Web.Controllers;
 using CompanyERP.Common.Web.Security;
 using CompanyERP.Identity.Application.Authentication;
+using CompanyERP.Identity.Application.Navigation;
 using CompanyERP.Identity.Application.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +15,8 @@ namespace CompanyERP.Identity.API.Authentication;
 [Route("api/v{version:apiVersion}/me")]
 public sealed class MeController(
     IHandler<GetMeQuery, SignedInUser> me,
-    IHandler<GetMyPermissionsQuery, MyPermissions> permissions) : ErpControllerBase
+    IHandler<GetMyPermissionsQuery, MyPermissions> permissions,
+    IHandler<GetMyNavigationQuery, MyNavigation> navigation) : ErpControllerBase
 {
     /// <summary>Who the access token belongs to. Allowed while a password change is still required, so the application can show who is changing it.</summary>
     [HttpGet]
@@ -28,4 +30,17 @@ public sealed class MeController(
     [Authorize]
     public async Task<IActionResult> GetPermissions(CancellationToken cancellationToken) =>
         FromResult(await permissions.HandleAsync(new GetMyPermissionsQuery(), cancellationToken));
+
+    /// <summary>
+    /// The menu: the modules, sections, menus and pages the user may open, and the version of their permissions it was made from. Not available while a
+    /// password change is required (there is nothing to navigate to yet), and never stored: it changes with the user's permissions.
+    /// </summary>
+    [HttpGet("navigation")]
+    [Authorize]
+    public async Task<IActionResult> GetNavigation(CancellationToken cancellationToken) =>
+        FromResult(await navigation.HandleAsync(new GetMyNavigationQuery(), cancellationToken), menu =>
+        {
+            Response.Headers.CacheControl = "no-store";
+            return Ok(menu);
+        });
 }

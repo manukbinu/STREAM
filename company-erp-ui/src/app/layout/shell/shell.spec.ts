@@ -1,0 +1,301 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { AuthService, BrandingService, NavigationService, type NavigationNode } from '@erp/core';
+import { APPEARANCE_STORAGE, ThemeService, type AppearanceStorage } from '@erp/theme';
+import { NotificationService } from '@erp/ui';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { expectNoAxeViolations } from '../../../testing/axe';
+import { textOf } from '../../../testing/dom';
+import { AppearanceSync } from '../appearance/appearance-sync';
+import { Shell } from './shell';
+
+@Component({ template: '<h1>A page</h1>' })
+class PageStub {}
+
+class MemoryStorage implements AppearanceStorage {
+  value: string | null = null;
+  read = () => this.value;
+  write = (value: string) => {
+    this.value = value;
+  };
+  clear = () => {
+    this.value = null;
+  };
+}
+
+const node = (code: string, name: string, kind: NavigationNode['kind'], route: string | null = null, items: NavigationNode[] = [], icon: string | null = null): NavigationNode => ({
+  code,
+  name,
+  kind,
+  icon,
+  route,
+  items,
+});
+
+const MENU: NavigationNode[] = [
+  node('administration', 'Administration', 'module', null, [
+    node('administration.basic', 'Basic', 'section', null, [node('administration.basic.companies', 'Companies', 'menu', '/administration/companies', [], 'building')]),
+  ], 'building-2'),
+  node('settings', 'Settings', 'module', null, [node('settings.theme', 'Theme', 'menu', '/settings/theme', [], 'palette')], 'settings'),
+];
+
+describe('Shell', () => {
+  const modules = signal<readonly NavigationNode[]>(MENU);
+  const status = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
+  const signOut = vi.fn(() => Promise.resolve());
+  const save = vi.fn((): Promise<{ ok: boolean; error?: unknown }> => Promise.resolve({ ok: true }));
+  const load = vi.fn();
+
+  function mediaQuery(compact: boolean) {
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+    const query = {
+      matches: compact,
+      addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
+    };
+    window.matchMedia = vi.fn(() => query as unknown as MediaQueryList);
+    return {
+      set: (matches: boolean) => {
+        query.matches = matches;
+        listeners.forEach((listener) => listener({ matches } as MediaQueryListEvent));
+      },
+    };
+  }
+
+  beforeEach(() => {
+    modules.set(MENU);
+    status.set('ready');
+    signOut.mockClear();
+    save.mockClear().mockResolvedValue({ ok: true });
+    load.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'change-password', component: PageStub },
+          {
+            path: '',
+            component: Shell,
+            children: [
+              { path: '', component: PageStub },
+              { path: 'settings/theme', component: PageStub },
+              { path: 'administration/companies', component: PageStub },
+            ],
+          },
+        ]),
+        { provide: APPEARANCE_STORAGE, useValue: new MemoryStorage() },
+        { provide: AppearanceSync, useValue: { save } },
+        { provide: BrandingService, useValue: { displayName: () => 'Northwind Traders' } },
+        { provide: AuthService, useValue: { user: () => ({ displayName: 'Ada Lovelace', email: 'ada@example.test', username: 'ada' }), signOut, signingOut: () => false } },
+        {
+          provide: NavigationService,
+          useValue: {
+            modules,
+            status,
+            load,
+            trail: (url: string) => {
+              const path = url.split(/[?#]/, 1)[0];
+              return path === '/administration/companies' ? [MENU[0], MENU[0].items[0], MENU[0].items[0].items[0]] : path === '/settings/theme' ? [MENU[1], MENU[1].items[0]] : [];
+            },
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    ['data-theme', 'data-density', 'data-effects', 'style'].forEach((attribute) => document.documentElement.removeAttribute(attribute));
+  });
+
+  async function open(url = '/') {
+    const harness = await RouterTestingHarness.create(url);
+    harness.detectChanges();
+    const element = harness.routeNativeElement as HTMLElement;
+    return { harness, element, router: TestBed.inject(Router) };
+  }
+
+  const menu = (element: HTMLElement) => element.querySelector('nav') as HTMLElement;
+  const button = (root: ParentNode, name: string) =>
+    [...root.querySelectorAll('button')].find((candidate) => candidate.getAttribute('aria-label') === name || candidate.textContent?.trim() === name) as HTMLButtonElement;
+
+  it('has a skip link first, the menu beside the page, and names the application after the company', async () => {
+    const { element } = await open();
+
+    expect(element.querySelector('a.skip-link')?.getAttribute('href')).toBe('#main-content');
+    expect(textOf(element.querySelector('.brand') as HTMLElement)).toContain('Northwind Traders');
+    expect(element.querySelector('main#main-content')).not.toBeNull();
+    expect(element.querySelector('header')).not.toBeNull();
+    expect(element.querySelector('h1')?.textContent).toBe('A page');
+  });
+
+  it('shows the menu the server built, with Logout as the last entry', async () => {
+    const { element } = await open();
+
+    const entries = [...menu(element).querySelectorAll('a, button')].map((entry) => textOf(entry as HTMLElement)).filter((text) => text);
+    expect(entries).toEqual(['Companies', 'Theme', 'Logout']);
+    expect(entries.at(-1)).toBe('Logout');
+  });
+
+  it('has Logout and nothing else when the person may see nothing', async () => {
+    modules.set([]);
+    const { element } = await open();
+
+    expect([...menu(element).querySelectorAll('a, button')].map((entry) => textOf(entry as HTMLElement))).toEqual(['Logout']);
+  });
+
+  it('signs out when Logout is pressed', async () => {
+    const { element } = await open();
+
+    button(menu(element), 'Logout').click();
+
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it('says where the person is, by the menu entry that leads to the page', async () => {
+    const { element } = await open('/administration/companies');
+
+    expect(textOf(element.querySelector('nav[aria-label="Breadcrumb"]') as HTMLElement)).toContain('Administration');
+    expect(textOf(element.querySelector('nav[aria-label="Breadcrumb"]') as HTMLElement)).toContain('Companies');
+    expect(element.querySelector('main')?.getAttribute('aria-label')).toBe('Companies');
+  });
+
+  it('says the menu is loading, and offers another try when it could not be loaded, and Logout is there either way', async () => {
+    status.set('loading');
+    const { harness, element } = await open();
+    expect(element.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(button(menu(element), 'Logout')).toBeTruthy();
+
+    status.set('error');
+    harness.detectChanges();
+    expect(textOf(element)).toContain('The menu could not be loaded');
+    button(element, 'Try again').click();
+    expect(load).toHaveBeenCalledOnce();
+    expect(button(menu(element), 'Logout')).toBeTruthy();
+  });
+
+  it('says there is no company yet, where the working context goes', async () => {
+    const { element } = await open();
+
+    expect(textOf(element.querySelector('erp-context-bar') as HTMLElement)).toContain('No company yet');
+  });
+
+  describe('the account menu', () => {
+    it('is for the person who is signed in', async () => {
+      const { harness, element } = await open();
+
+      button(element, 'Account menu').click();
+      harness.detectChanges();
+
+      const text = textOf(document.body);
+      expect(text).toContain('Ada Lovelace');
+      expect(text).toContain('ada@example.test');
+      expect(text).toContain('Change password');
+    });
+
+    it('opens the change-password page, and remembers where the person was', async () => {
+      const { harness, element, router } = await open('/settings/theme');
+      button(element, 'Account menu').click();
+      harness.detectChanges();
+
+      ([...document.querySelectorAll('[role="menuitem"]')].find((item) => textOf(item as HTMLElement) === 'Change password') as HTMLElement).click();
+
+      await vi.waitFor(() => expect(router.url).toBe('/change-password?returnUrl=%2Fsettings%2Ftheme'));
+    });
+  });
+
+  describe('the theme switch', () => {
+    it('changes the theme and keeps the choice', async () => {
+      const { harness, element } = await open();
+
+      button(element.querySelector('header') as HTMLElement, 'Dark').click();
+      harness.detectChanges();
+
+      expect(TestBed.inject(ThemeService).mode()).toBe('dark');
+      expect(save).toHaveBeenCalledOnce();
+    });
+
+    it('says so when the choice could not be kept', async () => {
+      save.mockResolvedValue({ ok: false, error: new Error('no') });
+      const { harness, element } = await open();
+
+      button(element.querySelector('header') as HTMLElement, 'Dark').click();
+      harness.detectChanges();
+
+      await vi.waitFor(() => expect(TestBed.inject(NotificationService).toasts().map((toast) => toast.message)).toEqual(['Your theme could not be saved. It will go back when you sign in again.']));
+    });
+  });
+
+  describe('on a tablet or a phone', () => {
+    it('keeps the menu out of reach until it is opened, then keeps the page out of reach until it is closed', async () => {
+      mediaQuery(true);
+      const { harness, element } = await open();
+      const shell = element.querySelector('.shell') as HTMLElement;
+      expect(shell.getAttribute('data-drawer')).toBeNull();
+      expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(false);
+
+      button(element, 'Open menu').click();
+      harness.detectChanges();
+
+      expect(shell.getAttribute('data-drawer')).toBe('open');
+      expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(true);
+      await vi.waitFor(() => {
+        harness.detectChanges();
+        expect((element.querySelector('.sidebar') as HTMLElement).contains(document.activeElement)).toBe(true);
+      });
+
+      element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      harness.detectChanges();
+
+      expect(shell.getAttribute('data-drawer')).toBeNull();
+      expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(false);
+    });
+
+    it('closes the drawer on its own when the window is widened, so nothing is left unreachable', async () => {
+      const query = mediaQuery(true);
+      const { harness, element } = await open();
+      button(element, 'Open menu').click();
+      harness.detectChanges();
+
+      query.set(false);
+      harness.detectChanges();
+
+      expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(false);
+      expect(element.querySelector('.shell')?.getAttribute('data-drawer')).toBeNull();
+    });
+
+    it('closes the drawer when a page is chosen', async () => {
+      mediaQuery(true);
+      const { harness, element } = await open();
+      button(element, 'Open menu').click();
+      harness.detectChanges();
+
+      (menu(element).querySelector('a[href="/settings/theme"]') as HTMLElement).click();
+      await vi.waitFor(() => {
+        harness.detectChanges();
+        expect(element.querySelector('.shell')?.getAttribute('data-drawer')).toBeNull();
+      });
+    });
+  });
+
+  it('moves focus to the page after going to another page, but not when only a record is opened over the same one', async () => {
+    const { harness, element, router } = await open('/administration/companies');
+    const main = element.querySelector('main') as HTMLElement;
+
+    await router.navigateByUrl('/administration/companies?view=3');
+    harness.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(document.activeElement).not.toBe(main);
+
+    await router.navigateByUrl('/settings/theme');
+    harness.detectChanges();
+    await vi.waitFor(() => expect(document.activeElement).toBe(main));
+  });
+
+  it('has nothing an accessibility check can fault', async () => {
+    const { element } = await open('/administration/companies');
+
+    await expectNoAxeViolations(element);
+  });
+});

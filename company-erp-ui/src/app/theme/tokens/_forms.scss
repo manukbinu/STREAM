@@ -1,0 +1,97 @@
+// Tier 3, form controls: the field (label, hint, messages), the text input and the other controls that are typed into or toggled.
+//
+// Three parts, because a token has to be declared where its inputs are resolved (see _semantic.scss):
+//   - the rule below: plain values that follow neither the theme nor the density;
+//   - `theme`: colours and shadows, included by both theme mixins so a scoped `data-theme` region gets its own;
+//   - `density($density)`: sizes that follow the density, included by the density mixin.
+//
+// Inputs are inset wells ("type here", docs/adr/0014). Their boundary is `--erp-color-border-strong`, the one border colour that is
+// guaranteed 3:1 on every surface (WCAG 1.4.11), because an input is not identified by its text.
+
+:root {
+  --erp-input-radius: var(--erp-radius-md);
+  --erp-input-border-width: var(--erp-border-width);
+  --erp-input-icon-gap: var(--erp-space-2);
+  --erp-input-padding-x: var(--erp-space-3);
+  --erp-input-transition:
+    border-color var(--erp-duration-fast) var(--erp-easing), box-shadow var(--erp-duration-fast) var(--erp-easing),
+    background-color var(--erp-duration-fast) var(--erp-easing);
+
+  // The field around a control: label above, then the control, then one line for a hint or a message. The line is always reserved,
+  // so a message appearing never moves what is below it.
+  --erp-field-gap: var(--erp-space-1);
+  --erp-field-label-size: var(--erp-font-size-sm);
+  --erp-field-label-weight: var(--erp-font-weight-medium);
+  --erp-field-message-size: var(--erp-font-size-sm);
+  --erp-field-message-min-height: 1.25rem;
+  // The room a label takes above its control. A field with no visible label in a form grid reserves it, so that its control lines up
+  // with the labelled ones beside it.
+  --erp-field-label-offset: calc(var(--erp-field-label-size) * var(--erp-line-height) + var(--erp-field-gap));
+
+  // Checkbox and radio: a box (or a circle) and the words beside it.
+  --erp-checkbox-size: 1.25rem;
+  --erp-checkbox-radius: var(--erp-radius-sm);
+  --erp-radio-dot-size: 0.5rem;
+  --erp-choice-gap: var(--erp-space-3);
+
+  // Segmented control: a pill track with the chosen option raised in it.
+  --erp-seg-padding: 0.1875rem;
+  --erp-seg-radius: var(--erp-radius-full);
+  --erp-seg-option-padding-x: var(--erp-space-3);
+
+  // Round colour swatches of a radio group (a brand colour, a tag colour). The swatch is this much of the target it sits in, which is
+  // as tall as a control, so it follows the size and the density; the ring round the chosen one fits in what is left.
+  --erp-swatch-gap: var(--erp-space-1);
+  --erp-swatch-scale: 0.7;
+
+  // Form layout: the grid inside a form (it asks its own width, not the window's) and the sections of a long form.
+  --erp-form-grid-gap: var(--erp-space-4);
+  --erp-form-section-gap: var(--erp-space-5);
+  --erp-form-section-heading-size: var(--erp-font-size-sm);
+  --erp-form-section-heading-weight: var(--erp-font-weight-semibold);
+}
+
+@mixin theme {
+  --erp-input-bg: var(--erp-color-surface-sunken);
+  --erp-input-border-color: var(--erp-color-border-strong);
+  --erp-input-border-color-hover: var(--erp-color-text-muted);
+  --erp-input-shadow: var(--erp-shadow-inset);
+  --erp-input-text: var(--erp-color-text);
+  --erp-input-placeholder: var(--erp-color-text-muted);
+  // An invalid field: the danger tone that is readable as text, which is also far enough from the well to be a 3:1 boundary.
+  --erp-input-invalid-color: var(--erp-color-danger-text);
+  --erp-input-disabled-bg: var(--erp-color-disabled-bg);
+  --erp-input-disabled-border-color: var(--erp-color-disabled-border);
+  // What a browser paints over an autofilled field (it insists on its own colours) is covered by the well's own colour.
+  --erp-input-autofill-shadow: inset 0 0 0 100rem var(--erp-input-bg);
+
+  --erp-field-hint-color: var(--erp-color-text-muted);
+  --erp-field-error-color: var(--erp-input-invalid-color);
+  --erp-field-required-color: var(--erp-input-invalid-color);
+
+  // A checkbox or radio at rest is a small well; ticked, it is filled with the brand colour (the one thing the brand colour is for).
+  --erp-choice-bg: var(--erp-input-bg);
+  --erp-choice-border-color: var(--erp-input-border-color);
+  --erp-choice-shadow: var(--erp-input-shadow);
+  --erp-choice-checked-bg: var(--erp-color-primary);
+  --erp-choice-checked-fg: var(--erp-color-on-primary);
+  --erp-choice-checked-shadow: var(--erp-shadow-flat);
+
+  // The segmented control: an inset track, and the chosen option raised in it. The option is read by its words, so its edge is the lit one.
+  --erp-seg-track-bg: var(--erp-input-bg);
+  --erp-seg-track-shadow: var(--erp-input-shadow);
+  --erp-seg-selected-bg: var(--erp-color-surface-raised);
+  --erp-seg-selected-border-color: var(--erp-color-edge);
+  --erp-seg-selected-shadow: var(--erp-shadow-raised-sm);
+
+  // The ring round the chosen swatch: a gap of the surface and then a line of text colour, so it shows against any swatch colour.
+  --erp-swatch-ring: 0 0 0 2px var(--erp-color-surface), 0 0 0 4px var(--erp-color-text);
+}
+
+@mixin density($density) {
+  @if $density == compact {
+    --erp-field-row-gap: var(--erp-space-1);
+  } @else {
+    --erp-field-row-gap: var(--erp-space-2);
+  }
+}

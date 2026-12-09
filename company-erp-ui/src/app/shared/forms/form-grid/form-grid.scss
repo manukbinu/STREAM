@@ -1,0 +1,29 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.grid {
+  // The label of a field takes this much room above its control; a field of this grid that has none keeps it (see form-field.scss), so
+  // that its control lines up with the labelled ones beside it. In one column there is nothing beside it to line up with.
+  --erp-form-grid-label-offset: 0;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-field-row-gap) var(--erp-form-grid-gap);
+  align-items: start;
+}
+
+.grid[data-columns='2'] {
+  --erp-form-grid-label-offset: var(--erp-field-label-offset);
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (min-width: 32rem) {
+  .grid[data-columns='auto'] {
+    --erp-form-grid-label-offset: var(--erp-field-label-offset);
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

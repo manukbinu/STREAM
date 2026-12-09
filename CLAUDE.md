@@ -23,6 +23,9 @@ Angular 22 + .NET 10 + PostgreSQL, microservices with Clean Architecture, built 
   Queries never use the parameterless `IgnoreQueryFilters()`. Services connect as their own least-privilege role and never migrate themselves (`scripts/db/migrate.sh`).
 - **Scoped tables, as built** (Stage 3B, `docs/adr/0022`). A service's DbContext names its branch and period tables (`BranchEntityType`, `FinancialPeriodEntityType`); a period-scoped entity states its date (`ITransactionDated`, or `IPostingChild` for a line);
   a status an entity changes itself raises a named activity (`Raise`) and is marked `[RecordedByActivity]`; a property that may change after its period closes is `[SettlementData]`. Branch data is read only with a selected branch or a stated `BranchAccess`.
+- **The browser session** (Stage 4, `docs/adr/0023`). The access token lives in memory only; a feature never reads, stores or sends a credential, and never calls `fetch` or `XMLHttpRequest`: it uses `HttpClient`, whose interceptors add the bearer token, the correlation id and
+  the working-context headers, renew the session, and turn every failure into an `ApiError` (stable `code`, field errors, correlation id). The menu comes from `GET /me/navigation` and is never written by hand; Logout is added by the shell and is always its last entry.
+  A person's appearance is a preference on the server (`docs/adr/0024`); the theme engine paints it, nothing else does.
 - **No secrets in the repository.** Secrets come from user-secrets or environment variables. Angular receives none.
 - **Backend authorization is the authority.** The UI hides what a user cannot do; the API still refuses it. Every endpoint declares its access rule: `[HasPermission(PermissionCodes...)]`, `[Authorize]`, `[AllowAnonymous]`, or `[InternalEndpoint]` on a controller routed under `internal/`;
   an endpoint that declares nothing is refused at run time and fails an architecture test. A module's permissions are one manifest in `Contracts/Authorization` plus its `PermissionCodes` constants (`docs/adr/0020`). Tokens carry no permissions (`docs/adr/0018`, `0021`).
@@ -45,6 +48,7 @@ cd company-erp-ui && npm start         # dev server, proxies /api to the gateway
 cd company-erp-ui && npm run lint      # eslint + stylelint + import boundaries
 cd company-erp-ui && npm run test:tools   # proves the lint rules and audits the design tokens (WCAG AA in light and dark)
 cd company-erp-ui && npm test -- --watch=false
+cd company-erp-ui && npm run e2e         # Playwright against the running platform (docs/runbook-local.md): scripts/dev/run-all.sh first
 ```
 
 ## Conventions

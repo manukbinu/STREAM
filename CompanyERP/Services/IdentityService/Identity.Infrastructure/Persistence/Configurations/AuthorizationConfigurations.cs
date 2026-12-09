@@ -59,6 +59,7 @@ internal sealed class PermissionNodeConfiguration : IEntityTypeConfiguration<Per
         builder.Property(node => node.Name).HasMaxLength(100).IsRequired();
         builder.Property(node => node.Icon).HasMaxLength(50);
         builder.Property(node => node.Route).HasMaxLength(200);
+        builder.Property(node => node.IsPersonal).IsRequired().HasDefaultValue(false);
 
         builder.HasOne<PermissionNode>().WithMany().HasForeignKey(node => node.ParentId).OnDelete(DeleteBehavior.Restrict);
 

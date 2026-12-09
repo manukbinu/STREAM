@@ -1,0 +1,232 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// The size of the controls in it, read by the list and by the swatches alike.
+.group {
+  --_height: var(--erp-control-height-md);
+  --_font-size: var(--erp-control-font-size-md);
+
+  display: flex;
+  min-width: 0;
+}
+
+.group[data-size='sm'] {
+  --_height: var(--erp-control-height-sm);
+  --_font-size: var(--erp-control-font-size-sm);
+}
+
+.group[data-size='lg'] {
+  --_height: var(--erp-control-height-lg);
+  --_font-size: var(--erp-control-font-size-lg);
+}
+
+// --- list: native radios, drawn by the library -------------------------------------------------------------------------------
+
+.group[data-variant='list'] {
+  flex-direction: column;
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--erp-choice-gap);
+  min-height: var(--_height);
+  padding-block: calc((var(--_height) - var(--erp-checkbox-size)) / 2);
+  color: var(--erp-color-text);
+  font-size: var(--_font-size);
+  line-height: var(--erp-line-height);
+  cursor: pointer;
+}
+
+.radio {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: var(--erp-checkbox-size);
+  height: var(--erp-checkbox-size);
+}
+
+.native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: var(--erp-input-border-width) solid var(--erp-choice-border-color);
+  border-radius: var(--erp-radius-full);
+  background: var(--erp-choice-bg);
+  box-shadow: var(--erp-choice-shadow);
+  cursor: inherit;
+  appearance: none;
+  transition: var(--erp-input-transition);
+}
+
+.native:hover {
+  border-color: var(--erp-input-border-color-hover);
+}
+
+.native:checked {
+  border-color: var(--erp-choice-checked-bg);
+  background: var(--erp-choice-checked-bg);
+  box-shadow: var(--erp-choice-checked-shadow);
+}
+
+.group[data-invalid] .native {
+  border-color: var(--erp-input-invalid-color);
+}
+
+// The dot in the middle of a chosen one.
+.dot {
+  position: absolute;
+  inset: 0;
+  width: var(--erp-radio-dot-size);
+  height: var(--erp-radio-dot-size);
+  margin: auto;
+  border-radius: var(--erp-radius-full);
+  background: var(--erp-choice-checked-fg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.native:checked ~ .dot {
+  opacity: 1;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+}
+
+.description {
+  color: var(--erp-field-hint-color);
+  font-size: var(--erp-field-message-size);
+}
+
+.choice[data-disabled] {
+  color: var(--erp-color-text-disabled);
+  cursor: not-allowed;
+
+  .description {
+    color: var(--erp-color-text-disabled);
+  }
+
+  .native {
+    border-color: var(--erp-input-disabled-border-color);
+    background: var(--erp-input-disabled-bg);
+    box-shadow: var(--erp-shadow-flat);
+  }
+
+  .native:checked {
+    background: var(--erp-input-disabled-border-color);
+  }
+
+  .dot {
+    background: var(--erp-color-text-disabled);
+  }
+}
+
+// --- swatch: round colours --------------------------------------------------------------------------------------------------
+
+.group[data-variant='swatch'] {
+  flex-wrap: wrap;
+  gap: var(--erp-swatch-gap);
+}
+
+// The target is as big as a control; the swatch in it is a little smaller.
+.swatch-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--_height);
+  height: var(--_height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--erp-radius-full);
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+// `--erp-swatch-color` is set on the element from the option's colour; a swatch with none is an empty well.
+.swatch {
+  --erp-swatch-color: var(--erp-input-bg);
+
+  width: calc(var(--_height) * var(--erp-swatch-scale));
+  height: calc(var(--_height) * var(--erp-swatch-scale));
+  border: var(--erp-input-border-width) solid var(--erp-color-border-strong);
+  border-radius: var(--erp-radius-full);
+  background: var(--erp-swatch-color);
+  transition: var(--erp-input-transition);
+}
+
+.swatch-option:hover .swatch {
+  border-color: var(--erp-color-text);
+}
+
+// The chosen one: a ring that shows against any colour, and a tick on a plate of its own, which is readable on any colour too.
+.swatch-option[aria-checked='true'] .swatch {
+  box-shadow: var(--erp-swatch-ring);
+}
+
+.tick {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+
+  erp-icon {
+    border-radius: var(--erp-radius-full);
+    background: var(--erp-color-surface);
+    color: var(--erp-color-text);
+  }
+}
+
+.swatch-option:disabled {
+  cursor: not-allowed;
+
+  .swatch {
+    opacity: 0.45;
+  }
+}
+
+.swatch-option:focus-visible {
+  outline-offset: 0;
+}
+
+.group[data-invalid] .swatch {
+  border-color: var(--erp-input-invalid-color);
+}
+
+@media (forced-colors: active) {
+  // The colour of a swatch is what it is about: it is kept, where everything else takes the colours the person chose for their system.
+  .swatch {
+    forced-color-adjust: none;
+  }
+
+  .swatch-option[aria-checked='true'] .swatch {
+    outline: var(--erp-focus-ring-width) solid highlight;
+    outline-offset: var(--erp-focus-ring-offset);
+  }
+
+  .native:checked {
+    border-color: highlight;
+    background: highlight;
+  }
+
+  .dot {
+    background: highlighttext;
+  }
+}
