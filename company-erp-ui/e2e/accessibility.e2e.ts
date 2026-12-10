@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signIn } from './support/app';
+import { followTheDevice, signIn } from './support/app';
 import { rowAction, rowWith } from './support/administration';
 import { violations } from './support/axe';
 import { USERS } from './support/users';
@@ -11,8 +11,10 @@ test.describe('no accessibility violations, with colour contrast', () => {
     test(`the sign-in page, ${theme}`, async ({ page }) => {
       // The card fades in; axe would measure half-transparent text. Animation is asked to be instant, as some people ask the browser to.
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await followTheDevice(page);
       await page.goto('/login');
       await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       expect(await violations(page)).toEqual([]);
 
       // With its messages showing.
@@ -23,7 +25,9 @@ test.describe('no accessibility violations, with colour contrast', () => {
 
     test(`the signed-in application, ${theme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await followTheDevice(page);
       await signIn(page, USERS.administrator);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
       for (const path of ['/', '/settings/theme', '/settings/typography', '/settings/navbar', '/settings/sidebar', '/settings/layout', '/settings/login-page', '/settings/organization-defaults', '/administration/companies', '/administration/branches', '/administration/users', '/administration/roles', '/administration/financial-years', '/administration/financial-periods', '/administration/activity-log', '/nowhere']) {
         await page.goto(path);

@@ -70,10 +70,10 @@ public enum ManifestNodeType
 /// <summary>
 /// One node of a module's permission tree as its author writes it: a key (not a full code), a name, and either children or, for a page,
 /// the actions that make sense on it. Full codes are composed from the keys, so a code can never disagree with where its node sits.
-/// The navigation details are added with <see cref="NodeSpecExtensions.Icon"/> (module and menu), <see cref="NodeSpecExtensions.Route"/> (page)
+/// The navigation details are added with <see cref="NodeSpecExtensions.Icon"/> (module, section and menu), <see cref="NodeSpecExtensions.Route"/> (page)
 /// and <see cref="NodeSpecExtensions.Personal"/>.
 /// </summary>
-/// <param name="Icon">The name of the icon the menu shows (a module or a menu), such as <c>building-2</c>. Null for none.</param>
+/// <param name="Icon">The name of the icon the menu shows (a module, a section or a menu), such as <c>building-2</c>. Null for none.</param>
 /// <param name="Route">Where the application takes the user: the path of a page, such as <c>/administration/companies</c>. Null for a node that is only a container.</param>
 /// <param name="IsPersonal">
 /// Open to every signed-in user, whatever they have been granted: the person's own preferences (theme, typography). It changes what the navigation
@@ -156,7 +156,7 @@ public static class Node
 /// </summary>
 public static class NodeSpecExtensions
 {
-    /// <summary>The icon of a module or a menu, by name (an icon of the application's own set).</summary>
+    /// <summary>The icon of a module, a section or a menu, by name (an icon of the application's own set).</summary>
     public static NodeSpec Icon(this NodeSpec spec, string icon)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(icon);

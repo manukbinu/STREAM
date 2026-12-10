@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AUTH_CHANNEL, AuthService } from '@erp/core';
-import { APPEARANCE_STORAGE, ThemeService, type AppearanceStorage } from '@erp/theme';
+import { APPEARANCE_STORAGE, SIGN_IN_BRAND, ThemeService, type AppearanceStorage } from '@erp/theme';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { problem, sessionResponse, silentChannel } from '../../../../testing/core';
@@ -70,7 +70,8 @@ describe('LoginPage', () => {
   it('asks for a username or email and a password, and offers to remember the person', async () => {
     const { element } = await open();
 
-    expect(headingText(element)).toBe('Sign in');
+    expect(headingText(element)).toBe('Welcome back');
+    expect(textOf(element)).toContain('Sign in with your work email or username.');
     expect(fieldByLabel(element, 'Username or email').getAttribute('autocomplete')).toBe('username');
     expect(fieldByLabel(element, 'Password').getAttribute('autocomplete')).toBe('current-password');
     expect(fieldByLabel(element, 'Remember me').type).toBe('checkbox');
@@ -177,11 +178,75 @@ describe('LoginPage', () => {
     expect(theme.mode()).toBe('dark');
   });
 
-  it('is named after the application until there is a company', async () => {
-    const { element, http } = await open();
-    http.expectOne('/api/v1/public/branding').flush({ applicationName: 'Company ERP', companyName: null, logoUrl: null, backgroundUrl: null });
+  it('shows the product beside the form: what it does, a slide for each part, and where it is made for', async () => {
+    const { element } = await open();
+    const product = element.querySelector('erp-visual-panel aside') as HTMLElement;
 
-    await vi.waitFor(() => expect(textOf(element)).toContain('Company ERP'));
+    expect(product.getAttribute('aria-label')).toBe('About Quadfarm ERP');
+    expect(product.querySelector('h2')?.textContent).toBe('One system for buying, people and money.');
+    expect(textOf(product)).toContain('QuadFarm Digital Solutions');
+    expect([...product.querySelectorAll('erp-carousel .slide')].map((slide) => slide.getAttribute('aria-label'))).toEqual([
+      '1 of 3: Procurement',
+      '2 of 3: HR',
+      '3 of 3: Finance',
+    ]);
+    expect(textOf(product)).toContain('United Arab Emirates');
+    expect(textOf(product)).toContain('India');
+    expect(product.querySelector('img')?.getAttribute('src')).toBe('brand/quadfarm-icon.svg');
+  });
+
+  it('links to the company website, in a new tab, once its address is set, and shows no link without one', async () => {
+    const brand = SIGN_IN_BRAND as { website: string | null };
+    const configured = brand.website;
+    try {
+      brand.website = null;
+      const without = await open();
+      expect(without.element.querySelector('erp-visual-panel a')).toBeNull();
+
+      brand.website = 'https://www.example.com/';
+      const fixture = TestBed.createComponent(LoginPage);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const links = [...element.querySelectorAll<HTMLAnchorElement>('erp-visual-panel a')];
+
+      expect(links.map((link) => link.textContent?.trim())).toEqual(['QuadFarm Digital Solutions', 'Visit our website']);
+      for (const link of links) {
+        expect(link.getAttribute('href')).toBe('https://www.example.com/');
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+        expect(link.getAttribute('aria-label')).toContain('opens in a new tab');
+      }
+      await expectNoAxeViolations(element);
+    } finally {
+      brand.website = configured;
+    }
+  });
+
+  it('says that an administrator resets a forgotten password, when asked, without signing anybody in', async () => {
+    const { harness, element, http } = await open();
+    const forgot = buttonByName(element, 'Forgot password?');
+    expect(forgot.getAttribute('aria-expanded')).toBe('false');
+
+    forgot.click();
+    harness.detectChanges();
+
+    await vi.waitFor(() => expect(textOf(document.body)).toContain('Your administrator can reset it.'));
+    expect(forgot.getAttribute('aria-expanded')).toBe('true');
+    http.expectNone('/api/v1/auth/login');
+    forgot.click();
+    harness.detectChanges();
+  });
+
+  it('names the product and no company, since there may be more than one', async () => {
+    const { harness, element, http } = await open();
+    http.expectOne('/api/v1/public/branding').flush({ applicationName: 'Company ERP', companyName: 'Northwind Traders', loginPage: { headline: 'Hello' } });
+
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(headingText(element)).toBe('Hello');
+    });
+    expect(textOf(element)).toContain('Quadfarm ERP');
+    expect(textOf(element)).not.toContain('Northwind Traders');
   });
 
   describe('what the organization chose for the page', () => {
@@ -205,25 +270,28 @@ describe('LoginPage', () => {
       opened.http.expectOne('/api/v1/public/branding').flush(branding);
       await vi.waitFor(() => {
         opened.harness.detectChanges();
-        expect(textOf(opened.element)).toContain('Northwind');
+        expect(headingText(opened.element)).toBe((branding['loginPage'] as { headline?: string }).headline ?? 'Welcome back');
+        expect(opened.element.querySelector('erp-auth-frame main')?.getAttribute('data-custom') !== null).toBe(
+          Boolean((branding['loginPage'] as { backgroundColor?: string }).backgroundColor),
+        );
       });
       return opened;
     }
 
-    it('says the headline in place of "Sign in", and the message under it with its lines, and still says what to type', async () => {
+    it('says the headline in place of "Welcome back", and the message under it with its lines, and still says what to type', async () => {
       const { element } = await openBranded();
 
       expect(headingText(element)).toBe('Welcome to Northwind');
-      expect(textOf(element)).toContain('Use your username or email address.');
+      expect(textOf(element)).toContain('Sign in with your work email or username.');
       const message = element.querySelector('p.message') as HTMLElement;
       expect(message.textContent).toBe('Authorised staff only.\nAsk IT if you cannot sign in.');
       expect(buttonByName(element, 'Sign in')).toBeTruthy();
     });
 
-    it('says "Sign in" when the organization said nothing', async () => {
+    it('says "Welcome back" when the organization said nothing', async () => {
       const { element } = await openBranded({ applicationName: 'Company ERP', companyName: 'Northwind Traders', loginPage: {} });
 
-      expect(headingText(element)).toBe('Sign in');
+      expect(headingText(element)).toBe('Welcome back');
       expect(element.querySelector('p.message')).toBeNull();
     });
 
@@ -233,20 +301,21 @@ describe('LoginPage', () => {
 
       expect(logo.getAttribute('src')).toBe('/api/v1/public/media/7');
       expect(logo.getAttribute('alt')).toBe('');
-      // The picture fills its slot (it is not told a size that its shape may not have), is the first thing fetched, and is drawn in a slot of 2.5 rem.
+      // The picture fills its slot (it is not told a size that its shape may not have), is the first thing fetched, and may be as wide as the form.
       expect(logo.hasAttribute('width')).toBe(false);
       expect(logo.getAttribute('fetchpriority')).toBe('high');
-      expect(logo.getAttribute('sizes')).toBe('2.5rem');
+      expect(logo.getAttribute('sizes')).toBe('25rem');
       expect(element.querySelector('.brand .mark')).toBeNull();
     });
 
-    it('shows the background picture behind everything, fetched first, in the room of the page, with a dimming layer and no words of its own', async () => {
+    it('shows the background picture behind the form, fetched first, in the room of the sign-in panel, with a dimming layer and no words of its own', async () => {
       const { element } = await openBranded();
       const picture = element.querySelector('img.backdrop') as HTMLImageElement;
 
       expect(picture.getAttribute('src')).toBe('/api/v1/public/media/8');
       expect(picture.getAttribute('fetchpriority')).toBe('high');
-      expect(picture.getAttribute('sizes')).toBe('100vw');
+      expect(picture.getAttribute('sizes')).toBe('(min-width: 75rem) 34vw, 66vw');
+      expect(frame(element).contains(picture)).toBe(true);
       expect(picture.getAttribute('alt')).toBe('');
       expect(frame(element).querySelector('.scrim')).not.toBeNull();
       expect(frame(element).hasAttribute('data-custom')).toBe(true);
@@ -296,7 +365,38 @@ describe('LoginPage', () => {
         loginPage: { ...CHOSEN.loginPage, logoUrl: 'https://elsewhere.example/logo.png', backgroundUrl: '//elsewhere.example/b.png' },
       });
 
-      expect(element.querySelector('img')).toBeNull();
+      expect(element.querySelector('.brand .logo')).toBeNull();
+      expect(element.querySelector('img.backdrop')).toBeNull();
+      expect([...element.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual(
+        expect.not.arrayContaining([expect.stringContaining('elsewhere')]),
+      );
+    });
+
+    it('neither shows nor fetches its picture on a phone, where the form has the whole screen', async () => {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => ({ matches: query !== '(min-width: 48rem)', addEventListener: () => undefined, removeEventListener: () => undefined }),
+      });
+      try {
+        const { element } = await openBranded();
+
+        expect(element.querySelector('img.backdrop')).toBeNull();
+        // The colour is still behind the form, so the form is still on a card of its own.
+        expect(frame(element).style.backgroundColor).toBe('rgb(15, 42, 34)');
+        expect(frame(element).hasAttribute('data-custom')).toBe(true);
+      } finally {
+        Reflect.deleteProperty(window, 'matchMedia');
+      }
+    });
+
+    it('changes only the sign-in panel: the product panel says the same whatever the organization chose', async () => {
+      const { element } = await openBranded();
+      const product = element.querySelector('erp-visual-panel') as HTMLElement;
+
+      expect(textOf(product)).toContain('One system for buying, people and money.');
+      expect(textOf(product)).not.toContain('Northwind');
+      expect(product.querySelector('[style*="--erp-seed"]')).toBeNull();
+      expect(frame(element).contains(product)).toBe(false);
     });
 
     it('has nothing an accessibility check can fault with a colour and a picture behind the card, in both themes', async () => {

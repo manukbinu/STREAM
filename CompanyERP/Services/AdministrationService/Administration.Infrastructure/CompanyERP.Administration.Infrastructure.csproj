@@ -5,6 +5,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The look a new installation starts with (docs/adr/0037): written by scripts/db/export-look.sh, read by the seed. -->
+    <EmbeddedResource Include="Persistence/Seed/organization-look.json" LogicalName="organization-look.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Administration.Application/CompanyERP.Administration.Application.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Common/Common.Infrastructure/CompanyERP.Common.Infrastructure.csproj" />
   </ItemGroup>

@@ -1,6 +1,6 @@
 import { ApiError } from '@erp/core';
 import type { LoginPageSettings } from '../settings-models';
-import { adjustedAccent, inputOf, inputOfSettings, sameLoginPage, uploadErrorText } from './login-page-form';
+import { adjustedAccent, inputOf, inputOfSettings, sameLoginPage, uploadErrorText, weightNote } from './login-page-form';
 
 const TEXT = { headline: 'Welcome', message: 'Hello', accentColor: '#0d9488', backgroundColor: '#0f2a22' };
 
@@ -50,8 +50,8 @@ describe('why a picture was not taken', () => {
   it('says how large a file may be when the gateway stopped it, which says nothing more', () => {
     const error = new ApiError(413, 'error', 'That did not work. Try again.');
 
-    expect(uploadErrorText(error, 'login-logo')).toBe('The file is too large to upload. A logo may be 1 MB.');
-    expect(uploadErrorText(error, 'login-background')).toBe('The file is too large to upload. A background may be 4 MB.');
+    expect(uploadErrorText(error, 'login-logo')).toBe('The file is too large to upload. A logo may be 5 MB.');
+    expect(uploadErrorText(error, 'login-background')).toBe('The file is too large to upload. A background may be 5 MB.');
   });
 
   it('is what the answer said, otherwise', () => {
@@ -74,5 +74,13 @@ describe('the colour the page really has', () => {
 
     expect(light).toMatch(/^#[0-9a-f]{6}$/);
     expect(light).not.toBe('#fde047');
+  });
+});
+
+describe('what a picture weighs, said beside it', () => {
+  it('is its weight, with a word about it when it is heavy, and nothing when there is no picture', () => {
+    expect(weightNote(undefined)).toBe('');
+    expect(weightNote(5120)).toBe('This picture weighs 5.0 KB.');
+    expect(weightNote(3_355_443)).toBe('This picture weighs 3.2 MB. Everybody who signs in loads it: a lighter one makes the page quicker.');
   });
 });

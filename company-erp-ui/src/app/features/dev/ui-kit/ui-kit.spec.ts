@@ -131,7 +131,7 @@ describe('UiKitPage', () => {
       fixture.detectChanges();
 
       const service = TestBed.inject(ThemeService);
-      expect([service.mode(), service.density(), service.effects(), service.primarySeed()]).toEqual(['system', 'comfortable', 'full', null]);
+      expect([service.mode(), service.density(), service.effects(), service.primarySeed()]).toEqual(['light', 'comfortable', 'full', null]);
     });
   });
 

@@ -1,0 +1,124 @@
+// Tier 3, the pages outside the application (sign in, choose a new password): a framed page split in two, a fixed product panel beside the sign-in panel.
+// Everything its look is made of is here, in one place: the brand's colours (from the logo), the frame, the product panel and the sizes. The names and
+// the files (logo, flags, photograph) are in ../sign-in-theme.ts, which a stylesheet cannot hold.
+//
+// The page is a region of the theme (`.erp-sign-in`): inside it the brand colour is the logo's navy (light) or its bright teal (dark), whatever the
+// application's own brand colour is. An organization's accent (Settings, Login page) replaces it on the sign-in panel only, through the theme engine.
+// The product panel (`.erp-sign-in-panel`) is navy with white text in both themes, and nothing an organization chooses reaches it.
+//
+// Contrast (WCAG 2.2 AA) of every pair made here is checked by tools/theme-tokens.test.mjs. White is never put on the teals: it reaches 3:1 at best.
+
+:root {
+  // The brand, from the logo.
+  --erp-sign-in-navy: #062757;
+  --erp-sign-in-navy-strong: #041d48;
+  --erp-sign-in-navy-pressed: #03163a;
+  --erp-sign-in-teal: #07a78a; // accents, focus ring on dark
+  --erp-sign-in-teal-bright: #04c8a8; // decorative, and the button on dark
+  --erp-sign-in-teal-bright-hover: #2ad2b6;
+  --erp-sign-in-teal-bright-pressed: #4fdac2;
+  --erp-sign-in-teal-text: #047a65; // teal as text, or as the focus ring, on a light surface
+
+  // The frame round the whole page, and the room between it and the edge of the window.
+  --erp-sign-in-frame-width: 6px;
+  --erp-sign-in-frame-radius: 16px;
+  --erp-sign-in-frame-inset: 10px;
+
+  // The page behind the frame, the frame, and dividers. Light; the dark ones are in the region below.
+  --erp-sign-in-page-bg: #f4f7fa;
+  --erp-sign-in-frame-color: var(--erp-sign-in-navy);
+  --erp-sign-in-line: #dce3ea;
+
+  // The product panel. Its photograph (when there is one) is under a navy overlay that is dense where there is text, the lower left, and thins to the
+  // upper right: white text reads on it even where the picture behind is white.
+  --erp-sign-in-panel-bg: var(--erp-sign-in-navy-strong);
+  --erp-sign-in-panel-text: #ffffff;
+  --erp-sign-in-panel-text-muted: #c9d6e8;
+  --erp-sign-in-panel-overlay: linear-gradient(to top right, rgb(4 29 72 / 96%), rgb(4 29 72 / 88%) 50%, rgb(4 29 72 / 80%) 72%, rgb(4 29 72 / 35%));
+  --erp-sign-in-panel-glow:
+    radial-gradient(55% 50% at 100% 0%, rgb(4 200 168 / 30%), transparent 70%), radial-gradient(45% 45% at 0% 100%, rgb(7 167 138 / 24%), transparent 70%);
+  --erp-sign-in-panel-padding: clamp(1.25rem, 2.4vw, 2rem);
+  --erp-sign-in-panel-gap: clamp(0.75rem, 2.2vh, 1.5rem);
+  // The glass card the carousel sits in, and the chips.
+  --erp-sign-in-card-bg: rgb(255 255 255 / 10%);
+  --erp-sign-in-card-border: rgb(255 255 255 / 22%);
+  --erp-sign-in-card-radius: 16px;
+  --erp-sign-in-card-max-width: 40rem;
+  --erp-sign-in-row-bg: rgb(255 255 255 / 8%);
+
+  // Type. The headline is 40 to 48 px on a desktop.
+  --erp-sign-in-headline-size: clamp(2.5rem, 1.2rem + 1.9vw, 3rem);
+  --erp-sign-in-headline-size-tablet: 1.875rem;
+  --erp-sign-in-headline-weight: var(--erp-font-weight-bold);
+  --erp-sign-in-text-width: 36rem;
+
+  // The logo tile (the product's mark is a white tile of its own), the logo slot of the sign-in panel, and the flags.
+  --erp-sign-in-tile-size: 3rem;
+  --erp-sign-in-tile-size-phone: 2.5rem;
+  --erp-sign-in-tile-radius: 21%;
+  --erp-sign-in-logo-height: 3.5rem;
+  --erp-sign-in-flag-width: 1.5rem;
+  --erp-sign-in-flag-radius: 3px;
+
+  // On a phone every field is at least 44 px tall and its text at least 16 px, or iOS zooms into it.
+  --erp-sign-in-touch-height: max(2.75rem, 44px);
+  --erp-sign-in-touch-height-lg: max(3rem, 48px);
+  --erp-sign-in-touch-font-size: max(1rem, 16px);
+
+  // The one filled button gains a soft teal glow while the keyboard is on it.
+  --erp-sign-in-focus-glow: 0 0 0 8px rgb(7 167 138 / 22%);
+}
+
+.erp-sign-in {
+  --erp-focus-ring-width: 3px;
+}
+
+// The sign-in form's card over an organization's colour or picture: glass that shows half of what is behind it, in the colour of the theme region
+// it is in. Opaque where the person or their system asks for no transparency (_effects.scss).
+.erp-sign-in,
+.erp-sign-in [data-theme] {
+  --erp-sign-in-form-bg: rgb(var(--erp-glass-rgb) / calc(0.5 + 0.5 * var(--erp-opaque)));
+  // The card's coloured text (the link, the required marks, the error messages), deepened towards the text colour so it still reads through the card.
+  --erp-sign-in-form-link: color-mix(in srgb, var(--erp-color-primary-text) 35%, var(--erp-color-text));
+  --erp-sign-in-form-invalid: color-mix(in srgb, var(--erp-input-invalid-color) 45%, var(--erp-color-text));
+}
+
+// Fields are white on the light panel, also when an organization's accent makes the panel a theme region of its own.
+.erp-sign-in[data-theme='light'],
+.erp-sign-in[data-theme='light'] [data-theme='light'] {
+  --erp-input-bg: var(--erp-color-surface);
+  --erp-choice-bg: var(--erp-color-surface);
+  --erp-input-autofill-shadow: inset 0 0 0 100rem var(--erp-color-surface);
+}
+
+.erp-sign-in[data-theme='light'] {
+  --erp-color-primary: var(--erp-sign-in-navy);
+  --erp-color-primary-hover: var(--erp-sign-in-navy-strong);
+  --erp-color-primary-active: var(--erp-sign-in-navy-pressed);
+  --erp-color-on-primary: #ffffff;
+  --erp-color-primary-text: var(--erp-sign-in-navy);
+  --erp-color-focus-ring: var(--erp-sign-in-teal-text);
+}
+
+.erp-sign-in[data-theme='dark'] {
+  --erp-color-primary: var(--erp-sign-in-teal-bright);
+  --erp-color-primary-hover: var(--erp-sign-in-teal-bright-hover);
+  --erp-color-primary-active: var(--erp-sign-in-teal-bright-pressed);
+  --erp-color-on-primary: var(--erp-sign-in-navy);
+  --erp-color-primary-text: var(--erp-sign-in-teal-bright);
+  --erp-color-focus-ring: var(--erp-sign-in-teal);
+  --erp-sign-in-page-bg: #0b1424;
+  --erp-sign-in-frame-color: #5d7392;
+  --erp-sign-in-line: #24344f;
+}
+
+.erp-sign-in-panel[data-theme='dark'] {
+  --erp-color-text: var(--erp-sign-in-panel-text);
+  --erp-color-text-muted: var(--erp-sign-in-panel-text-muted);
+  --erp-color-primary: var(--erp-sign-in-teal-bright);
+  --erp-color-on-primary: var(--erp-sign-in-navy);
+  --erp-color-primary-text: var(--erp-sign-in-teal-bright);
+  --erp-color-focus-ring: var(--erp-sign-in-teal-bright);
+  --erp-carousel-indicator-bg: rgb(255 255 255 / 42%);
+  --erp-carousel-indicator-active-bg: var(--erp-sign-in-teal-bright);
+}

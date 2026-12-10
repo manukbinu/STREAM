@@ -1,0 +1,56 @@
+<aside class="panel erp-sign-in-panel" data-theme="dark" [attr.aria-label]="copy.panelLabel">
+  @if (photograph() && brand.picture; as picture) {
+    <picture>
+      <source type="image/webp" [srcset]="picture.webp" />
+      <img class="photo" alt="" [src]="picture.jpg" />
+    </picture>
+  }
+  <span class="overlay" aria-hidden="true"></span>
+
+  <div class="content">
+    <header class="vendor">
+      <img class="tile" alt="" width="48" height="48" priority [ngSrc]="brand.logo" />
+      @if (brand.website; as website) {
+        <a class="vendor-name link" target="_blank" rel="noopener noreferrer" [href]="website" [attr.aria-label]="brand.vendorName + ' (' + copy.newTab + ')'">
+          {{ brand.vendorName }}
+        </a>
+      } @else {
+        <span class="vendor-name">{{ brand.vendorName }}</span>
+      }
+    </header>
+
+    <div class="pitch">
+      <p class="eyebrow">{{ copy.eyebrow }}</p>
+      <h2 class="headline">{{ copy.headline }}</h2>
+      <p class="description">{{ copy.description }}</p>
+    </div>
+
+    <div class="showcase">
+      <erp-carousel [label]="copy.carouselLabel">
+        <ng-template [erpCarouselSlide]="copy.procurement.name"><erp-procurement-slide /></ng-template>
+        <ng-template [erpCarouselSlide]="copy.hr.name"><erp-hr-slide /></ng-template>
+        <ng-template [erpCarouselSlide]="copy.finance.name"><erp-finance-slide /></ng-template>
+      </erp-carousel>
+    </div>
+
+    <footer class="foot">
+      <ul class="chips" [attr.aria-label]="copy.countriesLabel">
+        @for (country of copy.countries; track country.name) {
+          <li class="chip">
+            <img class="flag" alt="" [width]="country.width" [height]="country.height" [ngSrc]="country.flag" />
+            {{ country.name }}
+          </li>
+        }
+      </ul>
+      <p class="legal">
+        {{ copy.legal }}
+        @if (brand.website; as website) {
+          ·
+          <a class="link" target="_blank" rel="noopener noreferrer" [href]="website" [attr.aria-label]="copy.websiteLink + ' (' + copy.newTab + ')'">
+            {{ copy.websiteLink }}
+          </a>
+        }
+      </p>
+    </footer>
+  </div>
+</aside>

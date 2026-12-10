@@ -68,6 +68,7 @@ export { MIN_TEXT_CONTRAST, MIN_UI_CONTRAST, checkAppearance, contrastOf, floorR
 export { BUILT_IN_SEEDS, HUES, NO_SEEDS, SEED_ROLES, type Hue, type SeedRole, type Seeds } from './palette';
 export { BACKGROUND_PRESETS, BRAND_PRESETS, TEXT_PRESETS, type BrandPreset } from './brand-presets';
 export { APPEARANCE_STORAGE, ThemeService, type AppearanceStorage } from './theme';
+export { SIGN_IN_BRAND, type SignInBrand, type SignInPicture } from './sign-in-theme';
 
 /** Starts the theme engine with the application, before the first render, so the page never shows an unthemed frame. */
 export function provideTheme(): EnvironmentProviders {

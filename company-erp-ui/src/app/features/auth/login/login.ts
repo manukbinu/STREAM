@@ -1,10 +1,10 @@
-import { NgOptimizedImage } from '@angular/common';
 import { Component, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiError, AuthService, BrandingService, safeReturnUrl } from '@erp/core';
 import { ThemeService, type ThemeMode } from '@erp/theme';
-import { Alert, Button, Checkbox, Icon, PasswordInput, SegmentedControl, TextInput, type SegmentedOption } from '@erp/ui';
+import { Alert, Button, Checkbox, PasswordInput, Popover, SegmentedControl, TextInput, type SegmentedOption } from '@erp/ui';
+import { AuthBrand } from '../auth-brand/auth-brand';
 import { AuthFrame } from '../auth-frame/auth-frame';
 
 /** What the page says when a sign-in did not work. */
@@ -30,7 +30,7 @@ const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
  */
 @Component({
   selector: 'erp-login-page',
-  imports: [FormsModule, ReactiveFormsModule, NgOptimizedImage, Alert, AuthFrame, Button, Checkbox, Icon, PasswordInput, SegmentedControl, TextInput],
+  imports: [FormsModule, ReactiveFormsModule, Alert, AuthBrand, AuthFrame, Button, Checkbox, PasswordInput, Popover, SegmentedControl, TextInput],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })

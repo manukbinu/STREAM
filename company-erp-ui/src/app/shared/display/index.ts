@@ -10,3 +10,4 @@ export { PageHeader } from './page/page-header';
 export { PlaceholderPage } from './placeholder-page/placeholder-page';
 export { ErrorPage, type ErrorPageKind } from './error-page/error-page';
 export { HasPermission, type PermissionMode } from './has-permission/has-permission';
+export { Carousel, CarouselSlide } from './carousel/carousel';

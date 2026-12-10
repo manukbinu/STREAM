@@ -30,7 +30,7 @@ PostgreSQL 17 from Homebrew runs as a service. Local connections are trusted, so
 ```bash
 brew services start postgresql@17
 scripts/db/setup-local.sh      # roles, databases, schemas, grants (also *_test); new random passwords and internal key into user-secrets
-scripts/db/migrate.sh          # EF Core migrations and the idempotent seed, for mainDB, activitylog and the *_test databases
+scripts/db/migrate.sh          # EF Core migrations and the idempotent seed, for mainDB, activitylog and the *_test databases (in mainDB a company that has no financial year is given the current one, docs/adr/0036, and an organization with no look of its own gets the saved one, docs/adr/0037; the test databases are not seeded with either)
 ```
 
 Both scripts are safe to repeat. `setup-local.sh` rotates the passwords and the internal API key, so restart the services after running it again. Nothing is ever dropped.

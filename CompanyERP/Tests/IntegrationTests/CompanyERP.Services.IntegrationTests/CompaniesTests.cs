@@ -876,7 +876,8 @@ public sealed class CompaniesTests(PlatformFixture platform)
         await platform.FlushOutboxesAsync();
 
         (await CountLiveAsync(code)).ShouldBe(1);
-        (await AdminLog.OfTypeByAsync("Create", admin.UserId)).Count.ShouldBe(1);
+        // What the one company was made with (its year and periods) is in the log too; the refused requests added nothing to it.
+        (await AdminLog.OfTypeByAsync("Create", admin.UserId)).Count(entry => entry.Entity == "Company").ShouldBe(1);
     }
 
     // --- two requests at once ------------------------------------------------------------------------------------------------------------

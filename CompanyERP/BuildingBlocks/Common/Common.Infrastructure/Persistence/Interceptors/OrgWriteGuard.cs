@@ -10,7 +10,8 @@ namespace CompanyERP.Common.Infrastructure.Persistence.Interceptors;
 /// <list type="bullet">
 /// <item>a new row is stamped with the active company, and, where it has them, with the selected branch and the selected financial period,
 /// which must therefore have been selected;</item>
-/// <item>a new row that already names another company, branch or period is refused;</item>
+/// <item>a new row that already names another company, branch or period is refused, except a company-wide row (no branch, no period) that names a company
+/// which is itself being made in the same save: what a company is made with, its first financial year, is part of making it, and belongs to nobody else;</item>
 /// <item>an existing row of another company, or of a branch the user may not use, can neither be changed nor deleted, and company, branch and
 /// period can never be edited: a row never moves.</item>
 /// </list>
@@ -22,6 +23,11 @@ internal static class OrgWriteGuard
     public static void Enforce(EntityEntry<AuditableEntity> entry, IOrgContext org)
     {
         if (entry.Entity is not ICompanyScoped)
+        {
+            return;
+        }
+
+        if (NamesACompanyMadeInThisSave(entry))
         {
             return;
         }
@@ -51,6 +57,23 @@ internal static class OrgWriteGuard
         }
 
         CheckExisting(entry, org, companyId, entityName);
+    }
+
+    /// <summary>
+    /// Whether a new company-wide row names a company that is being made in this very save. The company is nobody's working company yet, so the row cannot be
+    /// stamped with one; it names the company itself (never from a request: only the code that makes the company can know the id it is given), and the company
+    /// being new in the same save is what lets it. A row of a branch or a financial period is never let through this way: those need the branch and the period to be selected.
+    /// </summary>
+    private static bool NamesACompanyMadeInThisSave(EntityEntry<AuditableEntity> entry)
+    {
+        if (entry.State != EntityState.Added || entry.Entity is IBranchScoped or IFinancialPeriodScoped)
+        {
+            return false;
+        }
+
+        var named = (long)entry.Property(nameof(ICompanyScoped.CompanyId)).CurrentValue!;
+        return named != 0
+            && entry.Context.ChangeTracker.Entries<AuditableEntity>().Any(other => other.State == EntityState.Added && other.Entity is ICompanyRecord && other.Entity.Id == named);
     }
 
     /// <summary>A background job has no working context to stamp from, so what it creates must say where it belongs.</summary>

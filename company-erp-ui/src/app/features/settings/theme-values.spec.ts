@@ -8,7 +8,7 @@ const theme = (values: Record<string, string>): SettingsTheme => ({ id: 1, name:
 
 describe('what a theme keeps of an appearance', () => {
   it('is the colour theme, the depth and the effects, and no colour when none was chosen', () => {
-    expect(themeValuesOf(DEFAULT_APPEARANCE)).toEqual({ 'appearance.mode': 'system', 'appearance.depth': 'default', 'appearance.effects': 'full' });
+    expect(themeValuesOf(DEFAULT_APPEARANCE)).toEqual({ 'appearance.mode': 'light', 'appearance.depth': 'default', 'appearance.effects': 'full' });
   });
 
   it('is the colours that were chosen, too, and nothing else of the appearance', () => {

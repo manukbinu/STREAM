@@ -1,10 +1,10 @@
-import { NgOptimizedImage } from '@angular/common';
 import { Component, DestroyRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators, type ValidationErrors, type ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService, BrandingService, safeReturnUrl } from '@erp/core';
-import { Alert, Button, Icon, NotificationService, PasswordInput, applyServerErrors } from '@erp/ui';
+import { Alert, Button, NotificationService, PasswordInput, applyServerErrors } from '@erp/ui';
+import { AuthBrand } from '../auth-brand/auth-brand';
 import { AuthFrame } from '../auth-frame/auth-frame';
 
 /** The confirmation must be the same as the field it confirms. */
@@ -22,7 +22,7 @@ const sameAs =
  */
 @Component({
   selector: 'erp-change-password-page',
-  imports: [ReactiveFormsModule, NgOptimizedImage, Alert, AuthFrame, Button, Icon, PasswordInput],
+  imports: [ReactiveFormsModule, Alert, AuthBrand, AuthFrame, Button, PasswordInput],
   templateUrl: './change-password.html',
   styleUrl: './change-password.scss',
 })

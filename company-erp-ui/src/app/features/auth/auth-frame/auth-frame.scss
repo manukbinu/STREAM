@@ -2,23 +2,57 @@
   display: contents;
 }
 
-// The canvas, and what the organization put on it. The page is the room of the picture, so a picture that arrives late moves nothing.
+// The window, with a little room round the frame. On a desktop and a tablet the page is exactly the window's height and never scrolls.
 .page {
-  --_card-bg: var(--erp-glass-bg-solid);
-  --_card-backdrop: var(--erp-glass-backdrop);
-
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 100dvh;
-  padding: var(--erp-space-6) var(--erp-space-4);
+  display: flex;
+  height: 100dvh;
+  padding: var(--erp-sign-in-frame-inset);
+  background: var(--erp-sign-in-page-bg);
   color: var(--erp-color-text);
 }
 
-// A colour or a picture is behind the card: the card is opaque, with a surface of its own, and not glass over whatever there is.
-.page[data-custom] {
-  --_card-bg: var(--erp-color-surface);
-  --_card-backdrop: none;
+// The frame, split in three: the product panel has the first two thirds, the sign-in panel the last. The sign-in panel comes first in the page, so the
+// keyboard and a screen reader reach the form first; the columns put it on the right (on the left in a right-to-left language).
+.frame {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  border: var(--erp-sign-in-frame-width) solid var(--erp-sign-in-frame-color);
+  border-radius: var(--erp-sign-in-frame-radius);
+}
+
+erp-visual-panel {
+  grid-column: 1 / 3;
+  grid-row: 1;
+}
+
+.sign-in {
+  --_card-bg: transparent;
+  --_card-border: transparent;
+  --_card-shadow: none;
+
+  position: relative;
+  grid-column: 3;
+  grid-row: 1;
+  min-height: 0;
+  background: var(--erp-color-surface);
+  color: var(--erp-color-text);
+}
+
+// A colour or a picture is behind the form: the form is on a card of its own, of glass, so what is behind it shows through.
+.sign-in[data-custom] {
+  --_card-bg: var(--erp-sign-in-form-bg);
+  --_card-backdrop: var(--erp-glass-backdrop);
+  --_card-border: var(--erp-glass-border);
+  --_card-shadow: var(--erp-glass-shadow);
+  // The quieter lines are in the full text colour here: over a picture seen through the card, the muted one falls below 4.5:1.
+  --erp-color-text-muted: var(--erp-color-text);
+  // So are the coloured ones, in deeper shades of their own colours: the link, the required marks and the error messages.
+  --erp-color-link: var(--erp-sign-in-form-link);
+  --erp-field-required-color: var(--erp-sign-in-form-invalid);
+  --erp-field-error-color: var(--erp-sign-in-form-invalid);
 }
 
 .backdrop {
@@ -32,9 +66,61 @@
   background: var(--erp-color-scrim);
 }
 
-@media (max-width: 30rem) {
+// Only the form scrolls, when it needs more than the panel's height.
+.scroll {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--erp-space-4);
+  overflow-y: auto;
+}
+
+// A tablet: the product panel is a narrow column.
+@media (max-width: 74.99rem) {
+  .frame {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 13fr);
+  }
+
+  erp-visual-panel {
+    grid-column: 1;
+  }
+
+  .sign-in {
+    grid-column: 2;
+  }
+}
+
+// A phone: the product panel is a band across the top, the form has the whole width under it, and the page scrolls as any page does.
+@media (max-width: 47.99rem) {
   .page {
-    place-items: stretch;
-    padding: 0;
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  erp-visual-panel {
+    grid-column: 1;
+  }
+
+  .sign-in {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .scroll {
+    height: auto;
+    overflow: visible;
+  }
+
+  // The card is solid here: a phone loads no picture to show through it, the page scrolls (and nothing that scrolls is blurred), and over a bare colour
+  // its quiet text was too faint to read in the dark theme.
+  .sign-in[data-custom] {
+    --_card-bg: var(--erp-color-surface);
+    --_card-backdrop: none;
   }
 }

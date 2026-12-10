@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signIn, mainMenu } from './support/app';
+import { signIn, mainMenu, openMenuGroup } from './support/app';
 import { addPerson, confirm, dialog, fill, rowAction, rowWith, save, signInAsNewPerson, toast, unique } from './support/administration';
 import { USERS } from './support/users';
 
@@ -64,6 +64,7 @@ test.describe('Permissions', () => {
     // They sign in in a browser of their own: the menu has what the role grants and nothing else of Administration.
     const them = await signInAsNewPerson(browser, person);
     try {
+      await openMenuGroup(them.page, 'Basic'); // so that a link that is missing is missing, and not only out of sight in a closed section
       await expect(mainMenu(them.page).getByRole('link', { name: 'Company' })).toBeVisible();
       await expect(mainMenu(them.page).getByRole('link', { name: 'Branch' })).toHaveCount(0);
       await mainMenu(them.page).getByRole('link', { name: 'Company' }).click();
@@ -93,6 +94,7 @@ test.describe('Permissions', () => {
 
     const them = await signInAsNewPerson(browser, person);
     try {
+      await openMenuGroup(them.page, 'Basic');
       await expect(mainMenu(them.page).getByRole('link', { name: 'Branch' })).toBeVisible();
       await mainMenu(them.page).getByRole('link', { name: 'Company' }).click();
       await expect(them.page.getByRole('heading', { level: 1 })).toHaveText('Companies');

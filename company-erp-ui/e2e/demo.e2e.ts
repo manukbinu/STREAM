@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mainMenu, signIn } from './support/app';
+import { mainMenu, menuSection, openMenuGroup, signIn } from './support/app';
 import { rowWith } from './support/administration';
 
 // The demonstration script (docs/demo-script.md) as a test: the demonstration data that scripts/dev/seed-demo.mjs makes, and what each of its people sees.
@@ -13,11 +13,10 @@ const as = (page: Page, username: string) => signIn(page, { username }, { passwo
 const bar = (page: Page) => page.getByRole('group', { name: 'Working context' });
 const link = (page: Page, name: string) => mainMenu(page).getByRole('link', { name, exact: true });
 
-/** A menu that holds several pages (Financial Management) opens when it is pressed. */
+/** The section Basic and the menu in it that holds several pages (Financial Management) open when they are pressed. */
 async function openFinancialManagement(page: Page): Promise<void> {
-  if ((await link(page, 'Financial Year').count()) === 0) {
-    await mainMenu(page).getByRole('button', { name: 'Financial Management' }).click();
-  }
+  await openMenuGroup(page, 'Basic');
+  await openMenuGroup(page, 'Financial Management');
 }
 
 test.describe('The demonstration', () => {
@@ -30,7 +29,11 @@ test.describe('The demonstration', () => {
     await expect(bar(page)).toContainText('Dubai Head Office');
     await expect(bar(page)).toContainText('December 2026');
     await expect(bar(page)).toContainText('Open');
+    for (const section of ['Basic', 'Activity', 'Report', 'Settings']) {
+      await expect(menuSection(page, 'Administration', section)).toBeVisible();
+    }
     await openFinancialManagement(page);
+    await openMenuGroup(page, 'Activity');
     for (const name of ['Company', 'Branch', 'User', 'Role', 'Financial Year', 'Financial Period', 'Activity Log', 'Theme']) {
       await expect(link(page, name)).toBeVisible();
     }
@@ -71,6 +74,7 @@ test.describe('The demonstration', () => {
   test('the viewer sees the companies and branches of her own company and nothing else of Administration', async ({ page }) => {
     await as(page, 'lena.viewer');
 
+    await openMenuGroup(page, 'Basic');
     await expect(link(page, 'Company')).toBeVisible();
     await expect(link(page, 'Branch')).toBeVisible();
     for (const name of ['User', 'Role', 'Financial Year', 'Activity Log']) {
@@ -85,6 +89,7 @@ test.describe('The demonstration', () => {
   test('the auditor reads the activity log and can change nothing', async ({ page }) => {
     await as(page, 'sara.auditor');
 
+    await openMenuGroup(page, 'Activity');
     await expect(link(page, 'Activity Log')).toBeVisible();
     await page.goto('/administration/activity-log');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Activity log');

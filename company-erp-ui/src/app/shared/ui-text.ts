@@ -325,6 +325,15 @@ export interface UiText {
   /** Said when more than one file was dropped. */
   readonly imageUploadOnlyOne: string;
   // [personalization-text-end]
+
+  // --- the carousel ---
+  /** What a slide is called, with its place: "2 of 3: HR". */
+  readonly carouselSlide: string;
+  /** The name of the group of bars that choose a slide. */
+  readonly carouselSlides: string;
+  /** The button that stops the slides turning, and what it says once they have stopped. */
+  readonly carouselPause: string;
+  readonly carouselPlay: string;
 }
 
 export const DEFAULT_UI_TEXT: UiText = {
@@ -551,6 +560,11 @@ export const DEFAULT_UI_TEXT: UiText = {
   imageUploadUnreadable: '{name} could not be read as an image.',
   imageUploadOnlyOne: 'Only one image can be used, so the first was taken.',
   // [personalization-defaults-end]
+
+  carouselSlide: '{index} of {count}: {name}',
+  carouselSlides: 'Choose a slide',
+  carouselPause: 'Pause the slides',
+  carouselPlay: 'Play the slides',
 };
 
 export const UI_TEXT = new InjectionToken<UiText>('UI_TEXT', { factory: () => DEFAULT_UI_TEXT });

@@ -160,7 +160,7 @@ describe('patchAppearance', () => {
       sidebar: { ...DEFAULT_APPEARANCE.sidebar, state: 'overlay' },
       layout: { ...DEFAULT_APPEARANCE.layout, radius: 'sharp' },
     });
-    expect(DEFAULT_APPEARANCE.mode).toBe('system');
+    expect(DEFAULT_APPEARANCE.mode).toBe('light');
   });
 
   it('returns settings equal to the old ones when it names nothing', () => {

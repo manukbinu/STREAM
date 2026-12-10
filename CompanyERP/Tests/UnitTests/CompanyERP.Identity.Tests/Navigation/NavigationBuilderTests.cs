@@ -500,7 +500,7 @@ public sealed class NavigationBuilderTests
         Build(RealCatalog(), [.. everything]).ShouldBe(
         [
             "administration [module] icon=building-2 route=-",
-            "  administration.basic [section] icon=- route=-",
+            "  administration.basic [section] icon=layers route=-",
             "    administration.basic.companies [menu] icon=building route=/administration/companies",
             "    administration.basic.branches [menu] icon=map-pin route=/administration/branches",
             "    administration.basic.users [menu] icon=users route=/administration/users",
@@ -508,10 +508,10 @@ public sealed class NavigationBuilderTests
             "    administration.basic.financial-management [menu] icon=calendar-days route=-",
             "      administration.basic.financial-management.financial-year [page] icon=- route=/administration/financial-years",
             "      administration.basic.financial-management.financial-period [page] icon=- route=/administration/financial-periods",
-            "  administration.activity [section] icon=- route=-",
+            "  administration.activity [section] icon=clock route=-",
             "    administration.activity.activity-logs [menu] icon=history route=/administration/activity-log",
-            "  administration.report [section] icon=- route=-",
-            "  administration.settings [section] icon=- route=-",
+            "  administration.report [section] icon=table route=-",
+            "  administration.settings [section] icon=wrench route=-",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
             "  settings.login-page [menu] icon=log-in route=/settings/login-page",
@@ -542,10 +542,10 @@ public sealed class NavigationBuilderTests
         Build(RealCatalog(), PermissionCodes.Administration.Basic.Companies.Company.View).ShouldBe(
         [
             "administration [module] icon=building-2 route=-",
-            "  administration.basic [section] icon=- route=-",
+            "  administration.basic [section] icon=layers route=-",
             "    administration.basic.companies [menu] icon=building route=/administration/companies",
-            "  administration.report [section] icon=- route=-",
-            "  administration.settings [section] icon=- route=-",
+            "  administration.report [section] icon=table route=-",
+            "  administration.settings [section] icon=wrench route=-",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
         ]);

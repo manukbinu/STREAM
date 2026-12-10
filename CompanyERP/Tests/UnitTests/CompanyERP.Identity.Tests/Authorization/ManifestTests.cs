@@ -182,6 +182,10 @@ public sealed class ManifestTests
     {
         ["administration"] = "building-2",
         ["settings"] = "settings",
+        ["administration.basic"] = "layers",
+        ["administration.activity"] = "clock",
+        ["administration.report"] = "table",
+        ["administration.settings"] = "wrench",
         ["administration.basic.companies"] = "building",
         ["administration.basic.branches"] = "map-pin",
         ["administration.basic.users"] = "users",
@@ -218,12 +222,13 @@ public sealed class ManifestTests
     private static List<ManifestNode> AllNodes() => [.. PermissionManifests.All.SelectMany(manifest => manifest.Nodes())];
 
     [Fact]
-    public void Every_module_and_every_menu_has_the_icon_the_specification_names_and_nothing_else_has_one()
+    public void Every_module_section_and_menu_has_the_icon_the_specification_names_and_no_page_has_one()
     {
         var withIcon = AllNodes().Where(node => node.Icon is not null).ToDictionary(node => node.Code, node => node.Icon!);
 
         withIcon.ShouldBe(Icons, ignoreOrder: true);
-        AllNodes().Where(node => node.Type is ManifestNodeType.Module or ManifestNodeType.Menu).ShouldAllBe(node => node.Icon != null);
+        AllNodes().Where(node => node.Type is ManifestNodeType.Module or ManifestNodeType.Section or ManifestNodeType.Menu).ShouldAllBe(node => node.Icon != null);
+        AllNodes().Where(node => node.Type is ManifestNodeType.Page).ShouldAllBe(node => node.Icon == null);
     }
 
     [Fact]

@@ -37,6 +37,12 @@
   --erp-page-title-weight: var(--erp-font-weight-semibold);
   --erp-page-actions-gap: var(--erp-space-3);
 
+  // Carousel: the bars under the slides, the one on screen longer than the others.
+  --erp-carousel-gap: var(--erp-space-3);
+  --erp-carousel-indicator-width: 1.5rem;
+  --erp-carousel-indicator-width-active: 3rem;
+  --erp-carousel-indicator-height: 0.3125rem;
+
   // Empty state: a glyph in an inset well, a heading, a sentence and the way out.
   --erp-empty-state-gap: var(--erp-space-3);
   --erp-empty-state-text-width: 28rem;
@@ -64,6 +70,10 @@
   --erp-badge-neutral-bg: var(--erp-color-surface-sunken);
   --erp-badge-neutral-color: var(--erp-color-text-muted);
   --erp-badge-neutral-border-color: var(--erp-color-border);
+
+  // Carousel: a bar is a graphic that must be seen (3:1), and the one on screen is in the brand colour.
+  --erp-carousel-indicator-bg: var(--erp-color-border-strong);
+  --erp-carousel-indicator-active-bg: var(--erp-color-primary);
 
   // Empty state: the glyph is an inset well ("nothing to read here"), the sentence is muted.
   --erp-empty-state-glyph-bg: var(--erp-color-surface-sunken);

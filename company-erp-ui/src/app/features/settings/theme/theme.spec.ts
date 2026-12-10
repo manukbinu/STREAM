@@ -268,7 +268,7 @@ describe('ThemePage', () => {
       buttonByName(element, 'Discard changes').click();
       await refresh();
 
-      expect(theme.mode()).toBe('system');
+      expect(theme.mode()).toBe('light');
     });
 
     it('goes back to the defaults only after asking, and for the theme\'s own settings only', async () => {

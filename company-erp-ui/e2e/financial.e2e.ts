@@ -5,7 +5,9 @@ import { USERS } from './support/users';
 
 // Financial years and periods through the screens: the life cycle, what the header shows of it, and what is refused.
 
-const periodSelect = (page: Page) => page.getByRole('combobox', { name: /^Financial period/ });
+// The header's own: a list on the page may have a select of its own for the year.
+const header = (page: Page) => page.getByRole('group', { name: 'Working context' });
+const periodSelect = (page: Page) => header(page).getByRole('combobox', { name: /^Financial period/ });
 
 /** Adds a year of the given calendar year to the company in the header, with its twelve monthly periods. */
 async function addYear(page: Page, code: string, start: string, end: string): Promise<void> {
@@ -18,8 +20,36 @@ async function addYear(page: Page, code: string, start: string, end: string): Pr
   await expect(toast(page, 'Financial year added.')).toBeVisible();
 }
 
+const yearSelect = (page: Page) => header(page).getByRole('combobox', { name: /^Financial year/ });
+
 test.describe('Financial management', () => {
   test.describe.configure({ timeout: 180_000 });
+
+  test('a company is made with this year\'s financial year and period, which the header offers from the first moment', async ({ page }) => {
+    await signIn(page, USERS.administrator);
+    const { name: company } = await addCompany(page, 'FIY');
+    await workIn(page, company);
+
+    const now = new Date();
+    const year = now.getUTCFullYear();
+    const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+    const monthName = now.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+
+    // Nothing was chosen or made by hand: the header has the year, and the period that holds today, with its status in words.
+    await expect(yearSelect(page)).toContainText(`Financial year ${year}`);
+    await expect(periodSelect(page)).toContainText(`${monthName} ${year}`);
+    await expect(page.getByRole('group', { name: 'Working context' })).toContainText('Open');
+
+    // The year is open, with its twelve months; the month that holds today is open and the others are drafts, to be opened when they are needed.
+    await page.goto('/administration/financial-years');
+    await expect(rowWith(page, `FY${year}`)).toContainText('Open');
+    await expect(rowWith(page, `FY${year}`)).toContainText('12');
+
+    await page.goto('/administration/financial-periods');
+    await expect(rowWith(page, `${year}-${month}`)).toContainText('Open');
+    const other = month === '01' ? '02' : '01';
+    await expect(rowWith(page, `${year}-${other}`)).toContainText('Draft');
+  });
 
   test('a year is added with its twelve periods and opened; a period is opened, shown in the header, closed and reopened with a reason', async ({ page }) => {
     await signIn(page, USERS.administrator);
@@ -37,18 +67,22 @@ test.describe('Financial management', () => {
     await expect(toast(page, /opened\./)).toBeVisible();
     await expect(rowWith(page, 'FY2031')).toContainText('Open');
 
-    await page.goto('/administration/financial-periods');
+    // The list shows the periods of the year in the header, which is this year's (the company was made with it): the year that was just added is asked for.
+    await page.goto('/administration/financial-periods?year=all&q=2031-01');
     const january = rowWith(page, '2031-01');
     await expect(january).toContainText('Draft');
     await rowAction(page, january, 'Open');
     await confirm(page, 'Open');
     await expect(rowWith(page, '2031-01')).toContainText('Open');
 
-    // The header offers the period that is open, with its status in words.
+    // The header offers the year, and with it the period that is open, with its status in words: it keeps this year's until a person chooses the other.
     await expect(async () => {
       await page.reload();
-      await expect(periodSelect(page)).toContainText('January 2031', { timeout: 3_000 });
+      await yearSelect(page).click();
+      await expect(page.getByRole('option', { name: /FY2031/ })).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 30_000, intervals: [1_000, 2_000, 3_000] });
+    await page.getByRole('option', { name: /FY2031/ }).click();
+    await expect(periodSelect(page)).toContainText('January 2031'); // choosing a year proposes the period of it that is open
     await expect(page.getByRole('group', { name: 'Working context' })).toContainText('Open');
 
     // Closing it, then reopening it: the reopening is asked for in words, and says why.

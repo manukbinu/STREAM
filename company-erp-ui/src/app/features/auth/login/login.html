@@ -11,18 +11,11 @@
   </div>
 
   <section class="card" aria-labelledby="login-heading">
-    <header class="brand">
-      @if (loginPage().logoUrl; as logo) {
-        <span class="logo"><img alt="" fill priority sizes="2.5rem" [ngSrc]="logo" /></span>
-      } @else {
-        <span class="mark"><erp-icon name="building-2" size="lg" /></span>
-      }
-      <p class="app-name">{{ branding.displayName() }}</p>
-    </header>
+    <erp-auth-brand [logoUrl]="loginPage().logoUrl" />
 
     <div>
-      <h1 id="login-heading" class="heading">{{ loginPage().headline ?? 'Sign in' }}</h1>
-      <p class="lead">Use your username or email address.</p>
+      <h1 id="login-heading" class="heading">{{ loginPage().headline ?? 'Welcome back' }}</h1>
+      <p class="lead">Sign in with your work email or username.</p>
       @if (loginPage().message; as message) {
         <p class="message">{{ message }}</p>
       }
@@ -32,23 +25,35 @@
       <erp-alert [tone]="notice.tone" [dismissible]="true" (dismissed)="auth.dismissNotice()">{{ notice.message }}</erp-alert>
     }
 
-    @if (failure(); as failure) {
-      <erp-alert tone="danger">
-        {{ failure.message }}
-        @if (failure.reference) {
-          <span class="reference">Reference: {{ failure.reference }}</span>
-        }
-      </erp-alert>
-    }
-
     <form class="form" novalidate [formGroup]="form" (ngSubmit)="submit()">
       <erp-text-input #username label="Username or email" autocomplete="username" formControlName="usernameOrEmail" />
       <erp-password-input #password label="Password" autocomplete="current-password" formControlName="password" />
-      <erp-checkbox label="Remember me on this computer" formControlName="rememberMe" />
+
+      <div class="options">
+        <erp-checkbox label="Remember me" formControlName="rememberMe" />
+        <erp-button class="forgot" variant="ghost" size="sm" [erpPopover]="forgot" erpPopoverLabel="Forgot your password?" erpPopoverPlacement="bottom-end">
+          Forgot password?
+        </erp-button>
+      </div>
+
+      @if (failure(); as failure) {
+        <erp-alert tone="danger">
+          {{ failure.message }}
+          @if (failure.reference) {
+            <span class="reference">Reference: {{ failure.reference }}</span>
+          }
+        </erp-alert>
+      }
 
       <div class="actions">
         <erp-button type="submit" variant="primary" size="lg" block [loading]="submitting()">Sign in</erp-button>
       </div>
     </form>
+
+    <p class="help">Trouble signing in? Contact your admin.</p>
   </section>
 </erp-auth-frame>
+
+<ng-template #forgot>
+  <p class="forgot-note">Your administrator can reset it. Ask them for a temporary password; you choose your own when you sign in with it.</p>
+</ng-template>

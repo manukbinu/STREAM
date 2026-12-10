@@ -1,0 +1,105 @@
+{
+    "defaults": {
+        "appearance.accent": {
+            "locked": false,
+            "value": "#d97706"
+        },
+        "appearance.density": {
+            "locked": false,
+            "value": "comfortable"
+        },
+        "appearance.depth": {
+            "locked": false,
+            "value": "strong"
+        },
+        "appearance.effects": {
+            "locked": false,
+            "value": "full"
+        },
+        "appearance.mode": {
+            "locked": false,
+            "value": "light"
+        },
+        "appearance.primary": {
+            "locked": false,
+            "value": "#2563eb"
+        },
+        "appearance.secondary": {
+            "locked": false,
+            "value": "#0d9488"
+        },
+        "layout.buttonStyle": {
+            "locked": false,
+            "value": "raised"
+        },
+        "layout.cardStyle": {
+            "locked": false,
+            "value": "raised"
+        },
+        "layout.contentWidth": {
+            "locked": false,
+            "value": "default"
+        },
+        "layout.fieldStyle": {
+            "locked": false,
+            "value": "inset"
+        },
+        "layout.iconSize": {
+            "locked": false,
+            "value": "default"
+        },
+        "layout.tableStyle": {
+            "locked": false,
+            "value": "striped"
+        },
+        "navbar.height": {
+            "locked": false,
+            "value": "tall"
+        },
+        "navbar.position": {
+            "locked": false,
+            "value": "fixed"
+        },
+        "navbar.style": {
+            "locked": false,
+            "value": "glass"
+        },
+        "sidebar.position": {
+            "locked": false,
+            "value": "start"
+        },
+        "sidebar.state": {
+            "locked": false,
+            "value": "expanded"
+        },
+        "sidebar.style": {
+            "locked": false,
+            "value": "glass"
+        },
+        "typography.family": {
+            "locked": false,
+            "value": "inter"
+        },
+        "typography.scale": {
+            "locked": false,
+            "value": "default"
+        },
+        "typography.weight": {
+            "locked": false,
+            "value": "regular"
+        }
+    },
+    "themes": [
+        {
+            "name": "default",
+            "settings": {
+                "appearance.accent": "#d97706",
+                "appearance.depth": "strong",
+                "appearance.effects": "full",
+                "appearance.mode": "light",
+                "appearance.primary": "#2563eb",
+                "appearance.secondary": "#0d9488"
+            }
+        }
+    ]
+}

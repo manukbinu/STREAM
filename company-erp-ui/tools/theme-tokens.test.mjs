@@ -264,3 +264,61 @@ test('every --erp-* variable a stylesheet uses is defined somewhere', () => {
 
   assert.deepEqual(missing, []);
 });
+
+// --- the sign-in page ------------------------------------------------------------------------------------------------------
+// Its colours (tokens/_sign-in.scss) are the logo's, not the engine's, so they are measured here: the button, the focus ring and the frame in
+// both themes, and the text of the product panel over its overlay with nothing but a white picture behind it.
+
+/** The custom properties on the sign-in page in `mode`: the theme's, overlaid by the region's. */
+function signInEnvironment(mode) {
+  const env = environment(mode);
+  const region = rules.filter((rule) => !rule.media && rule.selectors.includes(`.erp-sign-in[data-theme=${mode}]`));
+  assert.ok(region.length > 0, `missing .erp-sign-in[data-theme=${mode}]`);
+  region.forEach((rule) => rule.declarations.forEach((value, name) => env.set(name, value)));
+  return env;
+}
+
+for (const mode of ['light', 'dark']) {
+  test(`${mode}: the sign-in page's button, link, focus ring and frame meet WCAG AA`, () => {
+    const env = signInEnvironment(mode);
+    const colour = (token) => toColor(substituteVariables(`var(--erp-${token})`, env));
+    const measure = (pairs) => pairs.map(([front, back]) => ({ pair: `${front} on ${back}`, ratio: contrastRatio(colour(front), colour(back)) }));
+
+    const text = measure([
+      ['color-on-primary', 'color-primary'],
+      ['color-on-primary', 'color-primary-hover'],
+      ['color-on-primary', 'color-primary-active'],
+      ['color-primary-text', 'color-surface'],
+    ]);
+    assert.deepEqual(text.filter(({ ratio }) => ratio < MIN_TEXT_CONTRAST), []);
+
+    const graphics = measure([
+      ['color-focus-ring', 'color-surface'],
+      ['color-focus-ring', 'sign-in-page-bg'],
+      ['sign-in-frame-color', 'sign-in-page-bg'],
+      ['color-primary', 'color-surface'],
+    ]);
+    assert.deepEqual(graphics.filter(({ ratio }) => ratio < MIN_UI_CONTRAST), []);
+  });
+}
+
+test('the text of the sign-in product panel reads over its overlay, even with a white picture behind it', () => {
+  const env = environment('light');
+  const colour = (token) => toColor(substituteVariables(`var(--erp-sign-in-${token})`, env));
+  const white = { r: 255, g: 255, b: 255 };
+  const stops = [...env.get('--erp-sign-in-panel-overlay').matchAll(/rgb\((\d+) (\d+) (\d+) \/ (\d+)%\)/g)].map(([, r, g, b, alpha]) => ({
+    color: { r: Number(r), g: Number(g), b: Number(b) },
+    alpha: Number(alpha) / 100,
+  }));
+  assert.equal(stops.length, 4, 'could not read the overlay from the tokens');
+  const card = Number(/\/ (\d+)%\)/.exec(env.get('--erp-sign-in-card-bg'))[1]) / 100;
+  // The last stop is the upper-right corner, where nothing is written; everything that is written is under the other three, some of it on the glass card.
+  const behindText = stops.slice(0, -1).map(({ color, alpha }) => mix(white, color, alpha));
+  const backgrounds = [...behindText, ...behindText.map((background) => mix(background, white, card))];
+
+  const failures = backgrounds
+    .flatMap((background) => ['panel-text', 'panel-text-muted'].map((token) => ({ pair: `${token} on ${toHex(background)}`, ratio: contrastRatio(colour(token), background) })))
+    .filter(({ ratio }) => ratio < MIN_TEXT_CONTRAST);
+  assert.deepEqual(failures, []);
+  assert.ok(contrastRatio(colour('teal-bright'), colour('panel-bg')) >= MIN_UI_CONTRAST, 'the active slide indicator on the panel');
+});

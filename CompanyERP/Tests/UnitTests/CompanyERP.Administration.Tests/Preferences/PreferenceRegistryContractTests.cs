@@ -19,7 +19,7 @@ public sealed class PreferenceRegistryContractTests
     /// <summary>Every choice of the contract: the key, the words it may be, and what applies when nobody has chosen.</summary>
     public static TheoryData<string, string[], string> Choices => new()
     {
-        { "appearance.mode", ["light", "dark", "system"], "system" },
+        { "appearance.mode", ["light", "dark", "system"], "light" },
         { "appearance.density", ["comfortable", "compact"], "comfortable" },
         { "appearance.effects", ["full", "reduced", "off"], "full" },
         { "appearance.depth", ["subtle", "default", "strong"], "default" },

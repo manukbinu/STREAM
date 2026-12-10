@@ -48,3 +48,5 @@ export { FormGrid, FormSpan, type FormGridColumns } from './form-grid/form-grid'
 export { FormSection } from './form-section/form-section';
 export { FormModal } from './form-modal/form-modal';
 export type { FormSaveHandler, FormSaveResult } from './form-modal/form-save-result';
+/** A file's weight in words ("3.2 MB"), as the image upload says it. */
+export { formatBytes } from './image-upload/image-info';

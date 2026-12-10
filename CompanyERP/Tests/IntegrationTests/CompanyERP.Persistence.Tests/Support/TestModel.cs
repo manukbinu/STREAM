@@ -55,6 +55,18 @@ public sealed class Customer : CompanyEntity
     }
 }
 
+/// <summary>
+/// A company, in the test model: global master data (it belongs to no company, it is one), which the activity log files under its own id as it does Administration's companies
+/// (<see cref="ICompanyRecord"/>). The write guard reads it to tell a company that is being made in a save from one that exists.
+/// </summary>
+[ActivityScope("Testing", "Basic")]
+public sealed class TestCompany : AuditableEntity, IHasAuditLabel, ICompanyRecord
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string AuditLabel => Name;
+}
+
 /// <summary>The table branch-scoped rows refer to (Administration's <c>branches</c>, in a real service).</summary>
 [ActivityScope("Testing", "Basic")]
 public sealed class TestBranch : CompanyEntity, IHasAuditLabel
@@ -191,6 +203,8 @@ public sealed class TestDbContext(DbContextOptions<TestDbContext> options, IOrgC
 
     public DbSet<Customer> Customers => Set<Customer>();
 
+    public DbSet<TestCompany> Companies => Set<TestCompany>();
+
     public DbSet<TestBranch> Branches => Set<TestBranch>();
 
     public DbSet<TestFinancialPeriod> Periods => Set<TestFinancialPeriod>();
@@ -215,6 +229,7 @@ public sealed class TestDbContext(DbContextOptions<TestDbContext> options, IOrgC
         modelBuilder.Entity<PinnedNote>().ToTable("pinned_notes");
         modelBuilder.Entity<Scratch>().ToTable("scratches");
         modelBuilder.Entity<Customer>().ToTable("customers");
+        modelBuilder.Entity<TestCompany>().ToTable("companies");
         modelBuilder.Entity<TestBranch>().ToTable("branches");
         modelBuilder.Entity<TestFinancialPeriod>(period =>
         {

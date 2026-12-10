@@ -9,8 +9,6 @@
 
 .nav[data-rail] {
   .heading,
-  .subheading,
-  .note,
   .label {
     @include mixins.visually-hidden;
   }
@@ -64,6 +62,15 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+// A section the client has not defined yet: its flyout says so, in place of pages.
+.flyout-note {
+  padding: var(--erp-space-1) var(--erp-menu-item-padding-x);
+  color: var(--erp-nav-heading-color);
+  font-size: var(--erp-nav-heading-size);
+  font-style: italic;
+  line-height: var(--erp-line-height-tight);
 }
 
 .flyout-link {

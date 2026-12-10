@@ -1,8 +1,10 @@
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Common;
+using CompanyERP.Administration.Application.Financial;
 using CompanyERP.Administration.Domain.Companies;
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Common.Application.Messaging;
+using CompanyERP.Contracts.Security;
 using CompanyERP.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,7 +12,8 @@ namespace CompanyERP.Administration.Application.Companies;
 
 /// <summary>
 /// Makes a company. Its code must not be one that a live company has, in any case. Saving it also queues, in the same transaction, the event that tells
-/// Identity about it (see the DbContext) and gives the person who made it access to it there.
+/// Identity about it (see the DbContext) and gives the person who made it access to it there. A company is made with its current financial year and period
+/// (<see cref="FirstFinancialYear"/>), in the same save, so it is never seen without them: the header has something to offer from the first day.
 /// </summary>
 public sealed record CreateCompanyCommand : CompanyInput, ICommand<CompanyDetail>
 {
@@ -20,10 +23,15 @@ public sealed record CreateCompanyCommand : CompanyInput, ICommand<CompanyDetail
     }
 }
 
-internal sealed class CreateCompanyHandler(IAdministrationDb db) : IHandler<CreateCompanyCommand, CompanyDetail>
+internal sealed class CreateCompanyHandler(IAdministrationDb db, ICallerSecurity caller, TimeProvider time) : IHandler<CreateCompanyCommand, CompanyDetail>
 {
     public async Task<Result<CompanyDetail>> HandleAsync(CreateCompanyCommand command, CancellationToken cancellationToken)
     {
+        if (caller.Snapshot is not { } snapshot)
+        {
+            return Error.Unauthorized("auth.not_signed_in", "You are not signed in.");
+        }
+
         var profile = command.ToProfile();
         var normalizedCode = OrgText.NormalizeCode(profile.Code);
 
@@ -33,7 +41,9 @@ internal sealed class CreateCompanyHandler(IAdministrationDb db) : IHandler<Crea
         }
 
         var company = Company.Create(profile, command.IsActive);
-        db.Companies.Add(company);
+        db.Companies.Add(company); // it has its id now, which its first financial year names
+
+        FirstFinancialYear.Add(db, company.Id, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), FinancialSupport.ChangeBy(snapshot, time));
 
         try
         {

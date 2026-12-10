@@ -79,6 +79,20 @@ public sealed class FinancialYear : CompanyEntity, IHasAuditLabel
         return year;
     }
 
+    /// <summary>
+    /// A new year, a Draft, that names the company it belongs to: for what makes a year when there is no working company to stamp it with, which is a company's
+    /// own first year (made in the same save as the company, or by the migrator for a company that has none). The platform lets such a row through only for a
+    /// company that is being made in the same save, or to the background job that states its reason (<see cref="DefaultFinancialYear"/>). A year a person makes
+    /// names nothing and is stamped with the company they work in: use <see cref="Create"/> for it.
+    /// </summary>
+    /// <exception cref="DomainException">The code, the name or the dates are not acceptable.</exception>
+    public static FinancialYear CreateFor(long companyId, FinancialYearProfile profile, bool isActive = true)
+    {
+        var year = Create(profile, isActive);
+        year.CompanyId = companyId;
+        return year;
+    }
+
     // ---- Editing ---------------------------------------------------------------------------------------------------------
 
     /// <summary>

@@ -45,12 +45,7 @@ ul {
   margin-block-start: var(--erp-nav-group-gap);
 }
 
-.section {
-  margin-block-start: var(--erp-space-2);
-}
-
-.heading,
-.subheading {
+.heading {
   display: flex;
   align-items: center;
   gap: var(--erp-space-2);
@@ -65,10 +60,6 @@ ul {
   font-weight: var(--erp-nav-heading-weight);
   letter-spacing: var(--erp-nav-heading-letter-spacing);
   text-transform: uppercase;
-}
-
-.subheading {
-  font-weight: var(--erp-nav-item-weight);
 }
 
 // --- rows -----------------------------------------------------------------------------------------------------------------------
@@ -116,6 +107,15 @@ ul {
   background: var(--erp-nav-item-bg-current);
   box-shadow: var(--erp-nav-item-shadow-current);
   color: var(--erp-nav-item-color-current);
+}
+
+// A module's heading is a button that opens and closes its group: a row like the others, in the small capitals of a heading.
+.item.heading {
+  color: var(--erp-nav-heading-color);
+  font-size: var(--erp-nav-heading-size);
+  font-weight: var(--erp-nav-heading-weight);
+  letter-spacing: var(--erp-nav-heading-letter-spacing);
+  text-transform: uppercase;
 }
 
 .label {
@@ -197,9 +197,9 @@ ul {
   }
 }
 
-// A section the client has not defined yet: not a link and not a heading, so it looks like what it is, a note.
+// A section the client has not defined yet, once it is opened: not a link and not a heading, so it looks like what it is, a note.
 .note {
-  padding: var(--erp-space-1) var(--erp-nav-item-padding-x) var(--erp-space-1) calc(var(--erp-nav-item-padding-x) + var(--erp-nav-indent));
+  padding: var(--erp-space-1) var(--erp-nav-item-padding-x);
   color: var(--erp-nav-heading-color);
   font-size: var(--erp-nav-heading-size);
   font-style: italic;

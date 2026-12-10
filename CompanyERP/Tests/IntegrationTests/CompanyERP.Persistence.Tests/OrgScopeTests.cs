@@ -193,6 +193,102 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
         await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
     }
 
+    // ---- A company's own first rows ----------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_company_wide_row_naming_a_company_made_in_the_same_save_is_let_through_whoever_is_working_where()
+    {
+        foreach (var working in new Action<OrgContext>[] { org => org.SetScoped(1), org => org.SetScoped(7) })
+        {
+            await fixture.ResetAsync();
+            await using var scope = fixture.NewScope(working);
+            var db = PersistenceFixture.Db(scope);
+
+            var company = new TestCompany { Name = "New company" };
+            db.Companies.Add(company);
+            db.Customers.Add(new Customer { Name = "its first row" }.InCompany(company.Id));
+            await db.SaveChangesAsync(Ct);
+
+            (await db.Customers.IgnoreQueryFilters([ErpFilters.Company]).Where(c => c.CompanyId == company.Id).CountAsync(Ct)).ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    public async Task It_is_let_through_with_no_working_company_at_all_which_is_how_a_company_is_made()
+    {
+        await using var scope = fixture.NewScope(org => org.SetScoped(1));
+        var db = PersistenceFixture.Db(scope);
+        var company = new TestCompany { Name = "New company" };
+        db.Companies.Add(company);
+        db.Customers.Add(new Customer { Name = "its first row" }.InCompany(company.Id));
+        await db.SaveChangesAsync(Ct);
+
+        await using var unset = fixture.NewScope();
+        var other = PersistenceFixture.Db(unset);
+        var second = new TestCompany { Name = "Another new company" };
+        other.Companies.Add(second);
+        other.Customers.Add(new Customer { Name = "its first row" }.InCompany(second.Id));
+
+        await other.SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task A_row_naming_a_company_that_already_exists_is_still_refused_though_a_company_is_made_beside_it()
+    {
+        await using var scope = fixture.NewScope(org => org.SetScoped(1));
+        var db = PersistenceFixture.Db(scope);
+        db.Companies.Add(new TestCompany { Name = "New company" });
+        db.Customers.Add(new Customer { Name = "smuggled" }.InCompany(2));
+
+        await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_row_naming_a_company_made_in_an_earlier_save_is_refused_because_it_is_not_new_any_more()
+    {
+        long made;
+        await using (var first = fixture.NewScope(org => org.SetScoped(1)))
+        {
+            var db = PersistenceFixture.Db(first);
+            var company = new TestCompany { Name = "Made before" };
+            db.Companies.Add(company);
+            await db.SaveChangesAsync(Ct);
+            made = company.Id;
+        }
+
+        await using var scope = fixture.NewScope(org => org.SetScoped(1));
+        var later = PersistenceFixture.Db(scope);
+        later.Customers.Add(new Customer { Name = "late" }.InCompany(made));
+
+        await Should.ThrowAsync<OrgScopeViolationException>(() => later.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_row_of_a_branch_is_never_let_through_this_way_because_it_needs_its_branch_to_be_selected()
+    {
+        await using var scope = fixture.NewScope(org => org.SetScoped(1));
+        var db = PersistenceFixture.Db(scope);
+        var company = new TestCompany { Name = "New company" };
+        db.Companies.Add(company);
+        db.Tickets.Add(new Ticket { Subject = "its first ticket" }.In(company.Id, 10));
+
+        await Should.ThrowAsync<OrgScopeViolationException>(() => db.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_row_with_no_company_named_is_stamped_as_ever_and_not_mistaken_for_one_of_the_new_company()
+    {
+        await using var scope = fixture.NewScope(org => org.SetScoped(1));
+        var db = PersistenceFixture.Db(scope);
+        db.Companies.Add(new TestCompany { Name = "New company" });
+        var plain = new Customer { Name = "plain" };
+        db.Customers.Add(plain);
+
+        await db.SaveChangesAsync(Ct);
+
+        plain.CompanyId.ShouldBe(1, "it was stamped with the company the person works in");
+    }
+
     [Fact]
     public async Task A_new_row_naming_another_branch_than_the_selected_one_is_refused()
     {

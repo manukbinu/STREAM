@@ -9,7 +9,7 @@ const node = (id: string, kind: NavNode['kind'], extra: Partial<NavNode> = {}): 
 const build = (nodes: readonly NavNode[]) => buildNavTree(nodes, parse, 'menu');
 
 describe('buildNavTree', () => {
-  it('keeps the shape of the menu: modules hold sections hold menus, and a menu without a route holds pages', () => {
+  it('keeps the shape of the menu: modules hold sections, which open and close, hold menus, and a menu without a route holds pages', () => {
     const { body } = build([
       node('admin', 'module', {
         children: [
@@ -22,9 +22,43 @@ describe('buildNavTree', () => {
 
     expect(body.map((entry) => entry.type)).toEqual(['module']);
     const [section] = body[0].children;
-    expect(section.type).toBe('section');
+    expect(section.type).toBe('expander');
+    expect(section.showsIcon).toBe(true);
     expect(section.children.map((entry) => entry.type)).toEqual(['link', 'expander']);
     expect(section.children[1].children.map((entry) => entry.type)).toEqual(['link']);
+  });
+
+  describe('a section', () => {
+    const tree = () =>
+      build([
+        node('admin', 'module', {
+          children: [
+            node('basic', 'section', {
+              icon: 'layers',
+              children: [node('companies', 'menu', { route: '/companies' }), node('users', 'menu', { children: [node('user', 'page', { route: '/users' })] })],
+            }),
+          ],
+        }),
+      ]).body[0].children[0];
+
+    it('carries its icon, like a menu that opens its pages', () => {
+      expect(tree().icon).toBe('layers');
+    });
+
+    it('is one of the expanders a menu inside it sits in, after its module, so that the page that is current opens it', () => {
+      const section = tree();
+
+      expect(section.expanders).toEqual(['admin']);
+      expect(section.children[0].expanders).toEqual(['admin', 'admin/basic']);
+      expect(section.children[1].expanders).toEqual(['admin', 'admin/basic']);
+      expect(section.children[1].children[0].expanders).toEqual(['admin', 'admin/basic', 'admin/basic/users']);
+    });
+
+    it('is left out when nothing in it can be used, and has no words to say instead', () => {
+      const { body } = build([node('admin', 'module', { children: [node('basic', 'section', { children: [node('x', 'menu')] })] })]);
+
+      expect(body).toEqual([]);
+    });
   });
 
   describe('a section that is not defined yet', () => {
@@ -37,7 +71,7 @@ describe('buildNavTree', () => {
 
       const sections = body[0].children;
       expect(sections.map((section) => section.node.id)).toEqual(['basic', 'report']);
-      expect(sections[1]).toMatchObject({ type: 'section', children: [], placeholder: 'To be defined' });
+      expect(sections[1]).toMatchObject({ type: 'expander', showsIcon: true, children: [], placeholder: 'To be defined' });
       expect(sections[0].placeholder).toBeNull();
     });
 
@@ -56,10 +90,10 @@ describe('buildNavTree', () => {
       expect(build([node('admin', 'module', { children: [node('menu', 'menu', { placeholder: 'To be defined' })] })]).body).toEqual([]);
     });
 
-    it('is not something the keyboard stops at or a link', () => {
+    it('is something the keyboard stops at, to open it, though it holds no link', () => {
       const { body } = build([node('admin', 'module', { children: [node('report', 'section', { placeholder: 'To be defined' })] })]);
 
-      expect(focusableEntries(body, new Set())).toEqual([]);
+      expect(focusableEntries(body, new Set(['admin'])).map((entry) => entry.node.id)).toEqual(['admin', 'report']);
       expect(linkEntries(body)).toEqual([]);
     });
   });
@@ -104,7 +138,7 @@ describe('buildNavTree', () => {
       ['a page with no route', node('p', 'page')],
       ['a page with a null route', node('p', 'page', { route: null })],
     ])('%s', (_name, entry) => {
-      expect(build([entry])).toEqual({ body: [], pinned: [] });
+      expect(build([entry])).toEqual({ body: [], pinned: [], openByDefault: [] });
     });
 
     it('but keeps the module when one thing in it can be used', () => {
@@ -134,6 +168,23 @@ describe('buildNavTree', () => {
       const { body } = build([node('m', 'menu', { route: '/m', icon })]);
 
       expect(body[0].icon).toBe(expected);
+    });
+  });
+
+  describe('the modules, which start open', () => {
+    it('are named by their keys, and a module that is left out is not among them', () => {
+      const { openByDefault } = build([
+        node('a', 'module', { children: [node('s', 'section', { children: [node('x', 'menu', { route: '/x' })] })] }),
+        node('empty', 'module'),
+        node('b', 'module', { children: [node('y', 'menu', { route: '/y' })] }),
+        node('logout', 'action'),
+      ]);
+
+      expect(openByDefault).toEqual(['a', 'b']);
+    });
+
+    it('are none when the menu has none', () => {
+      expect(build([node('m', 'menu', { route: '/m' })]).openByDefault).toEqual([]);
     });
   });
 
@@ -192,16 +243,32 @@ describe('focusableEntries', () => {
   ]);
   const ids = (open: string[]) => focusableEntries([...body, ...pinned], new Set(open)).map((entry) => entry.node.id);
 
-  it('walks the items on screen in order, without headings, and the pinned actions last', () => {
-    expect(ids([])).toEqual(['a', 'users', 'b', 'logout']);
+  it('walks the items on screen in order, and the pinned actions last: a closed module hides everything that is in it', () => {
+    expect(ids([])).toEqual(['m', 'logout']);
   });
 
-  it('adds the pages of an expander that is open, right after it', () => {
-    expect(ids(['m/s/users'])).toEqual(['a', 'users', 'u1', 'u2', 'b', 'logout']);
+  it('adds what a module or an expander holds when it is open, right after it: the sections of a module, the menus of a section, the pages of a menu', () => {
+    expect(ids(['m'])).toEqual(['m', 's', 'logout']);
+    expect(ids(['m', 'm/s'])).toEqual(['m', 's', 'a', 'users', 'b', 'logout']);
+    expect(ids(['m', 'm/s', 'm/s/users'])).toEqual(['m', 's', 'a', 'users', 'u1', 'u2', 'b', 'logout']);
   });
 
-  it('knows nothing of an open expander that is not there', () => {
-    expect(ids(['gone'])).toEqual(['a', 'users', 'b', 'logout']);
+  it('does not show what is open inside what is closed', () => {
+    expect(ids(['m/s/users'])).toEqual(['m', 'logout']);
+    expect(ids(['m/s'])).toEqual(['m', 'logout']);
+    expect(ids(['m', 'm/s/users'])).toEqual(['m', 's', 'logout']);
+  });
+
+  it('knows nothing of an open entry that is not there', () => {
+    expect(ids(['gone'])).toEqual(['m', 'logout']);
+    expect(ids(['m', 'm/s', 'gone'])).toEqual(['m', 's', 'a', 'users', 'b', 'logout']);
+  });
+
+  it('in a rail has no module to stop at, and stops at each section and menu without walking into it: what they hold is in their flyouts', () => {
+    const rail = (open: string[]) => focusableEntries([...body, ...pinned], new Set(open), true).map((entry) => entry.node.id);
+
+    expect(rail([])).toEqual(['s', 'logout']);
+    expect(rail(['m', 'm/s', 'm/s/users'])).toEqual(['s', 'logout']);
   });
 });
 
@@ -219,6 +286,17 @@ describe('linkEntries', () => {
   it('records the expanders a link is inside, outermost first', () => {
     const { body } = build([node('m', 'module', { children: [node('users', 'menu', { children: [node('u1', 'page', { route: '/u1' })] })] })]);
 
-    expect(linkEntries(body)[0].expanders).toEqual(['m/users']);
+    expect(linkEntries(body)[0].expanders).toEqual(['m', 'm/users']);
+  });
+
+  it('counts the module and the section a link is in among them, the module first', () => {
+    const { body } = build([
+      node('m', 'module', { children: [node('s', 'section', { children: [node('users', 'menu', { children: [node('u1', 'page', { route: '/u1' })] }), node('a', 'menu', { route: '/a' })] })] }),
+    ]);
+
+    expect(linkEntries(body).map((entry) => [entry.node.id, entry.expanders])).toEqual([
+      ['u1', ['m', 'm/s', 'm/s/users']],
+      ['a', ['m', 'm/s']],
+    ]);
   });
 });

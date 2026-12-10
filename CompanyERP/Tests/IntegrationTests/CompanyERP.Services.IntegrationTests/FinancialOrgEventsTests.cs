@@ -247,6 +247,8 @@ public sealed class FinancialOrgEventsTests(PlatformFixture platform)
             var (admin, company) = await FinancialKit.WorkingAsync(platform);
             var year = await admin.MakeYearAsync(company.Id(), 2026, "none");
             var before = (await QueuedForAsync(Subscriber, "financial-year", year.Id())).Count;
+            // Everything queued for the subscriber so far, whoever it is about: the company's own first year was queued when the company was made, and other tests queue theirs.
+            var all = (await AdminDb.RowsAsync("SELECT count(*) FROM administration.outbox_messages WHERE destination = @destination", ("destination", Subscriber)))[0][0];
 
             using var refused = await admin.PostAsync($"{YearUrl(year.Id())}/open", company: company.Id());
             refused.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, "a year with no periods cannot be opened");
@@ -255,7 +257,7 @@ public sealed class FinancialOrgEventsTests(PlatformFixture platform)
 
             (await QueuedForAsync(Subscriber, "financial-year", year.Id())).Count.ShouldBe(before);
             (await AdminDb.RowsAsync("SELECT count(*) FROM administration.outbox_messages WHERE destination = @destination", ("destination", Subscriber)))[0][0]
-                .ShouldBe(before.ToString(CultureInfo.InvariantCulture), "nothing was queued for the year that was refused either");
+                .ShouldBe(all, "nothing was queued for the year that was refused either");
         });
     }
 }

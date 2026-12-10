@@ -77,7 +77,7 @@ describe('appearance preferences', () => {
 
   it('turns the appearance into everything to save, leaving out the colours nobody chose', () => {
     expect(preferencesFromAppearance(DEFAULT_APPEARANCE)).toEqual({
-      'appearance.mode': 'system',
+      'appearance.mode': 'light',
       'appearance.density': 'comfortable',
       'appearance.effects': 'full',
       'appearance.depth': 'default',
@@ -175,7 +175,7 @@ describe('what a save keeps of the person\'s own choices', () => {
 
   it('takes a choice away when the person changes it back to what applies anyway', () => {
     const saved = patchAppearance(DEFAULT_APPEARANCE, { mode: 'dark', seeds: { primary: '#7c3aed' } });
-    const now = patchAppearance(saved, { mode: 'system', seeds: { primary: null } });
+    const now = patchAppearance(saved, { mode: 'light', seeds: { primary: null } });
 
     expect(change(now, saved, { own: { 'appearance.mode': 'dark', 'appearance.primary': '#7c3aed' } })).toEqual({});
   });

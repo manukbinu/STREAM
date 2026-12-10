@@ -532,6 +532,7 @@ For the Stage 5–9 reviews; none changes Stage 1–4.
 | Is a second language needed, including right-to-left? | Design system and all screens |
 | What is the production server's operating system, and where does TLS terminate? | Deployment notes (Stage 9) |
 | The financial-period rules R1 to R16 of the amendment, above all: may accountants post adjustments into a Closed period (R5)? Can a period's status differ per branch (R10)? Must periods be closed in order (R8)? | Stage 5B; the Finance module |
+| Does a company's financial year always follow the calendar (January to December)? Every company is now made with the current calendar year, Open, and an Open year's days cannot be changed or deleted, so a company whose year starts in another month has no way to replace it ([0036](adr/0036-a-company-starts-with-its-current-financial-year.md)). The answer is probably a setting of the company for the month its year starts. | Company settings; the default year |
 
 ## 14. Main risks and how the plan handles them
 
@@ -638,3 +639,4 @@ The plan above is kept as approved, with the amendment of 2026-12-09 folded in. 
 | 9 | A failed sign-in for an unknown account is logged | Only a fingerprint of the typed name is kept, never the name | People type their password in that box; a name that looks like a username can be one |
 | 9 | Dependencies are pinned and locked | One high advisory in a transitive package (`Microsoft.Bcl.Cryptography` 10.0.2) fixed by pinning it to 10.0.16; the .NET runtime must be 10.0.16 or later | [`security-checklist.md`](security-checklist.md) |
 | 9 | Demo data | `scripts/dev/seed-demo.mjs` makes it through the platform's own API (two companies, four roles, five people, a year with periods in mixed states, the organization's brand colour); `e2e/demo.e2e.ts` runs the demonstration script as a test | The demonstration is run on the real code path, and is checked, not described |
+| 9 (follow-up) | A company is made empty; its years are made by hand (plan 4.2) | A company is made with the calendar year that holds today, Open, with its twelve monthly periods and the current month Open, in the same save; the seed gives it to companies that have no year ([0036](adr/0036-a-company-starts-with-its-current-financial-year.md)) | The header has a year and a period from the first day; the client asked for it |

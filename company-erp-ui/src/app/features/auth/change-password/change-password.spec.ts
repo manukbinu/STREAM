@@ -170,18 +170,19 @@ describe('ChangePasswordPage', () => {
       opened.http.expectOne('/api/v1/public/branding').flush(CHOSEN);
       await vi.waitFor(() => {
         opened.harness.detectChanges();
-        expect(textOf(opened.element)).toContain('Northwind Traders');
+        expect(opened.element.querySelector('.brand .logo')).not.toBeNull();
       });
       return opened;
     }
 
-    it('is drawn on the same page as signing in: the picture, the colour, the logo and the name', async () => {
+    it('is drawn on the same page as signing in: the picture, the colour and the logo, with no company named', async () => {
       const { element } = await openBranded();
 
       expect((element.querySelector('img.backdrop') as HTMLImageElement).getAttribute('src')).toBe('/api/v1/public/media/8');
       expect((element.querySelector('.brand .logo img') as HTMLImageElement).getAttribute('src')).toBe('/api/v1/public/media/7');
       expect((element.querySelector('erp-auth-frame main') as HTMLElement).hasAttribute('data-custom')).toBe(true);
       expect(element.querySelector('.brand .mark')).toBeNull();
+      expect(textOf(element)).not.toContain('Northwind Traders');
     });
 
     it('keeps its own words, which are about this page and not about signing in', async () => {

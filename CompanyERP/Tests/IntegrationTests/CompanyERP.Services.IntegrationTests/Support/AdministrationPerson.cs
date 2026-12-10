@@ -228,13 +228,27 @@ internal sealed class AdminPerson
 
     // ---- making what a test needs -------------------------------------------------------------------------------------------------
 
-    /// <summary>Makes a company through the API as this person. It then is theirs to see (they made it), but not yet in their scope: see <see cref="UseCompany"/>.</summary>
-    public async Task<JsonElement> MakeCompanyAsync(string? code = null, string? name = null, bool active = true, object? more = null)
+    /// <summary>
+    /// Makes a company through the API as this person. It then is theirs to see (they made it), but not yet in their scope: see <see cref="UseCompany"/>.
+    /// <para>
+    /// Every company is made with its current financial year and period (docs/adr/0036). Most tests are about years and periods, or about the working context, and
+    /// start from a company that has none and make the ones they need, so the first year is taken away again unless <paramref name="withFirstYear"/> says the test is
+    /// about it. (It is removed from the tables, as a test's own tidying: the activity log, which is append-only, keeps what was said when the company was made.)
+    /// </para>
+    /// </summary>
+    public async Task<JsonElement> MakeCompanyAsync(string? code = null, string? name = null, bool active = true, object? more = null, bool withFirstYear = false)
     {
         var body = Merge(new Dictionary<string, object?> { ["code"] = code ?? AdminNames.Code("C"), ["name"] = name ?? AdminNames.Name("Company"), ["isActive"] = active }, more);
         using var response = await PostAsync("/api/v1/administration/companies", body);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
-        return await response.ReadJsonAsync();
+        var company = await response.ReadJsonAsync();
+
+        if (!withFirstYear)
+        {
+            await AdminDb.RemoveFinancialYearsOfAsync(company.Id());
+        }
+
+        return company;
     }
 
     /// <summary>Makes a branch of the company through the API as this person (who must work in the company).</summary>

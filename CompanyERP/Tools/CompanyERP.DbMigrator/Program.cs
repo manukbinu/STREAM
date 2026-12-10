@@ -52,9 +52,9 @@ var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Db
 
 Console.WriteLine(useTestDatabases ? "Migrating the TEST databases (mainDB_test, activitylog_test)..." : "Migrating mainDB and activitylog...");
 
-// The test databases get the catalog and the System Administrator role but no administrator: tests create the people they need.
+// The test databases get the catalog and the System Administrator role but no administrator, no look and no financial years: tests create the people, companies, years and settings they need.
 await IdentityDatabase.MigrateAndSeedAsync(host.Services, logger, seedAdministrator: !useTestDatabases);
-await AdministrationDatabase.MigrateAndSeedAsync(host.Services, logger);
+await AdministrationDatabase.MigrateAndSeedAsync(host.Services, logger, seedData: !useTestDatabases);
 await AuditDatabase.MigrateAndSeedAsync(host.Services, logger);
 
 Console.WriteLine("All databases are up to date.");

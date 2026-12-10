@@ -25,21 +25,21 @@ public sealed class MediaRulesTests
     // ---- what an image is for ---------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void A_logo_is_at_most_a_mebibyte_and_a_thousand_and_twenty_four_pixels_a_side()
+    public void A_logo_is_at_most_five_mebibytes_and_two_thousand_and_forty_eight_pixels_a_side()
     {
         MediaPurposes.TryGet("login-logo", out var logo).ShouldBeTrue();
 
-        logo!.MaxBytes.ShouldBe(1_048_576);
-        logo.MaxSide.ShouldBe(1024);
+        logo!.MaxBytes.ShouldBe(5_242_880);
+        logo.MaxSide.ShouldBe(2048);
         logo.Name.ShouldBe("login logo");
     }
 
     [Fact]
-    public void A_background_is_at_most_four_mebibytes_and_four_thousand_and_ninety_six_pixels_a_side()
+    public void A_background_is_at_most_five_mebibytes_and_four_thousand_and_ninety_six_pixels_a_side()
     {
         MediaPurposes.TryGet("login-background", out var background).ShouldBeTrue();
 
-        background!.MaxBytes.ShouldBe(4_194_304);
+        background!.MaxBytes.ShouldBe(5_242_880);
         background.MaxSide.ShouldBe(4096);
     }
 

@@ -315,9 +315,16 @@ public sealed class ActivityCoverageTests(PlatformFixture platform)
         JsonElement branch = default;
         var viewPermission = PermissionCodes.Administration.Activity.ActivityLogs.ActivityLog.View;
 
-        var made = (await DuringAsync(async () => company = await manager.MakeCompanyAsync(name: "Coverage Holdings"))).ShouldHaveSingleItem();
+        var entries = await DuringAsync(async () => company = await manager.MakeCompanyAsync(name: "Coverage Holdings", withFirstYear: true));
+        var made = entries.Where(entry => entry.Entity == "Company").ShouldHaveSingleItem();
         var companyId = company.Id();
         manager.UseCompany(companyId);
+
+        // A company is made with its current year and period, and what is said of them is the company's too: filed under it, so only the people who have it read it.
+        entries.ShouldAllBe(entry => entry.CompanyId == companyId);
+        entries.Select(entry => entry.Entity).Distinct().Order().ToList().ShouldBe(["Company", "FinancialPeriod", "FinancialYear"]);
+        entries.Where(entry => entry.Type == ActivityTypes.Create && entry.Entity == "FinancialPeriod").Count().ShouldBe(12);
+
         made.Type.ShouldBe(ActivityTypes.Create);
         (made.Module, made.Section, made.Entity, made.RecordId, made.UserId).ShouldBe(("Administration", "Basic", "Company", Id(companyId), manager.UserId));
         made.CompanyId.ShouldBe(companyId, "the company's own record is filed under the company");

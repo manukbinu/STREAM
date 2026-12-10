@@ -38,7 +38,7 @@ Gateway only:
 | `RateLimiting:Global:PermitLimit` / `WindowSeconds` | `600` / `60` | Requests per client IP per window. `/health/**` is exempt |
 | `Downstream:Services:{name}:HealthUrl` | `http://localhost:720x/health/ready` | Readiness probes behind `/health/ready` and `/api/v1/system/status` |
 | `ReverseProxy:Routes` / `Clusters` | see `appsettings.json` | YARP routing table and the address of each service |
-| `ReverseProxy:Routes:administration-media-upload:MaxRequestBodySize` | 5242880 (5 MiB) | The upload route's own limit (a 4 MiB picture and the form); the service holds the same line. Other routes keep Kestrel's |
+| `ReverseProxy:Routes:administration-media-upload:MaxRequestBodySize` | 6291456 (6 MiB) | The upload route's own limit (a 5 MiB picture and the form); the service holds the same line. Other routes keep Kestrel's |
 | `Spa:Root` | none | The folder the Angular build wrote (`dist/company-erp-ui/browser`). With it the gateway serves the application: the page (never cached), files named by their content (kept for a year), the application's own addresses answered with the page, 404 for anything of the platform's own or a missing file. A Production gateway refuses to start if it is set to a folder that is not a build |
 | `Spa:ContentSecurityPolicy` | scripts only from the application; styles may be inline; everything from its own origin (a picture may also be a `data:` or `blob:` address the page made); no framing | Sent with the application's page and files (the API keeps `SecurityHeaders:ContentSecurityPolicy`) |
 | `ReverseProxy:Clusters:{name}:HttpClient:DangerousAcceptAnyServerCertificate` | `true` in Development only | Lets the gateway call a service that uses the developer certificate. Never set elsewhere |

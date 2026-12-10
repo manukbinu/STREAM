@@ -122,6 +122,13 @@ internal static class AdminDb
         await command.ExecuteNonQueryAsync(Ct);
     }
 
+    /// <summary>Takes every financial year and period of a company out of the tables (periods first: they belong to their years). For a test that wants a company with none.</summary>
+    public static async Task RemoveFinancialYearsOfAsync(long companyId)
+    {
+        await ExecuteAsync("DELETE FROM administration.financial_periods WHERE company_id = @company", ("company", companyId));
+        await ExecuteAsync("DELETE FROM administration.financial_years WHERE company_id = @company", ("company", companyId));
+    }
+
     /// <summary>A transaction of somebody else, as the owner, that the test keeps open: what another request of the service would be in the middle of.</summary>
     public static async Task<(NpgsqlConnection Connection, NpgsqlTransaction Transaction)> OpenTransactionAsync()
     {

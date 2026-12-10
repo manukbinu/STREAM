@@ -12,7 +12,6 @@ import { buildNavTree, focusableEntries, linkEntries, type NavEntry, type NavNod
 const CURRENT_PAGE: Partial<IsActiveMatchOptions> = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' };
 
 const NOTHING_OPEN: readonly string[] = [];
-const NOTHING_OPEN_SET: ReadonlySet<string> = new Set();
 
 let nextMenuId = 0;
 
@@ -22,9 +21,10 @@ let nextMenuId = 0;
  * It draws what it is given and nothing else. The application builds the nodes (from the server's menu, with Logout appended), and the
  * glass sidebar the menu sits in is the shell's: this fills the height its parent gives it and scrolls inside.
  *
- *  - a `module` is a heading with its children below it; a `section` is a smaller heading;
- *  - a `menu` with a `route` is a link; one without a route opens a list of its `page`s (a button with `aria-expanded`, open when one
- *    of its pages is the current one); a `page` is an indented link;
+ *  - a `module` is a heading with its children below it, and a button: it opens and closes them, and starts open;
+ *  - a `section` opens a list of its menus, and a `menu` without a `route` opens a list of its `page`s: each is a button with `aria-expanded`,
+ *    open when the current page is inside it (and the person may open and close it; what they opened stays open). A section the client has not
+ *    defined yet says "to be defined" when it is opened (`NavNode.placeholder`). A `menu` with a `route` is a link; a `page` is an indented link;
  *  - the current page is the link whose path is the URL's path (the query string is ignored); it has `aria-current="page"`;
  *  - an `action` is a button. The ones that end the list are pinned below the scrolling area, so they stay in view; `(action)` says
  *    which was pressed. `(navigated)` says a link was followed (the shell closes its drawer on it).
@@ -34,8 +34,8 @@ let nextMenuId = 0;
  * above). Tab leaves the menu; focus is never trapped.
  *
  * `rail` draws the menu as a rail of icons, for a sidebar that is collapsed (Settings, Sidebar): an entry is its icon, which a tooltip names (and which a
- * screen reader reads by its name, as before), the headings are not shown but are still what names their groups, and a menu that opens a list of pages opens
- * it as a flyout beside the rail instead of under the entry. The keyboard is the same: one Tab stop, the arrows between the icons, and Right (or Enter) opens
+ * screen reader reads by its name, as before), the modules are not buttons but headings that are not shown and still name their groups (what is in a module
+ * is always shown), and a section or a menu that opens a list opens it as a flyout beside the rail instead of under the entry. The keyboard is the same: one Tab stop, the arrows between the icons, and Right (or Enter) opens
  * a flyout, in which Up and Down walk the pages, Escape closes it and gives the focus back to its icon. `railSide` says which edge of the window the rail is
  * on (`end` for a sidebar on the right), so the tooltips and the flyouts open towards the page.
  *
@@ -92,16 +92,19 @@ export class NavMenu {
   private readonly currentEntry = computed(() => this.links().find((entry) => this.isCurrent(entry)) ?? null);
 
   /**
-   * The expanders that are open. A person opens and closes them; and whenever the current page changes, the ones it is in are opened
-   * as well (what was open stays), so the current page is never hidden by the menu itself.
+   * The modules and expanders that are open. A person opens and closes them; and whenever the current page changes, the ones it is in are opened
+   * as well (what was open stays), so the current page is never hidden by the menu itself. A module starts open, when the menu first has it.
    */
-  protected readonly open = linkedSignal<readonly string[], ReadonlySet<string>>({
-    source: () => this.currentEntry()?.expanders ?? NOTHING_OPEN,
-    computation: (expanders, previous) => new Set([...(previous?.value ?? []), ...expanders]),
+  protected readonly open = linkedSignal<{ readonly current: readonly string[]; readonly modules: readonly string[] }, ReadonlySet<string>>({
+    source: () => ({ current: this.currentEntry()?.expanders ?? NOTHING_OPEN, modules: this.tree().openByDefault }),
+    computation: (source, previous) => {
+      const known = new Set(previous?.source.modules);
+      return new Set([...(previous?.value ?? []), ...source.current, ...source.modules.filter((key) => !known.has(key))]);
+    },
   });
 
-  // In a rail the pages of a menu are in its flyout, which is not part of the menu's own walk: only the icons are.
-  private readonly order = computed(() => focusableEntries([...this.tree().body, ...this.tree().pinned], this.rail() ? NOTHING_OPEN_SET : this.open()));
+  // In a rail what a section or a menu holds is in its flyout, which is not part of the menu's own walk: only the icons are.
+  private readonly order = computed(() => focusableEntries([...this.tree().body, ...this.tree().pinned], this.open(), this.rail()));
   private readonly focusedKey = signal<string | null>(null);
 
   /**
@@ -242,7 +245,8 @@ export class NavMenu {
     }
 
     const entry = order[index];
-    const isOpen = entry.type === 'expander' && this.open().has(entry.key);
+    const opens = entry.type === 'expander' || entry.type === 'module';
+    const isOpen = opens && this.open().has(entry.key);
     let target: NavEntry | undefined;
 
     switch (event.key) {
@@ -259,14 +263,16 @@ export class NavMenu {
         target = order[order.length - 1];
         break;
       case 'ArrowRight':
-        if (entry.type !== 'expander') {
+        if (!opens) {
           return;
         }
         if (this.rail()) {
           // The pages of a menu are in its flyout, which takes the focus when it opens.
           this.flyout.set(entry.key);
         } else if (isOpen) {
-          target = order[index + 1]; // its first page
+          // Its first entry, when it has one (a section that is "to be defined" has none: the next row is not inside it).
+          const first = order[index + 1];
+          target = first?.expanders.includes(entry.key) ? first : undefined;
         } else {
           this.setOpen(entry, true);
         }
@@ -275,11 +281,11 @@ export class NavMenu {
         if (isOpen) {
           this.setOpen(entry, false);
         } else {
-          const above = entry.expanders[entry.expanders.length - 1];
-          if (above === undefined) {
+          // What it is inside, when that can be reached (in a rail the modules are not there, and nothing is above an icon).
+          target = order.find((candidate) => candidate.key === entry.expanders[entry.expanders.length - 1]);
+          if (target === undefined) {
             return;
           }
-          target = order.find((candidate) => candidate.key === above);
         }
         break;
       }

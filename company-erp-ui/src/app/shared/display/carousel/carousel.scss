@@ -1,0 +1,106 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-carousel-gap);
+  min-width: 0;
+}
+
+// Every slide is in the same cell, so the carousel is as tall as its tallest slide and nothing moves when it turns.
+.viewport {
+  display: grid;
+  touch-action: pan-y;
+}
+
+.slide {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(var(--erp-space-2));
+  transition:
+    opacity var(--erp-duration-slow) var(--erp-easing),
+    transform var(--erp-duration-slow) var(--erp-easing),
+    visibility var(--erp-duration-slow);
+}
+
+.slide[data-active] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.indicators {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+}
+
+// The bar is thin; what is pressed is 24 px tall.
+.indicator {
+  display: flex;
+  align-items: center;
+  width: var(--erp-carousel-indicator-width);
+  height: var(--erp-space-6);
+  padding: 0;
+  border: 0;
+  border-radius: var(--erp-radius-pill);
+  background: transparent;
+  cursor: pointer;
+  transition: width var(--erp-duration-base) var(--erp-easing);
+}
+
+.indicator[data-active] {
+  width: var(--erp-carousel-indicator-width-active);
+}
+
+.bar {
+  position: relative;
+  width: 100%;
+  height: var(--erp-carousel-indicator-height);
+  overflow: hidden;
+  border-radius: var(--erp-radius-pill);
+  background: var(--erp-carousel-indicator-bg);
+}
+
+// The bar of the slide on screen is filled; while the carousel turns, it fills over the time the slide has left.
+.fill {
+  position: absolute;
+  inset: 0;
+  background: var(--erp-carousel-indicator-active-bg);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+:host-context([dir='rtl']) .fill {
+  transform-origin: right;
+}
+
+.indicator[data-active] .fill {
+  transform: scaleX(1);
+}
+
+.indicator[data-running] .fill {
+  animation: erp-carousel-progress var(--_interval) linear;
+}
+
+@keyframes erp-carousel-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (forced-colors: active) {
+  .bar {
+    background: graytext;
+  }
+
+  .fill {
+    background: highlight;
+  }
+}

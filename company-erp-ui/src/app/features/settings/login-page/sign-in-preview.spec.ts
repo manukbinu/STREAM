@@ -10,7 +10,6 @@ import { SignInPreview } from './sign-in-preview';
   imports: [SignInPreview],
   template: `
     <erp-sign-in-preview
-      name="Northwind Traders"
       [headline]="headline()"
       [message]="message()"
       [accentColor]="accent()"
@@ -45,12 +44,13 @@ describe('SignInPreview', () => {
     return { host: fixture.componentInstance, element, refresh, screen: () => element.querySelector('.screen') as HTMLElement, card: () => element.querySelector('.card') as HTMLElement };
   }
 
-  it('is the sign-in page with nothing said: the name, Sign in, and what to type', async () => {
+  it('is the sign-in page with nothing said: the product and no company name, Welcome back, and what to type', async () => {
     const { card, screen } = await render();
 
-    expect(card().textContent).toContain('Northwind Traders');
-    expect(card().querySelector('.heading')?.textContent).toBe('Sign in');
-    expect(card().textContent).toContain('Use your username or email address.');
+    expect(card().textContent).toContain('Quadfarm ERP');
+    expect(card().textContent).not.toContain('Northwind Traders');
+    expect(card().querySelector('.heading')?.textContent).toBe('Welcome back');
+    expect(card().textContent).toContain('Sign in with your work email or username.');
     expect(card().querySelector('p.message')).toBeNull();
     expect(card().querySelector('.brand .mark')).not.toBeNull();
     expect(screen().hasAttribute('data-theme')).toBe(false);
@@ -77,8 +77,6 @@ describe('SignInPreview', () => {
 
     const logo = card().querySelector('.brand .logo img') as HTMLImageElement;
     expect(logo.getAttribute('src')).toBe('/api/v1/public/media/7');
-    expect(logo.hasAttribute('width')).toBe(false);
-    expect(logo.getAttribute('sizes')).toContain('2.5rem');
     expect(card().querySelector('.brand .mark')).toBeNull();
     expect(screen().querySelector('img.backdrop')?.getAttribute('src')).toBe('/api/v1/public/media/8');
     expect(screen().querySelector('.scrim')).not.toBeNull();
@@ -108,6 +106,19 @@ describe('SignInPreview', () => {
     await refresh();
 
     expect(screen().getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('shows the product panel beside the sign-in side, unchanged whatever the organization chose', async () => {
+    const { host, element, screen, refresh } = await render();
+
+    host.accent.set('#7c3aed');
+    host.background.set('#f4efe6');
+    await refresh();
+    const product = element.querySelector('.window > .product') as HTMLElement;
+
+    expect(product.querySelector('img')?.getAttribute('src')).toBe('brand/quadfarm-icon.svg');
+    expect(product.getAttribute('style')).toBeNull();
+    expect(screen().contains(product)).toBe(false);
   });
 
   it('is only a picture: nothing in it can be reached, and a screen reader is not told of it', async () => {

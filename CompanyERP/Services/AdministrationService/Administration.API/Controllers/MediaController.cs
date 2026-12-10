@@ -46,10 +46,10 @@ internal sealed class ReadsTheFormItselfAttribute : Attribute, IResourceFilter
 public sealed class MediaController(IHandler<UploadMediaCommand, MediaView> upload) : ErpControllerBase
 {
     /// <summary>
-    /// The most a request may weigh: the largest image (the background, 4 MiB) and the room the form around it takes. The gateway holds the same line, so a request that is too
+    /// The most a request may weigh: the largest image (5 MiB) and the room the form around it takes. The gateway holds the same line, so a request that is too
     /// large is stopped before it reaches the service. (A purpose has a limit of its own, which the handler applies.)
     /// </summary>
-    public const long MaxRequestBytes = 5 * 1024 * 1024;
+    public const long MaxRequestBytes = 6 * 1024 * 1024;
 
     private const string FilePart = "file";
 

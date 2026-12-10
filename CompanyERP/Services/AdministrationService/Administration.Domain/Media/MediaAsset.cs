@@ -17,11 +17,11 @@ public static class MediaPurposes
 
     public const string LoginBackground = "login-background";
 
-    /// <summary>1 MiB and 1024 pixels a side: a logo is small.</summary>
-    public static MediaPurpose Logo { get; } = new(LoginLogo, "login logo", 1024 * 1024, 1024);
+    /// <summary>5 MiB and 2048 pixels a side: the logo above the sign-in form, which the page shows only a few lines tall.</summary>
+    public static MediaPurpose Logo { get; } = new(LoginLogo, "login logo", 5 * 1024 * 1024, 2048);
 
-    /// <summary>4 MiB and 4096 pixels a side: a picture behind the sign-in card.</summary>
-    public static MediaPurpose Background { get; } = new(LoginBackground, "login background", 4 * 1024 * 1024, 4096);
+    /// <summary>5 MiB and 4096 pixels a side: the picture behind the sign-in form.</summary>
+    public static MediaPurpose Background { get; } = new(LoginBackground, "login background", 5 * 1024 * 1024, 4096);
 
     public static IReadOnlyList<MediaPurpose> All { get; } = [Logo, Background];
 

@@ -131,7 +131,7 @@ public sealed class PersistenceFixture : IAsyncLifetime
         // One statement, so the tables that refer to each other can be emptied together.
         await database.ExecuteSqlRawAsync(
             $"TRUNCATE {TestDbContext.SchemaName}.notes, {TestDbContext.SchemaName}.pinned_notes, {TestDbContext.SchemaName}.scratches, " +
-            $"{TestDbContext.SchemaName}.customers, {TestDbContext.SchemaName}.tickets, {TestDbContext.SchemaName}.receipt_lines, " +
+            $"{TestDbContext.SchemaName}.customers, {TestDbContext.SchemaName}.companies, {TestDbContext.SchemaName}.tickets, {TestDbContext.SchemaName}.receipt_lines, " +
             $"{TestDbContext.SchemaName}.receipts, {TestDbContext.SchemaName}.vouchers, {TestDbContext.SchemaName}.financial_periods, " +
             $"{TestDbContext.SchemaName}.branches, {TestDbContext.SchemaName}.outbox_messages");
 

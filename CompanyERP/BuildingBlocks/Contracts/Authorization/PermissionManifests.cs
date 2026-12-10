@@ -182,6 +182,7 @@ public static class PermissionManifests
     /// <summary>
     /// Administration: a business module, so it has the four standard sections. Report and Settings have no menus yet; the client has not
     /// defined them, and the sections exist so that permission can already be granted on them. The navigation shows such a section as "to be defined".
+    /// A section is a menu that opens and closes (an accordion), so it has an icon like a menu: the one the collapsed sidebar shows for it.
     /// The menu names are singular, as the client listed them (Company, Branch, User, Role). The access and permissions pages have no route: they are
     /// tabs of the user and role records, which open in the record modal; they exist so that permission can be given for them apart from editing the record.
     /// Financial Management is the one menu with two pages of its own, Financial Year and Financial Period, each with the five actions of the life cycle.
@@ -200,12 +201,12 @@ public static class PermissionManifests
                 Node.Page("permissions", "Role permissions", PermissionActions.Settings)).Icon("shield-check"),
             Node.Menu("financial-management", "Financial Management",
                 Node.Page("financial-year", "Financial Year", PermissionActions.Financial).Route("/administration/financial-years"),
-                Node.Page("financial-period", "Financial Period", PermissionActions.Financial).Route("/administration/financial-periods")).Icon("calendar-days")),
+                Node.Page("financial-period", "Financial Period", PermissionActions.Financial).Route("/administration/financial-periods")).Icon("calendar-days")).Icon("layers"),
         Node.Section("activity", "Activity",
             Node.Menu("activity-logs", "Activity Log",
-                Node.Page("activity-log", "Activity log", PermissionActions.Reports).Route("/administration/activity-log")).Icon("history")),
-        Node.Section("report", "Report"),
-        Node.Section("settings", "Settings")).Icon("building-2"));
+                Node.Page("activity-log", "Activity log", PermissionActions.Reports).Route("/administration/activity-log")).Icon("history")).Icon("clock"),
+        Node.Section("report", "Report").Icon("table"),
+        Node.Section("settings", "Settings").Icon("wrench")).Icon("building-2"));
 
     /// <summary>
     /// Settings: a system module, not a business area, so its menus are listed directly. The personal menus (typography, theme, navbar,

@@ -266,7 +266,7 @@ public static class PreferenceRegistry
         // the effects level may be part of a theme.
         PreferenceDefinition[] all =
         [
-            Choice(PreferenceKeys.AppearanceMode, "system", themes: true, "light", "dark", "system"),
+            Choice(PreferenceKeys.AppearanceMode, "light", themes: true, "light", "dark", "system"),
             Choice(PreferenceKeys.AppearanceDensity, "comfortable", themes: false, "comfortable", "compact"),
             AccessibilityChoice(PreferenceKeys.AppearanceEffects, "full", themes: true, "full", "reduced", "off"),
             Colour(PreferenceKeys.AppearancePrimary),

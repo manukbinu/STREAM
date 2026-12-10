@@ -171,7 +171,8 @@ export const DEFAULT_SIDEBAR: SidebarSettings = { state: 'expanded', position: '
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   version: APPEARANCE_VERSION,
-  mode: 'system',
+  // Light until the person chooses: the device's own setting counts only when they choose to follow it ("Match my device").
+  mode: 'light',
   density: 'comfortable',
   effects: 'full',
   depth: 'default',

@@ -57,13 +57,15 @@
   gap: var(--erp-space-5);
 }
 
-.sending {
+.sending,
+.weight {
   margin: var(--erp-space-1) 0 0;
   color: var(--erp-color-text-muted);
   font-size: var(--erp-font-size-sm);
 }
 
-.sending:empty {
+.sending:empty,
+.weight:empty {
   display: none;
 }
 

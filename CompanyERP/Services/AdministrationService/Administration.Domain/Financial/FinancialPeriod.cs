@@ -69,8 +69,9 @@ public sealed class FinancialPeriod : CompanyEntity, IFinancialPeriodRecord, IHa
     public string AuditLabel => Name;
 
     /// <summary>
-    /// A new period of the year, a Draft. Its company is not named here: the platform stamps it with the working company when the row is saved. The year must
-    /// already have its id (it has one as soon as it is added to the context), because the period belongs to it for good.
+    /// A new period of the year, a Draft. Its company is the year's: when the year names its company (see <see cref="FinancialYear.CreateFor"/>) the period names it
+    /// too, and otherwise the platform stamps it with the working company when the row is saved. The year must already have its id (it has one as soon as it is
+    /// added to the context), because the period belongs to it for good.
     /// </summary>
     /// <returns>The period, or why it cannot be one: the year's calendar is frozen, or the dates are not inside the year.</returns>
     /// <exception cref="DomainException">The code, the name or the dates are not acceptable. The validators judge them first, so this is a bug, never a user's mistake.</exception>
@@ -87,7 +88,7 @@ public sealed class FinancialPeriod : CompanyEntity, IFinancialPeriodRecord, IHa
             return outside;
         }
 
-        var period = new FinancialPeriod { FinancialYearId = year.Id, IsActive = isActive };
+        var period = new FinancialPeriod { FinancialYearId = year.Id, CompanyId = year.CompanyId, IsActive = isActive };
         period.Apply(profile);
         return period;
     }

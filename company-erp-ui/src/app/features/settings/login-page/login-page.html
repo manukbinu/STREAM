@@ -1,7 +1,7 @@
 <erp-page>
   <erp-page-header
     heading="Login page"
-    description="What the sign-in page says and shows to everybody who is about to sign in: your logo, a picture or a colour behind it, and a few words."
+    description="Your side of the sign-in page, beside the form: your logo, a picture or a colour behind it, and a few words. The product's side stays as it is."
   />
 
   @switch (status()) {
@@ -30,14 +30,14 @@
               <erp-alert tone="danger" heading="The login page was not saved">{{ message }}</erp-alert>
             }
 
-            <erp-card heading="Words" subheading="A headline in place of Sign in, and a few words under it for everybody who is about to sign in.">
+            <erp-card heading="Words" subheading="A headline in place of Welcome back, and a few words under it for everybody who is about to sign in.">
               <erp-form-grid columns="1">
                 <erp-text-input
                   label="Headline"
                   formControlName="headline"
                   [maxlength]="headlineMax"
                   [readonly]="!canEdit()"
-                  hint="One line, in place of Sign in. Leave it empty to keep Sign in."
+                  hint="One line, in place of Welcome back. Leave it empty to keep Welcome back."
                 />
                 <erp-textarea
                   label="Message"
@@ -52,12 +52,12 @@
               </erp-form-grid>
             </erp-card>
 
-            <erp-card heading="Pictures" subheading="A picture is sent as soon as you choose it, and is on the sign-in page at once, in place of the one it had. Removing one is kept when you save, and deletes it for good.">
+            <erp-card heading="Pictures" subheading="A picture you choose or remove changes on the sign-in page when you save. Replacing or removing one deletes it for good.">
               <div class="pictures">
                 <div class="picture">
                   <erp-image-upload
                     label="Logo"
-                    hint="Shown beside the name, in the card. A square or a wide logo, up to 1 MB and 1024 pixels a side."
+                    hint="Shown above the form, in a row of its own: a wide logo looks best. Up to 5 MB and 2048 pixels a side."
                     [maxBytes]="logoLimits.maxBytes"
                     [maxWidth]="logoLimits.maxPixels"
                     [maxHeight]="logoLimits.maxPixels"
@@ -70,11 +70,12 @@
                     (removed)="removeLogo()"
                   />
                   <p class="sending" role="status">{{ logoUpload.sending() }}</p>
+                  <p class="weight">{{ logoWeight() }}</p>
                 </div>
                 <div class="picture">
                   <erp-image-upload
                     label="Background picture"
-                    hint="Behind the card, dimmed so that the card stands out. Up to 4 MB and 4096 pixels a side."
+                    hint="Behind the form, dimmed so that the form stands out. A tall picture suits it best, about 1280 × 1600 pixels. Up to 5 MB and 4096 pixels a side. Phones do not load it."
                     [maxBytes]="backgroundLimits.maxBytes"
                     [maxWidth]="backgroundLimits.maxPixels"
                     [maxHeight]="backgroundLimits.maxPixels"
@@ -87,11 +88,12 @@
                     (removed)="removeBackground()"
                   />
                   <p class="sending" role="status">{{ backgroundUpload.sending() }}</p>
+                  <p class="weight">{{ backgroundWeight() }}</p>
                 </div>
               </div>
             </erp-card>
 
-            <erp-card heading="Colours" subheading="The card has a surface of its own, so what is written on it reads on any colour or picture.">
+            <erp-card heading="Colours" subheading="Over a colour or a picture the form has a card of its own, so it reads on either.">
               <erp-form-grid>
                 <erp-color-picker
                   label="Accent colour"
@@ -99,7 +101,7 @@
                   [clearable]="true"
                   [fallback]="builtInAccent"
                   placeholder="Built-in colour"
-                  [hint]="accentNote() ?? 'The colour of the buttons, links and mark. It is adjusted where needed so that text stays easy to read.'"
+                  [hint]="accentNote() ?? 'The colour of the buttons and links beside the form. It is adjusted where needed so that text stays easy to read.'"
                   [readonly]="!canEdit()"
                 />
                 <erp-color-picker
@@ -108,7 +110,7 @@
                   [clearable]="true"
                   placeholder="Built-in colour"
                   [presets]="backgrounds"
-                  hint="Behind the card, where there is no picture, and while it loads."
+                  hint="Behind the form, where there is no picture, and while it loads."
                   [readonly]="!canEdit()"
                 />
               </erp-form-grid>
@@ -118,7 +120,7 @@
               <div class="footer">
                 <p class="status" role="status">{{ saveStatus() }}</p>
                 <erp-form-actions>
-                  <erp-cancel-button [disabled]="saving() || uploading() || !dirty()" (action)="discard()">Discard changes</erp-cancel-button>
+                  <erp-cancel-button [disabled]="saving() || !dirty()" (action)="discard()">Discard changes</erp-cancel-button>
                   <erp-save-button [loading]="saving()" [disabled]="!canSave()" />
                 </erp-form-actions>
               </div>
@@ -128,13 +130,12 @@
           <div class="preview">
             <erp-card heading="Preview" subheading="The sign-in page as it will look, as you type. Nothing is changed for anybody until you save." variant="flat">
               <erp-sign-in-preview
-                [name]="displayName()"
                 [headline]="input().headline"
                 [message]="input().message"
                 [accentColor]="input().accentColor"
                 [backgroundColor]="input().backgroundColor"
-                [logoUrl]="logo()?.url ?? null"
-                [backgroundUrl]="background()?.url ?? null"
+                [logoUrl]="logoPreview()"
+                [backgroundUrl]="backgroundPreview()"
               />
             </erp-card>
           </div>

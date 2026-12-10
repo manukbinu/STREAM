@@ -16,15 +16,15 @@ The seeder makes, through the platform's own API (so it is all logged like real 
 Viewer) with permissions, five people who all use the password you chose (`demo.admin` for everything, `maya.accountant`, `omar.manager`, `sara.auditor`, `lena.viewer`), Northwind's **financial year 2026** with its twelve periods (January to March locked, April to November closed, December open) and a draft **2027**,
 the organization's brand colour and the sign-in page's words. It is safe to run again. Open two browser windows: one signed in as `demo.admin`, one (a private window) for the other people. Use light mode first.
 
-**Use a database the end-to-end tests have not used.** They add companies, and the sign-in page and the first menu name the first company still in use: on a database the tests have touched that is one of theirs, not Northwind. On a clean one (`dropdb mainDB; dropdb activitylog`, then `scripts/db/setup-local.sh` and `scripts/db/migrate.sh`, which keep the first administrator's password) the seeder makes Northwind the first.
+**Use a database the end-to-end tests have not used.** They add companies, and the first menu names the first company still in use: on a database the tests have touched that is one of theirs, not Northwind. On a clean one (`dropdb mainDB; dropdb activitylog`, then `scripts/db/setup-local.sh` and `scripts/db/migrate.sh`, which keep the first administrator's password) the seeder makes Northwind the first.
 
 The same script runs as an automated test against that data: `ERP_DEMO_PASSWORD=... npm run e2e -- e2e/demo.e2e.ts` in `company-erp-ui` (it is skipped when the password is not set).
 
 ## 1. The front door (3 minutes)
 
-1. Open the application signed out. *The sign-in page says whose it is: the organization's headline and message, its colour, the company's name.* Switch the browser to dark and back; resize to a phone width. *It is the same page, readable in both and at every size.*
+1. Open the application signed out. *The sign-in page says whose it is: the organization's headline and message, its colour, its logo. It names no company, since there may be more than one.* Switch the browser to dark and back; resize to a phone width. *It is the same page, readable in both and at every size.*
 2. Press Sign in with nothing typed. *Each field says what is missing, in words, beside the field.* Show and hide the password. Sign in as `demo.admin`.
-3. *The shell:* the menu on the left is built by the server from what this person may do: **Administration** (Basic: Company, Branch, User, Role, Financial Management; Activity: Activity Log; Report and Settings, shown as "to be defined" until the client says what they hold), then **Settings**, and **Logout, always last**.
+3. *The shell:* the menu on the left is built by the server from what this person may do: **Administration** (Basic: Company, Branch, User, Role, Financial Management; Activity: Activity Log; Report and Settings, shown as "to be defined" until the client says what they hold), then **Settings**, and **Logout, always last**. *Every module and section is a button that opens and closes what is under it, like Financial Management inside Basic: press **Basic** to open it, and press **Administration** to close the whole module; the one that holds the page you are on opens by itself.*
    Collapse the browser to a tablet width: the menu becomes a drawer. *Say: every entry, route and button is decided by the server; the interface only follows.*
 
 ## 2. Where am I working (4 minutes)
@@ -37,7 +37,7 @@ The same script runs as an automated test against that data: `ERP_DEMO_PASSWORD=
 ## 3. The organization (6 minutes)
 
 1. **Administration, Company.** The list: search, filters, sorting and the page are in the address, so a link to this exact view can be sent. Press **Add company**: the form opens as a modal over the list, with required fields, a country and a time zone. Type a name and press Save with the code empty: *the field says what is wrong
-   before anything is sent.* Fill it in and save: *a message, and the new company is in the list and, a few seconds later, in the top bar's choices.*
+   before anything is sent.* Fill it in and save: *a message, and the new company is in the list and, a few seconds later, in the top bar's choices.* Choose it there: *it already has this year's financial year, open, with its twelve months and the current month open, so the top bar has a year and a period from the first moment (Financial Management, Financial Year).*
 2. Click the new company's name: *the record opens over the list and the address says `?view=`; Back closes it.* Edit it, change the name, and try to close the form: *it asks before throwing the change away.* Deactivate it (it asks first and says what it means), delete it, and bring it back from the Deleted filter.
 3. **Branch.** The list is the branches of the company in the top bar. Add one. Switch the company at the top: *the list changes to that company's branches and an open record closes by itself, so a form can never be saved into the wrong company.*
 4. **User.** Open Maya Haddad: the tab **Roles and access** shows her role, the companies and branches she may work in (all of Northwind) and where she starts. Press **Reset password** from the list: *a temporary password, and she must choose her own.* Add a person with a first password.

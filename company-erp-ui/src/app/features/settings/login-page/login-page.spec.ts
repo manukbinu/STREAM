@@ -48,7 +48,7 @@ describe('LoginPageSettingsPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: APPEARANCE_STORAGE, useValue: new MemoryStorage() },
-        { provide: BrandingService, useValue: { displayName: () => 'Northwind Traders', reload } },
+        { provide: BrandingService, useValue: { reload } },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => granted.has(code) } },
       ],
     });
@@ -108,16 +108,16 @@ describe('LoginPageSettingsPage', () => {
       expect(textOf(element)).toContain('northwind.png');
       expect(textOf(preview(element))).toContain('Welcome to Northwind');
       expect(textOf(preview(element))).toContain('Authorised staff only.');
-      expect(textOf(preview(element))).toContain('Northwind Traders');
+      expect(textOf(preview(element))).not.toContain('Northwind Traders');
       expect((preview(element).querySelector('.brand .logo img') as HTMLImageElement).getAttribute('src')).toBe('/api/v1/public/media/7');
       expect(textOf(element)).toContain('Everything you see here is saved.');
     });
 
-    it('is the application\'s own page where the organization said nothing, and the preview says Sign in', async () => {
+    it('is the application\'s own page where the organization said nothing, and the preview says Welcome back', async () => {
       const { element } = await render({ headline: null, message: null, accentColor: null, backgroundColor: null, logoAssetId: null, backgroundAssetId: null, logo: null, background: null });
 
       expect(fieldByLabel(element, 'Headline').value).toBe('');
-      expect(textOf(preview(element))).toContain('Sign in');
+      expect(textOf(preview(element))).toContain('Welcome back');
       expect(preview(element).querySelector('.brand .mark')).not.toBeNull();
       expect(screen(element).hasAttribute('data-theme')).toBe(false);
     });
@@ -156,12 +156,12 @@ describe('LoginPageSettingsPage', () => {
       http().expectNone({ method: 'PUT', url: PAGE_URL });
     });
 
-    it('go back to Sign in when the headline is emptied', async () => {
+    it('go back to Welcome back when the headline is emptied', async () => {
       const { element, type } = await render();
 
       await type('Headline', '   ');
 
-      expect(textOf(preview(element))).toContain('Sign in');
+      expect(textOf(preview(element))).toContain('Welcome back');
       expect(textOf(preview(element))).not.toContain('Welcome to Northwind');
     });
 
@@ -300,66 +300,107 @@ describe('LoginPageSettingsPage', () => {
       http().expectNone({ method: 'POST', url: MEDIA_URL });
     });
 
-    it('are sent as soon as they are chosen, in a request of their own, with what they are for, and say how far it has got', async () => {
-      const { element, refresh } = await render();
+    /** Chooses a file for the logo (0) or the background (1), and waits until the screen has taken it: it reads the file to check it first. */
+    async function choose(element: HTMLElement, refresh: () => Promise<void>, name: string, at = 0) {
+      chooseFile(element, pngFile(128, 128, name), at);
+      await vi.waitFor(() => expect(textOf(element)).toContain(name));
+      await refresh();
+    }
+    const logoShown = (element: HTMLElement) => preview(element).querySelector('.brand .logo img')?.getAttribute('src');
+    const created = { status: 201, statusText: 'Created' };
 
-      chooseFile(element, pngFile(128, 128, 'new-logo.png'), 0);
-      const request = await upload();
-      const form = request.request.body as FormData;
+    it('are a change to save as soon as one is chosen: the preview draws it, and nothing is sent yet', async () => {
+      const { element, refresh, page } = await render();
+
+      await choose(element, refresh, 'new-logo.png');
+
+      expect(buttonByName(element, 'Save').disabled).toBe(false);
+      expect(buttonByName(element, 'Discard changes').disabled).toBe(false);
+      expect(page.hasUnsavedChanges()).toBe(true);
+      expect(logoShown(element)).toBe('blob:erp-test');
+      http().expectNone({ method: 'POST', url: MEDIA_URL });
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('are sent when the person saves, saying how far it has got, and the page is then saved naming the new one', async () => {
+      const { element, refresh } = await render();
+      await choose(element, refresh, 'new-logo.png');
+
+      buttonByName(element, 'Save').click();
+      const sent = await upload();
+      const form = sent.request.body as FormData;
       expect(form.get('purpose')).toBe('login-logo');
       expect((form.get('file') as File).name).toBe('new-logo.png');
       await refresh();
       expect(element.querySelector('erp-image-upload')?.querySelector('erp-spinner')).not.toBeNull();
+      http().expectNone({ method: 'PUT', url: PAGE_URL });
 
-      request.event({ type: HttpEventType.UploadProgress, loaded: 1, total: 2 });
+      sent.event({ type: HttpEventType.UploadProgress, loaded: 1, total: 2 });
       await refresh();
       expect(textOf(element)).toContain('Sending new-logo.png: 50%');
 
-      request.flush(NEW_LOGO, { status: 201, statusText: 'Created' });
-      await vi.waitFor(() => expect(textOf(element)).toContain('new-logo.png'));
+      sent.flush(NEW_LOGO, created);
+      const request = await nextSave();
+      expect(request.request.body).toMatchObject({ logoAssetId: 9 });
+      request.flush({ ...HELD, logoAssetId: 9, logo: NEW_LOGO });
+      await vi.waitFor(() => expect(toasts()).toEqual(['The login page was saved.']));
       await refresh();
 
       expect(textOf(element)).not.toContain('Sending');
-      expect((preview(element).querySelector('.brand .logo img') as HTMLImageElement).getAttribute('src')).toBe('/api/v1/public/media/9');
+      expect(logoShown(element)).toBe('/api/v1/public/media/9');
       expect(reload).toHaveBeenCalled();
+      expect(buttonByName(element, 'Save').disabled).toBe(true);
     });
 
-    it('are never drawn from the browser\'s own copy of the file, which a policy that allows only this site\'s pictures refuses', async () => {
+    it('are both sent, the logo first, before the page is saved', async () => {
+      const { element, refresh } = await render();
+      await choose(element, refresh, 'new-logo.png');
+      await choose(element, refresh, 'lagos.png', 1);
+
+      buttonByName(element, 'Save').click();
+      const first = await upload();
+      expect((first.request.body as FormData).get('purpose')).toBe('login-logo');
+      first.flush(NEW_LOGO, created);
+      const second = await upload();
+      expect((second.request.body as FormData).get('purpose')).toBe('login-background');
+      second.flush(BACKGROUND, created);
+
+      const request = await nextSave();
+      expect(request.request.body).toMatchObject({ logoAssetId: 9, backgroundAssetId: 8 });
+      request.flush({ ...HELD, logoAssetId: 9, logo: NEW_LOGO, backgroundAssetId: 8, background: BACKGROUND });
+      await vi.waitFor(() => expect(toasts()).toEqual(['The login page was saved.']));
+    });
+
+    it('can be a background, drawn behind the card before it is sent', async () => {
       const { element, refresh } = await render();
 
-      chooseFile(element, pngFile(128, 128, 'new-logo.png'), 0);
-      const request = await upload();
-      await refresh();
+      await choose(element, refresh, 'lagos.png', 1);
 
-      expect(URL.createObjectURL).not.toHaveBeenCalled();
-      expect(element.querySelector('erp-image-upload img')?.getAttribute('src')).toBe('/api/v1/public/media/7');
-      request.flush(NEW_LOGO, { status: 201, statusText: 'Created' });
-      await vi.waitFor(() => expect(textOf(element)).toContain('new-logo.png'));
+      expect(preview(element).querySelector('img.backdrop')?.getAttribute('src')).toBe('blob:erp-test');
+      expect(screen(element).hasAttribute('data-custom')).toBe(true);
+      expect(buttonByName(element, 'Save').disabled).toBe(false);
     });
 
-    it('are on the page as soon as the server has them, so they are not a change to save, and the next save names the new id', async () => {
-      const { element, type, refresh, page } = await render();
-      chooseFile(element, pngFile(128, 128, 'new-logo.png'), 0);
-      (await upload()).flush(NEW_LOGO, { status: 201, statusText: 'Created' });
-      await vi.waitFor(() => expect(textOf(element)).toContain('new-logo.png'));
-      await refresh();
-
-      expect(page.hasUnsavedChanges()).toBe(false);
-      expect(buttonByName(element, 'Save').disabled).toBe(true);
-
-      await type('Headline', 'After the picture');
-      buttonByName(element, 'Save').click();
-      const request = await nextSave();
-
-      expect(request.request.body).toMatchObject({ logoAssetId: 9 });
-      request.flush({ ...HELD, headline: 'After the picture', logoAssetId: 9, logo: NEW_LOGO });
-      await settle();
-    });
-
-    it('say why the server did not take one, in its own words, beside it, and the page keeps the one it had', async () => {
+    it('are forgotten when the person discards, and never sent', async () => {
       const { element, refresh, page } = await render();
+      await choose(element, refresh, 'new-logo.png');
 
-      chooseFile(element, pngFile(128, 128, 'new-logo.png'), 0);
+      buttonByName(element, 'Discard changes').click();
+      await refresh();
+
+      expect(logoShown(element)).toBe('/api/v1/public/media/7');
+      expect(textOf(element)).not.toContain('new-logo.png');
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:erp-test');
+      http().expectNone({ method: 'POST', url: MEDIA_URL });
+    });
+
+    it('say why the server did not take one, in its own words, beside it, and nothing after it is sent', async () => {
+      const { element, type, refresh, page } = await render();
+      await type('Headline', 'Hello');
+      await choose(element, refresh, 'new-logo.png');
+
+      buttonByName(element, 'Save').click();
       (await upload()).flush(
         { status: 400, code: 'media.corrupt', detail: 'One or more validation errors occurred.', errors: { file: ['The picture is damaged: its data does not add up.'] } },
         { status: 400, statusText: 'Bad Request' },
@@ -367,46 +408,38 @@ describe('LoginPageSettingsPage', () => {
       await vi.waitFor(() => expect(textOf(element)).toContain('The picture is damaged: its data does not add up.'));
       await refresh();
 
-      expect(textOf(element.querySelectorAll('erp-image-upload')[0] as HTMLElement)).toContain('northwind.png');
-      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(textOf(element)).toContain('The login page was not saved');
+      expect(page.hasUnsavedChanges()).toBe(true);
       expect(reload).not.toHaveBeenCalled();
+      http().expectNone({ method: 'PUT', url: PAGE_URL });
     });
 
     it('say that the file is too large when the gateway stopped it, which says no more', async () => {
       const { element, refresh } = await render();
+      await choose(element, refresh, 'new-logo.png');
 
-      chooseFile(element, pngFile(128, 128, 'new-logo.png'), 0);
+      buttonByName(element, 'Save').click();
       (await upload()).flush('', { status: 413, statusText: 'Payload Too Large' });
-      await vi.waitFor(() => expect(textOf(element)).toContain('The file is too large to upload. A logo may be 1 MB.'));
+      await vi.waitFor(() => expect(textOf(element)).toContain('The file is too large to upload. A logo may be 5 MB.'));
       await refresh();
     });
 
     it('can be chosen again after one was refused', async () => {
       const { element, refresh } = await render();
-      chooseFile(element, pngFile(128, 128, 'one.png'), 0);
-      (await upload()).flush({ status: 400, code: 'media.unsupported_type', detail: 'No.', errors: { file: ['Choose a PNG, JPEG or WebP picture.'] } }, { status: 400, statusText: 'Bad Request' });
-      await vi.waitFor(() => expect(textOf(element)).toContain('Choose a PNG, JPEG or WebP picture.'));
+      await choose(element, refresh, 'one.png');
+      buttonByName(element, 'Save').click();
+      (await upload()).flush({ status: 400, code: 'media.unsupported_type', detail: 'No.', errors: { file: ['That kind of picture is not taken.'] } }, { status: 400, statusText: 'Bad Request' });
+      await vi.waitFor(() => expect(textOf(element)).toContain('That kind of picture is not taken.'));
       await refresh();
 
-      chooseFile(element, pngFile(128, 128, 'two.png'), 0);
-      const request = await upload();
-      expect(((request.request.body as FormData).get('file') as File).name).toBe('two.png');
-      request.flush(NEW_LOGO, { status: 201, statusText: 'Created' });
-      await vi.waitFor(() => expect(textOf(element)).toContain('new-logo.png'));
-    });
-
-    it('can be a background, with its own limits and its own purpose', async () => {
-      const { element, refresh } = await render();
-
-      chooseFile(element, pngFile(2048, 1024, 'lagos.png'), 1);
-      const request = await upload();
-      expect((request.request.body as FormData).get('purpose')).toBe('login-background');
-      request.flush(BACKGROUND, { status: 201, statusText: 'Created' });
-      await vi.waitFor(() => expect(preview(element).querySelector('img.backdrop')).not.toBeNull());
-      await refresh();
-
-      expect(preview(element).querySelector('img.backdrop')?.getAttribute('src')).toBe('/api/v1/public/media/8');
-      expect(screen(element).hasAttribute('data-custom')).toBe(true);
+      await choose(element, refresh, 'two.png');
+      expect(textOf(element)).not.toContain('That kind of picture is not taken.');
+      buttonByName(element, 'Save').click();
+      const sent = await upload();
+      expect(((sent.request.body as FormData).get('file') as File).name).toBe('two.png');
+      sent.flush(NEW_LOGO, created);
+      (await nextSave()).flush({ ...HELD, logoAssetId: 9, logo: NEW_LOGO });
+      await settle();
     });
 
     it('are taken off the page when the person removes them, and that is kept when they save, which deletes the picture for good', async () => {
@@ -436,22 +469,6 @@ describe('LoginPageSettingsPage', () => {
 
       expect(preview(element).querySelector('.brand .logo img')).not.toBeNull();
       expect(buttonByName(element, 'Save').disabled).toBe(true);
-    });
-
-    it('cannot be saved over while one is on its way', async () => {
-      const { element, type, refresh } = await render();
-      await type('Headline', 'Hello');
-      chooseFile(element, pngFile(128, 128, 'new-logo.png'), 0);
-      const request = await upload();
-      await refresh();
-
-      expect(buttonByName(element, 'Save').disabled).toBe(true);
-
-      request.flush(NEW_LOGO, { status: 201, statusText: 'Created' });
-      await vi.waitFor(() => expect(textOf(element)).toContain('new-logo.png'));
-      await refresh();
-
-      expect(buttonByName(element, 'Save').disabled).toBe(false);
     });
   });
 

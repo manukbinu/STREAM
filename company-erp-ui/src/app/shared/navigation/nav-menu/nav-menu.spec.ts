@@ -45,28 +45,34 @@ const USERS = node('users', 'Users', 'menu', {
   children: [node('user', 'User', 'page', { route: '/administration/users' }), node('access', 'User access', 'page', { route: '/administration/users/access' })],
 });
 
-const TREE: readonly NavNode[] = [
+const COMPANIES = node('companies', 'Companies', 'menu', { icon: 'building', route: '/administration/companies' });
+const BRANCHES = node('branches', 'Branches', 'menu', { icon: 'map-pin', route: '/administration/branches' });
+const LOG = node('log', 'Activity Log', 'menu', { icon: 'history', route: '/administration/activity-log' });
+
+const SETTINGS = node('settings', 'Settings', 'module', {
+  icon: 'settings',
+  children: [
+    node('theme', 'Theme', 'menu', { icon: 'palette', route: '/settings/theme' }),
+    node('typography', 'Typography', 'menu', { icon: 'type', route: '/settings/typography' }),
+  ],
+});
+const LOGOUT = node('logout', 'Logout', 'action', { icon: 'log-out' });
+
+// A module whose menus are listed directly (a system module, as Settings is): most of what the menu does is shown on this one.
+const TREE: readonly NavNode[] = [node('administration', 'Administration', 'module', { icon: 'building-2', children: [COMPANIES, BRANCHES, USERS, LOG] }), SETTINGS, LOGOUT];
+
+// A business module: its menus are in sections, which open and close. The last section has nothing in it yet.
+const SECTIONED: readonly NavNode[] = [
   node('administration', 'Administration', 'module', {
     icon: 'building-2',
     children: [
-      node('basic', 'Basic', 'section', {
-        children: [
-          node('companies', 'Companies', 'menu', { icon: 'building', route: '/administration/companies' }),
-          node('branches', 'Branches', 'menu', { icon: 'map-pin', route: '/administration/branches' }),
-          USERS,
-        ],
-      }),
-      node('activity', 'Activity', 'section', { children: [node('log', 'Activity Log', 'menu', { icon: 'history', route: '/administration/activity-log' })] }),
+      node('basic', 'Basic', 'section', { icon: 'layers', children: [COMPANIES, BRANCHES, USERS] }),
+      node('activity', 'Activity', 'section', { icon: 'clock', children: [LOG] }),
+      node('report', 'Report', 'section', { icon: 'table', placeholder: 'To be defined' }),
     ],
   }),
-  node('settings', 'Settings', 'module', {
-    icon: 'settings',
-    children: [
-      node('theme', 'Theme', 'menu', { icon: 'palette', route: '/settings/theme' }),
-      node('typography', 'Typography', 'menu', { icon: 'type', route: '/settings/typography' }),
-    ],
-  }),
-  node('logout', 'Logout', 'action', { icon: 'log-out' }),
+  SETTINGS,
+  LOGOUT,
 ];
 
 describe('NavMenu', () => {
@@ -137,13 +143,13 @@ describe('NavMenu', () => {
       expect(nav().getAttribute('aria-label')).toBe('Hauptmenü');
     });
 
-    it('draws a module as a heading with its icon, a section as a smaller one, and names the list beneath each', () => {
+    it('draws a module as a heading that is a button, with its icon, and names the list beneath it', () => {
       const { all, texts } = render();
 
       expect(texts('.heading')).toEqual(['Administration', 'Settings']);
-      expect(texts('.subheading')).toEqual(['Basic', 'Activity']);
-      expect(all('.heading erp-icon')).toHaveLength(2);
-      for (const heading of [...all('.heading'), ...all('.subheading')]) {
+      expect(all('.heading').map((heading) => heading.tagName)).toEqual(['BUTTON', 'BUTTON']);
+      expect(all('.heading .icon')).toHaveLength(2);
+      for (const heading of all('.heading')) {
         expect(heading.id).not.toBe('');
         expect(all('ul[aria-labelledby]').some((list) => list.getAttribute('aria-labelledby') === heading.id)).toBe(true);
       }
@@ -215,7 +221,7 @@ describe('NavMenu', () => {
     it('draws no mark in front of a module heading that has no icon, and none in front of a page', () => {
       const { all } = render([node('m', 'Plain', 'module', { children: [node('x', 'X', 'menu', { children: [node('p', 'Page', 'page', { route: '/p' })] })] })]);
 
-      expect(all('.heading .mark, .heading erp-icon')).toHaveLength(0);
+      expect(all('.heading .mark, .heading .icon')).toHaveLength(0);
       expect(all('.nested .mark, .nested erp-icon')).toHaveLength(0);
     });
   });
@@ -401,6 +407,370 @@ describe('NavMenu', () => {
       fixture.detectChanges();
 
       expect(itemNamed('Users').getAttribute('aria-expanded')).toBe('true');
+    });
+  });
+
+  describe('a section that opens its menus', () => {
+    const listOf = (button: HTMLElement) => document.getElementById(button.getAttribute('aria-controls') as string) as HTMLElement;
+    const rowsOf = (list: HTMLElement) => [...list.children].map((row) => row.querySelector('.item')?.textContent?.trim());
+
+    it('is a button with its icon over a list of its menus, closed at first, and not a heading', () => {
+      const { all, texts, itemNamed } = render(SECTIONED);
+      const basic = itemNamed('Basic');
+
+      expect(basic.tagName).toBe('BUTTON');
+      expect(basic.getAttribute('type')).toBe('button');
+      expect(basic.getAttribute('aria-expanded')).toBe('false');
+      expect(basic.querySelector('erp-icon')).not.toBeNull();
+      expect(listOf(basic).hidden).toBe(true);
+      expect(rowsOf(listOf(basic))).toEqual(['Companies', 'Branches', 'Users']);
+      expect(listOf(basic).getAttribute('aria-labelledby')).toBe(basic.id);
+      // Only the module is a heading: what the sections hold is the sections' to show.
+      expect(texts('.heading')).toEqual(['Administration', 'Settings']);
+      expect(all('.subheading')).toHaveLength(0);
+    });
+
+    it('opens and closes when it is pressed, and says so; the others stay as they were', () => {
+      const { fixture, itemNamed } = render(SECTIONED);
+      const [basic, activity] = [itemNamed('Basic'), itemNamed('Activity')];
+
+      basic.click();
+      fixture.detectChanges();
+      expect([basic.getAttribute('aria-expanded'), listOf(basic).hidden]).toEqual(['true', false]);
+
+      activity.click();
+      fixture.detectChanges();
+      expect([basic.getAttribute('aria-expanded'), activity.getAttribute('aria-expanded')]).toEqual(['true', 'true']);
+
+      basic.click();
+      fixture.detectChanges();
+      expect([basic.getAttribute('aria-expanded'), listOf(basic).hidden, activity.getAttribute('aria-expanded')]).toEqual(['false', true, 'true']);
+    });
+
+    it('holds a menu that opens its pages, which opens and closes on its own', () => {
+      const { fixture, itemNamed } = render(SECTIONED);
+      itemNamed('Basic').click();
+      fixture.detectChanges();
+
+      itemNamed('Users').click();
+      fixture.detectChanges();
+      expect(itemNamed('Users').getAttribute('aria-expanded')).toBe('true');
+
+      itemNamed('Basic').click();
+      fixture.detectChanges();
+      expect(itemNamed('Users').getAttribute('aria-expanded')).toBe('true'); // closed away with its section, and as the person left it
+    });
+
+    it('is open when the current page is in it, or in a menu inside it: only that section', async () => {
+      const { itemNamed } = await renderAt('/administration/users/access', SECTIONED);
+
+      expect(itemNamed('Basic').getAttribute('aria-expanded')).toBe('true');
+      expect(itemNamed('Users').getAttribute('aria-expanded')).toBe('true');
+      expect(itemNamed('Activity').getAttribute('aria-expanded')).toBe('false');
+      expect(itemNamed('Report').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('is not opened by a page that is elsewhere', async () => {
+      const { itemNamed } = await renderAt('/settings/theme', SECTIONED);
+
+      expect(['Basic', 'Activity', 'Report'].map((name) => itemNamed(name).getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false']);
+    });
+
+    it('opens when a page in it is reached from somewhere else, and keeps what the person opened', async () => {
+      const { fixture, itemNamed, go } = await renderAt('/settings/theme', SECTIONED);
+      itemNamed('Activity').click();
+      fixture.detectChanges();
+
+      await go('/administration/companies');
+
+      expect(itemNamed('Basic').getAttribute('aria-expanded')).toBe('true');
+      expect(itemNamed('Activity').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('says, closed, that it holds the current page: a mark, and not the colour alone', async () => {
+      const { fixture, itemNamed } = await renderAt('/administration/companies', SECTIONED);
+      expect(itemNamed('Basic').hasAttribute('data-holds-current')).toBe(false);
+
+      itemNamed('Basic').click();
+      fixture.detectChanges();
+
+      expect(itemNamed('Basic').hasAttribute('data-holds-current')).toBe(true);
+      expect(itemNamed('Basic').querySelector('.here')?.getAttribute('aria-hidden')).toBe('true');
+      expect(itemNamed('Activity').hasAttribute('data-holds-current')).toBe(false);
+    });
+
+    it('is not a link, so following a page is reported for the page and never for the section', () => {
+      const { fixture, host, itemNamed } = render(SECTIONED);
+
+      itemNamed('Basic').click();
+      fixture.detectChanges();
+      expect(host.navigated()).toEqual([]);
+
+      itemNamed('Companies').click();
+      fixture.detectChanges();
+      expect(host.navigated()).toEqual(['companies']);
+    });
+
+    describe('that the client has not defined yet', () => {
+      it('is not left out: it opens onto its words, in place of menus', () => {
+        const { fixture, all, itemNamed } = render(SECTIONED);
+        const report = itemNamed('Report');
+        expect(report.getAttribute('aria-expanded')).toBe('false');
+        expect(listOf(report).hidden).toBe(true);
+
+        report.click();
+        fixture.detectChanges();
+
+        expect(listOf(report).hidden).toBe(false);
+        expect(listOf(report).textContent?.trim()).toBe('To be defined');
+        expect(listOf(report).querySelectorAll('a, button')).toHaveLength(0);
+        expect(all('.note')).toHaveLength(1);
+      });
+
+      it('has nothing for the keyboard to go into: Right opens it, and a second stays where it is', () => {
+        const { itemNamed, focused, press, focus } = render(SECTIONED);
+        focus(itemNamed('Report'));
+
+        press(focused(), 'ArrowRight');
+        expect(itemNamed('Report').getAttribute('aria-expanded')).toBe('true');
+
+        press(focused(), 'ArrowRight');
+        expect(focused()).toBe(itemNamed('Report'));
+      });
+    });
+
+    describe('with the keyboard', () => {
+      it('is one stop in the Tab order: the first row, the module, when no page is current, and the current page when its section is open', async () => {
+        const first = render(SECTIONED);
+        expect(first.tabStops()).toEqual([first.itemNamed('Administration')]);
+
+        const second = await renderAt('/administration/branches', SECTIONED);
+        expect(second.tabStops()).toEqual([second.itemNamed('Branches')]);
+      });
+
+      it('goes from one section to the next, past the menus of a closed one', () => {
+        const { itemNamed, focused, press, focus } = render(SECTIONED);
+        focus(itemNamed('Basic'));
+
+        press(focused(), 'ArrowDown');
+        expect(focused()).toBe(itemNamed('Activity'));
+
+        press(focused(), 'ArrowDown');
+        expect(focused()).toBe(itemNamed('Report'));
+
+        press(focused(), 'ArrowDown');
+        expect(focused()).toBe(itemNamed('Settings')); // the next module
+
+        press(focused(), 'ArrowUp');
+        press(focused(), 'ArrowUp');
+        press(focused(), 'ArrowUp');
+        expect(focused()).toBe(itemNamed('Basic'));
+      });
+
+      it('goes into an open section and out of it again', () => {
+        const { fixture, itemNamed, focused, press, focus } = render(SECTIONED);
+        itemNamed('Basic').click();
+        fixture.detectChanges();
+        focus(itemNamed('Basic'));
+
+        press(focused(), 'ArrowDown');
+        expect(focused()).toBe(itemNamed('Companies'));
+
+        press(focused(), 'ArrowDown');
+        press(focused(), 'ArrowDown');
+        expect(focused()).toBe(itemNamed('Users'));
+
+        press(focused(), 'ArrowDown');
+        expect(focused()).toBe(itemNamed('Activity'));
+      });
+
+      it('opens with Right and goes in with a second; closes with Left, and from a menu inside goes back to the section', () => {
+        const { itemNamed, focused, press, focus } = render(SECTIONED);
+        focus(itemNamed('Basic'));
+
+        press(focused(), 'ArrowRight');
+        expect(itemNamed('Basic').getAttribute('aria-expanded')).toBe('true');
+        expect(focused()).toBe(itemNamed('Basic'));
+
+        press(focused(), 'ArrowRight');
+        expect(focused()).toBe(itemNamed('Companies'));
+
+        focus(itemNamed('Users'));
+        press(focused(), 'ArrowLeft'); // Users is closed: Left leaves it for the section above
+        expect(focused()).toBe(itemNamed('Basic'));
+
+        press(focused(), 'ArrowLeft'); // the section is open: Left closes it
+        expect(itemNamed('Basic').getAttribute('aria-expanded')).toBe('false');
+        expect(focused()).toBe(itemNamed('Basic'));
+
+        press(focused(), 'ArrowLeft'); // closed: Left leaves it for the module it is in
+        expect(focused()).toBe(itemNamed('Administration'));
+        expect(itemNamed('Administration').getAttribute('aria-expanded')).toBe('true');
+
+        press(focused(), 'ArrowLeft'); // and the module, which is open, is closed; nothing is above it
+        expect(itemNamed('Administration').getAttribute('aria-expanded')).toBe('false');
+        press(focused(), 'ArrowLeft');
+        expect(focused()).toBe(itemNamed('Administration'));
+      });
+
+      it('has its stop move to the section when the one that held it is closed away', () => {
+        const { fixture, tabStops, itemNamed, focus } = render(SECTIONED);
+        itemNamed('Basic').click();
+        fixture.detectChanges();
+        focus(itemNamed('Branches'));
+        expect(tabStops()).toEqual([itemNamed('Branches')]);
+
+        itemNamed('Basic').click();
+        fixture.detectChanges();
+
+        expect(tabStops()).toHaveLength(1);
+        expect(tabStops()[0].closest('[hidden]')).toBeNull();
+      });
+    });
+  });
+
+  describe('a module that opens and closes its group', () => {
+    const listOf = (button: HTMLElement) => document.getElementById(button.getAttribute('aria-controls') as string) as HTMLElement;
+
+    it('is a heading that is a button with its icon and a chevron, open at first, over the list of what it holds', () => {
+      const { itemNamed } = render(SECTIONED);
+      const administration = itemNamed('Administration');
+
+      expect(administration.tagName).toBe('BUTTON');
+      expect(administration.getAttribute('aria-expanded')).toBe('true');
+      expect(administration.querySelector('.icon')).not.toBeNull();
+      expect(administration.querySelector('.chevron')).not.toBeNull();
+      expect(listOf(administration).hidden).toBe(false);
+      expect([...listOf(administration).children].map((row) => row.querySelector('.item')?.textContent?.trim())).toEqual(['Basic', 'Activity', 'Report']);
+      expect(listOf(administration).getAttribute('aria-labelledby')).toBe(administration.id);
+    });
+
+    it('closes what it holds when it is pressed, and opens it again, and the others do not follow', () => {
+      const { fixture, itemNamed } = render(SECTIONED);
+      const [administration, settings] = [itemNamed('Administration'), itemNamed('Settings')];
+
+      administration.click();
+      fixture.detectChanges();
+      expect([administration.getAttribute('aria-expanded'), listOf(administration).hidden, settings.getAttribute('aria-expanded')]).toEqual(['false', true, 'true']);
+
+      administration.click();
+      fixture.detectChanges();
+      expect([administration.getAttribute('aria-expanded'), listOf(administration).hidden]).toEqual(['true', false]);
+    });
+
+    it('leaves what was open inside it as it was, when it is closed and opened again', () => {
+      const { fixture, itemNamed } = render(SECTIONED);
+      itemNamed('Basic').click();
+      fixture.detectChanges();
+
+      itemNamed('Administration').click();
+      fixture.detectChanges();
+      itemNamed('Administration').click();
+      fixture.detectChanges();
+
+      expect(itemNamed('Basic').getAttribute('aria-expanded')).toBe('true');
+      expect(itemNamed('Activity').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('is open again when the current page is reached in it, though the person closed it', async () => {
+      const { fixture, itemNamed, go } = await renderAt('/settings/theme', SECTIONED);
+      itemNamed('Settings').click();
+      fixture.detectChanges();
+      expect(itemNamed('Settings').getAttribute('aria-expanded')).toBe('false');
+
+      await go('/settings/typography');
+
+      expect(itemNamed('Settings').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('says, closed, that it holds the current page: a mark, and not the colour alone', async () => {
+      const { fixture, itemNamed } = await renderAt('/settings/theme', SECTIONED);
+      expect(itemNamed('Settings').hasAttribute('data-holds-current')).toBe(false);
+
+      itemNamed('Settings').click();
+      fixture.detectChanges();
+
+      expect(itemNamed('Settings').hasAttribute('data-holds-current')).toBe(true);
+      expect(itemNamed('Settings').querySelector('.here')?.getAttribute('aria-hidden')).toBe('true');
+      expect(itemNamed('Administration').hasAttribute('data-holds-current')).toBe(false);
+    });
+
+    it('is closed away with all that is in it, so it is out of the Tab order and the arrow keys', () => {
+      const { fixture, itemNamed, focused, press, focus, tabStops } = render(SECTIONED);
+      itemNamed('Administration').click();
+      fixture.detectChanges();
+      focus(itemNamed('Administration'));
+
+      press(focused(), 'ArrowDown');
+      expect(focused()).toBe(itemNamed('Settings')); // the next module: the sections are not there to be reached
+
+      focus(itemNamed('Administration'));
+      expect(tabStops()).toEqual([itemNamed('Administration')]);
+    });
+
+    it('is one the menu starts with open when it has it later, and keeps closed the one the person closed when the menu is redrawn', () => {
+      const { fixture, host, itemNamed } = render(SECTIONED);
+      itemNamed('Settings').click();
+      fixture.detectChanges();
+
+      host.nodes.set([...SECTIONED.slice(0, -1), node('help', 'Help', 'module', { children: [node('manual', 'Manual', 'menu', { route: '/help/manual' })] }), LOGOUT]);
+      fixture.detectChanges();
+
+      expect(itemNamed('Settings').getAttribute('aria-expanded')).toBe('false');
+      expect(itemNamed('Help').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    describe('with the keyboard', () => {
+      it('opens with Right and closes with Left; a second Right goes into it', () => {
+        const { itemNamed, focused, press, focus } = render(SECTIONED);
+        itemNamed('Administration').click();
+        focus(itemNamed('Administration'));
+
+        press(focused(), 'ArrowRight');
+        expect(itemNamed('Administration').getAttribute('aria-expanded')).toBe('true');
+        expect(focused()).toBe(itemNamed('Administration'));
+
+        press(focused(), 'ArrowRight');
+        expect(focused()).toBe(itemNamed('Basic'));
+
+        press(focused(), 'ArrowLeft'); // a section that is closed leaves for the module it is in
+        expect(focused()).toBe(itemNamed('Administration'));
+
+        press(focused(), 'ArrowLeft');
+        expect(itemNamed('Administration').getAttribute('aria-expanded')).toBe('false');
+      });
+
+      it('is the first stop and the first row for Home', () => {
+        const { itemNamed, focused, press, focus, items } = render(SECTIONED);
+        focus(itemNamed('Typography'));
+
+        press(focused(), 'Home');
+
+        expect(focused()).toBe(items()[0]);
+        expect(focused()).toBe(itemNamed('Administration'));
+      });
+    });
+
+    it('is only a label in a rail: its words are not shown, it is not a button, and what is in it is always shown, even if it was closed in the list', () => {
+      const { fixture, host, all, items, itemNamed } = render(SECTIONED);
+      itemNamed('Administration').click();
+      fixture.detectChanges();
+
+      host.rail.set(true);
+      fixture.detectChanges();
+
+      expect(all('.heading').map((heading) => heading.tagName)).toEqual(['P', 'P']);
+      expect(items().map((item) => item.textContent?.trim())).toEqual(['Basic', 'Activity', 'Report', 'Theme', 'Typography', 'Logout']);
+      expect(all('ul[aria-labelledby]').filter((list) => list.hidden)).toHaveLength(0);
+    });
+
+    it('has no violations, open and closed', async () => {
+      const view = render(SECTIONED);
+      await expectNoAxeViolations(view.element);
+
+      view.itemNamed('Administration').click();
+      view.fixture.detectChanges();
+      await expectNoAxeViolations(view.element);
     });
   });
 
@@ -596,7 +966,10 @@ describe('NavMenu', () => {
 
       focus(itemNamed('Companies'));
       press(focused(), 'ArrowUp');
-      expect(focused()).toBe(itemNamed('Companies'));
+      expect(focused()).toBe(itemNamed('Administration')); // the module is the first row
+
+      press(focused(), 'ArrowUp');
+      expect(focused()).toBe(itemNamed('Administration'));
     });
 
     it('skips the pages of a menu that is closed, and walks through them when it is open', () => {
@@ -669,19 +1042,32 @@ describe('NavMenu', () => {
       expect(focused()).toBe(itemNamed('Users'));
     });
 
-    it('does nothing with ArrowLeft and ArrowRight on a plain link, and lets the browser have the keys', () => {
-      const { fixture, itemNamed, press, focus } = render();
-      focus(itemNamed('Theme'));
+    it('does nothing with ArrowLeft and ArrowRight on a plain link that is in nothing that opens, and lets the browser have the keys', () => {
+      const { fixture, itemNamed, press, focus } = render([node('only', 'Only', 'menu', { route: '/only' })]);
+      focus(itemNamed('Only'));
       const left = new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true });
       const right = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
 
-      itemNamed('Theme').dispatchEvent(left);
-      itemNamed('Theme').dispatchEvent(right);
+      itemNamed('Only').dispatchEvent(left);
+      itemNamed('Only').dispatchEvent(right);
       fixture.detectChanges();
-      press(itemNamed('Theme'), 'a');
+      press(itemNamed('Only'), 'a');
 
       expect([left.defaultPrevented, right.defaultPrevented]).toEqual([false, false]);
-      expect(document.activeElement).toBe(itemNamed('Theme'));
+      expect(document.activeElement).toBe(itemNamed('Only'));
+    });
+
+    it('goes from a link to the module it is in with ArrowLeft, and lets ArrowRight be the browser\'s', () => {
+      const { fixture, itemNamed, press, focus } = render();
+      focus(itemNamed('Theme'));
+      const right = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+
+      itemNamed('Theme').dispatchEvent(right);
+      fixture.detectChanges();
+      expect(right.defaultPrevented).toBe(false);
+
+      press(itemNamed('Theme'), 'ArrowLeft');
+      expect(document.activeElement).toBe(itemNamed('Settings'));
     });
 
     it('keeps the arrow keys to itself only when it uses them, so the page still scrolls', () => {
@@ -716,7 +1102,7 @@ describe('NavMenu', () => {
 
         fixture.componentInstance.menu().focus();
 
-        expect(document.activeElement?.textContent?.trim()).toBe('Companies');
+        expect(document.activeElement?.textContent?.trim()).toBe('Administration');
       });
 
       it('moves focus to the current page, when there is one', async () => {
@@ -796,8 +1182,8 @@ describe('NavMenu', () => {
       }
     }
 
-    function renderRail() {
-      const view = render();
+    function renderRail(nodes: readonly NavNode[] = TREE) {
+      const view = render(nodes);
       view.host.rail.set(true);
       view.fixture.detectChanges();
       return { ...view, tips: () => view.fixture.debugElement.queryAll(By.directive(Tooltip)).map((found) => found.injector.get(Tooltip)) };
@@ -862,6 +1248,66 @@ describe('NavMenu', () => {
       expect(focused().textContent?.trim()).toBe('Activity Log');
       press(focused(), 'End');
       expect(focused().textContent?.trim()).toBe('Logout');
+    });
+
+    describe('a section', () => {
+      it('is an icon, named by its words, that opens a flyout beside the rail: its menus are not drawn under it', () => {
+        const { all, items, itemNamed, tips } = renderRail(SECTIONED);
+
+        expect(items().map((item) => item.textContent?.trim())).toEqual(['Basic', 'Activity', 'Report', 'Theme', 'Typography', 'Logout']);
+        expect(tips().map((tip) => tip.text())).toEqual(['Basic', 'Activity', 'Report', 'Theme', 'Typography', 'Logout']);
+        expect(itemNamed('Basic').getAttribute('aria-haspopup')).toBe('dialog');
+        expect(itemNamed('Basic').querySelector('erp-icon')).not.toBeNull();
+        expect(all('ul.nested')).toHaveLength(0);
+      });
+
+      it('lists in its flyout every page of its menus, in order, the pages of a menu that opens its pages among them', async () => {
+        const { itemNamed, fixture } = renderRail(SECTIONED);
+
+        itemNamed('Basic').click();
+        fixture.detectChanges();
+        await settle();
+
+        expect(overlay().querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Basic');
+        expect(overlay().querySelector('.flyout-title')?.textContent?.trim()).toBe('Basic');
+        expect(flyoutLinks().map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+          ['Companies', '/administration/companies'],
+          ['Branches', '/administration/branches'],
+          ['User', '/administration/users'],
+          ['User access', '/administration/users/access'],
+        ]);
+      });
+
+      it('says "to be defined" in its flyout when the client has not defined it yet', async () => {
+        const { itemNamed, fixture } = renderRail(SECTIONED);
+
+        itemNamed('Report').click();
+        fixture.detectChanges();
+        await settle();
+
+        expect(overlay().querySelector('.flyout-title')?.textContent?.trim()).toBe('Report');
+        expect(overlay().querySelector('.flyout-note')?.textContent?.trim()).toBe('To be defined');
+        expect(flyoutLinks()).toHaveLength(0);
+      });
+
+      it('says which section holds the current page, with a mark', async () => {
+        const { host, fixture, itemNamed } = await renderAt('/administration/users', SECTIONED);
+        host.rail.set(true);
+        fixture.detectChanges();
+
+        expect(itemNamed('Basic').hasAttribute('data-holds-current')).toBe(true);
+        expect(itemNamed('Activity').hasAttribute('data-holds-current')).toBe(false);
+      });
+
+      it('has no violations, with its flyout open', async () => {
+        const { element, itemNamed, fixture } = renderRail(SECTIONED);
+        itemNamed('Basic').click();
+        fixture.detectChanges();
+        await settle();
+
+        await expectNoAxeViolations(element);
+        await expectNoAxeViolations(overlay());
+      });
     });
 
     describe('a menu of pages', () => {
@@ -1045,6 +1491,11 @@ describe('NavMenu', () => {
       await accessible(render([TREE[2]]));
     });
 
+    it('has no violations with sections, closed, and with a section and a menu open under a current page', async () => {
+      await accessible(render(SECTIONED));
+      await accessible(await renderAt('/administration/users/access', SECTIONED));
+    });
+
     it('has no violations with icons it does not know', async () => {
       await accessible(render([node('a', 'Alpha', 'menu', { icon: 'nope', route: '/a' }), node('b', 'Bravo', 'menu', { route: '/b' })]));
     });
@@ -1073,6 +1524,7 @@ describe('NavMenu where no router has been configured (the UI kit, the test of a
     const element = render('/administration/users/access');
 
     expect(element.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('User access');
-    expect(element.querySelector('button[aria-expanded="true"]')?.textContent?.trim()).toBe('Users');
+    // The modules start open, and the menu with the current page in it is opened for it.
+    expect([...element.querySelectorAll('button[aria-expanded="true"]')].map((open) => open.textContent?.trim())).toEqual(['Administration', 'Users', 'Settings']);
   });
 });

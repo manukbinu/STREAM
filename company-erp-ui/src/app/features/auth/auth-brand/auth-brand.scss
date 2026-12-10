@@ -1,0 +1,46 @@
+:host {
+  display: block;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+// The product's mark is drawn on a white tile of its own; the edge keeps the tile visible on a white panel.
+.mark {
+  flex: none;
+  width: var(--erp-sign-in-tile-size);
+  height: var(--erp-sign-in-tile-size);
+  border-radius: var(--erp-sign-in-tile-radius);
+  box-shadow: var(--erp-shadow-raised-sm);
+}
+
+// The organization's logo is fitted into this slot whole, from its start edge: the room is kept for it before it has arrived.
+.logo {
+  position: relative;
+  width: 100%;
+  height: var(--erp-sign-in-logo-height);
+
+  img {
+    object-fit: contain;
+    object-position: left center;
+  }
+}
+
+:host-context([dir='rtl']) .logo img {
+  object-position: right center;
+}
+
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.product {
+  font-size: var(--erp-font-size-lg);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-tight);
+  line-height: var(--erp-line-height-tight);
+}

@@ -1,0 +1,185 @@
+:host {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+
+.panel {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--erp-sign-in-panel-bg);
+  color: var(--erp-sign-in-panel-text);
+  isolation: isolate;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--erp-sign-in-panel-glow), var(--erp-sign-in-panel-overlay);
+}
+
+// What is written. It scrolls only on a window too short to hold it.
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-sign-in-panel-gap);
+  height: 100%;
+  padding: var(--erp-sign-in-panel-padding);
+  overflow-y: auto;
+}
+
+.vendor {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.tile {
+  flex: none;
+  width: var(--erp-sign-in-tile-size);
+  height: var(--erp-sign-in-tile-size);
+}
+
+.vendor-name {
+  font-size: var(--erp-font-size-lg);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+// A link to the company's website: white like the words around it, with a teal line under it that says it can be pressed.
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--erp-sign-in-teal-bright);
+  text-decoration-thickness: var(--erp-border-width-strong);
+  text-underline-offset: 0.3em;
+}
+
+.pitch {
+  max-width: var(--erp-sign-in-text-width);
+  margin-block-start: auto;
+}
+
+.eyebrow {
+  display: inline-block;
+  margin: 0 0 var(--erp-space-3);
+  padding: var(--erp-space-1) var(--erp-space-3);
+  border: var(--erp-border-width) solid var(--erp-sign-in-card-border);
+  border-radius: var(--erp-radius-pill);
+  background: var(--erp-sign-in-row-bg);
+  font-size: var(--erp-font-size-xs);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-wide);
+}
+
+.headline {
+  margin: 0;
+  font-size: var(--erp-sign-in-headline-size);
+  font-weight: var(--erp-sign-in-headline-weight);
+  line-height: var(--erp-line-height-tight);
+  letter-spacing: var(--erp-letter-spacing-tight);
+  text-wrap: balance;
+}
+
+.description {
+  margin: var(--erp-space-3) 0 0;
+  color: var(--erp-sign-in-panel-text-muted);
+  font-size: var(--erp-font-size-lg);
+}
+
+// The glass card the slides turn in. The card stands still; only what is in it moves.
+.showcase {
+  flex: none;
+  max-width: var(--erp-sign-in-card-max-width);
+  padding: var(--erp-space-4) var(--erp-space-5);
+  border: var(--erp-border-width) solid var(--erp-sign-in-card-border);
+  border-radius: var(--erp-sign-in-card-radius);
+  background: var(--erp-sign-in-card-bg);
+  backdrop-filter: var(--erp-glass-backdrop);
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  margin-block-start: auto;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--erp-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+  padding: var(--erp-space-1) var(--erp-space-3);
+  border: var(--erp-border-width) solid var(--erp-sign-in-card-border);
+  border-radius: var(--erp-radius-pill);
+  background: var(--erp-sign-in-row-bg);
+  font-size: var(--erp-font-size-sm);
+}
+
+.flag {
+  width: var(--erp-sign-in-flag-width);
+  height: auto;
+  border-radius: var(--erp-sign-in-flag-radius);
+}
+
+.legal {
+  margin: 0;
+  color: var(--erp-sign-in-panel-text-muted);
+  font-size: var(--erp-font-size-xs);
+}
+
+// A tablet: the logo and the headline.
+@media (max-width: 74.99rem) {
+  .eyebrow,
+  .description,
+  .showcase,
+  .foot {
+    display: none;
+  }
+
+  .pitch {
+    margin-block-end: auto;
+  }
+
+  .headline {
+    font-size: var(--erp-sign-in-headline-size-tablet);
+  }
+}
+
+// A phone: a slim band with the logo.
+@media (max-width: 47.99rem) {
+  .content {
+    padding: var(--erp-space-3) var(--erp-space-4);
+  }
+
+  .pitch {
+    display: none;
+  }
+
+  .tile {
+    width: var(--erp-sign-in-tile-size-phone);
+    height: var(--erp-sign-in-tile-size-phone);
+  }
+
+  .vendor-name {
+    font-size: var(--erp-font-size-base);
+  }
+}

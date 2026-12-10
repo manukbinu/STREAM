@@ -20,33 +20,49 @@
   }
 </ng-template>
 
-<!-- A list of entries, drawn again for the ones inside it. In a rail the words of a row are for a screen reader and its tooltip (`erpTooltip` is empty, so off,
-     in a menu that is a list), and the pages of a menu are in a flyout beside the rail. -->
+<!-- A list of entries, drawn again for the ones inside it. A module is a heading that is a button; a section and a menu of pages open and close the same way (an
+     `expander`). In a rail the words of a row are for a screen reader and its tooltip (`erpTooltip` is empty, so off, in a menu that is a list), a module is only a
+     label for its group, and what an expander holds is in a flyout beside the rail. -->
 <ng-template #entries let-list>
   @for (entry of list; track entry.key) {
     @switch (entry.type) {
       @case ('module') {
         <li class="group">
-          <p class="heading" [id]="entry.domId">
-            @if (entry.icon) {
-              <erp-icon class="icon" [name]="entry.icon" size="sm" />
-            }
-            <span class="words">{{ entry.node.label }}</span>
-          </p>
-          <ul class="items" role="list" [attr.aria-labelledby]="entry.domId">
-            <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
-          </ul>
-        </li>
-      }
-      @case ('section') {
-        <li class="section">
-          <p class="subheading" [id]="entry.domId">{{ entry.node.label }}</p>
-          <ul class="items" role="list" [attr.aria-labelledby]="entry.domId">
-            @if (entry.placeholder) {
-              <li class="note">{{ entry.placeholder }}</li>
-            }
-            <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
-          </ul>
+          @if (rail()) {
+            <p class="heading" [id]="entry.domId">
+              @if (entry.icon) {
+                <erp-icon class="icon" [name]="entry.icon" size="sm" />
+              }
+              <span class="words">{{ entry.node.label }}</span>
+            </p>
+            <ul class="items" role="list" [attr.aria-labelledby]="entry.domId">
+              <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
+            </ul>
+          } @else {
+            <button
+              type="button"
+              class="item heading"
+              [id]="entry.domId + '-button'"
+              [attr.aria-expanded]="open().has(entry.key)"
+              [attr.aria-controls]="entry.domId"
+              [attr.tabindex]="tabStop() === entry.key ? 0 : -1"
+              [attr.data-nav-key]="entry.key"
+              [attr.data-holds-current]="holdsCurrent(entry) ? '' : null"
+              (click)="toggle(entry)"
+            >
+              @if (entry.icon) {
+                <erp-icon class="icon" [name]="entry.icon" size="sm" />
+              }
+              <span class="label">{{ entry.node.label }}</span>
+              @if (holdsCurrent(entry)) {
+                <span class="here" aria-hidden="true"></span>
+              }
+              <erp-icon class="chevron" name="chevron-down" size="sm" />
+            </button>
+            <ul class="items" role="list" [id]="entry.domId" [attr.aria-labelledby]="entry.domId + '-button'" [hidden]="!open().has(entry.key)">
+              <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
+            </ul>
+          }
         </li>
       }
       @case ('link') {
@@ -97,6 +113,9 @@
               <div class="flyout">
                 <p class="flyout-title">{{ entry.node.label }}</p>
                 <ul class="flyout-list" role="list" (keydown)="onFlyoutKeydown($event)">
+                  @if (entry.placeholder) {
+                    <li class="flyout-note">{{ entry.placeholder }}</li>
+                  }
                   @for (link of flyoutLinks(entry); track link.key) {
                     <li>
                       <a class="flyout-link" [routerLink]="link.url" [attr.aria-current]="isCurrent(link) ? 'page' : null" (click)="onFlyoutLink($event, link, popover)">{{ link.node.label }}</a>
@@ -125,6 +144,9 @@
               <erp-icon class="chevron" name="chevron-down" size="sm" />
             </button>
             <ul class="items nested" role="list" [id]="entry.domId" [attr.aria-labelledby]="entry.domId + '-button'" [hidden]="!open().has(entry.key)">
+              @if (entry.placeholder) {
+                <li class="note">{{ entry.placeholder }}</li>
+              }
               <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
             </ul>
           }

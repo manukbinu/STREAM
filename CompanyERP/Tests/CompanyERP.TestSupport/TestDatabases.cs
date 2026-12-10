@@ -101,7 +101,7 @@ public static class TestDatabases
             try
             {
                 await IdentityDatabase.MigrateAndSeedAsync(provider, logger, seedAdministrator: false);
-                await AdministrationDatabase.MigrateAndSeedAsync(provider, logger);
+                await AdministrationDatabase.MigrateAndSeedAsync(provider, logger, seedData: false); // the companies and settings of the tests are their own: a test that wants a year or a look makes it
                 await AuditDatabase.MigrateAndSeedAsync(provider, logger);
             }
             finally

@@ -46,8 +46,9 @@
     }
   }
 
-  // The theme. A page background of the person's own is light or dark by its own colour, which the engine worked out and stored with it; else the mode.
-  var mode = settings.mode === 'light' || settings.mode === 'dark' ? settings.mode : 'system';
+  // The theme. A page background of the person's own is light or dark by its own colour, which the engine worked out and stored with it; else the mode,
+  // which is light until the person chooses: the device's setting counts only when they chose to follow it.
+  var mode = settings.mode === 'dark' || settings.mode === 'system' ? settings.mode : 'light';
   var dark = mode === 'dark';
   if (pageColour && (settings.family === 'light' || settings.family === 'dark')) {
     dark = settings.family === 'dark';

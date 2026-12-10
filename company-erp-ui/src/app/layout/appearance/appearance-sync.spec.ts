@@ -214,17 +214,17 @@ describe('AppearanceSync', () => {
 
     it('is kept by saving what the person changed besides what they had, and then is no longer a preview', async () => {
       const sync = await signedIn();
-      sync.preview('appearance.mode', 'light');
+      sync.preview('appearance.mode', 'system');
 
       const saving = sync.save();
       const request = await nextSave();
       expect(request.request.method).toBe('PUT');
-      expect(request.request.body).toEqual({ settings: { 'appearance.mode': 'light', 'typography.scale': 'large' } });
+      expect(request.request.body).toEqual({ settings: { 'appearance.mode': 'system', 'typography.scale': 'large' } });
       request.flush({ settings: request.request.body.settings });
 
       expect(await saving).toEqual({ ok: true });
       expect(sync.hasUnsavedChanges()).toBe(false);
-      expect(sync.saved()).toEqual({ 'appearance.mode': 'light', 'typography.scale': 'large' });
+      expect(sync.saved()).toEqual({ 'appearance.mode': 'system', 'typography.scale': 'large' });
     });
 
     it('does not pin everything the person did not touch: the organization\'s defaults keep reaching them', async () => {
@@ -364,7 +364,7 @@ describe('AppearanceSync', () => {
       http().expectNone(PREFERENCES);
       expect(result.ok ? '' : result.error.code).toBe('appearance.loaded_just_now');
       expect(theme().textScale()).toBe('large');
-      expect(theme().mode()).toBe('system');
+      expect(theme().mode()).toBe('light');
       expect(sync.saved()).toEqual({ 'typography.scale': 'large' });
     });
   });
@@ -410,7 +410,7 @@ describe('AppearanceSync', () => {
       request.flush({ settings: request.request.body.settings });
 
       expect(await resetting).toEqual({ ok: true });
-      expect(theme().mode()).toBe('system');
+      expect(theme().mode()).toBe('light');
       expect(theme().textScale()).toBe('large');
       expect(theme().layout().radius).toBe('round');
       expect(sync.hasUnsavedChanges()).toBe(false);

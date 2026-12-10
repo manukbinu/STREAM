@@ -1,0 +1,44 @@
+// What the three slides share: a title, and under it a small preview of the product drawn on a lighter piece of the glass card.
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--erp-font-size-xl);
+  font-weight: var(--erp-font-weight-semibold);
+  line-height: var(--erp-line-height-tight);
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  padding: var(--erp-space-4);
+  border: var(--erp-border-width) solid var(--erp-sign-in-card-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-sign-in-row-bg);
+}
+
+p {
+  margin: 0;
+}
+
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strong {
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.quiet {
+  color: var(--erp-sign-in-panel-text-muted);
+  font-size: var(--erp-font-size-sm);
+}

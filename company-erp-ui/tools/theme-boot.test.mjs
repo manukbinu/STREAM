@@ -76,9 +76,9 @@ function boot({ stored, systemDark = false, storageThrows = false, matchMediaThr
 const saved = (patch) => serializeAppearance({ ...DEFAULT_APPEARANCE, ...patch });
 const seeded = (seeds, patch = {}) => serializeAppearance(patchAppearance(DEFAULT_APPEARANCE, { ...patch, seeds: { ...NO_SEEDS, ...seeds } }));
 
-test('nothing saved: follows the operating system', () => {
+test('nothing saved: light, whatever the operating system says', () => {
   assert.equal(boot({ systemDark: false }).attributes[THEME_ATTRIBUTE], 'light');
-  assert.equal(boot({ systemDark: true }).attributes[THEME_ATTRIBUTE], 'dark');
+  assert.equal(boot({ systemDark: true }).attributes[THEME_ATTRIBUTE], 'light');
   assert.equal(boot({}).attributes[DENSITY_ATTRIBUTE], 'comfortable');
 });
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { field, mainMenu, menuEntries, signIn, signOut, submitSignIn } from './support/app';
+import { field, mainMenu, menuEntries, openMenuGroup, signIn, signOut, submitSignIn } from './support/app';
 import { createUser } from './support/create-users';
 import { USERS, testPassword } from './support/users';
 
@@ -8,9 +8,10 @@ test.describe('signing in and out', () => {
     await signIn(page, USERS.administrator);
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Ada');
-    await expect(mainMenu(page).getByRole('link', { name: 'Company' })).toBeVisible(); // the menu is fetched after the page appears
+    await openMenuGroup(page, 'Basic'); // the menu is fetched after the page appears; its sections are closed until they are opened
+    await expect(mainMenu(page).getByRole('link', { name: 'Company' })).toBeVisible();
     const entries = await menuEntries(page);
-    expect(entries).toEqual(expect.arrayContaining(['Company', 'Branch', 'User', 'Role', 'Activity Log', 'Typography', 'Theme']));
+    expect(entries).toEqual(expect.arrayContaining(['Basic', 'Activity', 'Report', 'Settings', 'Company', 'Branch', 'User', 'Role', 'Activity Log', 'Typography', 'Theme']));
     expect(entries.at(-1)).toBe('Logout');
 
     await signOut(page);

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach } from 'vitest';
-import { BrandingService, DEFAULT_BRANDING, EMPTY_LOGIN_PAGE, readLoginPage } from './branding-service';
+import { BrandingService, DEFAULT_BRANDING, DEFAULT_FAVICON, EMPTY_LOGIN_PAGE, readLoginPage } from './branding-service';
 
 describe('BrandingService', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] }));
@@ -98,6 +98,35 @@ describe('BrandingService', () => {
     TestBed.tick();
 
     expect(service.loginPage().headline).toBe('Welcome back');
+  });
+
+  const favicon = () => document.head.querySelector('link[rel="icon"]');
+
+  it('uses the uploaded logo as the tab icon', async () => {
+    await answer({ loginPage: { logoUrl: '/api/v1/public/media/7' } });
+
+    expect(favicon()?.getAttribute('href')).toBe('/api/v1/public/media/7');
+    expect(favicon()?.hasAttribute('type')).toBe(false);
+  });
+
+  it('uses the default tab icon while no logo is uploaded', async () => {
+    await answer({ loginPage: { logoUrl: null } });
+
+    expect(favicon()?.getAttribute('href')).toBe(DEFAULT_FAVICON);
+    expect(favicon()?.getAttribute('type')).toBe('image/svg+xml');
+  });
+
+  it('goes back to the default tab icon when the logo is removed', async () => {
+    const service = await answer({ loginPage: { logoUrl: '/api/v1/public/media/7' } });
+
+    service.reload();
+    TestBed.tick();
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/public/branding').flush({ loginPage: { logoUrl: null } });
+    await Promise.resolve();
+    TestBed.tick();
+
+    expect(favicon()?.getAttribute('href')).toBe(DEFAULT_FAVICON);
+    expect(document.head.querySelectorAll('link[rel="icon"]')).toHaveLength(1);
   });
 
   it('keeps the defaults when the answer is nothing at all', async () => {

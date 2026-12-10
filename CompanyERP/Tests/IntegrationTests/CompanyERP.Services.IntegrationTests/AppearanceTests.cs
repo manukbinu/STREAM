@@ -16,7 +16,7 @@ public sealed class AppearanceTests(PlatformFixture platform)
     /// <summary>What applies to a setting nobody has said anything about, written out from the contract and not read from the code under test.</summary>
     private static readonly Dictionary<string, string> SystemDefaults = new(StringComparer.Ordinal)
     {
-        ["appearance.mode"] = "system",
+        ["appearance.mode"] = "light",
         ["appearance.density"] = "comfortable",
         ["appearance.effects"] = "full",
         ["appearance.depth"] = "default",

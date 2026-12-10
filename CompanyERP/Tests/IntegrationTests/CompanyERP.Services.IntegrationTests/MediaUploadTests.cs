@@ -257,17 +257,17 @@ public sealed class MediaUploadTests(PlatformFixture platform)
     // ---- size ----------------------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task A_logo_may_weigh_a_mebibyte_and_not_a_byte_more()
+    public async Task A_logo_may_weigh_five_mebibytes_and_not_a_byte_more()
     {
         var administrator = await SettingsKit.AdministratorAsync(platform);
 
         try
         {
-            var exact = await UploadAsync(administrator, ImageSamples.PngOfExactSize(8, 8, 1_048_576));
-            exact.GetProperty("size").GetInt64().ShouldBe(1_048_576);
+            var exact = await UploadAsync(administrator, ImageSamples.PngOfExactSize(8, 8, 5_242_880));
+            exact.GetProperty("size").GetInt64().ShouldBe(5_242_880);
 
-            var problem = await RefusedAsync(administrator, ImageSamples.PngOfExactSize(8, 8, 1_048_577), "media.too_large");
-            problem.FieldErrors("file").ShouldBe(["The file is 1 MB. A login logo can be at most 1 MB."]);
+            var problem = await RefusedAsync(administrator, ImageSamples.PngOfExactSize(8, 8, 5_242_881), "media.too_large");
+            problem.FieldErrors("file").ShouldBe(["The file is 5 MB. A login logo can be at most 5 MB."]);
         }
         finally
         {
@@ -276,32 +276,15 @@ public sealed class MediaUploadTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task A_background_may_weigh_four_mebibytes_and_not_a_byte_more()
+    public async Task A_background_may_weigh_five_mebibytes_and_not_a_byte_more()
     {
         var administrator = await SettingsKit.AdministratorAsync(platform);
 
         try
         {
-            (await UploadAsync(administrator, ImageSamples.PngOfExactSize(8, 8, 4_194_304), "login-background")).GetProperty("size").GetInt64().ShouldBe(4_194_304);
+            (await UploadAsync(administrator, ImageSamples.PngOfExactSize(8, 8, 5_242_880), "login-background")).GetProperty("size").GetInt64().ShouldBe(5_242_880);
 
-            await RefusedAsync(administrator, ImageSamples.PngOfExactSize(8, 8, 4_194_305), "media.too_large", "login-background");
-        }
-        finally
-        {
-            await SettingsKit.ForgetLoginPageAsync();
-        }
-    }
-
-    [Fact]
-    public async Task A_file_that_is_too_large_for_a_logo_is_not_too_large_for_a_background()
-    {
-        var administrator = await SettingsKit.AdministratorAsync(platform);
-        var png = ImageSamples.PngOfExactSize(8, 8, 2_000_000);
-
-        try
-        {
-            await RefusedAsync(administrator, png, "media.too_large", "login-logo");
-            (await UploadAsync(administrator, png, "login-background")).GetProperty("size").GetInt64().ShouldBe(2_000_000);
+            await RefusedAsync(administrator, ImageSamples.PngOfExactSize(8, 8, 5_242_881), "media.too_large", "login-background");
         }
         finally
         {
@@ -313,7 +296,7 @@ public sealed class MediaUploadTests(PlatformFixture platform)
     public async Task A_body_larger_than_the_whole_form_may_be_is_refused_whatever_stops_it_and_nothing_is_kept()
     {
         var administrator = await SettingsKit.AdministratorAsync(platform);
-        var enormous = ImageSamples.Concat(ImageSamples.Png(), new byte[6 * 1024 * 1024]);
+        var enormous = ImageSamples.Concat(ImageSamples.Png(), new byte[7 * 1024 * 1024]);
 
         using var response = await SettingsKit.UploadAsync(platform, administrator, enormous, "login-background");
 
@@ -324,23 +307,23 @@ public sealed class MediaUploadTests(PlatformFixture platform)
     // ---- pixels ------------------------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task A_logo_may_have_1024_pixels_a_side_and_not_one_more_and_a_background_4096()
+    public async Task A_logo_may_have_2048_pixels_a_side_and_not_one_more_and_a_background_4096()
     {
         var administrator = await SettingsKit.AdministratorAsync(platform);
 
         try
         {
-            (await UploadAsync(administrator, ImageSamples.PngOf(1024, 1024))).GetProperty("width").GetInt32().ShouldBe(1024);
-            var wide = await RefusedAsync(administrator, ImageSamples.PngOf(1025, 1), "media.dimensions_too_large");
-            wide.FieldErrors("file").ShouldBe(["The image is 1025 x 1 pixels. A login logo can be at most 1024 pixels on a side."]);
-            await RefusedAsync(administrator, ImageSamples.PngOf(1, 1025), "media.dimensions_too_large");
+            (await UploadAsync(administrator, ImageSamples.PngOf(2048, 2048))).GetProperty("width").GetInt32().ShouldBe(2048);
+            var wide = await RefusedAsync(administrator, ImageSamples.PngOf(2049, 1), "media.dimensions_too_large");
+            wide.FieldErrors("file").ShouldBe(["The image is 2049 x 1 pixels. A login logo can be at most 2048 pixels on a side."]);
+            await RefusedAsync(administrator, ImageSamples.PngOf(1, 2049), "media.dimensions_too_large");
 
             (await UploadAsync(administrator, ImageSamples.PngOf(4096, 4096), "login-background")).GetProperty("height").GetInt32().ShouldBe(4096);
             await RefusedAsync(administrator, ImageSamples.PngOf(4097, 10), "media.dimensions_too_large", "login-background");
 
-            // 2000 pixels is too many for a logo and fine for a background.
-            await RefusedAsync(administrator, ImageSamples.PngOf(2000, 2000), "media.dimensions_too_large", "login-logo");
-            (await UploadAsync(administrator, ImageSamples.PngOf(2000, 2000), "login-background")).GetProperty("width").GetInt32().ShouldBe(2000);
+            // 3000 pixels is too many for a logo and fine for a background.
+            await RefusedAsync(administrator, ImageSamples.PngOf(3000, 3000), "media.dimensions_too_large", "login-logo");
+            (await UploadAsync(administrator, ImageSamples.PngOf(3000, 3000), "login-background")).GetProperty("width").GetInt32().ShouldBe(3000);
         }
         finally
         {
@@ -820,7 +803,7 @@ public sealed class MediaUploadTests(PlatformFixture platform)
     public async Task Through_the_gateway_a_body_over_the_limit_is_refused_and_nothing_is_kept()
     {
         var administrator = await SettingsKit.AdministratorAsync(platform);
-        var enormous = ImageSamples.Concat(ImageSamples.Png(), new byte[6 * 1024 * 1024]);
+        var enormous = ImageSamples.Concat(ImageSamples.Png(), new byte[7 * 1024 * 1024]);
         var filesBefore = SettingsKit.FilesIn(platform);
 
         using var response = await SettingsKit.UploadAsync(platform, administrator, enormous, "login-background", throughTheGateway: true);
@@ -836,7 +819,7 @@ public sealed class MediaUploadTests(PlatformFixture platform)
         var routes = provider.GetConfig().Routes.ToDictionary(route => route.RouteId, route => route);
 
         routes["administration-media-upload"].Match.Path.ShouldBe("/api/v1/settings/media");
-        routes["administration-media-upload"].MaxRequestBodySize.ShouldBe(5L * 1024 * 1024);
+        routes["administration-media-upload"].MaxRequestBodySize.ShouldBe(6L * 1024 * 1024);
         routes["administration-media-upload"].ClusterId.ShouldBe("administration");
         routes["administration-settings"].MaxRequestBodySize.ShouldBeNull("every other settings route keeps the server's own limit");
         routes.Where(route => route.Key != "administration-media-upload").ShouldAllBe(route => route.Value.MaxRequestBodySize == null);
@@ -848,7 +831,7 @@ public sealed class MediaUploadTests(PlatformFixture platform)
     {
         var upload = typeof(Administration.API.Controllers.MediaController).GetMethod(nameof(Administration.API.Controllers.MediaController.Post))!;
 
-        upload.GetCustomAttributesData().Single(data => data.AttributeType == typeof(Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute)).ConstructorArguments[0].Value.ShouldBe(5L * 1024 * 1024);
-        Administration.API.Controllers.MediaController.MaxRequestBytes.ShouldBe(5L * 1024 * 1024);
+        upload.GetCustomAttributesData().Single(data => data.AttributeType == typeof(Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute)).ConstructorArguments[0].Value.ShouldBe(6L * 1024 * 1024);
+        Administration.API.Controllers.MediaController.MaxRequestBytes.ShouldBe(6L * 1024 * 1024);
     }
 }

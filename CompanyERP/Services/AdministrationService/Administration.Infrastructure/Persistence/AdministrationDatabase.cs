@@ -1,11 +1,140 @@
+using CompanyERP.Administration.Application.Financial;
+using CompanyERP.Administration.Application.Settings;
+using CompanyERP.Administration.Domain.Financial;
+using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Common.Infrastructure.Persistence;
+using CompanyERP.SharedKernel.Identity;
+using CompanyERP.SharedKernel.Organization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace CompanyERP.Administration.Infrastructure.Persistence;
 
 /// <summary>Creating and filling Administration's schema. Used by the DbMigrator and by tests; never by the running service.</summary>
-public static class AdministrationDatabase
+public static partial class AdministrationDatabase
 {
-    public static Task MigrateAndSeedAsync(IServiceProvider services, ILogger logger, CancellationToken cancellationToken = default) =>
-        DatabaseMigration.MigrateAsync<AdministrationDbContext>(services, DatabaseRoles.AdministrationApp, logger, cancellationToken);
+    /// <summary>How many companies are given their first year in one save: a few thousand rows at a time, not one transaction for a whole group of companies.</summary>
+    private const int CompaniesPerSave = 25;
+
+    /// <summary>
+    /// Brings the schema up to date and seeds it: the look a new installation starts with (<see cref="SeedOrganizationLookAsync"/>), and for every company that has no
+    /// financial year the one a new company starts with (<see cref="SeedFirstFinancialYearsAsync"/>). The test databases are not seeded (<paramref name="seedData"/>
+    /// false): what is in them is the tests' own, and a test that wants a year or a look makes it.
+    /// </summary>
+    public static async Task MigrateAndSeedAsync(IServiceProvider services, ILogger logger, bool seedData = true, CancellationToken cancellationToken = default)
+    {
+        await DatabaseMigration.MigrateAsync<AdministrationDbContext>(services, DatabaseRoles.AdministrationApp, logger, cancellationToken);
+        if (seedData)
+        {
+            await SeedOrganizationLookAsync(services, logger, cancellationToken);
+            await SeedFirstFinancialYearsAsync(services, logger, cancellationToken: cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Gives a new installation its look, from the seed file (<c>Persistence/Seed/organization-look.json</c>, written from a running system by
+    /// <c>scripts/db/export-look.sh</c>): the organization's defaults, which every person starts with, and the organization's themes, which everybody may apply.
+    /// <para>
+    /// It never takes a choice away from anybody: the defaults are added only where the organization has said nothing about any setting (not even something since
+    /// removed), and a theme only where the organization has never had one of that name, so an administrator's changes, and what they deleted, stay as they left them.
+    /// It is safe to run again, and finds nothing to do the second time.
+    /// </para>
+    /// </summary>
+    /// <returns>How many defaults and how many themes were added.</returns>
+    public static async Task<(int Defaults, int Themes)> SeedOrganizationLookAsync(IServiceProvider services, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        var look = ReadOrganizationLook();
+
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.Migrator);
+        var db = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+
+        var defaults = 0;
+        if (look.Defaults.Count > 0 && !await db.AppearancePolicies.IgnoreQueryFilters([ErpFilters.SoftDelete]).AnyAsync(cancellationToken))
+        {
+            db.AppearancePolicies.AddRange(look.Defaults);
+            defaults = look.Defaults.Count;
+        }
+
+        var themes = 0;
+        foreach (var theme in look.Themes)
+        {
+            var everHad = await db.Themes.IgnoreQueryFilters([ErpFilters.SoftDelete])
+                .AnyAsync(existing => existing.Scope == ThemeScopes.Organization && existing.NormalizedName == theme.NormalizedName, cancellationToken);
+            if (!everHad)
+            {
+                db.Themes.Add(theme);
+                themes++;
+            }
+        }
+
+        if (defaults + themes > 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            LogLookGiven(logger, defaults, themes);
+        }
+
+        return (defaults, themes);
+    }
+
+    /// <summary>The seed file, read from the assembly and judged by the settings registry.</summary>
+    internal static OrganizationLook ReadOrganizationLook()
+    {
+        using var stream = typeof(AdministrationDatabase).Assembly.GetManifestResourceStream("organization-look.json")
+            ?? throw new InvalidOperationException("The seed file of the organization's look is not in the assembly.");
+        using var reader = new StreamReader(stream);
+        return OrganizationLook.Read(reader.ReadToEnd());
+    }
+
+    /// <summary>
+    /// Gives every company that has no financial year the year a company is made with (<see cref="FirstFinancialYear"/>): the calendar year that holds today, Open, with its
+    /// monthly periods and the current one Open, so that the header has a year and a period to offer for it. A company that has any year at all keeps what it has, a deleted
+    /// one included (somebody made that year and took it away: the seed does not bring it back); so the seed is safe to run again, and finds nothing to do the second time.
+    /// It runs in the migrator's system scope, which states its reason, and is made by the system identity.
+    /// </summary>
+    /// <param name="services">Where the context, the clock and the organization scope come from.</param>
+    /// <param name="logger">Says how many companies were given a year.</param>
+    /// <param name="onlyCompanies">When given, only these companies are looked at (the tests', which share their database with other tests); the migrator gives none, and every company is.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>How many companies were given their year.</returns>
+    public static async Task<int> SeedFirstFinancialYearsAsync(IServiceProvider services, ILogger logger, IReadOnlyCollection<long>? onlyCompanies = null, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.Migrator);
+        var db = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+        var time = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+
+        var now = time.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var change = new StatusChange(now, SystemIdentity.SystemUserId, "System");
+
+        var withYears = db.FinancialYears.IgnoreQueryFilters([ErpFilters.Company, ErpFilters.SoftDelete]).Select(year => year.CompanyId).Distinct();
+        var companies = onlyCompanies is null ? db.Companies : db.Companies.Where(company => onlyCompanies.Contains(company.Id));
+        var lacking = await companies.Where(company => !withYears.Contains(company.Id)).OrderBy(company => company.Id).Select(company => company.Id).ToListAsync(cancellationToken);
+
+        foreach (var batch in lacking.Chunk(CompaniesPerSave))
+        {
+            foreach (var companyId in batch)
+            {
+                FirstFinancialYear.Add(db, companyId, today, change);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+        }
+
+        if (lacking.Count > 0)
+        {
+            LogFirstYearsGiven(logger, lacking.Count);
+        }
+
+        return lacking.Count;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Gave {Count} companies the current financial year and period they did not have.")]
+    private static partial void LogFirstYearsGiven(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Gave the installation its look: {Defaults} organization defaults and {Themes} organization theme(s).")]
+    private static partial void LogLookGiven(ILogger logger, int defaults, int themes);
 }

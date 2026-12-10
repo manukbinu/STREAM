@@ -149,6 +149,7 @@ const MENU: readonly NavNode[] = [
     icon: 'building-2',
     children: [
       node('basic', 'Basic', 'section', {
+        icon: 'layers',
         children: [
           node('companies', 'Companies', 'menu', { icon: 'building', route: '/administration/companies' }),
           node('branches', 'Branches', 'menu', { icon: 'map-pin', route: '/administration/branches' }),
@@ -162,8 +163,11 @@ const MENU: readonly NavNode[] = [
         ],
       }),
       node('activity', 'Activity', 'section', {
+        icon: 'clock',
         children: [node('log', 'Activity Log', 'menu', { icon: 'history', route: '/administration/activity-log' })],
       }),
+      // A section the client has not defined yet: it opens onto its words.
+      node('report', 'Report', 'section', { icon: 'table', placeholder: 'To be defined' }),
     ],
   }),
   node('settings', 'Settings', 'module', {

@@ -77,11 +77,11 @@ describe('ThemeService', () => {
       expect(root.getAttribute('data-effects')).toBe('full');
     });
 
-    it('follows the operating system when nothing is saved: dark', () => {
+    it('is light when nothing is saved, whatever the operating system prefers', () => {
       fakeSystemTheme(true);
       create();
 
-      expect(theme()).toBe('dark');
+      expect(theme()).toBe('light');
     });
 
     it('is light when the browser cannot say what the system prefers', () => {
@@ -139,7 +139,7 @@ describe('ThemeService', () => {
 
     it('keeps following the system while in system mode, live', () => {
       const system = fakeSystemTheme(false);
-      create();
+      create().setMode('system');
       expect(theme()).toBe('light');
 
       system.set(true);
@@ -369,6 +369,7 @@ describe('ThemeService', () => {
     it('makes the page light or dark by the background the person chose, whatever the mode says', () => {
       fakeSystemTheme(true);
       const service = create();
+      service.setMode('system');
       expect(theme()).toBe('dark');
       expect(service.followsBackground()).toBe(false);
 
@@ -443,6 +444,7 @@ describe('ThemeService', () => {
 
     it('checks match my device in both themes, and so refuses one text colour for the two built-in pages', () => {
       const service = create();
+      service.setMode('system');
 
       service.setSeed('text', '#3a2a10');
 
@@ -541,7 +543,7 @@ describe('ThemeService', () => {
       expect(root.getAttribute('data-card-style')).toBe('raised');
       expect(root.getAttribute('data-font')).toBe('system');
       expect(root.style.getPropertyValue('--erp-seed-primary-light-fill')).toBe('');
-      expect(stored()).toMatchObject({ mode: 'system' });
+      expect(stored()).toMatchObject({ mode: 'light' });
     });
 
     it('returns every setting to the organization\'s default where it has one', () => {

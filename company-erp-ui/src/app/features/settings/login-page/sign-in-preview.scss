@@ -2,28 +2,54 @@
   display: block;
 }
 
-// The sign-in page in miniature: the canvas, and the card on it. The card is the sign-in page's own (features/auth/auth-page.scss), whole.
+// The sign-in page in miniature: its frame, a sliver of the product's panel, and the sign-in side (as features/auth draws it).
+.window {
+  display: grid;
+  grid-template-columns: var(--erp-space-16) minmax(0, 1fr);
+  overflow: hidden;
+  border: var(--erp-border-width-strong) solid var(--erp-sign-in-frame-color);
+  border-radius: var(--erp-radius-lg);
+}
+
+.product {
+  display: flex;
+  justify-content: center;
+  padding-block-start: var(--erp-space-4);
+  background: var(--erp-sign-in-panel-glow), var(--erp-sign-in-panel-bg);
+
+  .mark {
+    width: var(--erp-space-8);
+    height: var(--erp-space-8);
+  }
+}
+
 .screen {
-  --_card-bg: var(--erp-glass-bg-solid);
-  --_card-backdrop: var(--erp-glass-backdrop);
+  --_card-bg: transparent;
+  --_card-border: transparent;
+  --_card-shadow: none;
 
   position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
-  padding: var(--erp-space-6) var(--erp-space-4);
-  border: var(--erp-border-width) solid var(--erp-color-border);
-  border-radius: var(--erp-radius-lg);
-  background: var(--erp-color-bg);
+  padding: var(--erp-space-5) var(--erp-space-3);
+  background: var(--erp-color-surface);
   color: var(--erp-color-text);
 }
 
 .screen[data-custom] {
-  --_card-bg: var(--erp-color-surface);
-  --_card-backdrop: none;
+  --_card-bg: var(--erp-sign-in-form-bg);
+  --_card-backdrop: var(--erp-glass-backdrop);
+  --_card-border: var(--erp-glass-border);
+  --_card-shadow: var(--erp-glass-shadow);
 }
 
+// The organization's pictures are plain images: one that was chosen and not saved yet has an address the browser made for it.
 .backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 
@@ -37,71 +63,68 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--erp-space-5);
+  gap: var(--erp-space-4);
   width: min(var(--erp-auth-card-width), 100%);
-  padding: var(--erp-space-6) var(--erp-space-5);
-  border: var(--erp-border-width) solid var(--erp-glass-border);
+  padding: var(--erp-space-5);
+  border: var(--erp-border-width) solid var(--_card-border);
   border-radius: var(--erp-radius-xl);
   background: var(--_card-bg);
-  box-shadow: var(--erp-glass-shadow);
-  backdrop-filter: var(--_card-backdrop);
+  box-shadow: var(--_card-shadow);
+  backdrop-filter: var(--_card-backdrop, none);
+}
+
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: var(--erp-space-3);
-}
 
-.mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--erp-space-10);
-  height: var(--erp-space-10);
-  border-radius: var(--erp-radius-md);
-  background: var(--erp-color-primary);
-  color: var(--erp-color-on-primary);
-  box-shadow: var(--erp-shadow-primary);
+  .mark {
+    width: var(--erp-sign-in-tile-size);
+    height: var(--erp-sign-in-tile-size);
+    border-radius: var(--erp-sign-in-tile-radius);
+    box-shadow: var(--erp-shadow-raised-sm);
+  }
 }
 
 .logo {
   position: relative;
-  flex: none;
-  width: var(--erp-space-10);
-  height: var(--erp-space-10);
-  border-radius: var(--erp-radius-md);
+  width: 100%;
+  height: var(--erp-sign-in-logo-height);
 
   img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
+    object-position: left center;
   }
 }
 
-.app-name {
-  margin: 0;
+.product-name {
   font-size: var(--erp-font-size-lg);
   font-weight: var(--erp-font-weight-semibold);
-  letter-spacing: var(--erp-letter-spacing-tight);
 }
 
 .heading {
-  margin: 0;
   font-size: var(--erp-font-size-2xl);
-  font-weight: var(--erp-font-weight-semibold);
-  letter-spacing: var(--erp-letter-spacing-tight);
+  font-weight: var(--erp-font-weight-bold);
   line-height: var(--erp-line-height-tight);
-  overflow-wrap: anywhere;
 }
 
 .lead {
-  margin: var(--erp-space-1) 0 0;
+  margin-block-start: var(--erp-space-2);
   color: var(--erp-color-text-muted);
 }
 
 .message {
-  margin: var(--erp-space-3) 0 0;
+  margin-block-start: var(--erp-space-3);
   white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 
 .form {
@@ -111,5 +134,5 @@
 }
 
 .action {
-  margin-block-start: var(--erp-space-3);
+  margin-block-start: var(--erp-space-2);
 }

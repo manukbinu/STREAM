@@ -38,7 +38,7 @@ const node = (code: string, name: string, kind: NavigationNode['kind'], route: s
 
 const MENU: NavigationNode[] = [
   node('administration', 'Administration', 'module', null, [
-    node('administration.basic', 'Basic', 'section', null, [node('administration.basic.companies', 'Companies', 'menu', '/administration/companies', [], 'building')]),
+    node('administration.basic', 'Basic', 'section', null, [node('administration.basic.companies', 'Companies', 'menu', '/administration/companies', [], 'building')], 'layers'),
   ], 'building-2'),
   node('settings', 'Settings', 'module', null, [node('settings.theme', 'Theme', 'menu', '/settings/theme', [], 'palette')], 'settings'),
 ];
@@ -160,9 +160,39 @@ describe('Shell', () => {
   it('shows the menu the server built, with Logout as the last entry', async () => {
     const { element } = await open();
 
+    // A module and a section open and close, so they are buttons of the menu, with what is in them inside.
     const entries = [...menu(element).querySelectorAll('a, button')].map((entry) => textOf(entry as HTMLElement)).filter((text) => text);
-    expect(entries).toEqual(['Companies', 'Theme', 'Logout']);
+    expect(entries).toEqual(['Administration', 'Basic', 'Companies', 'Settings', 'Theme', 'Logout']);
     expect(entries.at(-1)).toBe('Logout');
+  });
+
+  it('draws a module as a button that closes and opens its group, open at first', async () => {
+    const { harness, element } = await open();
+    const settings = button(menu(element), 'Settings');
+    const theme = () => menu(element).querySelector('a[href="/settings/theme"]') as HTMLElement;
+
+    expect(settings.getAttribute('aria-expanded')).toBe('true');
+    expect(theme().closest('[hidden]')).toBeNull();
+
+    settings.click();
+    harness.detectChanges();
+
+    expect(settings.getAttribute('aria-expanded')).toBe('false');
+    expect(theme().closest('[hidden]')).not.toBeNull();
+  });
+
+  it('draws a section as a button that opens and closes its menus, closed until the page in it is the current one', async () => {
+    const { harness, element } = await open();
+    const basic = button(menu(element), 'Basic');
+
+    expect(basic.getAttribute('aria-expanded')).toBe('false');
+    expect(basic.querySelector('erp-icon')).not.toBeNull();
+
+    basic.click();
+    harness.detectChanges();
+
+    expect(basic.getAttribute('aria-expanded')).toBe('true');
+    expect(menu(element).querySelector('.subheading')).toBeNull();
   });
 
   it('has Logout and nothing else when the person may see nothing', async () => {
@@ -326,7 +356,7 @@ describe('Shell', () => {
       button(header, 'Dark').click();
       harness.detectChanges();
 
-      expect(TestBed.inject(ThemeService).mode()).toBe('system');
+      expect(TestBed.inject(ThemeService).mode()).toBe('light');
       expect(save).not.toHaveBeenCalled();
     });
 
@@ -378,10 +408,10 @@ describe('Shell', () => {
         harness.detectChanges();
 
         const entries = [...menu(element).querySelectorAll('a, button')].map((entry) => textOf(entry as HTMLElement)).filter((text) => text);
-        expect(entries).toEqual(['Companies', 'Theme', 'Logout']);
+        expect(entries).toEqual(['Basic', 'Theme', 'Logout']); // a section is its icon: what is in it opens in a flyout
 
         const tips = harness.fixture.debugElement.queryAll(By.directive(Tooltip)).map((found) => found.injector.get(Tooltip).text());
-        expect(tips).toEqual(expect.arrayContaining(['Companies', 'Theme', 'Logout']));
+        expect(tips).toEqual(expect.arrayContaining(['Basic', 'Theme', 'Logout']));
         expect(textOf(element.querySelector('.brand') as HTMLElement)).toContain('Northwind Traders');
         expect((element.querySelector('.name') as HTMLElement).classList.contains('visually-hidden')).toBe(true);
       });

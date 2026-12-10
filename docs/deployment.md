@@ -44,13 +44,15 @@ Browsers talk to the gateway and to nothing else: the application and the API ar
 ## First start
 
 ```bash
-# 1. the structure and the first administrator (owner credentials; safe to repeat)
+# 1. the structure, the first administrator, and the organization's look (owner credentials; safe to repeat)
 dotnet CompanyERP.DbMigrator.dll
 # 2. the processes, in this order (a service that starts before Identity reports "not ready" until it hears from it, so the order is a courtesy)
 systemctl start erp-identity erp-audit erp-administration erp-gateway
 # 3. the platform is up when this answers Healthy
 curl -s https://erp.example.com/health/ready
 ```
+
+**The look a new server starts with** (the organization's colours, font and layout, and its themes) is the one saved in `Services/AdministrationService/Administration.Infrastructure/Persistence/Seed/organization-look.json`, built into the migrator ([0037](adr/0037-a-new-installation-starts-with-the-saved-look.md)). Everybody who signs in starts with it, and an administrator may change it on the Organization Defaults screen; the seed never overwrites what an administrator chose. To change what new servers get, change the look on a running system, run `scripts/db/export-look.sh`, commit the file and build again.
 
 A systemd unit looks the same for all four (change the name and the assembly):
 

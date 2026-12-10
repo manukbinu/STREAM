@@ -1,8 +1,8 @@
-import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, type Signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiError, BrandingService } from '@erp/core';
-import { BACKGROUND_PRESETS, BUILT_IN_SEEDS, ThemeService } from '@erp/theme';
+import { BACKGROUND_PRESETS, SIGN_IN_BRAND, ThemeService } from '@erp/theme';
 import {
   Alert,
   Button,
@@ -39,6 +39,7 @@ import {
   inputOfSettings,
   sameLoginPage,
   uploadErrorText,
+  weightNote,
 } from './login-page-form';
 import { SignInPreview } from './sign-in-preview';
 
@@ -56,16 +57,30 @@ class Upload {
   readonly sending = computed(() => (this.busy() ? `Sending ${this.name() ?? 'the picture'}: ${Math.round(this.progress() * 100)}%` : ''));
 }
 
+/** Where a picture is drawn from: the file that was chosen and is not saved yet (by an address the browser makes for it), else the picture the page has. */
+function pictureUrl(file: Signal<File | null>, held: Signal<MediaAsset | null>): Signal<string | null> {
+  const chosen = signal<string | null>(null);
+  effect((onCleanup) => {
+    const picked = file();
+    const url = picked === null ? null : URL.createObjectURL(picked);
+    chosen.set(url);
+    if (url !== null) {
+      onCleanup(() => URL.revokeObjectURL(url));
+    }
+  });
+  return computed(() => chosen() ?? held()?.url ?? null);
+}
+
 const BACKGROUNDS: readonly ColorPreset[] = BACKGROUND_PRESETS.map((preset) => ({ name: preset.name, value: preset.seed }));
 
 /**
- * Settings, Login page: what the sign-in page says and shows: a logo and a background picture (each is sent as soon as it is chosen, in a request of its own,
- * and is on the sign-in page at once, in place of the one it had), a headline and a message, an accent colour and a background colour, and a preview of the page
- * made from all of it as it is typed. What is not a picture is kept when the person saves, and replaces the whole page.
+ * Settings, Login page: what the sign-in side of the sign-in page says and shows (the product's side does not change): a logo and a background picture, a headline and a message, an accent colour and a background
+ * colour, and a preview of the page made from all of it as it is typed. Nothing changes for anybody until the person saves.
  *
- *  - **The pictures** are checked here at once (what they are, how heavy, how many pixels), so that the person is told in a moment; the server decides, by reading
- *    the file, and its words for a refusal appear beside the picture. Removing a picture is kept, like the words, when the person saves: and then the picture and
- *    its file are deleted for good.
+ *  - **The pictures** are checked here at once (what they are, how heavy, how many pixels), so that the person is told in a moment. A chosen one is a change like
+ *    any other: the preview draws it, and Discard forgets it. Saving sends it first, in a request of its own (which puts it on the page in place of the one it
+ *    had), and then saves the rest, naming it. The server decides, by reading the file: its words for a refusal appear beside the picture, and saving stops
+ *    there. A removal is kept when the person saves too: and then the picture and its file are deleted for good.
  *  - **The accent** is not used as it is: the engine moves it only as far as is needed for the words on buttons to be read, and the page and the preview are shown
  *    with that colour, which the colour's own words say. The card has a surface of its own, so what is written on it reads on any colour or picture behind it.
  *  - Leaving with words or colours that were not saved asks first.
@@ -91,14 +106,13 @@ export class LoginPageSettingsPage {
   protected readonly backgroundLimits = BACKGROUND_LIMITS;
   protected readonly backgrounds = BACKGROUNDS;
   /** The colour the buttons are when the organization chose none: the swatch shows it meanwhile. */
-  protected readonly builtInAccent = BUILT_IN_SEEDS.primary;
-  protected readonly displayName = this.branding.displayName;
+  protected readonly builtInAccent = SIGN_IN_BRAND.accent;
 
   protected readonly status = signal<Status>('loading');
   protected readonly loadFailure = signal<string | null>(null);
   /** What the server holds: what Discard goes back to, and what is saved. */
   private readonly saved = signal<LoginPageSettings | null>(null);
-  /** The pictures the page has now: a removal is not kept until the person saves, a picture that was sent is on the page at once. */
+  /** The pictures the server has for the page, less the ones that were removed and not saved yet. */
   protected readonly logo = signal<MediaAsset | null>(null);
   protected readonly background = signal<MediaAsset | null>(null);
   protected readonly saving = signal(false);
@@ -107,18 +121,25 @@ export class LoginPageSettingsPage {
 
   protected readonly logoUpload = new Upload();
   protected readonly backgroundUpload = new Upload();
+  protected readonly logoWeight = computed(() => weightNote(this.logo()?.size));
+  protected readonly backgroundWeight = computed(() => weightNote(this.background()?.size));
 
   protected readonly form = new FormGroup({
     headline: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(HEADLINE_MAX)] }),
     message: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(MESSAGE_MAX)] }),
     accentColor: new FormControl<string | null>(null),
     backgroundColor: new FormControl<string | null>(null),
-    // What is chosen to be sent: it is sent at once, and the control is empty again (the picture is then the page's, which `currentUrl` shows).
+    // A picture that was chosen and is not saved yet. Once it is sent the control is empty again (the picture is then the page's, which `currentUrl` shows).
     logoFile: new FormControl<File | null>(null),
     backgroundFile: new FormControl<File | null>(null),
   });
 
   private readonly values = toSignal(this.form.valueChanges.pipe(startWith(this.form.getRawValue())), { requireSync: true });
+
+  private readonly logoFile = computed(() => this.values().logoFile ?? null);
+  private readonly backgroundFile = computed(() => this.values().backgroundFile ?? null);
+  protected readonly logoPreview = pictureUrl(this.logoFile, this.logo);
+  protected readonly backgroundPreview = pictureUrl(this.backgroundFile, this.background);
 
   protected readonly canEdit = computed(() => this.permissions.can(SETTINGS_PERMISSIONS.loginPage.edit));
   /** What would be sent now. */
@@ -128,10 +149,9 @@ export class LoginPageSettingsPage {
   });
   protected readonly dirty = computed(() => {
     const saved = this.saved();
-    return saved !== null && !sameLoginPage(this.input(), inputOfSettings(saved));
+    return saved !== null && (this.logoFile() !== null || this.backgroundFile() !== null || !sameLoginPage(this.input(), inputOfSettings(saved)));
   });
-  protected readonly uploading = computed(() => this.logoUpload.busy() || this.backgroundUpload.busy());
-  protected readonly canSave = computed(() => this.canEdit() && this.dirty() && !this.saving() && !this.uploading());
+  protected readonly canSave = computed(() => this.canEdit() && this.dirty() && !this.saving());
   protected readonly accentNote = computed(() => {
     const used = adjustedAccent(this.input().accentColor, this.theme.resolvedTheme());
     return used === null ? undefined : `Shown as ${used}: the colour is moved a little, so that the words on buttons stay easy to read.`;
@@ -139,8 +159,9 @@ export class LoginPageSettingsPage {
   protected readonly saveStatus = computed(() => (this.dirty() ? 'You have changes that are not saved yet.' : 'Everything you see here is saved.'));
 
   constructor() {
-    this.form.controls.logoFile.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((file) => this.chosen('login-logo', file));
-    this.form.controls.backgroundFile.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((file) => this.chosen('login-background', file));
+    // What the server said about a picture was about the one that was chosen then.
+    this.form.controls.logoFile.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.logoUpload.error.set(null));
+    this.form.controls.backgroundFile.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.backgroundUpload.error.set(null));
     void this.load();
   }
 
@@ -195,6 +216,12 @@ export class LoginPageSettingsPage {
     this.failure.set(null);
     applyServerErrors(this.form, {});
     try {
+      // The pictures first: the page can only name a picture the server has.
+      if (!(await this.send('login-logo')) || !(await this.send('login-background'))) {
+        this.failure.set('A picture could not be sent, so saving stopped there. Look at what is said beside it.');
+        return;
+      }
+
       const kept = await firstValueFrom(this.api.saveLoginPage(this.input()));
       this.adopt(kept);
       this.branding.reload();
@@ -208,23 +235,15 @@ export class LoginPageSettingsPage {
     }
   }
 
-  /**
-   * A picture was chosen, and has passed the check made here. The control does not keep it: what is sent is the page's picture when the server has it, and
-   * until then the control shows the one the page has, with the sending said beside it. (It would otherwise be drawn from the browser's own copy of the
-   * file, an address that a content security policy which allows only this site's pictures refuses.)
-   */
-  private chosen(purpose: MediaPurpose, file: File | null): void {
+  /** Sends the picture that was chosen for one of the two places, if one was, in a request of its own. Says whether saving may go on. */
+  private async send(purpose: MediaPurpose): Promise<boolean> {
+    const logo = purpose === 'login-logo';
+    const file = (logo ? this.form.controls.logoFile : this.form.controls.backgroundFile).value;
     if (file === null) {
-      return;
+      return true;
     }
 
-    (purpose === 'login-logo' ? this.form.controls.logoFile : this.form.controls.backgroundFile).setValue(null);
-    void this.send(purpose, file);
-  }
-
-  /** Sends a picture the person chose, in a request of its own. It is on the page when the server has taken it. */
-  private async send(purpose: MediaPurpose, file: File): Promise<void> {
-    const upload = purpose === 'login-logo' ? this.logoUpload : this.backgroundUpload;
+    const upload = logo ? this.logoUpload : this.backgroundUpload;
     upload.error.set(null);
     upload.name.set(file.name);
     upload.progress.set(0);
@@ -238,8 +257,10 @@ export class LoginPageSettingsPage {
           complete: resolve,
         });
       });
+      return true;
     } catch (error) {
       upload.error.set(uploadErrorText(ApiError.from(error), purpose));
+      return false;
     } finally {
       upload.busy.set(false);
     }
@@ -250,9 +271,11 @@ export class LoginPageSettingsPage {
     if (media.purpose === 'login-logo') {
       this.logo.set(media);
       this.saved.update((saved) => (saved === null ? saved : { ...saved, logoAssetId: media.id, logo: media }));
+      this.form.controls.logoFile.setValue(null);
     } else {
       this.background.set(media);
       this.saved.update((saved) => (saved === null ? saved : { ...saved, backgroundAssetId: media.id, background: media }));
+      this.form.controls.backgroundFile.setValue(null);
     }
     this.branding.reload();
   }

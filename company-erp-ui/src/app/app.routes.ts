@@ -12,12 +12,14 @@ export const routes: Routes = [
     path: 'login',
     canActivate: [guestGuard],
     title: 'Sign in',
+    data: { productTitle: true },
     loadComponent: () => import('./features/auth/login/login').then((module) => module.LoginPage),
   },
   {
     path: 'change-password',
     canActivate: [passwordChangeGuard],
     title: 'Change password',
+    data: { productTitle: true },
     loadComponent: () => import('./features/auth/change-password/change-password').then((module) => module.ChangePasswordPage),
   },
 

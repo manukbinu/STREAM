@@ -27,10 +27,10 @@ public sealed class MediaErrorsTests
     [Fact]
     public void A_file_that_is_too_large_says_how_large_it_is_and_how_large_it_may_be()
     {
-        var error = MediaErrors.TooLarge(MediaPurposes.Logo, 2_000_000);
+        var error = MediaErrors.TooLarge(MediaPurposes.Logo, 6_000_000);
 
         error.Code.ShouldBe("media.too_large");
-        error.FieldErrors!["file"].Single().ShouldBe("The file is 1.9 MB. A login logo can be at most 1 MB.");
+        error.FieldErrors!["file"].Single().ShouldBe("The file is 5.7 MB. A login logo can be at most 5 MB.");
     }
 
     [Fact]

@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Service, computed } from '@angular/core';
+import { DOCUMENT, Service, computed, effect, inject } from '@angular/core';
 import { API_PREFIX } from '../http/api-paths';
 
 /**
@@ -32,6 +32,9 @@ export interface Branding {
 
 /** What is shown until the server has answered, and when it cannot be reached: the application's own name and look. */
 export const DEFAULT_BRANDING: Branding = { applicationName: 'Company ERP', companyName: null, loginPage: EMPTY_LOGIN_PAGE };
+
+/** The tab icon while the organization has not uploaded a logo (`public/favicon.svg`, also named in `index.html`). */
+export const DEFAULT_FAVICON = 'favicon.svg';
 
 const COLOUR = /^#[0-9a-f]{6}$/i;
 
@@ -79,8 +82,31 @@ export class BrandingService {
   readonly loginPage = computed(() => this.branding().loginPage);
   readonly isLoading = this.resource.isLoading;
 
+  private readonly document = inject(DOCUMENT);
+
+  constructor() {
+    effect(() => this.showFavicon(this.loginPage().logoUrl));
+  }
+
   /** Asks the server again what the sign-in page says: the organization has just changed it (Settings, Login Page), and the next person to see it should see that. */
   reload(): void {
     this.resource.reload();
+  }
+
+  /** The browser tab's icon: the uploaded logo, or the default one while there is none. */
+  private showFavicon(logoUrl: string | null): void {
+    let link = this.document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (link === null) {
+      link = this.document.createElement('link');
+      link.rel = 'icon';
+      this.document.head.append(link);
+    }
+    // An uploaded logo may be PNG, JPEG or WebP, which its address does not say: the browser reads it from the answer.
+    if (logoUrl === null) {
+      link.type = 'image/svg+xml';
+    } else {
+      link.removeAttribute('type');
+    }
+    link.setAttribute('href', logoUrl ?? DEFAULT_FAVICON);
   }
 }

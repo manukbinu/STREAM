@@ -38,6 +38,24 @@
   </div>
 </erp-card>
 
+<!-- Carousel -->
+<erp-card
+  heading="Carousel"
+  subheading="A few slides that take turns: they wait under the pointer and the keyboard, can be stopped, and do not turn for a person who asked for less motion."
+>
+  <erp-carousel label="What the kit's carousel shows">
+    <ng-template erpCarouselSlide="First">
+      <p>The first slide. Choose another with the bars, the arrow keys or a swipe.</p>
+    </ng-template>
+    <ng-template erpCarouselSlide="Second">
+      <p>The second slide is a little longer, and the carousel is as tall as its tallest slide, so nothing below it moves when it turns.</p>
+    </ng-template>
+    <ng-template erpCarouselSlide="Third">
+      <p>The third, and then the first again.</p>
+    </ng-template>
+  </erp-carousel>
+</erp-card>
+
 <!-- Status badge -->
 <erp-card heading="Status badge" subheading="A flat pill: the words say it, the dot and the tint only repeat it.">
   <div class="stack">

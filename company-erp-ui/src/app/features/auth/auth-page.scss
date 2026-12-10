@@ -1,85 +1,50 @@
-// What the two sign-in pages (login and change password) share: the glass card in the middle of the page, and what is in it. Each page includes this with
-// `@use '../auth-page'` and uses the classes below inside its own template. The page itself, with the organization's colours and pictures, is `erp-auth-frame`.
+// What the two sign-in pages (login and change password) share: the column of the form on the sign-in panel, and what is in it. Each page includes this
+// with `@use '../auth-page'` and uses the classes below inside its own template. The page around it, with the product panel, is `erp-auth-frame`.
 
+// The column is centred on its panel, and is written straight on it; over an organization's colour or picture it is a see-through card
+// (`--_card-bg` and `--_card-backdrop`, which the frame sets).
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--erp-space-5);
   width: min(var(--erp-auth-card-width), 100%);
-  padding: var(--erp-space-8) var(--erp-space-6);
-  border: var(--erp-border-width) solid var(--erp-glass-border);
+  margin: auto;
+  padding: var(--erp-space-6);
+  border: var(--erp-border-width) solid var(--_card-border, transparent);
   border-radius: var(--erp-radius-xl);
-  background: var(--_card-bg, var(--erp-glass-bg-solid));
-  box-shadow: var(--erp-glass-shadow);
-  backdrop-filter: var(--_card-backdrop, var(--erp-glass-backdrop));
+  background: var(--_card-bg, transparent);
+  box-shadow: var(--_card-shadow, none);
+  backdrop-filter: var(--_card-backdrop, none);
   color: var(--erp-color-text);
   animation: erp-pop-in var(--erp-duration-base) var(--erp-easing);
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--erp-space-3);
-}
-
-.mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--erp-space-10);
-  height: var(--erp-space-10);
-  border-radius: var(--erp-radius-md);
-  background: var(--erp-color-primary);
-  color: var(--erp-color-on-primary);
-  box-shadow: var(--erp-shadow-primary);
-}
-
-// The logo has a slot of its own, which is the room that is kept for it before it has arrived (its size is not known until then): the picture is contained
-// in it, whole, whatever its shape.
-.logo {
-  position: relative;
-  flex: none;
-  width: var(--erp-space-10);
-  height: var(--erp-space-10);
-  border-radius: var(--erp-radius-md);
-
-  img {
-    object-fit: contain;
-  }
-}
-
-.app-name {
-  margin: 0;
-  font-size: var(--erp-font-size-lg);
-  font-weight: var(--erp-font-weight-semibold);
-  letter-spacing: var(--erp-letter-spacing-tight);
-}
-
 .heading {
   margin: 0;
-  font-size: var(--erp-font-size-2xl);
-  font-weight: var(--erp-font-weight-semibold);
+  font-size: var(--erp-font-size-3xl);
+  font-weight: var(--erp-font-weight-bold);
   letter-spacing: var(--erp-letter-spacing-tight);
   line-height: var(--erp-line-height-tight);
+  overflow-wrap: anywhere;
 }
 
 .lead {
-  margin: var(--erp-space-1) 0 0;
+  margin: var(--erp-space-2) 0 0;
   color: var(--erp-color-text-muted);
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--erp-space-2);
+  gap: var(--erp-space-3);
 }
 
 .actions {
   display: flex;
   flex-direction: column;
   gap: var(--erp-space-3);
-  margin-top: var(--erp-space-3);
+  margin-top: var(--erp-space-2);
 }
 
 .reference {
@@ -90,12 +55,15 @@
   font-size: var(--erp-font-size-xs);
 }
 
-@media (max-width: 30rem) {
+// A phone: the column has the panel's width, and every field is tall enough for a finger, with text large enough that the phone does not zoom into it.
+@media (max-width: 47.99rem) {
   .card {
+    --erp-control-height-md: var(--erp-sign-in-touch-height);
+    --erp-control-height-lg: var(--erp-sign-in-touch-height-lg);
+    --erp-control-font-size-md: var(--erp-sign-in-touch-font-size);
+    --erp-font-size-base: var(--erp-sign-in-touch-font-size);
+
     width: 100%;
-    border-width: 0;
-    border-radius: 0;
-    padding: var(--erp-space-8) var(--erp-space-5);
-    box-shadow: none;
+    padding: var(--erp-space-4) var(--erp-space-2);
   }
 }

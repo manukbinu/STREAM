@@ -18,7 +18,7 @@ cd ../company-erp-ui && npm install
 
 brew services start postgresql@17              # PostgreSQL runs in the background from now on (stop: brew services stop postgresql@17)
 scripts/db/setup-local.sh                      # roles, databases mainDB and activitylog (and *_test), schemas, grants; secrets into user-secrets
-scripts/db/migrate.sh                          # creates the tables; seeds the system user, the permission catalog, the system-administrator role and the first administrator
+scripts/db/migrate.sh                          # creates the tables; seeds the system user, the permission catalog, the system-administrator role, the first administrator, the organization's look (if it has none yet; docs/adr/0037), and the current financial year and period of every company that has none
 ```
 
 The two database scripts are safe to repeat; details and what they create are in [`database.md`](database.md). `setup-local.sh` issues new passwords and a new internal API key each time,

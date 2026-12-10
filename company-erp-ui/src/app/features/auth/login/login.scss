@@ -1,15 +1,49 @@
 @use '../auth-page';
 
-// The theme control sits in the corner of the page, outside the card.
+// The theme control sits at the top of the sign-in panel, at its end.
 .appearance {
-  position: absolute;
-  inset-block-start: var(--erp-space-4);
-  inset-inline-end: var(--erp-space-4);
-  z-index: var(--erp-z-sticky);
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
 }
 
 // What the organization says to everybody who is about to sign in: its lines are kept.
 .message {
   margin: var(--erp-space-3) 0 0;
   white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--erp-space-2) var(--erp-space-3);
+}
+
+// "Forgot password?" reads as a link, though it is a button that opens a note.
+.forgot {
+  --erp-color-text: var(--erp-color-link);
+  --erp-button-font-weight: var(--erp-font-weight-semibold);
+}
+
+.forgot-note {
+  max-width: 18rem;
+  margin: 0;
+  padding: var(--erp-space-3) var(--erp-space-4);
+}
+
+// The one filled button of the page glows softly while the keyboard is on it, with the focus ring.
+.actions erp-button:has(:focus-visible) {
+  --erp-button-fill-shadow: var(--erp-sign-in-focus-glow);
+}
+
+.help {
+  margin: 0;
+  padding-block-start: var(--erp-space-4);
+  border-block-start: var(--erp-border-width) solid var(--erp-sign-in-line);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  text-align: center;
 }

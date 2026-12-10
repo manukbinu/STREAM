@@ -241,24 +241,26 @@ async function main() {
     log(`Set up ${person.displayName} (${person.username}), ${person.role}`);
   }
 
-  // The financial year of Northwind: twelve periods in mixed states, and next year still a draft.
+  // The financial year of Northwind: twelve periods in mixed states, and next year still a draft. A company is made with the calendar year that holds today, Open, and
+  // its current period Open (see docs/adr/0036), so the year is usually there already; what is left to do is to bring the earlier months to the states the demonstration shows.
   const nwt = companyIds.NWT;
   await api('PUT', '/me/working-context', { body: { companyId: nwt } });
   const year = (await ensure('/administration/financial-years', 'FY2026', () => ({ code: 'FY2026', name: 'Financial year 2026', startDate: '2026-01-01', endDate: '2026-12-31', isActive: true, periodPattern: 'monthly' }), { company: nwt })).record;
   const detail = await api('GET', `/administration/financial-years/${year.id}`, { company: nwt });
   if (detail.status === 'Draft') {
     await api('POST', `/administration/financial-years/${year.id}/open`, { company: nwt });
-    const periods = items(await api('GET', `/administration/financial-periods?financialYearId=${year.id}&pageSize=200&sortBy=sequenceNumber&sortDirection=asc`, { company: nwt }));
-    for (const [index, period] of periods.entries()) {
-      const target = MONTHS[index];
-      await api('POST', `/administration/financial-periods/${period.id}/open`, { company: nwt });
-      if (target === 'Closed' || target === 'Locked') await api('POST', `/administration/financial-periods/${period.id}/close`, { company: nwt });
-      if (target === 'Locked') await api('POST', `/administration/financial-periods/${period.id}/lock`, { company: nwt });
-    }
-    log('Made financial year 2026: January to March locked, April to November closed, December open');
-  } else {
-    log('Found financial year 2026');
   }
+  const periods = items(await api('GET', `/administration/financial-periods?financialYearId=${year.id}&pageSize=200&sortBy=sequenceNumber&sortDirection=asc`, { company: nwt }));
+  let moved = 0;
+  for (const [index, period] of periods.entries()) {
+    const target = MONTHS[index];
+    let status = period.status;
+    // Forward only, one step at a time: Draft, Open, Closed, Locked. A month that is already where the demonstration wants it is left alone.
+    if (status === 'Draft') { await api('POST', `/administration/financial-periods/${period.id}/open`, { company: nwt }); status = 'Open'; moved++; }
+    if (status === 'Open' && (target === 'Closed' || target === 'Locked')) { await api('POST', `/administration/financial-periods/${period.id}/close`, { company: nwt }); status = 'Closed'; moved++; }
+    if (status === 'Closed' && target === 'Locked') { await api('POST', `/administration/financial-periods/${period.id}/lock`, { company: nwt }); moved++; }
+  }
+  log(moved > 0 ? 'Set financial year 2026: January to March locked, April to November closed, December open' : 'Found financial year 2026');
   // Northwind's own choice, so that the first thing anybody sees is Dubai in December 2026, open: the branch, and the period that holds today.
   const december = items(await api('GET', `/administration/financial-periods?financialYearId=${year.id}&pageSize=200&sortBy=sequenceNumber&sortDirection=asc`, { company: nwt }))[11];
   await api('PUT', '/me/working-context', { body: { companyId: nwt, branchId: branchIds['NWT/DXB'], financialPeriodId: december.id } });

@@ -40,5 +40,8 @@ which stage implements it; a decision can be accepted before it is built.
 | [0033](0033-activity-log-queries-and-delivery-as-built.md) | The activity log as built: who may read what, paging that cannot skip an entry, a delivery status that says when a source is behind | Stage 7 |
 | [0034](0034-personalization-as-built.md) | Personalization as built: the server owns the settings, a colour that cannot be read is never painted, an uploaded picture is judged by its bytes | Stage 8 |
 | [0035](0035-the-gateway-serves-the-application.md) | The gateway serves the application: one origin, a policy that allows scripts only from itself, files that are never stale | Stage 9 |
+| [0036](0036-a-company-starts-with-its-current-financial-year.md) | A company starts with its current financial year and period: made in the same save as the company, Open, with the current month Open; the seed gives it to companies that have none | Stage 9 follow-up |
+| [0037](0037-a-new-installation-starts-with-the-saved-look.md) | A new installation starts with the organization's saved look: a seed file written from a running system, applied only where the organization has no look | Follow-up |
+| [0038](0038-the-sign-in-page-has-a-product-side-and-an-organization-side.md) | The sign-in page: a fixed product side beside the side the organization makes its own; pictures up to 5 MB; light by default | Follow-up |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.
