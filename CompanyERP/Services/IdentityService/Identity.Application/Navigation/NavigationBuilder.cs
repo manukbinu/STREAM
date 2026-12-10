@@ -19,10 +19,13 @@ namespace CompanyERP.Identity.Application.Navigation;
 /// <item>Business modules (the ones whose children are sections) come first, in the order of the catalog; system modules (whose children are menus,
 /// Settings) come last. Everything else follows its sort order, and equal orders its code, so the result never depends on the order rows were read in.</item>
 /// </list>
-/// Signing out is not in the menu: the application adds it.
+/// The dashboard (<see cref="Dashboard"/>) is not in the catalog and not built here. Signing out is not in the menu: the application adds it.
 /// </summary>
 public static class NavigationBuilder
 {
+    /// <summary>The first entry of everybody's menu. It is the page after signing in and needs no permission, so it is not a node of the catalog.</summary>
+    public static NavigationItem Dashboard { get; } = new("dashboard", "Dashboard", NavigationKinds.Menu, "house", "/", []);
+
     public static IReadOnlyList<NavigationItem> Build(IEnumerable<NavigationNodeInfo> nodes, IEnumerable<string> allowedCodes)
     {
         var walk = new Walk([.. nodes], new HashSet<string>(allowedCodes, StringComparer.Ordinal));

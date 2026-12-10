@@ -6,7 +6,10 @@ import type { ModalMode } from '../modal/modal-types';
 import { RecordModals, type RecordModalDefinition, type RecordModalHandle } from './record-modal';
 
 export interface RecordRoutingOptions<TResult> {
-  /** The form closed the modal with a saved record (not called when the modal was only dismissed). The list reloads here. */
+  /**
+   * A record was saved: the form closed the modal with it, or Save and New saved it and the modal stayed open. Not called when the modal was
+   * only dismissed. The list reloads here.
+   */
   readonly onSaved?: (result: TResult) => void;
   /** The modal has closed, however it closed. */
   readonly onClosed?: () => void;
@@ -149,6 +152,7 @@ export class RecordRouting<TRecord, TResult> {
 
     const handle = this.modals.open(this.definition, request, {
       injector: this.injector,
+      onSavedAndNew: (saved) => this.options.onSaved?.(saved as TResult),
       onModeChange: (mode, id) => {
         if (this.current !== null) {
           this.current.mode = mode;

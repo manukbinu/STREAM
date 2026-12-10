@@ -35,8 +35,8 @@ public sealed class BranchesController(
 
     [HttpGet("{id:long}")]
     [HasPermission(PermissionCodes.Administration.Basic.Branches.Branch.View)]
-    public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken) =>
-        FromResult(await get.HandleAsync(new GetBranchQuery(id), cancellationToken));
+    public async Task<IActionResult> GetById(long id, [FromQuery] bool includeDeleted, CancellationToken cancellationToken) =>
+        FromResult(await get.HandleAsync(new GetBranchQuery(id, includeDeleted), cancellationToken));
 
     /// <summary>Makes a branch in the working company. Answers 201 with the branch and where to find it.</summary>
     [HttpPost]

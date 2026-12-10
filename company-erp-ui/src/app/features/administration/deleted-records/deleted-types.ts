@@ -1,0 +1,290 @@
+import { formatDate, formatInstant, humanize, toInstant } from '@erp/ui';
+import type { BranchDetail } from '../branches/branch-models';
+import type { CompanyDetail } from '../companies/company-models';
+import type { Country } from '../countries/country-models';
+import type { FinancialPeriodDetail } from '../financial/financial-periods/financial-period-models';
+import type { FinancialYearDetail } from '../financial/financial-years/financial-year-models';
+import { ADMINISTRATION_PERMISSIONS as permissions } from '../permissions';
+import type { RoleDetail } from '../roles/role-models';
+import type { UserDetail } from '../users/user-models';
+
+/** What every record has, as far as this screen is concerned. The rest depends on its kind. */
+export interface DeletedRow {
+  readonly id: number;
+  readonly isDeleted: boolean;
+}
+
+/** One line of a record's details. A value that is empty is shown as "Not set". */
+export type DetailField = readonly [label: string, value: string | number | null | undefined];
+
+export interface DetailContext {
+  readonly countryName: (code: string | null) => string;
+}
+
+/** What the activity log says about a record: what it calls it, and which of its entries is a deletion. */
+export interface DeletedLog {
+  readonly entity: string;
+  readonly isDeletion: (entry: { readonly activityType: string; readonly actionDescription: string }) => boolean;
+}
+
+/** One kind of record that can be deleted and brought back. */
+export interface DeletedType {
+  /** The name in the address (`?type=`), which is also the resource of the API. */
+  readonly key: string;
+  /** "Companies": the choice in the list. */
+  readonly plural: string;
+  /** "company": one of them, in a sentence. */
+  readonly noun: string;
+  /** What the activity log calls it. */
+  readonly entity: string;
+  /** Where its API is under `/api/v1`, when it is not one of Administration's records: such an API keeps its deleted ones under `deleted`. */
+  readonly path?: string;
+  /** What seeing and restoring take. None means anybody on this screen, and the server lists to each person only what is theirs to restore. */
+  readonly permissions: { readonly view?: string; readonly restore?: string };
+  /** It belongs to a company: there is nothing to list until one is chosen. */
+  readonly needsCompany: boolean;
+  /** Restoring one changes what the header offers to work in. */
+  readonly changesContext: boolean;
+  /** The two columns of the list, for a record that has no code beside its name. */
+  readonly columns?: { readonly first: string; readonly second: string; readonly secondOf: (row: DeletedRow) => string };
+  /** For a record whose entries in the log depend on the record itself. */
+  readonly logOf?: (row: DeletedRow) => DeletedLog;
+  readonly codeOf: (row: DeletedRow) => string;
+  readonly nameOf: (row: DeletedRow) => string;
+  readonly fieldsOf: (record: DeletedRow, context: DetailContext) => readonly DetailField[];
+}
+
+interface TypeDefinition<T extends DeletedRow> extends Omit<DeletedType, 'codeOf' | 'nameOf' | 'fieldsOf' | 'columns' | 'logOf'> {
+  readonly columns?: { readonly first: string; readonly second: string; readonly secondOf: (row: T) => string };
+  readonly logOf?: (row: T) => DeletedLog;
+  readonly codeOf: (row: T) => string;
+  readonly nameOf: (row: T) => string;
+  readonly fieldsOf: (record: T, context: DetailContext) => readonly DetailField[];
+}
+
+/** Each definition is written against its own record; the screen only ever hands a definition the records it loaded with it. */
+const define = <T extends DeletedRow>(definition: TypeDefinition<T>): DeletedType => definition as unknown as DeletedType;
+
+const yesNo = (value: boolean): string => (value ? 'Yes' : 'No');
+
+const instant = (value: string | null): string | null => {
+  const moment = value === null ? null : toInstant(value);
+  return moment === null ? value : formatInstant(moment, { style: 'long' });
+};
+
+const history = (record: { readonly createdAt: string; readonly modifiedAt: string | null }): readonly DetailField[] => [
+  ['Created', instant(record.createdAt)],
+  ['Last changed', instant(record.modifiedAt)],
+];
+
+/** A deleted theme (`GET /api/v1/settings/themes/deleted/{id}`). A list row has its name and whose it is. */
+interface DeletedTheme extends DeletedRow {
+  readonly name: string;
+  readonly scope: 'personal' | 'organization';
+  readonly values: Readonly<Record<string, string>>;
+  readonly createdAt: string;
+  readonly modifiedAt: string | null;
+}
+
+/** What a theme can hold, in the words a person knows it by. */
+const THEME_SETTINGS: Readonly<Record<string, string>> = {
+  'appearance.mode': 'Mode',
+  'appearance.primary': 'Primary colour',
+  'appearance.secondary': 'Secondary colour',
+  'appearance.accent': 'Accent colour',
+  'appearance.background': 'Background colour',
+  'appearance.text': 'Text colour',
+  'appearance.depth': 'Depth',
+  'appearance.effects': 'Effects',
+};
+
+const themeSettings = (values: Readonly<Record<string, string>>): readonly DetailField[] =>
+  Object.entries(values).map(([key, value]) => [THEME_SETTINGS[key] ?? key, value.startsWith('#') ? value : humanize(value)]);
+
+export const DELETED_TYPES: readonly DeletedType[] = [
+  define<CompanyDetail>({
+    key: 'companies',
+    plural: 'Companies',
+    noun: 'company',
+    entity: 'Company',
+    permissions: permissions.company,
+    needsCompany: false,
+    changesContext: true,
+    codeOf: (company) => company.code,
+    nameOf: (company) => company.name,
+    fieldsOf: (company, { countryName }) => [
+      ['Code', company.code],
+      ['Name', company.name],
+      ['Legal name', company.legalName],
+      ['Registration number', company.registrationNumber],
+      ['Tax number', company.taxNumber],
+      ['Email', company.email],
+      ['Phone', company.phone],
+      ['Website', company.website],
+      ['Address line 1', company.addressLine1],
+      ['Address line 2', company.addressLine2],
+      ['City', company.city],
+      ['State or region', company.state],
+      ['Postal code', company.postalCode],
+      ['Country', countryName(company.countryCode)],
+      ['Time zone', company.timeZone],
+      ['Was active', yesNo(company.isActive)],
+      ...history(company),
+    ],
+  }),
+  define<BranchDetail>({
+    key: 'branches',
+    plural: 'Branches',
+    noun: 'branch',
+    entity: 'Branch',
+    permissions: permissions.branch,
+    needsCompany: true,
+    changesContext: true,
+    codeOf: (branch) => branch.code,
+    nameOf: (branch) => branch.name,
+    fieldsOf: (branch, { countryName }) => [
+      ['Code', branch.code],
+      ['Name', branch.name],
+      ['Email', branch.email],
+      ['Phone', branch.phone],
+      ['Address line 1', branch.addressLine1],
+      ['Address line 2', branch.addressLine2],
+      ['City', branch.city],
+      ['State or region', branch.state],
+      ['Postal code', branch.postalCode],
+      ['Country', countryName(branch.countryCode)],
+      ['Was active', yesNo(branch.isActive)],
+      ...history(branch),
+    ],
+  }),
+  define<UserDetail>({
+    key: 'users',
+    plural: 'Users',
+    noun: 'user',
+    entity: 'User',
+    permissions: permissions.user,
+    needsCompany: false,
+    changesContext: false,
+    codeOf: (user) => user.username,
+    nameOf: (user) => user.displayName,
+    fieldsOf: (user) => [
+      ['Username', user.username],
+      ['Display name', user.displayName],
+      ['Email', user.email],
+      ['Roles', user.roles.map((role) => role.name).join(', ')],
+      ['Last sign-in', instant(user.lastLoginAt)],
+      ['Was active', yesNo(user.isActive)],
+      ...history(user),
+    ],
+  }),
+  define<RoleDetail>({
+    key: 'roles',
+    plural: 'Roles',
+    noun: 'role',
+    entity: 'Role',
+    permissions: permissions.role,
+    needsCompany: false,
+    changesContext: false,
+    codeOf: (role) => role.code,
+    nameOf: (role) => role.name,
+    fieldsOf: (role) => [
+      ['Code', role.code],
+      ['Name', role.name],
+      ['Description', role.description],
+      ['Was active', yesNo(role.isActive)],
+      ...history(role),
+    ],
+  }),
+  define<Country>({
+    key: 'countries',
+    plural: 'Countries',
+    noun: 'country',
+    entity: 'Country',
+    permissions: permissions.country,
+    needsCompany: false,
+    changesContext: false,
+    codeOf: (country) => country.code,
+    nameOf: (country) => country.name,
+    fieldsOf: (country) => [
+      ['Code', country.code],
+      ['Name', country.name],
+      ['Three-letter code', country.alpha3Code],
+      ['Dialing code', country.dialingCode],
+      ['Currency', country.currencyCode],
+      ['Was active', yesNo(country.isActive)],
+    ],
+  }),
+  define<FinancialYearDetail>({
+    key: 'financial-years',
+    plural: 'Financial years',
+    noun: 'financial year',
+    entity: 'FinancialYear',
+    permissions: permissions.financialYear,
+    needsCompany: true,
+    changesContext: true,
+    codeOf: (year) => year.code,
+    nameOf: (year) => year.name,
+    fieldsOf: (year) => [
+      ['Code', year.code],
+      ['Name', year.name],
+      ['Starts', formatDate(year.startDate)],
+      ['Ends', formatDate(year.endDate)],
+      ['Status', year.status],
+      ['Was active', yesNo(year.isActive)],
+      ...history(year),
+    ],
+  }),
+  define<FinancialPeriodDetail>({
+    key: 'financial-periods',
+    plural: 'Financial periods',
+    noun: 'financial period',
+    entity: 'FinancialPeriod',
+    permissions: permissions.financialPeriod,
+    needsCompany: true,
+    changesContext: true,
+    codeOf: (period) => period.code,
+    nameOf: (period) => period.name,
+    fieldsOf: (period) => [
+      ['Code', period.code],
+      ['Name', period.name],
+      ['Financial year', period.yearCode],
+      ['Number in the year', period.sequenceNumber],
+      ['Starts', formatDate(period.startDate)],
+      ['Ends', formatDate(period.endDate)],
+      ['Status', period.status],
+      ['Was active', yesNo(period.isActive)],
+      ...history(period),
+    ],
+  }),
+  define<DeletedTheme>({
+    key: 'themes',
+    plural: 'Themes',
+    noun: 'theme',
+    entity: 'Theme',
+    path: 'settings/themes',
+    // A person's own themes need no permission, and the organization's are listed only to those who may change them.
+    permissions: {},
+    needsCompany: false,
+    changesContext: false,
+    columns: { first: 'Name', second: 'For', secondOf: (theme) => (theme.scope === 'organization' ? 'Everybody' : 'Only you') },
+    // The organization's themes are written as changes to the organization's settings, so a deletion is told by what it says.
+    logOf: (theme) =>
+      theme.scope === 'organization'
+        ? { entity: 'OrganizationTheme', isDeletion: (entry) => entry.actionDescription.startsWith('Deleted ') }
+        : { entity: 'Theme', isDeletion: (entry) => entry.activityType === 'Delete' },
+    codeOf: (theme) => theme.name,
+    nameOf: (theme) => theme.name,
+    fieldsOf: (theme) => [
+      ['Name', theme.name],
+      ['For', theme.scope === 'organization' ? 'Everybody' : 'Only you'],
+      ...themeSettings(theme.values),
+      ...history(theme),
+    ],
+  }),
+];
+
+/** The kinds a person may look at: each takes its own View permission, as its own screen does. */
+export const deletedTypesFor = (can: (permission: string) => boolean): readonly DeletedType[] =>
+  DELETED_TYPES.filter((type) => type.permissions.view === undefined || can(type.permissions.view));
+
+export const logOf = (type: DeletedType, row: DeletedRow): DeletedLog => type.logOf?.(row) ?? { entity: type.entity, isDeletion: (entry) => entry.activityType === 'Delete' };

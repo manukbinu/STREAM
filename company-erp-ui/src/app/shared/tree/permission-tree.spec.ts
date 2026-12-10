@@ -125,6 +125,7 @@ describe('PermissionTree', () => {
         'administration.basic.financial-management',
         'administration.activity',
         'administration.activity.activity-logs',
+        'administration.activity.deleted-records',
         'settings',
         'settings.login-page',
         'settings.organization-defaults',
@@ -153,7 +154,7 @@ describe('PermissionTree', () => {
       await press(button(DEFAULT_UI_TEXT.permissionTreeExpandAll));
       expect(codes()).toContain(COMPANY);
       expect(codes()).toContain(YEAR);
-      expect(codes()).toHaveLength(23);
+      expect(codes()).toHaveLength(25);
 
       await press(button(DEFAULT_UI_TEXT.permissionTreeCollapseAll));
       expect(codes()).toEqual(['administration', 'settings']);
@@ -596,7 +597,7 @@ describe('PermissionTree', () => {
       });
 
       expect(grants.codes()).not.toContain(COMPANY);
-      expect(effectiveView.codes()).toHaveLength(23);
+      expect(effectiveView.codes()).toHaveLength(25);
       expect(effectiveView.codes()).toContain(COMPANY);
     });
 

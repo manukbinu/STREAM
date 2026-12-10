@@ -171,6 +171,26 @@ export class AuthService {
     }
   }
 
+  /** Asks for a reset link to be emailed. The server answers the same whether or not anybody has that name or address. */
+  async requestPasswordReset(usernameOrEmail: string): Promise<ChangePasswordResult> {
+    try {
+      await firstValueFrom(this.http.post<void>(`${API_PREFIX}/auth/forgot-password`, { usernameOrEmail }));
+      return { ok: true };
+    } catch (cause) {
+      return { ok: false, error: ApiError.from(cause) };
+    }
+  }
+
+  /** Sets a new password with the token from an emailed link. The server ends every session of that person. */
+  async resetPassword(token: string, newPassword: string): Promise<ChangePasswordResult> {
+    try {
+      await firstValueFrom(this.http.post<void>(`${API_PREFIX}/auth/reset-password`, { token, newPassword }));
+      return { ok: true };
+    } catch (cause) {
+      return { ok: false, error: ApiError.from(cause) };
+    }
+  }
+
   /** The API said a new password is required (an administrator asked for it while the person was working). */
   requirePasswordChange(): void {
     const user = this.state().user;

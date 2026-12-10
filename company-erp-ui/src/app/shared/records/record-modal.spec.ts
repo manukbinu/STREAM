@@ -1,6 +1,6 @@
 import { Injector, runInInjectionContext, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AsyncSubject, of, throwError } from 'rxjs';
+import { AsyncSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ModalRef } from '../modal/modal-ref';
 import { ModalService } from '../modal/modal-service';
@@ -20,8 +20,10 @@ class CompanyForm {}
 /** What a modal service hands back: a reference whose `closed` the test can finish. */
 function fakeRef() {
   const closed = new AsyncSubject<unknown>();
+  const saved = new Subject<unknown>();
   return {
     closed: closed.asObservable(),
+    saved,
     requestClose: vi.fn(() => Promise.resolve(true)),
     close: vi.fn((result?: unknown) => {
       closed.next(result);
@@ -82,6 +84,17 @@ describe('RecordModals', () => {
 
     ref.finish({ id: 1, code: 'NWT', name: 'Northwind' });
     expect(await handle.result).toEqual({ id: 1, code: 'NWT', name: 'Northwind' });
+  });
+
+  it('passes on what Save and New saved while the modal stays open', async () => {
+    const onSavedAndNew = vi.fn();
+    modals().open(definition, { mode: 'create' }, { onSavedAndNew });
+    const { ref } = await nextOpened();
+
+    ref.saved.next({ id: 1, code: 'NWT', name: 'Northwind' });
+
+    expect(onSavedAndNew).toHaveBeenCalledExactlyOnceWith({ id: 1, code: 'NWT', name: 'Northwind' });
+    expect(ref.close).not.toHaveBeenCalled();
   });
 
   it('loads the record first, so the form has it at its first render, and builds the header from it', async () => {

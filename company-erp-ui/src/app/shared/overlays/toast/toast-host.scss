@@ -5,14 +5,15 @@
   display: contents;
 }
 
-// The top end of the window, above everything, drawn once for the whole application. Only the toasts take the pointer; the gaps
-// between them, and the rest of the strip, let the page underneath be clicked.
+// The bottom end of the window (the bottom right; the bottom left in a right-to-left language), above everything, drawn once for the whole
+// application. The newest toast is the lowest and pushes the older ones up. Only the toasts take the pointer; the gaps between them, and the rest of
+// the strip, let the page underneath be clicked.
 .toasts {
   // The browser's own styles for a popover (a centred, bordered, scrolling box with a background) are all taken off: this one is a
   // strip, and nothing about it is drawn. Where there is no popover, the `z-index` puts it on the layer scale.
   position: fixed;
   inset: auto;
-  inset-block-start: calc(var(--erp-toast-offset) + env(safe-area-inset-top));
+  inset-block-end: calc(var(--erp-toast-offset) + env(safe-area-inset-bottom));
   inset-inline-end: var(--erp-toast-offset);
   z-index: var(--erp-z-toast);
   display: flex;
@@ -29,11 +30,11 @@
   pointer-events: none;
 }
 
-// On a phone the toasts span the window, inset a little from each edge.
+// On a phone the toasts span the bottom of the window, inset a little from each edge.
 @media (max-width: 48rem) {
   .toasts {
     inset-inline: var(--erp-space-3);
-    inset-block-start: calc(var(--erp-space-3) + env(safe-area-inset-top));
+    inset-block-end: calc(var(--erp-space-3) + env(safe-area-inset-bottom));
     width: auto;
   }
 }

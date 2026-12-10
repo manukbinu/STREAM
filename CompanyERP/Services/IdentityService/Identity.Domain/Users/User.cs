@@ -132,6 +132,16 @@ public sealed class User : AuditableEntity, IHasAuditLabel
         Raise(UserActivities.ChangePassword, $"'{Username}' changed their password", module: "Authentication", section: null);
     }
 
+    /// <summary>
+    /// The person chose a new password from the link emailed to them. The same as <see cref="ChangePassword"/>, except that the proof was the link and
+    /// not the current password, and the entry says so.
+    /// </summary>
+    public void ChangePasswordByResetLink(string passwordHash)
+    {
+        SetPassword(passwordHash, mustChange: false);
+        Raise(UserActivities.ChangePassword, $"'{Username}' chose a new password from an emailed reset link", module: "Authentication", section: null);
+    }
+
     /// <summary>Replaces the hash after a successful sign-in because the hashing parameters have been strengthened since it was made.</summary>
     public void RehashPassword(string passwordHash) => PasswordHash = passwordHash;
 

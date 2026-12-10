@@ -8,7 +8,7 @@
   gap: var(--erp-space-3);
 }
 
-// A screen, and the column of content in the middle of it: 64, 80 and 100 rem of a screen of 120.
+// A screen, and the column of content in the middle of it: 64 and 100 rem of a screen of 120; the default and full fill it.
 .screen {
   display: flex;
   justify-content: center;
@@ -29,10 +29,6 @@
 
 .screen[data-width='narrow'] {
   --_share: 53%;
-}
-
-.screen[data-width='default'] {
-  --_share: 67%;
 }
 
 .screen[data-width='wide'] {

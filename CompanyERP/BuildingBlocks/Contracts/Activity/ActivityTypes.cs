@@ -18,6 +18,9 @@ public static class ActivityTypes
     public const string ChangeUserStatus = "ChangeUserStatus";
     public const string ChangePassword = "ChangePassword";
 
+    /// <summary>Somebody asked for a link to reset a forgotten password, and one was emailed to the account's address.</summary>
+    public const string RequestPasswordReset = "RequestPasswordReset";
+
     /// <summary>An administrator set another person's password (and they must choose their own at the next sign-in).</summary>
     public const string ResetPassword = "ResetPassword";
 

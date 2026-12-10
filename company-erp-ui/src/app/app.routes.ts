@@ -16,6 +16,20 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/login/login').then((module) => module.LoginPage),
   },
   {
+    path: 'forgot-password',
+    canActivate: [guestGuard],
+    title: 'Forgot password',
+    data: { productTitle: true },
+    loadComponent: () => import('./features/auth/forgot-password/forgot-password').then((module) => module.ForgotPasswordPage),
+  },
+  // Open to anyone holding a link from an email, signed in or not.
+  {
+    path: 'reset-password',
+    title: 'Reset password',
+    data: { productTitle: true },
+    loadComponent: () => import('./features/auth/reset-password/reset-password').then((module) => module.ResetPasswordPage),
+  },
+  {
     path: 'change-password',
     canActivate: [passwordChangeGuard],
     title: 'Change password',
@@ -32,7 +46,7 @@ export const routes: Routes = [
     canActivate: [authenticatedGuard],
     loadComponent: () => import('./layout/shell/shell').then((module) => module.Shell),
     children: [
-      { path: '', pathMatch: 'full', title: 'Home', loadComponent: () => import('./features/home/home').then((module) => module.HomePage) },
+      { path: '', pathMatch: 'full', title: 'Dashboard', loadComponent: () => import('./features/dashboard/dashboard').then((module) => module.DashboardPage) },
       { path: 'settings', loadChildren: () => import('./features/settings/settings.routes').then((module) => module.SETTINGS_ROUTES) },
       { path: 'administration', loadChildren: () => import('./features/administration/administration.routes').then((module) => module.ADMINISTRATION_ROUTES) },
       { path: 'forbidden', title: 'Not allowed', loadComponent: () => import('./features/system/forbidden/forbidden').then((module) => module.ForbiddenPage) },

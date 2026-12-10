@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Domain.Branches;
 using CompanyERP.Administration.Domain.Companies;
+using CompanyERP.Administration.Domain.Countries;
 using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.LoginPage;
 using CompanyERP.Administration.Domain.Media;
@@ -30,6 +31,9 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>The themes that exist: every person's own and the organization's. Who may read which is decided by the handler, not by a filter.</summary>
     DbSet<Theme> Themes { get; }
 
+    /// <summary>Every theme, the deleted ones included: what a deleted theme is looked at and brought back through.</summary>
+    IQueryable<Theme> ThemesIncludingDeleted();
+
     /// <summary>What the sign-in page says and shows: at most one live row, for the whole organization.</summary>
     DbSet<LoginPageSettings> LoginPages { get; }
 
@@ -38,6 +42,12 @@ public interface IAdministrationDb : IUnitOfWork
 
     /// <summary>The companies not deleted. Global master data: there is no company filter, and who may <em>see</em> a company is decided by the handler.</summary>
     DbSet<Company> Companies { get; }
+
+    /// <summary>The countries not deleted. Global master data.</summary>
+    DbSet<Country> Countries { get; }
+
+    /// <summary>Every country, deleted ones included.</summary>
+    IQueryable<Country> CountriesIncludingDeleted();
 
     /// <summary>The branches of the working company, not deleted. Reading it with no working company is refused by the platform.</summary>
     DbSet<Branch> Branches { get; }

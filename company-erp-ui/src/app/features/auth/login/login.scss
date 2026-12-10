@@ -22,16 +22,10 @@
   gap: var(--erp-space-2) var(--erp-space-3);
 }
 
-// "Forgot password?" reads as a link, though it is a button that opens a note.
+// "Forgot password?" reads as a link, though it is a button.
 .forgot {
   --erp-color-text: var(--erp-color-link);
   --erp-button-font-weight: var(--erp-font-weight-semibold);
-}
-
-.forgot-note {
-  max-width: 18rem;
-  margin: 0;
-  padding: var(--erp-space-3) var(--erp-space-4);
 }
 
 // The one filled button of the page glows softly while the keyboard is on it, with the focus ring.

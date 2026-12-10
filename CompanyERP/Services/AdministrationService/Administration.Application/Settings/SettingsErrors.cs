@@ -31,6 +31,12 @@ internal static class SettingsErrors
 
     public static Error OrganizationThemeNameTaken() => CommonErrors.ConflictOnField("theme.name_taken", "name", "The organization already has a theme with this name. Choose a different one.");
 
+    /// <summary>A deleted theme cannot come back while a live one has taken its name; there is no form here to give it another.</summary>
+    public static Error RestoreThemeNameTaken(bool personal) => CommonErrors.ConflictOnField(
+        "theme.name_taken",
+        "name",
+        $"{(personal ? "You already have" : "The organization already has")} a theme with this name. Rename or delete that one, then restore this one.");
+
     /// <summary>A body that is not what the endpoint takes at all, or a rule of one field: said against that field.</summary>
     public static Error Invalid(string field, string message) =>
         Error.Validation(ValidationErrors.Code, "One or more validation errors occurred.", new Dictionary<string, string[]> { [field] = [message] });

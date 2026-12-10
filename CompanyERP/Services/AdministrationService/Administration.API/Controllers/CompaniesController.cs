@@ -33,8 +33,8 @@ public sealed class CompaniesController(
 
     [HttpGet("{id:long}")]
     [HasPermission(PermissionCodes.Administration.Basic.Companies.Company.View)]
-    public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken) =>
-        FromResult(await get.HandleAsync(new GetCompanyQuery(id), cancellationToken));
+    public async Task<IActionResult> GetById(long id, [FromQuery] bool includeDeleted, CancellationToken cancellationToken) =>
+        FromResult(await get.HandleAsync(new GetCompanyQuery(id, includeDeleted), cancellationToken));
 
     /// <summary>Makes a company. Answers 201 with the company and where to find it.</summary>
     [HttpPost]

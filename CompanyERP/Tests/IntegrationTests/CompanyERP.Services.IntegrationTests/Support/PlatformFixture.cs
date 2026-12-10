@@ -1,3 +1,4 @@
+using CompanyERP.Identity.Application.Abstractions;
 using System.Diagnostics;
 using System.Globalization;
 using CompanyERP.Administration.Infrastructure.Persistence;
@@ -26,6 +27,7 @@ public sealed class PlatformFixture : IAsyncLifetime
             // No allowance for a duplicate refresh request here, so replaying a used token is theft at once and a test need not wait ten
             // seconds to see it. The allowance itself is tested with a controllable clock, in AuthenticationLifecycleTests.
             Settings = new Dictionary<string, string> { ["Auth:RefreshReuseLeeway"] = "00:00:00" },
+            ConfigureTestHost = services => services.AddSingleton<IEmailTransport>(Email),
         };
 
         OrgEvents = new OrgEventsDestination(() => Identity.Server.CreateHandler());
@@ -55,6 +57,9 @@ public sealed class PlatformFixture : IAsyncLifetime
 
     /// <summary>Where the Administration service of this run keeps the images people upload: a folder of its own under the system's temporary folder, gone when the platform is.</summary>
     public string MediaFolder { get; }
+
+    /// <summary>What Identity would have emailed.</summary>
+    public CapturedEmail Email { get; } = new();
 
     /// <summary>The people who exist only in the tests of the Administration service, with the permissions and scope a test gives them.</summary>
     public AdministrationPeople People { get; } = new();

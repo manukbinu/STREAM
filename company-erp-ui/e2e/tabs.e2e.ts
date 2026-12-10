@@ -57,7 +57,7 @@ test.describe('two tabs', () => {
 
   test("somebody else signing in in another tab ends this tab's session instead of showing the wrong person's data", async ({ page }) => {
     await signIn(page, USERS.member);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Grace');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
 
     // What another tab says when a different person has signed in on the shared cookie (a second sign-in cannot be opened from the
     // sign-in page of a browser that is already signed in, so the message itself is sent).

@@ -4,7 +4,7 @@ import { entityLabel, presentActivity } from './activity-types';
 /** Every kind the platform writes today (`ActivityTypes` in the server's contracts). */
 const WRITTEN = [
   'Login', 'Logout', 'FailedLogin', 'Create', 'Update', 'Delete', 'Restore', 'ChangeUserRole', 'GrantPermission', 'RevokePermission', 'ChangeUserStatus', 'ChangePassword',
-  'ResetPassword', 'ChangeUserAccess', 'ChangeActiveCompany', 'ChangeActiveBranch', 'ChangeActiveFinancialPeriod', 'OpenFinancialYear', 'CloseFinancialYear', 'LockFinancialYear',
+  'RequestPasswordReset', 'ResetPassword', 'ChangeUserAccess', 'ChangeActiveCompany', 'ChangeActiveBranch', 'ChangeActiveFinancialPeriod', 'OpenFinancialYear', 'CloseFinancialYear', 'LockFinancialYear',
   'ReopenFinancialYear', 'OpenFinancialPeriod', 'CloseFinancialPeriod', 'LockFinancialPeriod', 'ReopenFinancialPeriod', 'ChangeStatus', 'ModifyCompany', 'ModifyBranch', 'ModifyUser',
   'ModifySettings', 'SecurityAlert', 'SystemEvent',
 ];

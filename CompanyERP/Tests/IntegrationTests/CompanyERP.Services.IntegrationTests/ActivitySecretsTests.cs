@@ -1,3 +1,4 @@
+using CompanyERP.Identity.Application.Authentication;
 using System.Globalization;
 using System.Text.Json;
 using CompanyERP.Contracts.Authorization;
@@ -193,6 +194,29 @@ public sealed class ActivitySecretsTests(PlatformFixture platform)
         RememberTokens("signed in after a reset", again.Identity);
         (await again.IdentityPostAsync("/api/v1/auth/change-password", new { currentPassword = reset, newPassword = fourth })).Dispose();
         await RememberHashesAsync("after the last change", personId);
+
+        // ---- The person forgets it, and chooses another from the link that is emailed to them ------------------------------------------------------------------------
+        var fromTheLink = NewSecret("Password-From-A-Link");
+        Remember("a password chosen from a reset link", fromTheLink);
+        (await visitor.Identity.PublicPostAsync("/api/v1/auth/forgot-password", new { usernameOrEmail = username })).Dispose();
+        var resetToken = await platform.Email.TokenAsync($"{username}@changed.test");
+        Remember("a password reset token", resetToken);
+        Remember("a password reset token's hash", RefreshTokenSecret.Hash(resetToken));
+        (await visitor.Identity.PublicPostAsync("/api/v1/auth/reset-password", new { token = resetToken, newPassword = fromTheLink })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await RememberHashesAsync("after the reset by link", personId);
+
+        // ---- The administrator sets up email, with a mail password and a client secret ------------------------------------------------------------------------------
+        var mailPassword = NewSecret("Mail-Password");
+        var clientSecret = NewSecret("Client-Secret");
+        Remember("the mail password", mailPassword);
+        Remember("the Microsoft 365 client secret", clientSecret);
+        const string mail = "/api/v1/administration/mail-configuration";
+        var mailVersion = (await (await admin.IdentityGetAsync(mail)).ReadJsonAsync()).GetProperty("version");
+        (await admin.IdentityPutAsync(mail, new
+        {
+            isEnabled = false, method = "smtp", host = "smtp.example.test", port = 587, useTls = true, username = "mailer", password = mailPassword,
+            tenantId = "a-tenant", clientId = "a-client", clientSecret, resetSubject = "Reset your password", resetBody = "Open {link}", version = mailVersion,
+        })).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await again.Identity.LogoutAsync()).Dispose();
         (await visitor.Identity.LogoutAsync()).Dispose();
 

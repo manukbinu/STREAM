@@ -37,8 +37,8 @@ public sealed class FinancialPeriodsController(
 
     [HttpGet("{id:long}")]
     [HasPermission(PermissionCodes.Administration.Basic.FinancialManagement.FinancialPeriod.View)]
-    public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken) =>
-        FromResult(await get.HandleAsync(new GetFinancialPeriodQuery(id), cancellationToken));
+    public async Task<IActionResult> GetById(long id, [FromQuery] bool includeDeleted, CancellationToken cancellationToken) =>
+        FromResult(await get.HandleAsync(new GetFinancialPeriodQuery(id, includeDeleted), cancellationToken));
 
     /// <summary>Makes a period in a year of the working company (<c>financialYearId</c>). Answers 201 with the period and where to find it.</summary>
     [HttpPost]

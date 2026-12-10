@@ -3,6 +3,7 @@ import { Router, provideRouter, type ActivatedRouteSnapshot, type CanActivateFn,
 import { PermissionStore } from '@erp/core';
 import { ActivityLogList } from './activity-log/activity-log-list';
 import { ADMINISTRATION_ROUTES } from './administration.routes';
+import { DeletedRecordList } from './deleted-records/deleted-record-list';
 import { FinancialPeriodList } from './financial/financial-periods/financial-period-list';
 import { FinancialYearList } from './financial/financial-years/financial-year-list';
 import { ADMINISTRATION_PERMISSIONS } from './permissions';
@@ -14,6 +15,7 @@ describe('the Administration routes', () => {
     ['financial-years', 'Financial years', ADMINISTRATION_PERMISSIONS.financialYear.view, () => FinancialYearList],
     ['financial-periods', 'Financial periods', ADMINISTRATION_PERMISSIONS.financialPeriod.view, () => FinancialPeriodList],
     ['activity-log', 'Activity log', ADMINISTRATION_PERMISSIONS.activityLog.view, () => ActivityLogList],
+    ['deleted-records', 'Deleted records', ADMINISTRATION_PERMISSIONS.deletedRecords.view, () => DeletedRecordList],
   ] as const)('%s', (path, title, view, screen) => {
     it('is a screen of its own, with a title, loaded when it is opened', async () => {
       const route = routeOf(path);
@@ -65,6 +67,6 @@ describe('the Administration routes', () => {
     const paths = ADMINISTRATION_ROUTES.map((route) => route.path ?? '');
 
     expect(paths.filter((path) => /(^|\/)(new|create|add|edit)$/.test(path))).toEqual([]);
-    expect(paths).toEqual(expect.arrayContaining(['companies', 'branches', 'users', 'roles', 'financial-years', 'financial-periods', 'activity-log']));
+    expect(paths).toEqual(expect.arrayContaining(['companies', 'branches', 'countries', 'users', 'roles', 'financial-years', 'financial-periods', 'activity-log', 'deleted-records']));
   });
 });

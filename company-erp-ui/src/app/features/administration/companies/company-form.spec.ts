@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ApiError } from '@erp/core';
+import { ApiError, CountryDirectory } from '@erp/core';
 import { ModalService, NotificationService, PERMISSION_CHECKER, type RecordModalData } from '@erp/ui';
 import { lastValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -46,6 +46,7 @@ describe('CompanyForm', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: CompaniesApi, useValue: { create, update } },
+        { provide: CountryDirectory, useValue: { options: () => [{ value: 'AE', label: 'United Arab Emirates' }], nameOf: (code: string | null) => (code === 'AE' ? 'United Arab Emirates' : (code ?? '')), reload: () => undefined } },
         { provide: PERMISSION_CHECKER, useValue: { can: () => allowed } },
       ],
     });

@@ -1,17 +1,12 @@
 import { Component, DestroyRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators, type ValidationErrors, type ValidatorFn } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService, BrandingService, safeReturnUrl } from '@erp/core';
 import { Alert, Button, NotificationService, PasswordInput, applyServerErrors } from '@erp/ui';
 import { AuthBrand } from '../auth-brand/auth-brand';
 import { AuthFrame } from '../auth-frame/auth-frame';
-
-/** The confirmation must be the same as the field it confirms. */
-const sameAs =
-  (otherName: string): ValidatorFn =>
-  (control: AbstractControl): ValidationErrors | null =>
-    control.parent?.get(otherName)?.value === control.value ? null : { mismatch: true };
+import { sameAs } from '../same-as';
 
 /**
  * Choosing a new password. Two reasons to be here:

@@ -1,0 +1,68 @@
+<erp-list-page heading="Deleted records" description="What has been deleted. Open a record to see it in full, and restore it if it is needed again.">
+  @if (type(); as current) {
+    <ng-container ngProjectAs="[erpListFilters]">
+      <erp-filter-bar
+        erpListFilters
+        label="Filter deleted records"
+        searchLabel="Search deleted records"
+        [searchPlaceholder]="current.columns?.first ?? 'Code or name'"
+        [search]="query.search()"
+        (searchChange)="query.setSearch($event)"
+        [activeCount]="query.search() ? 1 : 0"
+        (clear)="query.setSearch('')"
+      >
+          <erp-select label="Type of record" size="sm" [options]="typeOptions()" [value]="current.key" (valueChange)="query.setFilter('type', $event)" />
+      </erp-filter-bar>
+    </ng-container>
+  }
+
+  @if (type(); as current) {
+    @if (needsCompany()) {
+      <erp-empty-state
+        icon="building-2"
+        heading="Choose a company first"
+        [description]="current.plural + ' belong to a company. Choose the one you are working in, and its deleted ones appear here.'"
+      >
+        <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+      </erp-empty-state>
+    } @else {
+      <erp-data-table
+        [label]="'Deleted ' + current.plural.toLowerCase()"
+        [rows]="list.rows()"
+        [rowKey]="rowKey"
+        [loading]="list.loading()"
+        [error]="list.error()?.message"
+        (retry)="list.reload()"
+        [emptyTitle]="query.search() ? 'No deleted ' + current.noun + ' matches' : 'Nothing deleted'"
+        [emptyDescription]="query.search() ? 'Change the search, or clear it.' : 'There is no deleted ' + current.noun + ' to restore.'"
+      >
+        <erp-column id="code" [header]="current.columns?.first ?? 'Code'" primary>
+          <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ codeOf(row) }}</erp-record-link></ng-template>
+        </erp-column>
+        <erp-column id="name" [header]="current.columns?.second ?? 'Name'">
+          <ng-template erpCell let-row>{{ secondOf(row) }}</ng-template>
+        </erp-column>
+        <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+          <ng-template erpCell let-row>
+            <erp-row-actions [actions]="actionsOf(row)" [context]="nameOf(row)" (action)="act($event, row)" />
+          </ng-template>
+        </erp-column>
+      </erp-data-table>
+    }
+  } @else {
+    <erp-empty-state icon="trash-2" heading="Nothing to show" description="You may not view any kind of record that can be deleted. An administrator gives the permissions." />
+  }
+
+  @if (type() && !needsCompany()) {
+    <erp-paginator
+      erpListFooter
+      label="Deleted records"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  }
+</erp-list-page>

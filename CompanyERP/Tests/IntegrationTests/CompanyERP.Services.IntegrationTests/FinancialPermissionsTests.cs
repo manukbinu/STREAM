@@ -58,7 +58,7 @@ public sealed class FinancialPermissionsTests(PlatformFixture platform)
 
         nodes.ShouldBe(
         [
-            [Menu, "Menu", "Financial Management", "calendar-days", "", "administration.basic", "4"],
+            [Menu, "Menu", "Financial Management", "calendar-days", "", "administration.basic", "5"],
             [$"{Menu}.financial-period", "Page", "Financial Period", "", "/administration/financial-periods", Menu, "1"],
             [$"{Menu}.financial-year", "Page", "Financial Year", "", "/administration/financial-years", Menu, "0"],
         ]);
@@ -144,8 +144,8 @@ public sealed class FinancialPermissionsTests(PlatformFixture platform)
         using var response = await administrator.AtIdentityAsync("/api/v1/me/navigation");
 
         var body = await response.ReadJsonAsync();
-        var basic = body.GetProperty("modules")[0].GetProperty("items")[0];
-        var financial = basic.GetProperty("items")[4];
+        var basic = body.GetProperty("modules")[1].GetProperty("items")[0]; // the dashboard is first, then Administration
+        var financial = basic.GetProperty("items")[5];
         financial.StringProperty("code").ShouldBe(Menu);
         financial.StringProperty("name").ShouldBe("Financial Management");
         financial.StringProperty("kind").ShouldBe("menu");
@@ -167,13 +167,13 @@ public sealed class FinancialPermissionsTests(PlatformFixture platform)
         var viewing = await Visitor.SignInAsync(platform, roleCodes: viewer);
         var opening = await Visitor.SignInAsync(platform, roleCodes: opener);
 
-        var shown = (await (await viewing.AtIdentityAsync("/api/v1/me/navigation")).ReadJsonAsync()).GetProperty("modules")[0].GetProperty("items")[0].GetProperty("items").EnumerateArray().ToList();
+        var shown = (await (await viewing.AtIdentityAsync("/api/v1/me/navigation")).ReadJsonAsync()).GetProperty("modules")[1].GetProperty("items")[0].GetProperty("items").EnumerateArray().ToList();
         shown.Select(item => item.StringProperty("code")).ShouldBe([Menu]);
         shown[0].StringProperty("route").ShouldBe("/administration/financial-periods", "the menu with one page to open is that page");
         shown[0].GetProperty("items").GetArrayLength().ShouldBe(0);
 
         var none = await (await opening.AtIdentityAsync("/api/v1/me/navigation")).ReadJsonAsync();
-        none.GetProperty("modules").EnumerateArray().Select(module => module.StringProperty("code")).ShouldBe(["settings"], "only the right to view a page shows it");
+        none.GetProperty("modules").EnumerateArray().Select(module => module.StringProperty("code")).ShouldBe(["dashboard", "settings"], "only the right to view a page shows it; the dashboard is everybody's");
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using CompanyERP.Administration.Application.Themes;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Common.Web.Controllers;
 using CompanyERP.Common.Web.Security;
+using CompanyERP.SharedKernel.Paging;
 using CompanyERP.SharedKernel.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,7 +21,7 @@ public sealed record ThemeBody(string? Name, string? Scope, Dictionary<string, J
 /// The themes (<c>/api/v1/settings/themes</c>): a person's own and the organization's. Any signed-in person keeps their own; nobody reads or changes another person's (it is a 404).
 /// The organization's themes are for everybody to read and apply, and for a person who may change the organization's defaults to save, change and delete (the handler asks: whether
 /// a theme needs that permission depends on whose it is, which an attribute cannot say). They belong to the person and the organization, not to a company: the working-context
-/// headers are not looked at.
+/// headers are not looked at. A deleted theme is read under <c>deleted</c>, and brought back, by whoever could delete it.
 /// </summary>
 [ApiVersion("1.0")]
 [IgnoreOrgContext]
@@ -30,7 +31,10 @@ public sealed class ThemesController(
     IHandler<GetThemeQuery, ThemeView> get,
     IHandler<CreateThemeCommand, ThemeView> create,
     IHandler<UpdateThemeCommand, ThemeView> update,
-    IHandler<DeleteThemeCommand, Unit> delete) : ErpControllerBase
+    IHandler<DeleteThemeCommand, Unit> delete,
+    IHandler<ListDeletedThemesQuery, PagedResult<DeletedThemeSummary>> listDeleted,
+    IHandler<GetDeletedThemeQuery, DeletedThemeDetail> getDeleted,
+    IHandler<RestoreThemeCommand, ThemeView> restore) : ErpControllerBase
 {
     /// <summary>The person's own themes, then the organization's, each by name: <c>[{ id, name, scope, values, version }]</c>.</summary>
     [HttpGet]
@@ -61,4 +65,21 @@ public sealed class ThemesController(
     [Authorize]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken) =>
         FromResult(await delete.HandleAsync(new DeleteThemeCommand(id), cancellationToken), _ => NoContent());
+
+    /// <summary>A page of the deleted themes the person may bring back, by name, optionally narrowed by <c>search</c>.</summary>
+    [HttpGet("deleted")]
+    [Authorize]
+    public async Task<IActionResult> ListDeleted([FromQuery] ListRequest request, CancellationToken cancellationToken) =>
+        FromResult(await listDeleted.HandleAsync(new ListDeletedThemesQuery(request.ToPage()), cancellationToken));
+
+    [HttpGet("deleted/{id:long}")]
+    [Authorize]
+    public async Task<IActionResult> GetDeleted(long id, CancellationToken cancellationToken) =>
+        FromResult(await getDeleted.HandleAsync(new GetDeletedThemeQuery(id), cancellationToken));
+
+    /// <summary>Brings a deleted theme back. Asking again is not an error.</summary>
+    [HttpPost("{id:long}/restore")]
+    [Authorize]
+    public async Task<IActionResult> Restore(long id, CancellationToken cancellationToken) =>
+        FromResult(await restore.HandleAsync(new RestoreThemeCommand(id), cancellationToken));
 }

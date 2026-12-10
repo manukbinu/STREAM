@@ -86,7 +86,7 @@ end-to-end ones need the running platform, [`runbook-local.md`](runbook-local.md
 ## 9. Known limits and decisions
 
 - **Styles may be inline** in the content security policy (`style-src 'self' 'unsafe-inline'`): Angular adds each component's styles to the page as it is first used. A policy with a nonce per response would need the page to be made for every request; it is not worth the cost while no script can be injected, because a style cannot run code. Scripts are strict.
-- **No second factor and no email.** A forgotten password is reset by an administrator (Users, Reset password, a temporary password the person must replace). A second factor and a self-service reset need an email or authenticator provider, which the client has not chosen (plan, section 13).
+- **No second factor.** A forgotten password is reset by an emailed link ([`0039`](adr/0039-a-forgotten-password-is-reset-by-an-emailed-link.md)) or by an administrator, so a person's mailbox protects their account. A second factor needs an authenticator provider, which the client has not chosen (plan, section 13).
 - **The rate limit is per address.** Behind a proxy it counts the proxy unless the proxy is listed in `ForwardedHeaders__KnownProxies`, so the real client address is used.
 - **Uploaded pictures are not re-encoded** (no approved image library): they are validated strictly and served unchanged, so a picture keeps whatever metadata it had ([`0034`](adr/0034-personalization-as-built.md)).
 - **No penetration test has been done.** Everything above is checked by the platform's own tests; an independent test before a public launch is advisable.

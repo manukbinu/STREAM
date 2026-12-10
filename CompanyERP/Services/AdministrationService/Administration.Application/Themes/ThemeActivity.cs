@@ -6,8 +6,8 @@ using CompanyERP.SharedKernel.Activity;
 namespace CompanyERP.Administration.Application.Themes;
 
 /// <summary>
-/// What a change to a theme says in the activity log. A person's own themes are written the way their own preferences are (a creation, an update, a deletion: their private business, in
-/// the shape every record has), and the organization's as <c>ModifySettings</c>, like everything else an administrator changes about the organization. Either way one action is one
+/// What a change to a theme says in the activity log. A person's own themes are written the way their own preferences are (a creation, an update, a deletion, a restore: their private
+/// business, in the shape every record has), and the organization's as <c>ModifySettings</c>, like everything else an administrator changes about the organization. Either way one action is one
 /// entry, whose record is the theme's name, and which holds the name and the settings (colours and words, nothing else).
 /// </summary>
 internal static class ThemeActivity
@@ -53,6 +53,9 @@ internal static class ThemeActivity
 
     public static ActivityRecord Deleted(Theme theme, IReadOnlyDictionary<string, string> values) =>
         Write(theme, ActivityTypes.Delete, $"Deleted Theme '{theme.Name}'", $"Deleted the organization theme '{theme.Name}'", new { name = theme.Name, values }, null);
+
+    public static ActivityRecord Restored(Theme theme, IReadOnlyDictionary<string, string> values) =>
+        Write(theme, ActivityTypes.Restore, $"Restored Theme '{theme.Name}'", $"Restored the organization theme '{theme.Name}'", null, new { name = theme.Name, values });
 
     private static ActivityRecord Write(Theme theme, string personalType, string personalSentence, string organizationSentence, object? oldValues, object? newValues) =>
         theme.IsPersonal

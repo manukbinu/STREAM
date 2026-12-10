@@ -1,6 +1,7 @@
 using CompanyERP.Common.Infrastructure.Persistence;
 using CompanyERP.Identity.Application.Abstractions;
 using CompanyERP.Identity.Domain.Authorization;
+using CompanyERP.Identity.Domain.Mail;
 using CompanyERP.Identity.Domain.Organization;
 using CompanyERP.Identity.Domain.Users;
 using CompanyERP.SharedKernel.Entities;
@@ -20,6 +21,10 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+
+    public DbSet<MailConfiguration> MailConfigurations => Set<MailConfiguration>();
 
     public DbSet<Role> Roles => Set<Role>();
 

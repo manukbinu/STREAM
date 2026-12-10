@@ -7,6 +7,7 @@ public static class SessionRevocationReasons
 {
     public const string Logout = "logout";
     public const string PasswordChanged = "password_changed";
+    public const string PasswordReset = "password_reset";
     public const string TokenReuse = "token_reuse";
     public const string AdministratorAction = "administrator_action";
     public const string AccountDeactivated = "account_deactivated";

@@ -31,6 +31,9 @@ public sealed class RateLimitOptions
     public RateLimitRule Login { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
 
     public RateLimitRule Refresh { get; set; } = new() { PermitLimit = 60, WindowSeconds = 60 };
+
+    /// <summary>Asking for a reset link and using one, together.</summary>
+    public RateLimitRule PasswordReset { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
 }
 
 public sealed class RateLimitRule

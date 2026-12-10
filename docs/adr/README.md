@@ -43,5 +43,7 @@ which stage implements it; a decision can be accepted before it is built.
 | [0036](0036-a-company-starts-with-its-current-financial-year.md) | A company starts with its current financial year and period: made in the same save as the company, Open, with the current month Open; the seed gives it to companies that have none | Stage 9 follow-up |
 | [0037](0037-a-new-installation-starts-with-the-saved-look.md) | A new installation starts with the organization's saved look: a seed file written from a running system, applied only where the organization has no look | Follow-up |
 | [0038](0038-the-sign-in-page-has-a-product-side-and-an-organization-side.md) | The sign-in page: a fixed product side beside the side the organization makes its own; pictures up to 5 MB; light by default | Follow-up |
+| [0039](0039-a-forgotten-password-is-reset-by-an-emailed-link.md) | A forgotten password is reset by a link sent to the person's email: single use, short-lived, sent over any SMTP server | Follow-up |
+| [0040](0040-mail-is-configured-in-the-application.md) | Email is configured in the application: SMTP or Microsoft 365, secrets encrypted, an editable reset message | Follow-up |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

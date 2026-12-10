@@ -13,6 +13,7 @@ public static class IdentityApiSetup
 {
     public const string LoginLimiter = "login";
     public const string RefreshLimiter = "refresh";
+    public const string PasswordResetLimiter = "password-reset";
 
     /// <summary>Identity's own web pieces: security with local keys and snapshots, the refresh cookie, the origin check, and rate limits on sign-in and refresh.</summary>
     public static IServiceCollection AddIdentityApi(this IServiceCollection services, IConfiguration configuration)
@@ -37,6 +38,7 @@ public static class IdentityApiSetup
         {
             limiter.AddPolicy(LoginLimiter, context => PerClient(context, limits.Value.Login));
             limiter.AddPolicy(RefreshLimiter, context => PerClient(context, limits.Value.Refresh));
+            limiter.AddPolicy(PasswordResetLimiter, context => PerClient(context, limits.Value.PasswordReset));
         });
 
         return services;

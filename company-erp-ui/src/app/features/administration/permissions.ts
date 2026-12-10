@@ -26,6 +26,7 @@ const lifecycle = (page: string) => ({
 export const ADMINISTRATION_PERMISSIONS = {
   company: records('administration.basic.companies.company'),
   branch: records('administration.basic.branches.branch'),
+  country: records('administration.basic.countries.country'),
   user: records('administration.basic.users.user'),
   /** A person's roles, companies and branches: a permission of its own, apart from editing the person. */
   userAccess: { view: 'administration.basic.users.access.view', edit: 'administration.basic.users.access.edit' },
@@ -40,4 +41,11 @@ export const ADMINISTRATION_PERMISSIONS = {
     export: 'administration.activity.activity-logs.activity-log.export',
     print: 'administration.activity.activity-logs.activity-log.print',
   },
+  /** How the system sends email. */
+  mailConfiguration: {
+    view: 'administration.settings.mail-configuration.mail-configuration.view',
+    edit: 'administration.settings.mail-configuration.mail-configuration.edit',
+  },
+  /** Opening the Deleted records screen; seeing and restoring a record take that record's own permissions. */
+  deletedRecords: { view: 'administration.activity.deleted-records.deleted-record.view' },
 } as const;

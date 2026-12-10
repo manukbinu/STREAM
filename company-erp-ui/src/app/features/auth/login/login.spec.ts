@@ -35,6 +35,7 @@ describe('LoginPage', () => {
         provideHttpClientTesting(),
         provideRouter([
           { path: 'login', component: LoginPage },
+          { path: 'forgot-password', component: Landing },
           { path: 'settings/theme', component: Landing },
           { path: '', component: Landing },
         ]),
@@ -222,19 +223,13 @@ describe('LoginPage', () => {
     }
   });
 
-  it('says that an administrator resets a forgotten password, when asked, without signing anybody in', async () => {
-    const { harness, element, http } = await open();
-    const forgot = buttonByName(element, 'Forgot password?');
-    expect(forgot.getAttribute('aria-expanded')).toBe('false');
+  it('takes a person who forgot their password to the page that emails them a link, without signing anybody in', async () => {
+    const { element, http, router } = await open();
 
-    forgot.click();
-    harness.detectChanges();
+    buttonByName(element, 'Forgot password?').click();
 
-    await vi.waitFor(() => expect(textOf(document.body)).toContain('Your administrator can reset it.'));
-    expect(forgot.getAttribute('aria-expanded')).toBe('true');
+    await vi.waitFor(() => expect(router.url).toBe('/forgot-password'));
     http.expectNone('/api/v1/auth/login');
-    forgot.click();
-    harness.detectChanges();
   });
 
   it('names the product and no company, since there may be more than one', async () => {

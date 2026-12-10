@@ -31,9 +31,7 @@
 
       <div class="options">
         <erp-checkbox label="Remember me" formControlName="rememberMe" />
-        <erp-button class="forgot" variant="ghost" size="sm" [erpPopover]="forgot" erpPopoverLabel="Forgot your password?" erpPopoverPlacement="bottom-end">
-          Forgot password?
-        </erp-button>
+        <erp-button class="forgot" variant="ghost" size="sm" (action)="forgotPassword()">Forgot password?</erp-button>
       </div>
 
       @if (failure(); as failure) {
@@ -53,7 +51,3 @@
     <p class="help">Trouble signing in? Contact your admin.</p>
   </section>
 </erp-auth-frame>
-
-<ng-template #forgot>
-  <p class="forgot-note">Your administrator can reset it. Ask them for a temporary password; you choose your own when you sign in with it.</p>
-</ng-template>

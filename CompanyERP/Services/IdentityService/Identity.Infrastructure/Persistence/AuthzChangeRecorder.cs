@@ -1,5 +1,6 @@
 using CompanyERP.Common.Infrastructure.Outbox;
 using CompanyERP.Identity.Domain.Authorization;
+using CompanyERP.Identity.Domain.Mail;
 using CompanyERP.Identity.Domain.Organization;
 using CompanyERP.Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -75,7 +76,9 @@ public static class AuthzChangeRecorder
     public static IReadOnlyCollection<Type> IgnoredTypes { get; } =
     [
         typeof(RefreshToken), // rotating a token changes no permission; ending the session (UserSession) does
+        typeof(PasswordResetToken), // a reset link changes no permission; using one ends sessions (UserSession)
         typeof(AuthzChange), // the feed itself
+        typeof(MailConfiguration), // how email is sent changes nobody's permissions
         typeof(OutboxMessage), // activity events
     ];
 

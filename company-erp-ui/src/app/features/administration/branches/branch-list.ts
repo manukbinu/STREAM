@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { WorkingContextStore } from '@erp/core';
+import { CountryDirectory, WorkingContextStore } from '@erp/core';
 import {
   AddButton,
   Button,
@@ -18,7 +18,6 @@ import {
   injectRecordRouting,
   type SelectOption,
 } from '@erp/ui';
-import { countryName } from '../data/countries';
 import { injectEmptyText } from '../data/empty-text';
 import { injectRecordList, type RowCommand } from '../data/record-list';
 import { rowActionsFor } from '../data/row-actions';
@@ -69,10 +68,15 @@ export class BranchList {
 
   protected readonly statusOptions: readonly SelectOption<string>[] = STATUS_FILTER_OPTIONS;
   protected readonly status = recordStatus;
-  protected readonly country = (branch: BranchSummary): string => countryName(branch.countryCode);
+  private readonly countries = inject(CountryDirectory);
+  protected readonly country = (branch: BranchSummary): string => this.countries.nameOf(branch.countryCode);
   protected readonly rowKey = (branch: BranchSummary): number => branch.id;
   protected readonly tone = (branch: BranchSummary) => (branch.isDeleted ? ('removed' as const) : branch.isActive ? null : ('muted' as const));
   protected readonly actionsOf = rowActionsFor(this.permissions);
+
+  constructor() {
+    this.countries.reload();
+  }
 
   protected act(id: string, branch: BranchSummary): void {
     switch (id) {

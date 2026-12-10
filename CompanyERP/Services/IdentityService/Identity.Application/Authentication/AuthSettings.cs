@@ -32,6 +32,18 @@ public sealed class AuthSettings
 
     public TimeSpan LockoutDuration { get; set; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>How long an emailed password-reset link works.</summary>
+    public TimeSpan PasswordResetLifetime { get; set; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>The least time between two reset emails to one person, so nobody's inbox can be flooded.</summary>
+    public TimeSpan PasswordResetCooldown { get; set; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// The address people open the application at, which the links in emails start with. From configuration only, never from a request's headers:
+    /// otherwise whoever asks for a link could choose where it points.
+    /// </summary>
+    public string ApplicationUrl { get; set; } = "https://localhost:7100";
+
     public int MinimumPasswordLength { get; set; } = 10;
 
     public int MaximumPasswordLength { get; set; } = 128;

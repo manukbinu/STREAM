@@ -17,6 +17,10 @@ public sealed record LoginRequest(string UsernameOrEmail, string Password, bool 
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
+public sealed record ForgotPasswordRequest(string UsernameOrEmail);
+
+public sealed record ResetPasswordRequest(string Token, string NewPassword);
+
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth")]
 public sealed class AuthController(
@@ -24,6 +28,8 @@ public sealed class AuthController(
     IHandler<RefreshCommand, AuthenticationResult> refresh,
     IHandler<LogoutCommand, Unit> logout,
     IHandler<ChangePasswordCommand, Unit> changePassword,
+    IHandler<ForgotPasswordCommand, Unit> forgotPassword,
+    IHandler<ResetPasswordWithLinkCommand, Unit> resetPassword,
     RefreshCookie cookie,
     TimeProvider time) : ErpControllerBase
 {
@@ -76,6 +82,22 @@ public sealed class AuthController(
     [IgnoreOrgContext]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken) =>
         FromResult(await changePassword.HandleAsync(new ChangePasswordCommand(request.CurrentPassword, request.NewPassword), cancellationToken), _ => NoContent());
+
+    /// <summary>Emails a password-reset link, if the name or address is somebody's. Answers the same either way.</summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [RequireWebClient]
+    [EnableRateLimiting(IdentityApiSetup.PasswordResetLimiter)]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken) =>
+        FromResult(await forgotPassword.HandleAsync(new ForgotPasswordCommand(request.UsernameOrEmail), cancellationToken), _ => NoContent());
+
+    /// <summary>Sets a new password using the token from an emailed link.</summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [RequireWebClient]
+    [EnableRateLimiting(IdentityApiSetup.PasswordResetLimiter)]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken) =>
+        FromResult(await resetPassword.HandleAsync(new ResetPasswordWithLinkCommand(request.Token, request.NewPassword), cancellationToken), _ => NoContent());
 
     private IActionResult Session(Result<AuthenticationResult> result)
     {

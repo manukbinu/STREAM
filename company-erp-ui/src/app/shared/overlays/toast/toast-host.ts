@@ -15,7 +15,7 @@ interface ShownToast {
 const INTERRUPTS: readonly ToastTone[] = ['warning', 'danger'];
 
 /**
- * Draws the toasts of `NotificationService` at the top end of the window, above everything else, and announces them to screen readers.
+ * Draws the toasts of `NotificationService` at the bottom end of the window, above everything else, and announces them to screen readers.
  * Put one in the application's root template; nothing else in the application draws toasts. (A second host stays empty while the first
  * exists, so a page that carries its own, like the UI kit, never shows a toast twice.)
  *

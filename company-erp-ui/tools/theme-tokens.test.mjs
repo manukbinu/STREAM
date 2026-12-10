@@ -322,3 +322,26 @@ test('the text of the sign-in product panel reads over its overlay, even with a 
   assert.deepEqual(failures, []);
   assert.ok(contrastRatio(colour('teal-bright'), colour('panel-bg')) >= MIN_UI_CONTRAST, 'the active slide indicator on the panel');
 });
+
+// --- toasts ----------------------------------------------------------------------------------------------------------------
+// A toast's glass is tinted by what it says (green, red or orange) and what is behind it shows through a little, so its words are measured with
+// white and with black behind the glass.
+for (const mode of ['light', 'dark']) {
+  test(`${mode}: the words on a tinted toast meet WCAG AA, whatever is behind the glass`, () => {
+    const env = environment(mode);
+    const colour = (token) => toColor(substituteVariables(`var(${token})`, env));
+    const alpha = number(env.get('--erp-glass-solid-alpha'), String.raw`calc\(([\d.]+) \+`);
+    const behind = [{ r: 255, g: 255, b: 255 }, { r: 0, g: 0, b: 0 }];
+
+    const failures = ['success', 'danger', 'other']
+      .flatMap((tone) =>
+        behind.flatMap((under) => {
+          const glass = mix(under, colour(`--erp-toast-${tone}-tint`), alpha);
+          return ['--erp-color-text', `--erp-toast-${tone}-accent`].map((front) => ({ pair: `${front} on a ${tone} toast over ${toHex(under)}`, ratio: contrastRatio(colour(front), glass) }));
+        }),
+      )
+      .filter(({ ratio }) => ratio < MIN_TEXT_CONTRAST);
+
+    assert.deepEqual(failures, []);
+  });
+}

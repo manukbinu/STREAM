@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
-import { WorkingContextStore } from '@erp/core';
+import { CountryDirectory, WorkingContextStore } from '@erp/core';
 import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type SelectOption } from '@erp/ui';
-import { countryName } from '../data/countries';
 import { injectEmptyText } from '../data/empty-text';
 import { injectRecordList, type RowCommand } from '../data/record-list';
 import { rowActionsFor } from '../data/row-actions';
@@ -47,10 +46,15 @@ export class CompanyList {
 
   protected readonly statusOptions: readonly SelectOption<string>[] = STATUS_FILTER_OPTIONS;
   protected readonly status = recordStatus;
-  protected readonly country = (company: CompanySummary): string => countryName(company.countryCode);
+  private readonly countries = inject(CountryDirectory);
+  protected readonly country = (company: CompanySummary): string => this.countries.nameOf(company.countryCode);
   protected readonly rowKey = (company: CompanySummary): number => company.id;
   protected readonly tone = (company: CompanySummary) => (company.isDeleted ? ('removed' as const) : company.isActive ? null : ('muted' as const));
   protected readonly actionsOf = rowActionsFor(this.permissions);
+
+  constructor() {
+    this.countries.reload();
+  }
 
   protected act(id: string, company: CompanySummary): void {
     switch (id) {

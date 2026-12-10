@@ -1,0 +1,27 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  <erp-form-section heading="Country">
+    <erp-text-input label="Name" formControlName="name" required maxlength="100" />
+    <erp-text-input
+      label="Code"
+      formControlName="code"
+      required
+      maxlength="2"
+      [readonly]="context.mode === 'edit'"
+      hint="Two letters, such as AE or GB. It cannot be changed later."
+    />
+  </erp-form-section>
+
+  <erp-form-section heading="Details">
+    <erp-text-input label="Three-letter code" formControlName="alpha3Code" maxlength="3" hint="Such as ARE or GBR." />
+    <erp-text-input label="Dialing code" type="tel" formControlName="dialingCode" maxlength="10" hint="Such as +971." autocomplete="off" />
+    <erp-text-input label="Currency code" formControlName="currencyCode" maxlength="3" hint="Such as AED or GBP." />
+    <erp-text-input label="Current rate" [formControl]="currentRate" readonly />
+    <erp-checkbox label="Active" formControlName="isActive" hint="An inactive country is not offered in dropdowns." />
+  </erp-form-section>
+</erp-form-modal>

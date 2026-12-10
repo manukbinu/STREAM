@@ -9,8 +9,8 @@
   --erp-avatar-size-md: 2.5rem;
   --erp-avatar-size-lg: 3.5rem;
   --erp-badge-height: 1.5rem;
-  --erp-page-max-width: 80rem;
-  --erp-page-gap: var(--erp-space-6);
+  --erp-page-max-width: none;
+  --erp-page-gap: var(--erp-space-3);
 
   // Avatar: the initials grow with the disc.
   --erp-avatar-font-size-sm: var(--erp-font-size-xs);
@@ -28,7 +28,7 @@
   --erp-badge-font-weight: var(--erp-font-weight-semibold);
   --erp-badge-border-width: var(--erp-border-width);
 
-  // Page and page header. `narrow` is for a form or a message; the default is for lists and dashboards; `full` has no limit.
+  // Page and page header. `narrow` is for a form or a message; the default (lists and dashboards) and `full` fill the window.
   --erp-page-max-width-narrow: 48rem;
   --erp-page-header-gap: var(--erp-space-2) var(--erp-space-4);
   // How much room the title and sentence ask for before the actions are allowed to wrap beneath them.
@@ -85,11 +85,11 @@
 
 @mixin density($density) {
   @if $density == compact {
-    --erp-page-padding: var(--erp-space-4);
+    --erp-page-padding: var(--erp-space-2);
     --erp-empty-state-padding-y-md: var(--erp-space-8);
     --erp-empty-state-padding-y-lg: var(--erp-space-12);
   } @else {
-    --erp-page-padding: var(--erp-space-6);
+    --erp-page-padding: var(--erp-space-3);
     --erp-empty-state-padding-y-md: var(--erp-space-12);
     --erp-empty-state-padding-y-lg: var(--erp-space-16);
   }

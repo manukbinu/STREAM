@@ -1,5 +1,7 @@
+using System.Text.Json;
 using CompanyERP.Administration.Application.Financial;
 using CompanyERP.Administration.Application.Settings;
+using CompanyERP.Administration.Domain.Countries;
 using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Common.Infrastructure.Persistence;
@@ -28,6 +30,7 @@ public static partial class AdministrationDatabase
         if (seedData)
         {
             await SeedOrganizationLookAsync(services, logger, cancellationToken);
+            await SeedCountriesAsync(services, logger, cancellationToken);
             await SeedFirstFinancialYearsAsync(services, logger, cancellationToken: cancellationToken);
         }
     }
@@ -77,6 +80,57 @@ public static partial class AdministrationDatabase
 
         return (defaults, themes);
     }
+
+    /// <summary>
+    /// Adds the countries of ISO 3166-1 (<c>Persistence/Seed/countries.json</c>: code, name and ISO 4217 currency), so the country dropdowns have
+    /// something to offer from the first day; the other details are for an administrator to fill in. A country whose code the table has ever had
+    /// is not added again, deleted ones included. One that is there without a currency, and that nobody has ever changed, is given its
+    /// currency; what an administrator has saved stays as they left it. So the seed is safe to run again.
+    /// </summary>
+    /// <returns>How many countries were added.</returns>
+    public static async Task<int> SeedCountriesAsync(IServiceProvider services, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        using var stream = typeof(AdministrationDatabase).Assembly.GetManifestResourceStream("countries.json")
+            ?? throw new InvalidOperationException("The seed file of the countries is not in the assembly.");
+        var seed = await JsonSerializer.DeserializeAsync<List<SeedCountry>>(stream, JsonSerializerOptions.Web, cancellationToken) ?? [];
+
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.Migrator);
+        var db = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+
+        var existing = await db.Countries.IgnoreQueryFilters([ErpFilters.SoftDelete]).ToListAsync(cancellationToken);
+        var codes = existing.Select(country => country.Code).ToHashSet(StringComparer.Ordinal);
+        var names = existing.Select(country => country.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var added = seed.Where(country => !codes.Contains(country.Code) && !names.Contains(country.Name))
+            .Select(country => Country.Create(new CountryProfile(country.Code, country.Name, CurrencyCode: country.CurrencyCode)))
+            .ToList();
+
+        var currencies = seed.ToDictionary(country => country.Code, country => country.CurrencyCode, StringComparer.Ordinal);
+        var filled = 0;
+        foreach (var country in existing.Where(country => !country.IsDeleted && country.CurrencyCode is null && country.ModifiedAt is null))
+        {
+            if (currencies.GetValueOrDefault(country.Code) is { } currency)
+            {
+                country.Update(new CountryProfile(country.Code, country.Name, country.Alpha3Code, country.DialingCode, currency));
+                filled++;
+            }
+        }
+
+        if (added.Count > 0 || filled > 0)
+        {
+            db.Countries.AddRange(added);
+            await db.SaveChangesAsync(cancellationToken);
+            LogCountriesGiven(logger, added.Count, filled);
+        }
+
+        return added.Count;
+    }
+
+    private sealed record SeedCountry(string Code, string Name, string? CurrencyCode = null);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Added {Count} countries and gave {Filled} their currency.")]
+    private static partial void LogCountriesGiven(ILogger logger, int count, int filled);
 
     /// <summary>The seed file, read from the assembly and judged by the settings registry.</summary>
     internal static OrganizationLook ReadOrganizationLook()

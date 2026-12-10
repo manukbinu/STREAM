@@ -7,8 +7,8 @@ const toColumns = (value: FormGridColumns | '1' | '2'): FormGridColumns => (valu
 
 /**
  * Lays the fields of a form out in a grid that follows its OWN width, not the window's (a container query on the grid itself): one
- * column below 32rem, two from there. So the same fields are one column in a small modal or on a phone, and two in a wide modal or
- * on a page, with no breakpoint for the page to know about.
+ * column below 32rem, two from there, and three from 48rem inside a modal. So the same fields are one column on a phone, two in a
+ * medium modal or on a page, and three in a wide modal, with no breakpoint for the screen to know about.
  *
  * `columns` can pin it: `1` is always one column, `2` always two. A field spans the whole row with `erpFormSpan="full"`.
  *
@@ -33,8 +33,8 @@ export class FormGrid {
 }
 
 /**
- * Makes a child of a form grid take the whole row: `erpFormSpan="full"`. `erpFormSpan="2"` is the same in a grid of at most two
- * columns, which is what it is.
+ * Makes a child of a form grid take the whole row: `erpFormSpan="full"`. `erpFormSpan="2"` does the same, also where the grid
+ * has three columns.
  */
 @Directive({
   selector: '[erpFormSpan]',

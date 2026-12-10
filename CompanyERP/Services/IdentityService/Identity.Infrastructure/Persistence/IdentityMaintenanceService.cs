@@ -80,6 +80,9 @@ internal sealed partial class IdentityMaintenanceService(IServiceScopeFactory sc
         var endedTokens = await db.RefreshTokens.Where(token => endedSessions.Contains(token.SessionId)).ExecuteDeleteAsync(cancellationToken);
         var sessions = await db.UserSessions.Where(session => session.RevokedAt != null ? session.RevokedAt < endedBefore : session.ExpiresAt < endedBefore).ExecuteDeleteAsync(cancellationToken);
 
+        // A reset link that expired a while ago is of no use to anybody.
+        await db.PasswordResetTokens.Where(token => token.ExpiresAt < spentBefore).ExecuteDeleteAsync(cancellationToken);
+
         if (feed + tokens + endedTokens + sessions > 0)
         {
             LogPurged(logger, feed, tokens + endedTokens, sessions);

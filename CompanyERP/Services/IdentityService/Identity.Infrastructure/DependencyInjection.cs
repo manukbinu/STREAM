@@ -3,8 +3,10 @@ using CompanyERP.Common.Infrastructure.Persistence;
 using CompanyERP.Contracts;
 using CompanyERP.Identity.Application.Abstractions;
 using CompanyERP.Identity.Application.Authentication;
+using CompanyERP.Identity.Infrastructure.Email;
 using CompanyERP.Identity.Infrastructure.Persistence;
 using CompanyERP.Identity.Infrastructure.Security;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -25,6 +27,23 @@ public static class DependencyInjection
 
         services.AddSingleton(configuration.GetSection(AuthSettings.SectionName).Get<AuthSettings>() ?? new AuthSettings());
         services.AddSingleton<IPasswordService, PasswordService>();
+
+        services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
+        services.AddSingleton<IEmailTransport, EmailTransport>();
+        services.AddSingleton<IMailDelivery, MailDelivery>();
+        services.AddHttpClient(MailDelivery.HttpClientName);
+
+        // The keys that encrypt the saved mail password. By default they are kept in the profile of the account the service runs as; a server names a folder.
+        var protection = services.AddDataProtection().SetApplicationName("CompanyERP.Identity");
+        if (configuration["DataProtection:KeysPath"] is { Length: > 0 } keys)
+        {
+            protection.PersistKeysToFileSystem(new DirectoryInfo(keys));
+        }
+
+        services.AddSingleton<IMailSecretProtector, MailSecretProtector>();
+        services.AddSingleton<EmailDispatcher>();
+        services.AddSingleton<IEmailSender>(provider => provider.GetRequiredService<EmailDispatcher>());
+        services.AddHostedService(provider => provider.GetRequiredService<EmailDispatcher>());
 
         services.AddOptions<JwtSigningOptions>().Bind(configuration.GetSection(JwtSigningOptions.SectionName));
         services.AddSingleton<JwtKeyRing>();

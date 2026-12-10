@@ -20,6 +20,8 @@ public sealed class NavigationTests(PlatformFixture platform)
 
     private IServiceProvider Identity => platform.Identity.Services;
 
+    private const string DashboardLine = "dashboard [menu] icon=house route=/";
+
     private static readonly string[] PersonalMenus =
     [
         "  settings.typography [menu] icon=type route=/settings/typography",
@@ -62,19 +64,23 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         lines.ShouldBe(
         [
+            DashboardLine,
             "administration [module] icon=building-2 route=-",
             "  administration.basic [section] icon=layers route=-",
             "    administration.basic.companies [menu] icon=building route=/administration/companies",
             "    administration.basic.branches [menu] icon=map-pin route=/administration/branches",
             "    administration.basic.users [menu] icon=users route=/administration/users",
             "    administration.basic.roles [menu] icon=shield-check route=/administration/roles",
+            "    administration.basic.countries [menu] icon=globe route=/administration/countries",
             "    administration.basic.financial-management [menu] icon=calendar-days route=-",
             "      administration.basic.financial-management.financial-year [page] icon=- route=/administration/financial-years",
             "      administration.basic.financial-management.financial-period [page] icon=- route=/administration/financial-periods",
             "  administration.activity [section] icon=clock route=-",
             "    administration.activity.activity-logs [menu] icon=history route=/administration/activity-log",
+            "    administration.activity.deleted-records [menu] icon=trash-2 route=/administration/deleted-records",
             "  administration.report [section] icon=table route=-",
             "  administration.settings [section] icon=wrench route=-",
+            "    administration.settings.mail-configuration [menu] icon=mail route=/administration/mail-configuration",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
             "  settings.login-page [menu] icon=log-in route=/settings/login-page",
@@ -89,7 +95,7 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         var (lines, _, _) = await MenuAsync(await visitor.AtIdentityAsync(Url));
 
-        lines.ShouldBe(["settings [module] icon=settings route=-", .. PersonalMenus]);
+        lines.ShouldBe([DashboardLine, "settings [module] icon=settings route=-", .. PersonalMenus]);
     }
 
     [Fact]
@@ -102,11 +108,11 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         lines.ShouldBe(
         [
+            DashboardLine,
             "administration [module] icon=building-2 route=-",
             "  administration.basic [section] icon=layers route=-",
             "    administration.basic.companies [menu] icon=building route=/administration/companies",
             "  administration.report [section] icon=table route=-",
-            "  administration.settings [section] icon=wrench route=-",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
         ]);
@@ -253,7 +259,7 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         Collect(body.GetProperty("modules"));
 
-        items.Count.ShouldBe(21, "2 modules, 4 sections (Report and Settings have no menus yet and show as to be defined), 13 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
+        items.Count.ShouldBe(25, "the dashboard, 2 modules, 4 sections (Report has no menus yet and shows as to be defined), 16 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
         items.ShouldAllBe(item => item.PropertyNames().SequenceEqual(new[] { "code", "name", "kind", "icon", "route", "items" }));
         items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "page", "section"]);
         items.Where(item => item.StringProperty("kind") == "page").Select(item => item.StringProperty("route")).ShouldBe(["/administration/financial-years", "/administration/financial-periods"], "a menu with several pages shows them as its children");
@@ -267,7 +273,7 @@ public sealed class NavigationTests(PlatformFixture platform)
         var visitor = await Visitor.SignInAsync(platform, roleCodes: "system-administrator");
 
         var body = (await MenuAsync(await visitor.AtIdentityAsync(Url))).Body;
-        var administration = body.GetProperty("modules")[0];
+        var administration = body.GetProperty("modules")[1];
         var basic = administration.GetProperty("items")[0];
         var users = basic.GetProperty("items")[2];
 
@@ -276,7 +282,8 @@ public sealed class NavigationTests(PlatformFixture platform)
         users.StringProperty("name").ShouldBe("User");
         users.StringProperty("route").ShouldBe("/administration/users");
         users.GetProperty("items").GetArrayLength().ShouldBe(0, "a menu with one page to open is that page");
-        body.GetProperty("modules")[1].StringProperty("name").ShouldBe("Settings");
+        body.GetProperty("modules")[0].StringProperty("name").ShouldBe("Dashboard");
+        body.GetProperty("modules")[2].StringProperty("name").ShouldBe("Settings");
     }
 
     // --- who may ask ---------------------------------------------------------------------------------------------------------------
@@ -317,7 +324,7 @@ public sealed class NavigationTests(PlatformFixture platform)
         }
 
         // The change ended the other sessions and kept this one.
-        (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldBe(["settings [module] icon=settings route=-", .. PersonalMenus]);
+        (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldBe([DashboardLine, "settings [module] icon=settings route=-", .. PersonalMenus]);
     }
 
     [Fact]

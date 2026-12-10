@@ -123,7 +123,7 @@ public sealed class PermissionCatalogTests
     [Fact]
     public void Inside_a_node_the_children_are_in_their_sort_order()
     {
-        Real.Index.NodesInMenuOrder.Where(node => node.ParentId == Real.Id(Basic)).Select(node => node.Name).ShouldBe(["Company", "Branch", "User", "Role", "Financial Management"]);
+        Real.Index.NodesInMenuOrder.Where(node => node.ParentId == Real.Id(Basic)).Select(node => node.Name).ShouldBe(["Company", "Branch", "User", "Role", "Country", "Financial Management"]);
         Real.Index.NodesInMenuOrder.Where(node => node.ParentId == Real.Id(Administration)).Select(node => node.Name).ShouldBe(["Basic", "Activity", "Report", "Settings"]);
     }
 

@@ -25,7 +25,7 @@ describe('WidthPreview', () => {
 
   it.each<[ContentWidth, string]>([
     ['narrow', 'at most 64 rem'],
-    ['default', 'at most 80 rem'],
+    ['default', 'fills the screen'],
     ['wide', 'at most 100 rem'],
     ['full', 'no limit'],
   ])('says in words how wide a %s page is, and draws it', async (width, words) => {

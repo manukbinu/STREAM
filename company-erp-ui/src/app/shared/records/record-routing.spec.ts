@@ -236,6 +236,22 @@ describe('RecordRouting', () => {
       expect(back).not.toHaveBeenCalled();
     });
 
+    it('tells the screen of a record saved by Save and New, while the modal is still open', async () => {
+      const onSaved = vi.fn();
+      const onClosed = vi.fn();
+      routing({ onSaved, onClosed }).create();
+
+      modalsOpened[0].options.onSavedAndNew?.({ id: 1 });
+
+      expect(onSaved).toHaveBeenCalledExactlyOnceWith({ id: 1 });
+      expect(onClosed).not.toHaveBeenCalled();
+
+      modalsOpened[0].finish(undefined);
+      await settle();
+
+      expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+
     it('tells the screen what was saved, and only when something was', async () => {
       const onSaved = vi.fn();
       const onClosed = vi.fn();

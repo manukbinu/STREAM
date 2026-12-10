@@ -25,6 +25,7 @@ const KNOWN: Readonly<Record<string, readonly [StatusTone, IconName]>> = {
   RevokePermission: ['danger', 'ban'],
   ChangeUserStatus: ['info', 'user'],
   ChangePassword: ['info', 'key-round'],
+  RequestPasswordReset: ['warning', 'key-round'],
   ResetPassword: ['warning', 'key-round'],
   ChangeUserAccess: ['info', 'shield-check'],
   ChangeActiveCompany: ['neutral', 'building'],

@@ -7,7 +7,7 @@ test.describe('signing in and out', () => {
   test('an administrator signs in, sees the whole menu with Logout last, and signs out', async ({ page }) => {
     await signIn(page, USERS.administrator);
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Ada');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
     await openMenuGroup(page, 'Basic'); // the menu is fetched after the page appears; its sections are closed until they are opened
     await expect(mainMenu(page).getByRole('link', { name: 'Company' })).toBeVisible();
     const entries = await menuEntries(page);
@@ -18,7 +18,7 @@ test.describe('signing in and out', () => {
     await expect(page.getByText('You have been signed out.')).toBeVisible();
   });
 
-  test('someone with no roles sees only their own settings, and is told there is nothing else yet', async ({ page }) => {
+  test('someone with no roles sees only their own settings, and lands on the dashboard', async ({ page }) => {
     await signIn(page, USERS.member);
 
     await expect(mainMenu(page).getByRole('link', { name: 'Theme' })).toBeVisible();
@@ -26,7 +26,7 @@ test.describe('signing in and out', () => {
     expect(entries).toEqual(expect.arrayContaining(['Typography', 'Theme']));
     expect(entries).not.toContain('Company');
     expect(entries.at(-1)).toBe('Logout');
-    await expect(page.getByText('You do not have access to any area yet')).toBeVisible();
+    await expect(page.getByText('Coming soon')).toBeVisible();
   });
 
   test('a wrong password says so without saying which part was wrong, and keeps the person on the page', async ({ page }) => {
@@ -99,7 +99,7 @@ test.describe('signing in and out', () => {
     await signIn(page, USERS.member);
 
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Grace');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
 
     await signOut(page);
     await page.goto('/');

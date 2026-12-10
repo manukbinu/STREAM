@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Branding;
+using CompanyERP.Administration.Infrastructure.ExchangeRates;
 using CompanyERP.Administration.Infrastructure.Media;
 using CompanyERP.Administration.Infrastructure.Persistence;
 using CompanyERP.Common.Infrastructure.DependencyInjection;
@@ -15,7 +16,7 @@ public static class DependencyInjection
     /// <summary>
     /// Administration's persistence: its DbContext (connection string <c>ConnectionStrings:Administration</c>), the outbox
     /// dispatcher that delivers its activity events, and the database and outbox health checks. Also the settings it reads
-    /// (<c>Branding</c>) and the place uploaded images are kept (<c>Media:StoragePath</c>), so one registration is all a host needs.
+    /// (<c>Branding</c>, <c>ExchangeRates</c>) and the place uploaded images are kept (<c>Media:StoragePath</c>), so one registration is all a host needs.
     /// </summary>
     public static IServiceCollection AddAdministrationInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
@@ -27,6 +28,10 @@ public static class DependencyInjection
 
         services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));
         services.AddSingleton<IMediaStore, FileMediaStore>();
+
+        services.Configure<ExchangeRateOptions>(configuration.GetSection(ExchangeRateOptions.SectionName));
+        services.AddHttpClient(OnlineExchangeRates.ClientName, client => client.Timeout = TimeSpan.FromSeconds(5));
+        services.AddSingleton<IExchangeRates, OnlineExchangeRates>();
 
         return services;
     }

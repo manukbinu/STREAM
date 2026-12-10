@@ -36,8 +36,8 @@ export class RoleList {
   });
   protected readonly list = injectRecordList<RoleSummary>({ api: inject(RolesApi), query: this.query, noun: 'role', nameOf: (role) => role.name });
   // The list is read again whenever the role's modal closes, not only when the role was saved: the people of a role are added and taken off
-  // in it at once, apart from Save, and the list says how many there are.
-  protected readonly records = injectRecordRouting(roleModal, { onClosed: () => this.list.reload() });
+  // in it at once, apart from Save, and the list says how many there are. And after Save and New, so the new role shows while the modal is open.
+  protected readonly records = injectRecordRouting(roleModal, { onSaved: () => this.list.reload(), onClosed: () => this.list.reload() });
 
   protected readonly statusOptions: readonly SelectOption<string>[] = STATUS_FILTER_OPTIONS;
   protected readonly status = recordStatus;

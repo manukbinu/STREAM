@@ -1,17 +1,19 @@
-// A toast is a small glass layer (docs/adr/0014): a message that comes and goes. The blur is on the toast itself; the list that holds
-// the toasts is not a layer.
+// A toast is a small glass layer (docs/adr/0014): a message that comes and goes. Its glass is the colour of what it says: green for success, red for
+// failure, orange for anything else. The blur is on the toast itself; the list that holds the toasts is not a layer.
 
 :host {
-  --_tone: var(--erp-color-info-text);
+  --_bg: var(--erp-toast-other-bg);
+  --_border: var(--erp-toast-other-border);
+  --_tone: var(--erp-toast-other-accent);
 
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--erp-space-3);
   padding: var(--erp-toast-padding);
-  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border: var(--erp-border-width) solid var(--_border);
   border-radius: var(--erp-toast-radius);
-  background: var(--erp-glass-bg-solid);
+  background: var(--_bg);
   box-shadow: var(--erp-glass-shadow);
   backdrop-filter: var(--erp-glass-backdrop);
   color: var(--erp-color-text);
@@ -21,15 +23,15 @@
 }
 
 :host([data-tone='success']) {
-  --_tone: var(--erp-color-success-text);
-}
-
-:host([data-tone='warning']) {
-  --_tone: var(--erp-color-warning-text);
+  --_bg: var(--erp-toast-success-bg);
+  --_border: var(--erp-toast-success-border);
+  --_tone: var(--erp-toast-success-accent);
 }
 
 :host([data-tone='danger']) {
-  --_tone: var(--erp-color-danger-text);
+  --_bg: var(--erp-toast-danger-bg);
+  --_border: var(--erp-toast-danger-border);
+  --_tone: var(--erp-toast-danger-accent);
 }
 
 // Colour is never the only sign of the tone: each has its own icon, and the title carries the colour as well.

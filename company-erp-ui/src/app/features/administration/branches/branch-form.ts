@@ -1,8 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { WorkingContextStore } from '@erp/core';
+import { CountryDirectory, WorkingContextStore } from '@erp/core';
 import { Checkbox, FormModal, FormSection, PERMISSION_CHECKER, Select, TextInput, injectRecordModal, type FormSaveResult } from '@erp/ui';
-import { countryOptions } from '../data/countries';
 import { saveRecord, textOrNull } from '../data/save-result';
 import { requiredText, trimmed } from '../data/validators';
 import { ADMINISTRATION_PERMISSIONS } from '../permissions';
@@ -28,7 +27,8 @@ export class BranchForm {
   private readonly workingContext = inject(WorkingContextStore);
   protected readonly context = injectRecordModal<BranchDetail, BranchDetail>();
 
-  protected readonly countries = countryOptions();
+  private readonly directory = inject(CountryDirectory);
+  protected readonly countries = computed(() => this.directory.options(this.context.record?.countryCode));
   protected readonly canEdit = computed(() => this.permissions.can(ADMINISTRATION_PERMISSIONS.branch.edit));
   protected readonly companyName = computed(() => this.workingContext.company()?.name ?? null);
   protected readonly successMessage = this.context.mode === 'create' ? 'Branch added.' : 'Branch saved.';
@@ -48,6 +48,7 @@ export class BranchForm {
   });
 
   constructor() {
+    this.directory.reload();
     const branch = this.context.record;
     if (branch !== null) {
       this.form.patchValue({

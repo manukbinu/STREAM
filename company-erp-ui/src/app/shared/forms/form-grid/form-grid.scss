@@ -27,3 +27,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+// A popup form that is wide enough takes three: the grid is inside a modal's body (modal.scss), and is itself 48rem or more.
+// A page, and the narrower modals, stay at two.
+@container erp-modal-body (min-width: 48rem) {
+  @container (min-width: 48rem) {
+    .grid[data-columns='auto'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

@@ -89,6 +89,7 @@ export const CATALOG_SPECS: readonly Spec[] = [
       'administration.activity',
       'Activity',
       group('menu', 'administration.activity.activity-logs', 'Activity Log', page('administration.activity.activity-logs.activity-log', 'Activity Log', ['view', 'export', 'print'])),
+      group('menu', 'administration.activity.deleted-records', 'Deleted Records', page('administration.activity.deleted-records.deleted-record', 'Deleted records', ['view'])),
     ),
   ),
   group(

@@ -1,0 +1,109 @@
+<erp-page>
+  <erp-page-header heading="Mail configuration" description="How the system sends its automated email, such as the link to reset a forgotten password." />
+
+  @switch (status()) {
+    @case ('loading') {
+      <div aria-busy="true" aria-label="Loading the mail configuration">
+        <erp-skeleton height="16rem" shape="block" />
+      </div>
+    }
+    @case ('error') {
+      <erp-alert tone="danger" heading="The mail configuration could not be loaded">
+        {{ loadFailure() }}
+        <erp-button size="sm" icon="refresh-cw" (action)="load()">Try again</erp-button>
+      </erp-alert>
+    }
+    @default {
+      @if (!canEdit()) {
+        <erp-alert tone="info">You can look at the mail configuration. You may not change it.</erp-alert>
+      }
+
+      <form class="stack" novalidate [formGroup]="form" (ngSubmit)="save()">
+        <erp-card heading="Sending">
+          <div class="stack">
+            <erp-checkbox label="Send email from the system" hint="While this is off, nothing set here is used." formControlName="isEnabled" />
+            <erp-radio-group label="Send with" [options]="methods" formControlName="method" />
+            <erp-form-grid columns="2">
+              <erp-text-input label="Sender email address" type="email" autocomplete="off" hint="The address people see the email come from." formControlName="senderAddress" />
+              <erp-text-input label="Sender name" autocomplete="off" hint="For example, your company's name." formControlName="senderName" />
+            </erp-form-grid>
+          </div>
+        </erp-card>
+
+        @if (method() === 'smtp') {
+          <erp-card heading="Mail server" subheading="Your mail provider gives you these. For Gmail: smtp.gmail.com, port 587, and an app password.">
+            <erp-form-grid columns="2">
+              <erp-text-input label="Server" autocomplete="off" hint="For example, smtp.gmail.com" formControlName="host" />
+              <erp-text-input label="Port" inputmode="numeric" autocomplete="off" hint="Usually 587." formControlName="port" />
+              <erp-text-input label="User name" autocomplete="off" hint="Usually the sender's email address." formControlName="username" />
+              <erp-password-input
+                label="Password"
+                autocomplete="new-password"
+                [hint]="saved()?.hasPassword ? 'A password is saved. Leave empty to keep it.' : 'The password or app password of that user.'"
+                formControlName="password"
+              />
+              <erp-checkbox erpFormSpan="full" label="Use a secure connection (TLS)" hint="Leave this on unless your provider says otherwise." formControlName="useTls" />
+            </erp-form-grid>
+          </erp-card>
+        } @else {
+          <erp-card
+            heading="Microsoft 365"
+            subheading="Your Microsoft 365 admin creates an app registration in Microsoft Entra with the application permission Mail.Send, then gives you these three values."
+          >
+            <erp-form-grid columns="2">
+              <erp-text-input label="Directory (tenant) ID" autocomplete="off" formControlName="tenantId" />
+              <erp-text-input label="Application (client) ID" autocomplete="off" formControlName="clientId" />
+              <erp-password-input
+                label="Client secret"
+                autocomplete="new-password"
+                [hint]="saved()?.hasClientSecret ? 'A secret is saved. Leave empty to keep it.' : 'The secret value, not the secret ID.'"
+                formControlName="clientSecret"
+              />
+            </erp-form-grid>
+          </erp-card>
+        }
+
+        <erp-card
+          heading="Password reset message"
+          subheading="What people receive when they click Forgot password. These are filled in for each person: {{ '{name}' }}, {{ '{username}' }}, {{ '{link}' }} and {{ '{minutes}' }}."
+        >
+          <div class="stack">
+            <erp-text-input label="Subject" formControlName="resetSubject" />
+            <erp-textarea label="Message" [rows]="12" maxlength="4000" counter [hint]="'It must contain {link}.'" formControlName="resetBody" />
+            @if (canEdit()) {
+              <div><erp-button size="sm" variant="ghost" icon="rotate-ccw" (action)="useOriginalMessage()">Use the original message</erp-button></div>
+            }
+          </div>
+        </erp-card>
+
+        @if (failure(); as message) {
+          <erp-alert tone="danger" heading="The mail configuration was not saved">{{ message }}</erp-alert>
+        }
+
+        @if (canEdit()) {
+          <erp-form-actions>
+            <erp-cancel-button [disabled]="saving() || !dirty()" (action)="discard()">Discard changes</erp-cancel-button>
+            <erp-save-button type="submit" [loading]="saving()" [disabled]="!dirty()" />
+          </erp-form-actions>
+        }
+      </form>
+
+      @if (canEdit()) {
+        <erp-card heading="Send a test email" subheading="Checks that the saved settings work.">
+          <div class="stack">
+            <erp-text-input label="Send to" type="email" autocomplete="email" [ngModel]="testAddress()" (ngModelChange)="testAddress.set($event)" />
+            @if (dirty()) {
+              <p class="note">Save your changes before sending a test.</p>
+            }
+            <div>
+              <erp-button icon="mail" [loading]="testing()" [disabled]="dirty() || !testAddress().trim()" (action)="sendTest()">Send test email</erp-button>
+            </div>
+            @if (testResult(); as result) {
+              <erp-alert [tone]="result.ok ? 'success' : 'danger'">{{ result.message }}</erp-alert>
+            }
+          </div>
+        </erp-card>
+      }
+    }
+  }
+</erp-page>

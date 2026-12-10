@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@erp/core';
+import { leaveMailConfigurationGuard } from './mail-configuration/leave-mail-configuration.guard';
 import { ADMINISTRATION_PERMISSIONS as permissions } from './permissions';
 
 /**
@@ -19,6 +20,12 @@ export const ADMINISTRATION_ROUTES: Routes = [
     title: 'Branches',
     canActivate: [permissionGuard(permissions.branch.view)],
     loadComponent: () => import('./branches/branch-list').then((module) => module.BranchList),
+  },
+  {
+    path: 'countries',
+    title: 'Countries',
+    canActivate: [permissionGuard(permissions.country.view)],
+    loadComponent: () => import('./countries/country-list').then((module) => module.CountryList),
   },
   {
     path: 'users',
@@ -46,11 +53,26 @@ export const ADMINISTRATION_ROUTES: Routes = [
     canActivate: [permissionGuard(permissions.financialPeriod.view)],
     loadComponent: () => import('./financial/financial-periods/financial-period-list').then((module) => module.FinancialPeriodList),
   },
+  // How the system sends email. One screen of settings, not a list.
+  {
+    path: 'mail-configuration',
+    title: 'Mail configuration',
+    canActivate: [permissionGuard(permissions.mailConfiguration.view)],
+    canDeactivate: [leaveMailConfigurationGuard],
+    loadComponent: () => import('./mail-configuration/mail-configuration').then((module) => module.MailConfigurationPage),
+  },
   // The activity log (Stage 7): read, filtered, paged and opened; nothing in it can be changed, so it has no permission but the one to look.
   {
     path: 'activity-log',
     title: 'Activity log',
     canActivate: [permissionGuard(permissions.activityLog.view)],
     loadComponent: () => import('./activity-log/activity-log-list').then((module) => module.ActivityLogList),
+  },
+  // What has been deleted, with each record's details and Restore. Each kind of record still takes its own permissions.
+  {
+    path: 'deleted-records',
+    title: 'Deleted records',
+    canActivate: [permissionGuard(permissions.deletedRecords.view)],
+    loadComponent: () => import('./deleted-records/deleted-record-list').then((module) => module.DeletedRecordList),
   },
 ];

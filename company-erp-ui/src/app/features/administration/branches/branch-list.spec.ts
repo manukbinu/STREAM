@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { WorkingContextStore } from '@erp/core';
+import { CountryDirectory, WorkingContextStore } from '@erp/core';
 import { ConfirmService, PERMISSION_CHECKER, RecordModals, type RecordModalHandle, type RecordModalRequest } from '@erp/ui';
 import { of } from 'rxjs';
 import { beforeEach, vi } from 'vitest';
@@ -45,6 +45,7 @@ describe('BranchList', () => {
       providers: [
         provideRouter([{ path: 'branches', component: BranchList }]),
         { provide: BranchesApi, useValue: { list, activate: vi.fn(), deactivate: vi.fn(), remove: vi.fn(), restore: vi.fn() } },
+        { provide: CountryDirectory, useValue: { options: () => [{ value: 'AE', label: 'United Arab Emirates' }], nameOf: (code: string | null) => (code === 'AE' ? 'United Arab Emirates' : (code ?? '')), reload: () => undefined } },
         { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
         { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true) } },
         {

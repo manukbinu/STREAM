@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { CountryDirectory } from '@erp/core';
 import { Checkbox, FormModal, FormSection, PERMISSION_CHECKER, Select, TextInput, injectRecordModal, type FormSaveResult } from '@erp/ui';
-import { countryOptions } from '../data/countries';
 import { saveRecord, textOrNull } from '../data/save-result';
 import { timeZoneOptions } from '../data/time-zones';
 import { requiredText, trimmed } from '../data/validators';
@@ -31,7 +31,8 @@ export class CompanyForm {
   private readonly permissions = inject(PERMISSION_CHECKER);
   protected readonly context = injectRecordModal<CompanyDetail, CompanyDetail>();
 
-  protected readonly countries = countryOptions();
+  private readonly directory = inject(CountryDirectory);
+  protected readonly countries = computed(() => this.directory.options(this.context.record?.countryCode));
   protected readonly timeZones = timeZoneOptions();
   protected readonly canEdit = computed(() => this.permissions.can(ADMINISTRATION_PERMISSIONS.company.edit));
   protected readonly successMessage = this.context.mode === 'create' ? 'Company added.' : 'Company saved.';
@@ -56,6 +57,7 @@ export class CompanyForm {
   });
 
   constructor() {
+    this.directory.reload();
     const company = this.context.record;
     if (company !== null) {
       this.form.patchValue({

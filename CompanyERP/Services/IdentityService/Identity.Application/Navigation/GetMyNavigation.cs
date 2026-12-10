@@ -31,6 +31,6 @@ internal sealed class GetMyNavigationHandler(SecuritySnapshotBuilder snapshots, 
             .Select(node => new NavigationNodeInfo(node.Id, node.ParentId, node.Type, node.Code, node.Name, node.Icon, node.Route, node.SortOrder, node.IsActive, node.IsPersonal))
             .ToListAsync(cancellationToken);
 
-        return new MyNavigation(snapshot.Version, NavigationBuilder.Build(nodes, snapshot.Permissions));
+        return new MyNavigation(snapshot.Version, [NavigationBuilder.Dashboard, .. NavigationBuilder.Build(nodes, snapshot.Permissions)]);
     }
 }

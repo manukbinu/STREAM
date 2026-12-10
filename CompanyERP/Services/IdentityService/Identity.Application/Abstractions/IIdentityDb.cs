@@ -1,5 +1,6 @@
 using CompanyERP.Common.Application.Persistence;
 using CompanyERP.Identity.Domain.Authorization;
+using CompanyERP.Identity.Domain.Mail;
 using CompanyERP.Identity.Domain.Organization;
 using CompanyERP.Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,10 @@ public interface IIdentityDb : IUnitOfWork
     DbSet<UserSession> UserSessions { get; }
 
     DbSet<RefreshToken> RefreshTokens { get; }
+
+    DbSet<PasswordResetToken> PasswordResetTokens { get; }
+
+    DbSet<MailConfiguration> MailConfigurations { get; }
 
     DbSet<Role> Roles { get; }
 

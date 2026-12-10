@@ -8,8 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CompanyERP.Administration.Application.Branches;
 
-/// <summary>One branch of the working company, if the caller may see it. One of another company, or one they may not see, is answered as one that does not exist.</summary>
-public sealed record GetBranchQuery(long Id) : IQuery<BranchDetail>;
+/// <summary>One branch of the working company, if the caller may see it. One of another company, or one they may not see, is answered as one that does not exist. A deleted one only when it is asked for (<c>includeDeleted</c>).</summary>
+public sealed record GetBranchQuery(long Id, bool IncludeDeleted = false) : IQuery<BranchDetail>;
 
 internal sealed class GetBranchHandler(IAdministrationDb db, ICallerSecurity caller, IOrgContext org) : IHandler<GetBranchQuery, BranchDetail>
 {
@@ -25,7 +25,7 @@ internal sealed class GetBranchHandler(IAdministrationDb db, ICallerSecurity cal
             return BranchErrors.CompanyRequired;
         }
 
-        var row = await db.Branches.AsNoTracking()
+        var row = await (query.IncludeDeleted ? db.BranchesIncludingDeleted() : db.Branches).AsNoTracking()
             .Where(branch => branch.CompanyId == companyId && branch.Id == query.Id)
             .VisibleTo(snapshot, companyId)
             .Select(branch => new { Branch = branch, Version = EF.Property<uint>(branch, BranchMapping.VersionProperty) })

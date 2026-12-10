@@ -41,6 +41,12 @@ Browsers talk to the gateway and to nothing else: the application and the API ar
    `X-Forwarded-Proto` and its address is in `ForwardedHeaders__KnownProxies`, and the proxy must keep the `Origin`, `Cookie` and `X-Erp-Client` headers and send the application's pages and the API to the gateway unchanged. The services' public endpoints may be plain HTTP on a private or loopback address when the network between them and the gateway is private
    (`Kestrel__Endpoints__Public__Url=http://127.0.0.1:7101`, and the matching cluster address); use HTTPS with certificates when they are on other machines. Firewall the services' public and internal ports to the gateway and the machines of the platform.
 
+## Email
+
+After the first start, set up email in **Administration → Settings → Mail Configuration**. Set `DataProtection__KeysPath` to a folder only Identity can read, and back it up. `Auth__ApplicationUrl` is still needed. Alternatively, configure the server instead:
+
+Identity sends the "reset your password" email. Set `Email__Host`, `Email__Port` (587), `Email__Username`, `Email__Password` (a secret), `Email__FromAddress`, and `Auth__ApplicationUrl=https://erp.example.com` (what the link in the email starts with). Without `Email__Host` no email is sent and Identity logs an error each time one is asked for.
+
 ## First start
 
 ```bash
@@ -99,4 +105,4 @@ The first administrator is `admin` with the password given in `Bootstrap__AdminP
 ## Not decided yet
 
 Which server operating system, which process supervisor and where TLS ends are the client's to say; the sections above work for any of them. Sizing is not done: one machine runs the whole platform comfortably for an organization of this kind, and each service can be given its own machine
-or several instances without a change to the code. Email (a forgotten password is reset by an administrator for now) and a retention period for the activity log are open questions in the plan.
+or several instances without a change to the code. A retention period for the activity log is an open question in the plan.

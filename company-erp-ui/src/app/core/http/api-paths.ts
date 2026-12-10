@@ -19,10 +19,13 @@ export function isApiUrl(url: string): boolean {
   return pathOf(url).startsWith(`${API_PREFIX}/`);
 }
 
-/** The sign-in, refresh and sign-out calls: they use the refresh cookie, carry no bearer token and no working context. */
+/**
+ * The sign-in, refresh and sign-out calls, which use the refresh cookie, and the two forgotten-password calls, which the server protects the same way: they
+ * say which client they are, and carry no bearer token and no working context.
+ */
 export function isCookieAuthUrl(url: string): boolean {
   const path = pathOf(url);
-  return path === `${API_PREFIX}/auth/login` || path === `${API_PREFIX}/auth/refresh` || path === `${API_PREFIX}/auth/logout`;
+  return ['login', 'refresh', 'logout', 'forgot-password', 'reset-password'].some((action) => path === `${API_PREFIX}/auth/${action}`);
 }
 
 /** Calls that need no working context (company, branch, period): authentication, the signed-in user, public branding, the user's own preferences. */

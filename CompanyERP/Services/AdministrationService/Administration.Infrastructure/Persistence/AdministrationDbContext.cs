@@ -3,6 +3,7 @@ using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Common;
 using CompanyERP.Administration.Domain.Branches;
 using CompanyERP.Administration.Domain.Companies;
+using CompanyERP.Administration.Domain.Countries;
 using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.LoginPage;
 using CompanyERP.Administration.Domain.Media;
@@ -56,6 +57,8 @@ public sealed class AdministrationDbContext(
 
     public DbSet<Theme> Themes => Set<Theme>();
 
+    public IQueryable<Theme> ThemesIncludingDeleted() => Themes.IncludeDeleted();
+
     public DbSet<LoginPageSettings> LoginPages => Set<LoginPageSettings>();
 
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
@@ -63,6 +66,10 @@ public sealed class AdministrationDbContext(
     public DbSet<Company> Companies => Set<Company>();
 
     public DbSet<Branch> Branches => Set<Branch>();
+
+    public DbSet<Country> Countries => Set<Country>();
+
+    public IQueryable<Country> CountriesIncludingDeleted() => Countries.IncludeDeleted();
 
     public DbSet<UserWorkingContext> UserWorkingContexts => Set<UserWorkingContext>();
 

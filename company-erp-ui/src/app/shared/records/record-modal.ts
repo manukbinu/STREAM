@@ -78,6 +78,8 @@ export interface RecordModalOptions {
   readonly injector?: Injector;
   /** Called when the modal changes from a view to an edit, so the address can follow. */
   readonly onModeChange?: (mode: ModalMode, id: number | null) => void;
+  /** Save and New saved a record and the modal stayed open. `result` says nothing of it, so a screen that shows the records listens here. */
+  readonly onSavedAndNew?: (saved: unknown) => void;
 }
 
 /** An open record modal, as the screen that opened it sees it. */
@@ -134,6 +136,7 @@ export class RecordModals {
         };
         const ref = this.modals.open<unknown, TResult | typeof EDIT_REQUESTED, RecordModalData<TRecord>>(definition.component, config);
         current = ref;
+        ref.saved.subscribe((saved) => options.onSavedAndNew?.(saved));
         const result = await lastValueFrom(ref.closed, { defaultValue: undefined });
         current = null;
 

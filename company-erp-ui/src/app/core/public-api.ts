@@ -31,6 +31,7 @@ export {
   type PeriodOption,
   type PeriodStatus,
 } from './context/context-models';
+export { CountryDirectory, type CountryOption } from './reference/country-directory';
 export { PERIOD_STATUSES, periodStatusPresentation, readPeriodStatus, type StatusPresentation } from './context/period-status';
 export { isSelectable, proposePeriod, todayOf } from './context/period-proposal';
 export {

@@ -37,6 +37,9 @@ internal sealed class AuthClient(HttpClient http)
     public Task<HttpResponseMessage> PostAsync(string path, object body, string? bearer = null) =>
         SendAsync(HttpMethod.Post, path, JsonContent.Create(body), cookie: false, bearer: bearer ?? AccessToken, withClientHeader: false);
 
+    /// <summary>A call the application makes with nobody signed in (the forgotten-password ones), with the headers that go with it.</summary>
+    public Task<HttpResponseMessage> PublicPostAsync(string path, object body) => SendAsync(HttpMethod.Post, path, JsonContent.Create(body), cookie: false, bearer: null);
+
     /// <summary>Signs in and expects it to work; leaves the access token and cookie in place.</summary>
     public async Task SignInAsync(TestUser user, bool rememberMe = false)
     {

@@ -722,6 +722,10 @@ public sealed class CompaniesTests(PlatformFixture platform)
         using var gone = await admin.GetAsync(CompanyUrl(made.Id()));
         await gone.ProblemAsync(HttpStatusCode.NotFound, "company.not_found");
 
+        using var asked = await admin.GetAsync($"{CompanyUrl(made.Id())}?includeDeleted=true");
+        asked.StatusCode.ShouldBe(HttpStatusCode.OK, "the Deleted records screen asks for it, to show it before restoring it");
+        (await asked.ReadJsonAsync()).Flag("isDeleted").ShouldBeTrue();
+
         using var again = await admin.DeleteAsync(CompanyUrl(made.Id()));
         again.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 

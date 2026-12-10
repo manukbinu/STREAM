@@ -3,7 +3,7 @@ import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } 
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiError, AuthService, BrandingService, safeReturnUrl } from '@erp/core';
 import { ThemeService, type ThemeMode } from '@erp/theme';
-import { Alert, Button, Checkbox, PasswordInput, Popover, SegmentedControl, TextInput, type SegmentedOption } from '@erp/ui';
+import { Alert, Button, Checkbox, PasswordInput, SegmentedControl, TextInput, type SegmentedOption } from '@erp/ui';
 import { AuthBrand } from '../auth-brand/auth-brand';
 import { AuthFrame } from '../auth-frame/auth-frame';
 
@@ -30,7 +30,7 @@ const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
  */
 @Component({
   selector: 'erp-login-page',
-  imports: [FormsModule, ReactiveFormsModule, Alert, AuthBrand, AuthFrame, Button, Checkbox, PasswordInput, Popover, SegmentedControl, TextInput],
+  imports: [FormsModule, ReactiveFormsModule, Alert, AuthBrand, AuthFrame, Button, Checkbox, PasswordInput, SegmentedControl, TextInput],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -92,6 +92,10 @@ export class LoginPage {
       this.form.controls.password.reset('');
       this.password().focus();
     }
+  }
+
+  protected forgotPassword(): void {
+    void this.router.navigateByUrl('/forgot-password');
   }
 
   protected setThemeMode(mode: ThemeMode): void {

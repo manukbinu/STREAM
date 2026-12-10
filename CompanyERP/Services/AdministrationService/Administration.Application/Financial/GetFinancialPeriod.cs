@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CompanyERP.Administration.Application.Financial;
 
-/// <summary>One financial period of the working company. One of another company, or one that is deleted, is answered as one that does not exist.</summary>
-public sealed record GetFinancialPeriodQuery(long Id) : IQuery<FinancialPeriodDetail>;
+/// <summary>One financial period of the working company. One of another company, or one that is deleted, is answered as one that does not exist, unless a deleted one is asked for (<c>includeDeleted</c>).</summary>
+public sealed record GetFinancialPeriodQuery(long Id, bool IncludeDeleted = false) : IQuery<FinancialPeriodDetail>;
 
 internal sealed class GetFinancialPeriodHandler(IAdministrationDb db, IOrgContext org) : IHandler<GetFinancialPeriodQuery, FinancialPeriodDetail>
 {
@@ -18,7 +18,7 @@ internal sealed class GetFinancialPeriodHandler(IAdministrationDb db, IOrgContex
             return FinancialErrorsOf.CompanyRequired;
         }
 
-        var row = await db.FinancialPeriods.AsNoTracking()
+        var row = await (query.IncludeDeleted ? db.FinancialPeriodsIncludingDeleted() : db.FinancialPeriods).AsNoTracking()
             .Where(period => period.CompanyId == companyId && period.Id == query.Id)
             .Select(period => new { Period = period, Version = EF.Property<uint>(period, FinancialMapping.VersionProperty) })
             .FirstOrDefaultAsync(cancellationToken);

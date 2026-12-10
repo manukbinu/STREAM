@@ -98,6 +98,23 @@ public static class PermissionCodes
                 }
             }
 
+            public static class Countries
+            {
+                public const string Menu = "administration.basic.countries";
+
+                public static class Country
+                {
+                    public const string Page = "administration.basic.countries.country";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
             public static class FinancialManagement
             {
                 public const string Menu = "administration.basic.financial-management";
@@ -134,6 +151,23 @@ public static class PermissionCodes
             }
         }
 
+        public static class Settings
+        {
+            public const string Section = "administration.settings";
+
+            public static class MailConfiguration
+            {
+                public const string Menu = "administration.settings.mail-configuration";
+
+                public static class Mail
+                {
+                    public const string Page = "administration.settings.mail-configuration.mail-configuration";
+                    public const string View = Page + ".view";
+                    public const string Edit = Page + ".edit";
+                }
+            }
+        }
+
         public static class Activity
         {
             public const string Section = "administration.activity";
@@ -148,6 +182,18 @@ public static class PermissionCodes
                     public const string View = Page + ".view";
                     public const string Export = Page + ".export";
                     public const string Print = Page + ".print";
+                }
+            }
+
+            public static class DeletedRecords
+            {
+                public const string Menu = "administration.activity.deleted-records";
+
+                /// <summary>Opening the screen. Seeing and restoring a record take that record's own View and Restore permissions.</summary>
+                public static class DeletedRecord
+                {
+                    public const string Page = "administration.activity.deleted-records.deleted-record";
+                    public const string View = Page + ".view";
                 }
             }
         }
@@ -180,8 +226,9 @@ public static class PermissionCodes
 public static class PermissionManifests
 {
     /// <summary>
-    /// Administration: a business module, so it has the four standard sections. Report and Settings have no menus yet; the client has not
-    /// defined them, and the sections exist so that permission can already be granted on them. The navigation shows such a section as "to be defined".
+    /// Administration: a business module, so it has the four standard sections. Report has no menus yet; the client has not
+    /// defined them, and the section exists so that permission can already be granted on it. The navigation shows such a section as "to be defined".
+    /// Settings holds Mail Configuration: how the system sends email.
     /// A section is a menu that opens and closes (an accordion), so it has an icon like a menu: the one the collapsed sidebar shows for it.
     /// The menu names are singular, as the client listed them (Company, Branch, User, Role). The access and permissions pages have no route: they are
     /// tabs of the user and role records, which open in the record modal; they exist so that permission can be given for them apart from editing the record.
@@ -199,14 +246,20 @@ public static class PermissionManifests
             Node.Menu("roles", "Role",
                 Node.Page("role", "Role", PermissionActions.Records).Route("/administration/roles"),
                 Node.Page("permissions", "Role permissions", PermissionActions.Settings)).Icon("shield-check"),
+            Node.Menu("countries", "Country",
+                Node.Page("country", "Country", PermissionActions.Records).Route("/administration/countries")).Icon("globe"),
             Node.Menu("financial-management", "Financial Management",
                 Node.Page("financial-year", "Financial Year", PermissionActions.Financial).Route("/administration/financial-years"),
                 Node.Page("financial-period", "Financial Period", PermissionActions.Financial).Route("/administration/financial-periods")).Icon("calendar-days")).Icon("layers"),
         Node.Section("activity", "Activity",
             Node.Menu("activity-logs", "Activity Log",
-                Node.Page("activity-log", "Activity log", PermissionActions.Reports).Route("/administration/activity-log")).Icon("history")).Icon("clock"),
+                Node.Page("activity-log", "Activity log", PermissionActions.Reports).Route("/administration/activity-log")).Icon("history"),
+            Node.Menu("deleted-records", "Deleted Records",
+                Node.Page("deleted-record", "Deleted records", [PermissionActions.View]).Route("/administration/deleted-records")).Icon("trash-2")).Icon("clock"),
         Node.Section("report", "Report").Icon("table"),
-        Node.Section("settings", "Settings").Icon("wrench")).Icon("building-2"));
+        Node.Section("settings", "Settings",
+            Node.Menu("mail-configuration", "Mail Configuration",
+                Node.Page("mail-configuration", "Mail configuration", PermissionActions.Settings).Route("/administration/mail-configuration")).Icon("mail")).Icon("wrench")).Icon("building-2"));
 
     /// <summary>
     /// Settings: a system module, not a business area, so its menus are listed directly. The personal menus (typography, theme, navbar,

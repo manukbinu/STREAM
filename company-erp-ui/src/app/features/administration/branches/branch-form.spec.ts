@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ApiError, WorkingContextStore } from '@erp/core';
+import { ApiError, CountryDirectory, WorkingContextStore } from '@erp/core';
 import { ModalService, NotificationService, PERMISSION_CHECKER, type RecordModalData } from '@erp/ui';
 import { lastValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -39,6 +39,7 @@ describe('BranchForm', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: BranchesApi, useValue: { create, update } },
+        { provide: CountryDirectory, useValue: { options: () => [{ value: 'AE', label: 'United Arab Emirates' }], nameOf: (code: string | null) => (code === 'AE' ? 'United Arab Emirates' : (code ?? '')), reload: () => undefined } },
         { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
         { provide: WorkingContextStore, useValue: { company: () => ({ id: 1, code: 'NWT', name: 'Northwind Traders' }) } },
       ],

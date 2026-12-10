@@ -21,7 +21,7 @@
     <erp-text-input label="City" formControlName="city" maxlength="100" />
     <erp-text-input label="State or region" formControlName="state" maxlength="100" />
     <erp-text-input label="Postal code" formControlName="postalCode" maxlength="20" />
-    <erp-select label="Country" formControlName="countryCode" [options]="countries" [searchable]="true" [clearable]="true" placeholder="Select a country" />
+    <erp-select label="Country" formControlName="countryCode" [options]="countries()" [searchable]="true" [clearable]="true" placeholder="Select a country" />
   </erp-form-section>
 
   <erp-form-section heading="Status">

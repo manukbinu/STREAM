@@ -38,8 +38,8 @@ public sealed class FinancialYearsController(
     /// <summary>One year, with its periods in order.</summary>
     [HttpGet("{id:long}")]
     [HasPermission(PermissionCodes.Administration.Basic.FinancialManagement.FinancialYear.View)]
-    public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken) =>
-        FromResult(await get.HandleAsync(new GetFinancialYearQuery(id), cancellationToken));
+    public async Task<IActionResult> GetById(long id, [FromQuery] bool includeDeleted, CancellationToken cancellationToken) =>
+        FromResult(await get.HandleAsync(new GetFinancialYearQuery(id, includeDeleted), cancellationToken));
 
     /// <summary>Makes a year in the working company, with its periods (<c>periodPattern</c>: monthly, quarterly or none; monthly by default). Answers 201 with the year and where to find it.</summary>
     [HttpPost]

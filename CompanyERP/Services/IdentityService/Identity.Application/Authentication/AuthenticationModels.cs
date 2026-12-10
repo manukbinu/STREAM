@@ -30,6 +30,12 @@ public static class AuthErrors
     /// <summary>A refresh token that had already been used was presented again: the session is ended because someone else may hold the token.</summary>
     public static readonly Error TokenReuseDetected = Error.Unauthorized("auth.token_reuse_detected", "Your session was ended for your security. Sign in again.");
 
+    /// <summary>Unknown, expired, already used or overtaken by another change: always this.</summary>
+    public static readonly Error ResetLinkInvalid = Error.Validation(
+        "auth.reset_link_invalid",
+        "This reset link has expired or has already been used. Ask for a new one.",
+        new Dictionary<string, string[]>());
+
     public static Error CurrentPasswordIncorrect { get; } = Error.Validation(
         "auth.current_password_incorrect",
         "The current password is incorrect.",

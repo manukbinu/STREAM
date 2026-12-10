@@ -78,7 +78,7 @@ describe('LayoutPage', () => {
 
   it('shows how wide the content gets, and a sample made of the real components', async () => {
     const { element, choose } = await render();
-    expect(element.querySelector('erp-width-preview .note')?.textContent).toContain('at most 80 rem');
+    expect(element.querySelector('erp-width-preview .note')?.textContent).toContain('fills the screen');
 
     await choose('Content width', 'Full');
 

@@ -63,6 +63,7 @@ public sealed class ServiceFactory<TMarker> : WebApplicationFactory<TMarker>
         builder.UseSetting("Auth:Cookie:Secure", "false");
         builder.UseSetting("Auth:RateLimits:Login:PermitLimit", "100000");
         builder.UseSetting("Auth:RateLimits:Refresh:PermitLimit", "100000");
+        builder.UseSetting("Auth:RateLimits:PasswordReset:PermitLimit", "100000");
 
         foreach (var (key, value) in Settings)
         {
@@ -78,6 +79,9 @@ public sealed class ServiceFactory<TMarker> : WebApplicationFactory<TMarker>
                 services.AddSingleton(Time);
             }
 
+            // No test goes out to the internet for exchange rates.
+            services.AddHttpClient("exchange-rates").ConfigurePrimaryHttpMessageHandler(() => new FixedExchangeRates());
+
             ConfigureTestHost?.Invoke(services);
 
             if (OutboxDestination is { } outbox)
@@ -91,6 +95,19 @@ public sealed class ServiceFactory<TMarker> : WebApplicationFactory<TMarker>
             }
         });
     }
+}
+
+/// <summary>Stands in for the public rate service: one dirham buys 0.25 of the currency <c>USD</c>, so a dollar is worth 4 AED.</summary>
+internal sealed class FixedExchangeRates : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"result":"success","time_last_update_unix":1700000000,"rates":{"AED":1,"USD":0.25}}""",
+                System.Text.Encoding.UTF8,
+                "application/json"),
+        });
 }
 
 /// <summary>The name of the HTTP client every service uses to reach Identity.</summary>

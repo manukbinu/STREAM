@@ -78,3 +78,18 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         builder.HasIndex(token => token.SessionId).HasDatabaseName("ix_refresh_tokens_session_id");
     }
 }
+
+internal sealed class PasswordResetTokenConfiguration : IEntityTypeConfiguration<PasswordResetToken>
+{
+    public void Configure(EntityTypeBuilder<PasswordResetToken> builder)
+    {
+        builder.ToTable("password_reset_tokens");
+
+        builder.Property(token => token.TokenHash).HasColumnType("character(64)").IsRequired();
+        builder.Property(token => token.AccountStamp).HasColumnType("character(64)").IsRequired();
+
+        builder.HasOne<User>().WithMany().HasForeignKey(token => token.UserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(token => token.TokenHash).IsUnique().HasDatabaseName("ux_password_reset_tokens_token_hash");
+        builder.HasIndex(token => token.UserId).HasDatabaseName("ix_password_reset_tokens_user_id");
+    }
+}

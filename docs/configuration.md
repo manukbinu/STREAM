@@ -85,6 +85,16 @@ with a message naming the setting, rather than failing on the first request.
 |---|---|---|
 | `Media:StoragePath` | Administration | The folder uploaded pictures are kept in, one file each under a random 32-character name (mode 0600, folder 0700 on Unix), created if absent, never inside a web root. Relative to the service's folder when it is not absolute; `.run/media` in Development. With none, or one that cannot be used, an upload is refused (422 `media.storage_unavailable`) and everything else works. Back it up with the database |
 
+## Exchange rates (Administration)
+
+The countries screen shows what one unit of each country's currency is worth in AED. The Administration service reads the rates from a public
+address, keeps them in memory for six hours and, if it cannot reach it, shows the last ones it had (or nothing after a restart). The request
+carries no data of the installation. The server needs outbound HTTPS to that host.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ExchangeRates:Url` | `https://open.er-api.com/v6/latest/AED` | The source (ExchangeRate-API's open endpoint, updated daily; its terms ask that it be named, which the Countries screen does). Empty switches the rates off. |
+
 ## Authentication and authorization settings (Stage 3)
 
 **Secrets** (user-secrets in Development, written by `scripts/db/setup-local.sh`; environment variables elsewhere):
@@ -139,3 +149,30 @@ The Angular dev server serves HTTP and proxies `/api` to the gateway, so the bro
 - Keep every `Internal:*` and database secret out of files: environment variables or the operating system's secret store.
 - The services' public ports should accept connections from the gateway only (firewall or bind address).
 - Which operating system, process supervisor and TLS termination point the client will use is an open question (plan, section 13).
+
+## Email and password reset (Identity)
+
+Email is normally set up on the screen **Administration → Settings → Mail Configuration**, which takes precedence over the `Email:*` keys below. `DataProtection:KeysPath` names the folder for the keys that encrypt its saved password (default: the service account's profile); back it up.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Email:Host` | none | The SMTP server. With none, development writes emails to `Email:PickupDirectory` and Production sends nothing |
+| `Email:Port` / `EnableSsl` | `587` / `true` | STARTTLS. (Implicit TLS on port 465 is not supported) |
+| `Email:Username` / `Password` | none | Secrets: user-secrets or environment variables |
+| `Email:FromAddress` / `FromName` | the user name / `Company ERP` | Who the email is from |
+| `Email:PickupDirectory` | `.run/mail` in Development | Where emails are written when there is no server. Ignored in Production |
+| `Auth:ApplicationUrl` | `https://localhost:7100` (Development `http://localhost:4200`) | What links in emails start with |
+| `Auth:PasswordResetLifetime` / `PasswordResetCooldown` | 30 min / 2 min | How long a link works; the least time between two emails to one person |
+| `Auth:RateLimits:PasswordReset:PermitLimit` / `WindowSeconds` | `10` / `60` | Per client address |
+
+To send real email from your machine:
+
+```bash
+cd CompanyERP/Services/IdentityService/Identity.API
+dotnet user-secrets set Email:Host smtp.example.com
+dotnet user-secrets set Email:Username you@example.com
+dotnet user-secrets set Email:Password 'the app password'
+dotnet user-secrets set Email:FromAddress you@example.com
+```
+
+Restart Identity afterwards.

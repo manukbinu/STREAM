@@ -100,7 +100,7 @@ public sealed class ManifestTests
     {
         var menus = Manifest("administration").Nodes().Where(node => node.Type == ManifestNodeType.Menu).Select(node => node.Name);
 
-        menus.ShouldBe(["Company", "Branch", "User", "Role", "Financial Management", "Activity Log"]);
+        menus.ShouldBe(["Company", "Branch", "User", "Role", "Country", "Financial Management", "Activity Log", "Deleted Records", "Mail Configuration"]);
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class ManifestTests
         menu.Type.ShouldBe(ManifestNodeType.Menu);
         menu.Name.ShouldBe("Financial Management");
         menu.ParentCode.ShouldBe("administration.basic");
-        nodes.Where(node => node.ParentCode == "administration.basic").Select(node => node.Name).ShouldBe(["Company", "Branch", "User", "Role", "Financial Management"], "after Role, last of the section");
+        nodes.Where(node => node.ParentCode == "administration.basic").Select(node => node.Name).ShouldBe(["Company", "Branch", "User", "Role", "Country", "Financial Management"], "last of the section");
 
         nodes.Where(node => node.ParentCode == menu.Code).Select(node => (node.Code, node.Name, node.Type)).ShouldBe(
         [
@@ -190,8 +190,11 @@ public sealed class ManifestTests
         ["administration.basic.branches"] = "map-pin",
         ["administration.basic.users"] = "users",
         ["administration.basic.roles"] = "shield-check",
+        ["administration.basic.countries"] = "globe",
         ["administration.basic.financial-management"] = "calendar-days",
         ["administration.activity.activity-logs"] = "history",
+        ["administration.activity.deleted-records"] = "trash-2",
+        ["administration.settings.mail-configuration"] = "mail",
         ["settings.typography"] = "type",
         ["settings.theme"] = "palette",
         ["settings.navbar"] = "panel-top",
@@ -207,9 +210,12 @@ public sealed class ManifestTests
         ["administration.basic.branches.branch"] = "/administration/branches",
         ["administration.basic.users.user"] = "/administration/users",
         ["administration.basic.roles.role"] = "/administration/roles",
+        ["administration.basic.countries.country"] = "/administration/countries",
         ["administration.basic.financial-management.financial-year"] = "/administration/financial-years",
         ["administration.basic.financial-management.financial-period"] = "/administration/financial-periods",
         ["administration.activity.activity-logs.activity-log"] = "/administration/activity-log",
+        ["administration.activity.deleted-records.deleted-record"] = "/administration/deleted-records",
+        ["administration.settings.mail-configuration.mail-configuration"] = "/administration/mail-configuration",
         ["settings.typography.typography"] = "/settings/typography",
         ["settings.theme.theme"] = "/settings/theme",
         ["settings.navbar.navbar"] = "/settings/navbar",
