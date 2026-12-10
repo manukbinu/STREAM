@@ -26,6 +26,7 @@ let nextHintId = 0;
  *  - `permission`  a permission code; without it the button is hidden or shown inert (see PERMISSION_DENIED_BEHAVIOR).
  *  - `pressed`     makes it a toggle button; the value is its on/off state.
  *  - `block`       fills the width it is given.
+ *  - `truncate`    may be narrower than its text: the label is cut with an ellipsis (a long name in a narrow place, such as a phone).
  *
  * Prefer the named action buttons (`erp-save-button`, `erp-cancel-button`, ...) for the standard actions, and
  * `erp-icon-button` for icon-only buttons.
@@ -35,7 +36,7 @@ let nextHintId = 0;
   imports: [Icon, Spinner],
   templateUrl: './button.html',
   styleUrl: './button.scss',
-  host: { '[hidden]': 'hidden()', '[attr.data-block]': 'block() ? "" : null' },
+  host: { '[hidden]': 'hidden()', '[attr.data-block]': 'block() ? "" : null', '[attr.data-truncate]': 'truncate() ? "" : null' },
 })
 export class Button {
   private readonly checker = inject(PERMISSION_CHECKER);
@@ -56,6 +57,8 @@ export class Button {
   readonly label = input<string | undefined>(undefined);
   /** Fills the width it is given, for the one action of a narrow card such as the sign-in page. */
   readonly block = input(false, { transform: booleanAttribute });
+  /** Lets the button be narrower than its text: the label is cut with an ellipsis instead of spilling over the edge. The full text stays in the page for a screen reader. */
+  readonly truncate = input(false, { transform: booleanAttribute });
   /** Turns the button into a toggle; the value is whether it is on. */
   readonly pressed = input<boolean | undefined>(undefined);
   /** The permission code the user needs. Without it the button is hidden, or inert if `whenDenied` says so. */

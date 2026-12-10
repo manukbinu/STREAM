@@ -140,6 +140,13 @@
       <erp-button [pressed]="true">Toggle on</erp-button>
     </div>
 
+    <p class="kit__label">Truncate: in a place narrower than its text the label is cut with an ellipsis (a long name on a phone)</p>
+    <div class="row">
+      <div class="narrow">
+        <erp-button truncate icon="building-2">Northwind Trading Company · Main Warehouse Branch · January 2026</erp-button>
+      </div>
+    </div>
+
     <p class="kit__label">Icon only (erp-icon-button: the label is the accessible name)</p>
     <div class="row">
       <erp-icon-button icon="pencil" label="Edit" />

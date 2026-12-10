@@ -24,6 +24,7 @@ import { Button, type ButtonSize, type ButtonType, type ButtonVariant } from './
         [pressed]="pressed()"
         [permission]="permission()"
         [whenDenied]="whenDenied()"
+        [truncate]="truncate()"
         (action)="presses.update((n) => n + 1)"
         >Save changes</erp-button
       >
@@ -43,6 +44,7 @@ class Host {
   readonly pressed = signal<boolean | undefined>(undefined);
   readonly permission = signal<string | undefined>(undefined);
   readonly whenDenied = signal<DeniedBehavior | undefined>(undefined);
+  readonly truncate = signal(false);
 
   readonly presses = signal(0);
   readonly submits = signal(0);
@@ -100,6 +102,19 @@ describe('Button', () => {
       host.iconPosition.set('end');
       update();
       expect(button().hasAttribute('data-icon-end')).toBe(true);
+    });
+
+    it('may be told to give way in a narrow place: the host says so, and the whole text stays in the page', () => {
+      const { host, element, button, update } = render();
+      const hostElement = element.querySelector('erp-button') as HTMLElement;
+      expect(hostElement.hasAttribute('data-truncate')).toBe(false);
+
+      host.truncate.set(true);
+      update();
+
+      // The cut is drawn by the style sheet (layout is not computed here, and is proved in the browser by the responsive test), not by shortening the text.
+      expect(hostElement.hasAttribute('data-truncate')).toBe(true);
+      expect(button().textContent?.trim()).toBe('Save changes');
     });
 
     it('can be a toggle that reports whether it is on', () => {

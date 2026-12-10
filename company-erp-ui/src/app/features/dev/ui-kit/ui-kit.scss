@@ -77,6 +77,12 @@
   }
 }
 
+// A place narrower than what it holds: the truncating button gives up the width it cannot have.
+.narrow {
+  inline-size: 14rem;
+  max-inline-size: 100%;
+}
+
 .stack {
   display: grid;
   gap: var(--erp-space-3);

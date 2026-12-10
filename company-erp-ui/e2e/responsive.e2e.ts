@@ -14,6 +14,15 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+/**
+ * What the Typography setting does when a person chooses "Larger": the engine writes this one custom property on the page. Written here
+ * directly, so the choice is not kept on the account the other tests share; one frame later the layout has settled and can be measured.
+ */
+async function atLargestText(page: Page) {
+  await page.evaluate(() => document.documentElement.style.setProperty('--erp-text-scale', '1.25'));
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
 test.describe('from desktop to phone', () => {
   test('the sign-in page fits every size', async ({ page }) => {
     for (const [name, size] of Object.entries(SIZES)) {
@@ -106,6 +115,18 @@ test.describe('from desktop to phone', () => {
     for (const path of ['/', '/settings/theme', '/settings/typography', '/settings/navbar', '/settings/sidebar', '/settings/layout', '/administration/companies', '/nowhere']) {
       await page.goto(path);
       await expect(page.getByRole('main')).toBeVisible();
+      await expectNoSidewaysScroll(page);
+    }
+  });
+
+  test('on a small phone with the largest text every page still fits: a long working context is cut short, not spilled over the edge', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await signIn(page, USERS.administrator);
+
+    for (const path of ['/', '/settings/typography', '/administration/companies', '/administration/financial-periods']) {
+      await page.goto(path);
+      await expect(page.getByRole('main')).toBeVisible();
+      await atLargestText(page);
       await expectNoSidewaysScroll(page);
     }
   });

@@ -21,7 +21,7 @@
       <a *erpHasPermission="addCompanyPermission" class="note-link" routerLink="/administration/companies">Add a company</a>
     }
     @default {
-      <erp-button class="summary" variant="secondary" size="sm" icon="building-2" [attr.data-attention]="view().missing?.length ? '' : null" (action)="opened.emit()">
+      <erp-button class="summary" variant="secondary" size="sm" icon="building-2" truncate [attr.data-attention]="view().missing?.length ? '' : null" (action)="opened.emit()">
         {{ summary() }}
       </erp-button>
       <div class="chips">

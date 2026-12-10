@@ -114,7 +114,7 @@ Built so far (Stage 2 and its addendum, and Stage 4). Each stage adds the ones i
 | `erp-icon` | A closed set, by name (`icon-names.json`, drawn from `icon-data.ts`); decorative unless given a `label` |
 | `erp-spinner` | Announces "Loading"; `label=""` makes it decoration; pulses instead of turning for reduced motion |
 | `erp-skeleton` | A placeholder in the shape of what is loading: `shape` `line` `block` `circle`, `width`, `height`. Decoration: the region that holds them says it is busy, once |
-| `erp-button` | Raised ("press me"); `primary` is the one filled action of a view. Variants `primary` `secondary` `ghost` `danger` `success`; sizes `sm` `md` `lg`; `disabled`, `loading`, `pressed` (toggle), `icon`, `permission` |
+| `erp-button` | Raised ("press me"); `primary` is the one filled action of a view. Variants `primary` `secondary` `ghost` `danger` `success`; sizes `sm` `md` `lg`; `disabled`, `loading`, `pressed` (toggle), `icon`, `permission`; `truncate` lets it be narrower than its text, the label cut with an ellipsis (a long name on a phone) |
 | `erp-icon-button` | Icon only; its `label` is required (it is the accessible name) |
 | `erp-save-button`, `-save-and-new-`, `-cancel-`, `-add-`, `-edit-`, `-delete-`, `-restore-`, `-back-`, `-close-`, `-reset-`, `-search-`, `-refresh-`, `-export-`, `-import-`, `-print-`, `-approve-`, `-reject-button` | The standard actions, all from `ACTION_PRESETS`; `erp-action-button preset="..."` picks one by name |
 | `erp-form-actions` | The Save and Cancel footer of a form |
@@ -268,7 +268,7 @@ In Administration the same wiring is done once, by `injectRecordList` (`features
 2. Its stylesheet reads tokens only. If it needs a knob (a radius, a padding), add a tier 3 token for it in `theme/tokens`; do not write a value into the component.
 3. It uses the common vocabulary, `(action)` for activation, `UI_TEXT` for its own words, and `PERMISSION_CHECKER` if a user can be denied it.
 4. It has an entry in the UI kit (`features/dev/ui-kit`) showing every variant and state, in the look of [`adr/0014`](adr/0014-neumorphic-glass-visual-identity.md): raised for what is pressed, inset for what is typed into, flat for what is read, and
-   right at every effects level and both densities. Keep its stylesheet under the 4 kB component budget: the build warns above it.
+   right at every effects level and both densities. Keep its stylesheet under the 4.5 kB component budget: the build warns above it (the button, with five variants, three sizes and every state, is the largest, at 4.1 kB).
 5. It has a unit test and an axe check (`expectNoAxeViolations` from `src/testing/axe.ts`). jsdom cannot measure colour contrast; that is covered by the token audit and, for a new component, by a run of axe in the browser (below).
 6. `npm run lint`, `npm run test:tools`, `npm test -- --watch=false` and `npm run build` are green.
 

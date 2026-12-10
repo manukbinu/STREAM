@@ -13,6 +13,22 @@
   }
 }
 
+// A button that may be narrower than its text (a long name on a phone): it takes the width it is given and the label is cut with an ellipsis,
+// instead of the text spilling over the edge and the page scrolling sideways. The label's padding and negative margin give the clip a little
+// room above and below, so the tails of letters are not cut with the line. Only a button that asks for it does this: every other label is whole.
+:host([data-truncate]) {
+  min-width: 0;
+  max-width: 100%;
+
+  .label {
+    min-width: 0;
+    margin-block: -0.2em;
+    padding-block: 0.2em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 // A button is a raised surface: "press me" (docs/adr/0014). It rests raised, lifts a little on hover and sinks when pressed. The
 // one filled button of a view is the primary action. A button is identified by its label, so its edge is a lit highlight and not
 // a boundary that has to reach 3:1; what it must reach, and is audited for, is the label on the fill.
