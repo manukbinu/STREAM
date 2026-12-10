@@ -1,10 +1,11 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiError, AuthService, BrandingService, safeReturnUrl } from '@erp/core';
 import { ThemeService, type ThemeMode } from '@erp/theme';
 import { Alert, Button, Checkbox, Icon, PasswordInput, SegmentedControl, TextInput, type SegmentedOption } from '@erp/ui';
+import { AuthFrame } from '../auth-frame/auth-frame';
 
 /** What the page says when a sign-in did not work. */
 interface Failure {
@@ -20,15 +21,16 @@ const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
 ];
 
 /**
- * The sign-in page: the first thing anyone sees. A branded background, one glass card, a username or email and a password (with show
- * and hide), "remember me", and inline messages for everything that can go wrong. The server's answer to a wrong password is always the
+ * The sign-in page: the first thing anyone sees. The organization's own page (its background colour or picture, and its accent), one card with its logo,
+ * name, headline and message, a username or email and a password (with show and hide), "remember me", and inline messages for everything that can go
+ * wrong. The server's answer to a wrong password is always the
  * same ("the username or password is incorrect"), so the page never says which of the two was wrong.
  *
  * It does not navigate after signing in: it watches the session instead, which also covers somebody signing in from another tab.
  */
 @Component({
   selector: 'erp-login-page',
-  imports: [FormsModule, ReactiveFormsModule, NgOptimizedImage, Alert, Button, Checkbox, Icon, PasswordInput, SegmentedControl, TextInput],
+  imports: [FormsModule, ReactiveFormsModule, NgOptimizedImage, Alert, AuthFrame, Button, Checkbox, Icon, PasswordInput, SegmentedControl, TextInput],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -50,10 +52,8 @@ export class LoginPage {
   protected readonly failure = signal<Failure | null>(null);
   /** Why the person is here, when it was not their own doing: their session ended, or they signed out. */
   protected readonly notice = this.auth.notice;
-  protected readonly backgroundImage = computed(() => {
-    const url = this.branding.branding().backgroundUrl;
-    return url === null ? null : `url("${encodeURI(url)}")`;
-  });
+  /** What the organization chose to say and show on this page (Settings, Login Page): the words, the pictures and the colours. */
+  protected readonly loginPage = this.branding.loginPage;
 
   private readonly username = viewChild.required<TextInput>('username');
   private readonly password = viewChild.required<PasswordInput>('password');

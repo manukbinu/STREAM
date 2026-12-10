@@ -1,0 +1,74 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [required]="isRequired()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="messages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+>
+  @if (isReadonly()) {
+    <div class="read">
+      @if (picture(); as shown) {
+        @if (shown.url) {
+          <img class="thumb" [src]="shown.url" [alt]="shown.alt" />
+        }
+      }
+      <erp-field-value [value]="name()" />
+    </div>
+  } @else {
+    <div
+      class="zone"
+      role="group"
+      [attr.aria-labelledby]="label() ? labelId : null"
+      [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+      [attr.aria-describedby]="describedByIds()"
+      [attr.aria-busy]="busy() ? 'true' : null"
+      [attr.data-dragging]="dragging() ? '' : null"
+      [attr.data-invalid]="invalidState() ? '' : null"
+      [attr.data-busy]="busy() ? '' : null"
+      [attr.data-disabled]="isDisabled() ? '' : null"
+      (dragenter)="onDragOver($event)"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave($event)"
+      (drop)="onDrop($event)"
+    >
+      <div class="picture" [attr.data-empty]="hasPicture() ? null : ''">
+        @if (picture(); as shown) {
+          @if (shown.url) {
+            <img [src]="shown.url" [alt]="shown.alt" />
+          } @else {
+            <erp-icon name="upload" size="xl" />
+          }
+        } @else {
+          <erp-icon name="upload" size="xl" />
+        }
+        @if (busy()) {
+          <span class="busy"><erp-spinner size="md" [label]="text.imageUploadBusy" /></span>
+        }
+      </div>
+
+      <div class="side">
+        @if (name(); as fileName) {
+          <p class="name">{{ fileName }}</p>
+          @if (details()) {
+            <p class="meta">{{ details() }}</p>
+          }
+        } @else if (!hasPicture()) {
+          <p class="prompt">{{ dragging() ? text.imageUploadDropping : text.imageUploadDrop }}</p>
+        }
+        <p class="meta">{{ accepts() }}</p>
+        <div class="actions">
+          <erp-button size="sm" icon="upload" [disabled]="unusable()" (action)="choose()">{{ hasPicture() ? text.imageUploadReplace : text.imageUploadChoose }}</erp-button>
+          @if (hasPicture()) {
+            <erp-button size="sm" variant="ghost" icon="x" [disabled]="unusable()" (action)="remove()">{{ text.imageUploadRemove }}</erp-button>
+          }
+        </div>
+      </div>
+
+      <input #picker class="file" type="file" hidden tabindex="-1" [accept]="accept" [disabled]="unusable()" (change)="onPicked($event)" />
+    </div>
+    <p class="status" role="status" aria-live="polite">{{ announcement() }}</p>
+  }
+</erp-form-field>

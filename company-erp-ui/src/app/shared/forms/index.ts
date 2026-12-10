@@ -20,6 +20,9 @@ export { Checkbox } from './checkbox/checkbox';
 export { SegmentedControl, type SegmentedOption } from './segmented-control/segmented-control';
 export { RadioGroup, type RadioGroupVariant, type RadioOption } from './radio-group/radio-group';
 export { Textarea } from './textarea/textarea';
+export { ColorPicker, COLOR_PRESETS, type ColorPreset } from './color-picker';
+export { Slider } from './slider';
+export * from './image-upload';
 export { DatePicker } from './date-picker/date-picker';
 export {
   addDays,

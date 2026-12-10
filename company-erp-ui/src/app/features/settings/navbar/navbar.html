@@ -1,0 +1,17 @@
+<erp-page width="narrow">
+  <erp-page-header heading="Navbar" description="The bar along the top of every page. Your choices follow you to any device you sign in on." />
+
+  <erp-card heading="Top bar" subheading="How it looks, and how it behaves when the page scrolls.">
+    <erp-form-grid>
+      <erp-appearance-field key="navbar.style" />
+      <erp-appearance-field key="navbar.height" />
+      <erp-appearance-field key="navbar.position" />
+    </erp-form-grid>
+  </erp-card>
+
+  <erp-card heading="Preview" subheading="The top bar as you have it. The bar at the top of this page is the real one." variant="flat">
+    <erp-navbar-preview />
+  </erp-card>
+
+  <erp-appearance-actions [keys]="page.keys" [noun]="page.noun" />
+</erp-page>

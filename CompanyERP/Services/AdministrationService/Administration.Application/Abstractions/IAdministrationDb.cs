@@ -1,7 +1,10 @@
 using CompanyERP.Administration.Domain.Branches;
 using CompanyERP.Administration.Domain.Companies;
 using CompanyERP.Administration.Domain.Financial;
+using CompanyERP.Administration.Domain.LoginPage;
+using CompanyERP.Administration.Domain.Media;
 using CompanyERP.Administration.Domain.Preferences;
+using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Administration.Domain.WorkingContexts;
 using CompanyERP.Common.Application.Persistence;
 using CompanyERP.Contracts.Organization;
@@ -21,6 +24,18 @@ public interface IAdministrationDb : IUnitOfWork
 
     DbSet<UserPreference> UserPreferences { get; }
 
+    /// <summary>What the organization says about each appearance setting (its default and whether people may change it), one live row per setting it says something about.</summary>
+    DbSet<AppearancePolicy> AppearancePolicies { get; }
+
+    /// <summary>The themes that exist: every person's own and the organization's. Who may read which is decided by the handler, not by a filter.</summary>
+    DbSet<Theme> Themes { get; }
+
+    /// <summary>What the sign-in page says and shows: at most one live row, for the whole organization.</summary>
+    DbSet<LoginPageSettings> LoginPages { get; }
+
+    /// <summary>The uploaded images that are in use. Their files are in the media folder, under the names the rows give.</summary>
+    DbSet<MediaAsset> MediaAssets { get; }
+
     /// <summary>The companies not deleted. Global master data: there is no company filter, and who may <em>see</em> a company is decided by the handler.</summary>
     DbSet<Company> Companies { get; }
 
@@ -35,6 +50,13 @@ public interface IAdministrationDb : IUnitOfWork
 
     /// <summary>The financial periods of the working company, not deleted. Reading it with no working company is refused by the platform.</summary>
     DbSet<FinancialPeriod> FinancialPeriods { get; }
+
+    /// <summary>
+    /// Takes the lock that makes saves of the organization's defaults happen one at a time, and holds it until the end of the transaction the caller is in. The defaults are one row for each
+    /// setting, replaced as a whole, so two administrators saving at the same moment could otherwise each leave their half; with the lock, the second waits for the first, reads what it left,
+    /// and replaces it. Needs a transaction: outside one the lock is gone as soon as it is taken.
+    /// </summary>
+    Task LockOrganizationDefaultsAsync(CancellationToken cancellationToken);
 
     /// <summary>The tracker's entry for an entity, for what a handler must say about a row that is not a column of its own: the version it was read at.</summary>
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;

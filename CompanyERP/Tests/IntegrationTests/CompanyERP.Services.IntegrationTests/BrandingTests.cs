@@ -14,7 +14,7 @@ public sealed class BrandingTests(PlatformFixture platform)
     private const string Url = "/api/v1/public/branding";
 
     [Fact]
-    public async Task Anyone_can_ask_and_gets_the_application_name_and_no_images_yet()
+    public async Task Anyone_can_ask_and_gets_the_application_name_and_what_the_organization_chose_for_the_sign_in_page()
     {
         using var response = await platform.Administration.CreateClient().GetAsync(Url, Ct);
 
@@ -22,12 +22,17 @@ public sealed class BrandingTests(PlatformFixture platform)
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/json");
 
         var body = await response.ReadJsonAsync();
-        body.PropertyNames().ShouldBe(["applicationName", "companyName", "logoUrl", "backgroundUrl"]);
+        body.PropertyNames().ShouldBe(["applicationName", "companyName", "logoUrl", "backgroundUrl", "loginPage"]);
         body.StringProperty("applicationName").ShouldBe("Company ERP");
         JsonValueKind[] companyNameKinds = [JsonValueKind.Null, JsonValueKind.String];
         companyNameKinds.ShouldContain(body.GetProperty("companyName").ValueKind, "the first company still in use, once there is one, and null before that");
-        body.GetProperty("logoUrl").ValueKind.ShouldBe(JsonValueKind.Null);
-        body.GetProperty("backgroundUrl").ValueKind.ShouldBe(JsonValueKind.Null);
+
+        // What the organization chose for the sign-in page. Its two pictures are said twice: as they always were, beside the application name, and as part of the page. Each is an address
+        // or nothing, and the two places agree. (What the page holds is shared by every test of the database, so only its shape is asserted here; its content has tests of its own.)
+        var loginPage = body.GetProperty("loginPage");
+        loginPage.PropertyNames().ShouldBe(["headline", "message", "accentColor", "backgroundColor", "logoUrl", "backgroundUrl"]);
+        body.GetProperty("logoUrl").GetRawText().ShouldBe(loginPage.GetProperty("logoUrl").GetRawText());
+        body.GetProperty("backgroundUrl").GetRawText().ShouldBe(loginPage.GetProperty("backgroundUrl").GetRawText());
     }
 
     [Fact]
@@ -65,7 +70,7 @@ public sealed class BrandingTests(PlatformFixture platform)
         response.Headers.GetValues("Cache-Control").ShouldBe(["public, max-age=60"], "the gateway adds its own no-store only when the service said nothing");
         var body = await response.ReadJsonAsync();
         body.StringProperty("applicationName").ShouldBe("Company ERP");
-        body.PropertyNames().ShouldBe(["applicationName", "companyName", "logoUrl", "backgroundUrl"]);
+        body.PropertyNames().ShouldBe(["applicationName", "companyName", "logoUrl", "backgroundUrl", "loginPage"]);
     }
 
     [Fact]

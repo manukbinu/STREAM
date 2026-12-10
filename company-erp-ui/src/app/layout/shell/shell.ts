@@ -28,7 +28,7 @@ import { ContextBar } from '../context-bar/context-bar';
 import { ContextCoordinator } from '../context-bar/context-coordinator';
 import { toNavNodes } from './nav-nodes';
 
-/** Below this width the menu is a drawer that opens over the page, and the working context takes a row of its own. */
+/** Below this width the menu is a drawer that opens over the page, and the working context takes a row of its own. The phone layout wins over the sidebar options. */
 const COMPACT_QUERY = '(max-width: 64rem)';
 
 const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
@@ -46,6 +46,13 @@ const pathOf = (url: string): string => url.split(/[?#]/, 1)[0];
  * glass top bar with where you are, the working context, the theme switch and the account menu, and the page itself. Below tablet width
  * the sidebar becomes a drawer.
  *
+ * The person's Settings shape it (they are read from the theme engine, as signals; the shell never reads storage):
+ *  - the sidebar is `expanded` beside the page, `collapsed` to a rail of icons (tooltips, a flyout for a menu of pages), or `overlay`: hidden until
+ *    it is opened, as on a phone, on any width. It is at the `start` or the `end` of the window (the left or the right, mirrored in a language that
+ *    reads right to left), and glass or solid;
+ *  - the top bar is glass or solid, compact, default or tall, and `fixed` in view or `scrolling` away with the page.
+ * Below the compact breakpoint the phone layout wins: the sidebar is the drawer from the start, whatever the setting.
+ *
  * It holds no business logic: the menu comes from the server (`NavigationService`), the context from `WorkingContextStore`, and a menu
  * entry that is pressed is the router's business.
  */
@@ -53,7 +60,7 @@ const pathOf = (url: string): string => url.split(/[?#]/, 1)[0];
   selector: 'erp-shell',
   imports: [FormsModule, RouterOutlet, Alert, Avatar, Breadcrumb, Button, ContextBar, Icon, IconButton, MenuButton, NavMenu, SegmentedControl, Skeleton],
   templateUrl: './shell.html',
-  styleUrl: './shell.scss',
+  styleUrls: ['./shell.scss', './shell-sidebar.scss'],
   host: { '(keydown.escape)': 'closeDrawer()' },
 })
 export class Shell {
@@ -89,13 +96,26 @@ export class Shell {
   /** Said when focus moves to the page after navigating, so a screen reader hears where it is. */
   protected readonly pageName = computed(() => this.trail().at(-1)?.name ?? null);
 
+  /** The organization has set the colour theme for everybody: the quick switch is shown switched off. */
+  protected readonly modeLocked = computed(() => this.appearance.isLocked('appearance.mode'));
+
   protected readonly userName = computed(() => this.auth.user()?.displayName ?? '');
   protected readonly userDetail = computed(() => this.auth.user()?.email ?? this.auth.user()?.username ?? '');
 
   protected readonly compact = signal(false);
+  /** What the person chose for the top bar and the sidebar. */
+  protected readonly navbar = this.theme.navbar;
+  protected readonly sidebar = this.theme.sidebar;
+  /** How the sidebar is drawn: beside the page, as a rail of icons, or as a drawer (on a phone, or because the person chose to have it hidden until opened). */
+  protected readonly layout = computed<'expanded' | 'rail' | 'drawer'>(() => {
+    const state = this.sidebar().state;
+    return this.compact() || state === 'overlay' ? 'drawer' : state === 'collapsed' ? 'rail' : 'expanded';
+  });
+  /** Which edge of the window the sidebar is at: the start, always, on a phone. */
+  protected readonly side = computed(() => (this.compact() ? 'start' : this.sidebar().position));
   private readonly drawerOpen = signal(false);
   /** The drawer is showing over the page: the rest of the page is out of reach until it is closed. */
-  protected readonly drawerActive = computed(() => this.compact() && this.drawerOpen());
+  protected readonly drawerActive = computed(() => this.layout() === 'drawer' && this.drawerOpen());
 
   private readonly navMenu = viewChild.required(NavMenu);
   // `#toggle` is on a component, so without `read` the query would answer with the component and not its element.
@@ -113,9 +133,10 @@ export class Shell {
       inject(DestroyRef).onDestroy(() => query.removeEventListener('change', onChange));
     }
 
-    // Leaving compact width closes a drawer that was open, so it cannot linger and make the page unreachable.
+    // The sidebar stopping being a drawer (the window was widened, or the person put it beside the page) closes a drawer that was open, so it cannot
+    // linger and make the page unreachable.
     effect(() => {
-      if (!this.compact()) {
+      if (this.layout() !== 'drawer') {
         untracked(() => this.drawerOpen.set(false));
       }
     });
@@ -165,9 +186,19 @@ export class Shell {
     }
   }
 
-  /** The quick switch in the top bar keeps the choice, like the Settings screen does; the whole appearance is saved with it. */
+  /**
+   * The quick switch in the top bar keeps the choice, like the Settings screen does; the whole appearance is saved with it. A mode in which the
+   * person's own colours cannot be read is not applied (the engine's contrast guard): they are told, and the switch stays where it was.
+   */
   protected async setThemeMode(mode: ThemeMode): Promise<void> {
+    const before = this.theme.mode();
     this.theme.setMode(mode);
+    if (!this.theme.canSave()) {
+      this.theme.setMode(before);
+      this.notifications.warning('Your colours cannot be read in that theme, so it was not applied. Change them in Settings, then Theme.');
+      return;
+    }
+
     const result = await this.appearance.save();
     if (!result.ok) {
       this.notifications.error('Your theme could not be saved. It will go back when you sign in again.');

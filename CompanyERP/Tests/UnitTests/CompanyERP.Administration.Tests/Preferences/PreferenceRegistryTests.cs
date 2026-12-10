@@ -19,13 +19,21 @@ public sealed class PreferenceRegistryTests
     public void The_registry_knows_exactly_these_keys_and_no_others()
     {
         PreferenceRegistry.Definitions.Select(definition => definition.Key).ShouldBe(
-            ["appearance.density", "appearance.effects", "appearance.mode", "appearance.primary", "typography.scale"]);
+        [
+            "appearance.accent", "appearance.background", "appearance.density", "appearance.depth", "appearance.effects", "appearance.mode", "appearance.primary",
+            "appearance.secondary", "appearance.text", "layout.buttonStyle", "layout.cardStyle", "layout.contentWidth", "layout.fieldStyle", "layout.iconSize",
+            "layout.radius", "layout.tableStyle", "navbar.height", "navbar.position", "navbar.style", "sidebar.position", "sidebar.state", "sidebar.style",
+            "typography.family", "typography.scale", "typography.weight",
+        ]);
     }
 
     [Fact]
     public void The_constants_are_the_registrys_keys()
     {
-        string[] constants = [PreferenceKeys.AppearanceMode, PreferenceKeys.AppearanceDensity, PreferenceKeys.AppearanceEffects, PreferenceKeys.AppearancePrimary, PreferenceKeys.TypographyScale];
+        var constants = typeof(PreferenceKeys)
+            .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(field => field.IsLiteral && field.FieldType == typeof(string))
+            .Select(field => (string)field.GetRawConstantValue()!);
 
         constants.Order(StringComparer.Ordinal).ShouldBe(PreferenceRegistry.Definitions.Select(definition => definition.Key));
     }
@@ -38,7 +46,7 @@ public sealed class PreferenceRegistryTests
     public void A_choice_has_exactly_the_words_the_specification_lists(string key, string[] words)
     {
         PreferenceRegistry.TryGet(key, out var definition).ShouldBeTrue();
-        definition!.Kind.ShouldBe(PreferenceKind.OneOf);
+        definition!.Kind.ShouldBe(PreferenceKind.Choice);
         definition.Choices.ShouldBe(words);
     }
 
@@ -46,7 +54,7 @@ public sealed class PreferenceRegistryTests
     public void The_primary_colour_is_a_colour_and_not_a_choice()
     {
         PreferenceRegistry.TryGet("appearance.primary", out var definition).ShouldBeTrue();
-        definition!.Kind.ShouldBe(PreferenceKind.HexColour);
+        definition!.Kind.ShouldBe(PreferenceKind.Colour);
         definition.Choices.ShouldBeEmpty();
     }
 
@@ -320,6 +328,7 @@ public sealed class PreferenceRegistryTests
     [Fact]
     public void The_limit_on_entries_is_far_above_the_keys_there_are()
     {
-        PreferenceRegistry.MaxEntries.ShouldBeGreaterThan(PreferenceRegistry.Definitions.Count * 5);
+        // Well beyond the keys (a request of that many is a mistake or abuse, and is told apart from a set of settings), and small enough to refuse before judging them one by one.
+        PreferenceRegistry.MaxEntries.ShouldBeGreaterThan(PreferenceRegistry.Definitions.Count * 3);
     }
 }

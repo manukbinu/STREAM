@@ -47,8 +47,21 @@ public sealed class ActivitySecretsTests(PlatformFixture platform)
         Remember($"{label}: a refresh token", client.RefreshCookie);
     }
 
-    /// <summary>Every secret that was met, looked for in the whole of every row (every column, as JSON): the ones that are found, with the entries that hold them.</summary>
-    private static async Task<Dictionary<string, long[]>> FoundInTheLogAsync(IReadOnlyList<(string Label, string Value)> secrets)
+    /// <summary>The newest entry there is now: what a test is about to make comes after it.</summary>
+    private static async Task<long> LastEntryAsync()
+    {
+        await using var connection = new NpgsqlConnection(TestDatabases.ActivityOwner);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("SELECT coalesce(max(id), 0) FROM activity.activity_logs", connection);
+        return Convert.ToInt64(await command.ExecuteScalarAsync(Ct), CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Every secret that was met, looked for in the whole of every entry the run made (every column, as JSON): the ones that are found, with the entries that
+    /// hold them. The secrets are new for each run, so only entries after <paramref name="after"/> can hold them; the shared test database keeps the
+    /// entries of every earlier run, which grow without end, and reading all of them for every secret takes longer than any test should.
+    /// </summary>
+    private static async Task<Dictionary<string, long[]>> FoundInTheLogAsync(IReadOnlyList<(string Label, string Value)> secrets, long after)
     {
         await using var connection = new NpgsqlConnection(TestDatabases.ActivityOwner);
         await connection.OpenAsync(Ct);
@@ -57,10 +70,12 @@ public sealed class ActivitySecretsTests(PlatformFixture platform)
             FROM activity.activity_logs t
             CROSS JOIN LATERAL (SELECT to_jsonb(t)::text AS whole) r
             JOIN unnest(@labels, @values) AS s(label, value) ON strpos(r.whole, s.value) > 0
+            WHERE t.id > @after
             GROUP BY s.label
-            """, connection);
+            """, connection) { CommandTimeout = 120 };
         command.Parameters.AddWithValue("labels", secrets.Select(secret => secret.Label).ToArray());
         command.Parameters.AddWithValue("values", secrets.Select(secret => secret.Value).ToArray());
+        command.Parameters.AddWithValue("after", after);
 
         var found = new Dictionary<string, long[]>();
         await using var reader = await command.ExecuteReaderAsync(Ct);
@@ -75,6 +90,7 @@ public sealed class ActivitySecretsTests(PlatformFixture platform)
     [Fact]
     public async Task The_scan_finds_a_secret_in_any_column_so_that_finding_none_means_something()
     {
+        var after = await LastEntryAsync();
         var canary = NewSecret("canary");
         var inDescription = NewSecret("in-description");
         var inValues = NewSecret("in-values");
@@ -88,7 +104,7 @@ public sealed class ActivitySecretsTests(PlatformFixture platform)
         var found = await FoundInTheLogAsync(
         [
             ("description", inDescription), ("new values", inValues), ("metadata", inMetadata), ("browser", inUserAgent), ("not there", canary),
-        ]);
+        ], after);
 
         found.Keys.Order().ShouldBe(["browser", "description", "metadata", "new values"]);
     }
@@ -96,6 +112,8 @@ public sealed class ActivitySecretsTests(PlatformFixture platform)
     [Fact]
     public async Task Nothing_the_platform_does_writes_a_password_a_hash_a_token_or_a_key_to_the_activity_log()
     {
+        var after = await LastEntryAsync();
+
         // Secrets of the run before anybody has done anything: what the services are configured with, and what the tests sign in with.
         Remember("the internal API key", ServiceFactory<AuditApi>.InternalKey);
         foreach (var line in TestSigningKey.Pem.Split('\n').Where(line => line.Length >= 40 && !line.StartsWith("-----", StringComparison.Ordinal)))
@@ -195,7 +213,7 @@ public sealed class ActivitySecretsTests(PlatformFixture platform)
         await ActivityWatch.DuringAsync(platform, () => Task.CompletedTask); // everything that is waiting is delivered
 
         // ---- Nothing of it is in the log -------------------------------------------------------------------------------------------------------------------------------------
-        var found = await FoundInTheLogAsync(_secrets);
+        var found = await FoundInTheLogAsync(_secrets, after);
 
         found.ShouldBeEmpty($"these secrets are in the activity log (label: ids of entries): {string.Join("; ", found.Select(pair => $"{pair.Key}: {string.Join(",", pair.Value.Take(5))}"))}");
         _secrets.Count.ShouldBeGreaterThan(25, "a scan that looked for few secrets proves little");

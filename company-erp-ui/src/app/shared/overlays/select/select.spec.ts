@@ -244,6 +244,23 @@ describe('Select', () => {
       expect(options()[3].querySelector('.option-description')).toBeNull();
     });
 
+    it('draws an option in the font it names, and shows the chosen one in it too: a list of fonts shows each in its own face', async () => {
+      const { host, control } = await render();
+      host.options.set([
+        { value: 'plain', label: 'Plain' },
+        { value: 'serif', label: 'Serif', fontFamily: 'Georgia, serif' },
+      ]);
+      control.setValue('serif');
+      await settle();
+
+      expect((document.querySelector('erp-select .value') as HTMLElement).style.fontFamily).toContain('Georgia');
+
+      await open();
+
+      expect((options()[0].querySelector('.option-label') as HTMLElement).style.fontFamily).toBe('');
+      expect((options()[1].querySelector('.option-label') as HTMLElement).style.fontFamily).toContain('Georgia');
+    });
+
     it.each(['Enter', ' ', 'ArrowDown', 'ArrowUp'])('opens with %j, and keeps the focus on the control', async (key) => {
       await render();
       trigger().focus();

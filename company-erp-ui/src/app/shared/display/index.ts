@@ -3,7 +3,7 @@
 
 export { Avatar, type AvatarSize, type AvatarTone } from './avatar/avatar';
 export { InitialsPipe, initials } from './avatar/initials';
-export { StatusBadge, type StatusTone } from './status-badge/status-badge';
+export { StatusBadge, type BadgeTone, type StatusTone } from './status-badge/status-badge';
 export { EmptyState, type EmptyStateSize } from './empty-state/empty-state';
 export { Page, type PageWidth } from './page/page';
 export { PageHeader } from './page/page-header';

@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService, BrandingService, EMPTY_CONTEXT, NavigationService, WorkingContextStore, type ContextView, type NavigationNode } from '@erp/core';
 import { APPEARANCE_STORAGE, ThemeService, type AppearanceStorage } from '@erp/theme';
-import { NotificationService } from '@erp/ui';
+import { NotificationService, Tooltip } from '@erp/ui';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { textOf } from '../../../testing/dom';
@@ -48,6 +48,8 @@ describe('Shell', () => {
   const status = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
   const signOut = vi.fn(() => Promise.resolve());
   const save = vi.fn((): Promise<{ ok: boolean; error?: unknown }> => Promise.resolve({ ok: true }));
+  /** The settings the organization has locked. */
+  const locked = new Set<string>();
   const load = vi.fn();
   const contextView = signal<ContextView>(EMPTY_CONTEXT);
   const selectContext = vi.fn<(level: string, id: number | null) => Promise<{ ok: boolean }>>(() => Promise.resolve({ ok: true }));
@@ -74,6 +76,7 @@ describe('Shell', () => {
     status.set('ready');
     signOut.mockClear();
     save.mockClear().mockResolvedValue({ ok: true });
+    locked.clear();
     load.mockClear();
     contextView.set(EMPTY_CONTEXT);
     selectContext.mockClear();
@@ -93,7 +96,7 @@ describe('Shell', () => {
           },
         ]),
         { provide: APPEARANCE_STORAGE, useValue: new MemoryStorage() },
-        { provide: AppearanceSync, useValue: { save } },
+        { provide: AppearanceSync, useValue: { save, isLocked: (key: string) => locked.has(key) } },
         {
           provide: WorkingContextStore,
           useValue: {
@@ -130,7 +133,7 @@ describe('Shell', () => {
 
   afterEach(() => {
     delete (window as { matchMedia?: unknown }).matchMedia;
-    ['data-theme', 'data-density', 'data-effects', 'style'].forEach((attribute) => document.documentElement.removeAttribute(attribute));
+    [...document.documentElement.getAttributeNames()].forEach((attribute) => document.documentElement.removeAttribute(attribute));
   });
 
   async function open(url = '/') {
@@ -299,6 +302,40 @@ describe('Shell', () => {
       expect(save).toHaveBeenCalledOnce();
     });
 
+    it('does not put the person in a theme their own colours cannot be read in, and says why', async () => {
+      const service = TestBed.inject(ThemeService);
+      service.setMode('light');
+      service.setSeed('text', '#3a2a10');
+      const { harness, element } = await open();
+
+      button(element.querySelector('header') as HTMLElement, 'Dark').click();
+      harness.detectChanges();
+
+      expect(service.mode()).toBe('light');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      expect(save).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(TestBed.inject(NotificationService).toasts().map((toast) => toast.message)).toEqual(['Your colours cannot be read in that theme, so it was not applied. Change them in Settings, then Theme.']));
+    });
+
+    it('is switched off when the organization has set the colour theme for everybody', async () => {
+      locked.add('appearance.mode');
+      const { harness, element } = await open();
+      const header = element.querySelector('header') as HTMLElement;
+
+      expect(button(header, 'Dark').disabled).toBe(true);
+      button(header, 'Dark').click();
+      harness.detectChanges();
+
+      expect(TestBed.inject(ThemeService).mode()).toBe('system');
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('is on for everybody else', async () => {
+      const { element } = await open();
+
+      expect(button(element.querySelector('header') as HTMLElement, 'Dark').disabled).toBe(false);
+    });
+
     it('says so when the choice could not be kept', async () => {
       save.mockResolvedValue({ ok: false, error: new Error('no') });
       const { harness, element } = await open();
@@ -307,6 +344,229 @@ describe('Shell', () => {
       harness.detectChanges();
 
       await vi.waitFor(() => expect(TestBed.inject(NotificationService).toasts().map((toast) => toast.message)).toEqual(['Your theme could not be saved. It will go back when you sign in again.']));
+    });
+  });
+
+
+  describe('what the person chose for the sidebar and the top bar', () => {
+    const shellOf = (element: HTMLElement) => element.querySelector('.shell') as HTMLElement;
+    const theme = () => TestBed.inject(ThemeService);
+
+    it('has the sidebar beside the page, at the start, and the top bar fixed, until the person says otherwise', async () => {
+      const { element } = await open();
+
+      expect(shellOf(element).getAttribute('data-layout')).toBe('expanded');
+      expect(shellOf(element).getAttribute('data-side')).toBe('start');
+      expect(shellOf(element).getAttribute('data-navbar')).toBe('fixed');
+      expect(element.querySelector('erp-nav-menu nav')?.hasAttribute('data-rail')).toBe(false);
+    });
+
+    describe('a collapsed sidebar is a rail of icons', () => {
+      it('is laid out as a rail, with the menu drawn as one', async () => {
+        theme().patch({ sidebar: { state: 'collapsed' } });
+        const { harness, element } = await open();
+        harness.detectChanges();
+
+        expect(shellOf(element).getAttribute('data-layout')).toBe('rail');
+        expect(menu(element).hasAttribute('data-rail')).toBe(true);
+        expect(element.querySelector('.menu-toggle')).not.toBeNull();
+      });
+
+      it('keeps every entry named for a screen reader, and names it for everyone else in a tooltip, Logout included', async () => {
+        theme().patch({ sidebar: { state: 'collapsed' } });
+        const { harness, element } = await open();
+        harness.detectChanges();
+
+        const entries = [...menu(element).querySelectorAll('a, button')].map((entry) => textOf(entry as HTMLElement)).filter((text) => text);
+        expect(entries).toEqual(['Companies', 'Theme', 'Logout']);
+
+        const tips = harness.fixture.debugElement.queryAll(By.directive(Tooltip)).map((found) => found.injector.get(Tooltip).text());
+        expect(tips).toEqual(expect.arrayContaining(['Companies', 'Theme', 'Logout']));
+        expect(textOf(element.querySelector('.brand') as HTMLElement)).toContain('Northwind Traders');
+        expect((element.querySelector('.name') as HTMLElement).classList.contains('visually-hidden')).toBe(true);
+      });
+
+      it('signs out from the rail, as from the menu', async () => {
+        theme().patch({ sidebar: { state: 'collapsed' } });
+        const { harness, element } = await open();
+        harness.detectChanges();
+
+        button(menu(element), 'Logout').click();
+
+        expect(signOut).toHaveBeenCalledOnce();
+      });
+
+      it('has nothing an accessibility check can fault', async () => {
+        theme().patch({ sidebar: { state: 'collapsed' } });
+        const { harness, element } = await open('/administration/companies');
+        harness.detectChanges();
+
+        await expectNoAxeViolations(element);
+      });
+
+      it('is the expanded sidebar again when the person goes back', async () => {
+        theme().patch({ sidebar: { state: 'collapsed' } });
+        const { harness, element } = await open();
+        harness.detectChanges();
+
+        theme().patch({ sidebar: { state: 'expanded' } });
+        harness.detectChanges();
+
+        expect(shellOf(element).getAttribute('data-layout')).toBe('expanded');
+        expect(menu(element).hasAttribute('data-rail')).toBe(false);
+        expect((element.querySelector('.name') as HTMLElement).classList.contains('visually-hidden')).toBe(false);
+      });
+    });
+
+    describe('a sidebar that is hidden until it is opened, on any width', () => {
+      beforeEach(() => theme().patch({ sidebar: { state: 'overlay' } }));
+
+      it('is a drawer on a wide window: out of reach until it is opened, and then the page is out of reach until it is closed', async () => {
+        mediaQuery(false);
+        const { harness, element } = await open();
+        const shell = shellOf(element);
+        expect(shell.getAttribute('data-layout')).toBe('drawer');
+        expect(shell.getAttribute('data-drawer')).toBeNull();
+        expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(false);
+
+        button(element, 'Open menu').click();
+        harness.detectChanges();
+
+        expect(shell.getAttribute('data-drawer')).toBe('open');
+        expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(true);
+        await vi.waitFor(() => {
+          harness.detectChanges();
+          expect((element.querySelector('.sidebar') as HTMLElement).contains(document.activeElement)).toBe(true);
+        });
+
+        element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        harness.detectChanges();
+
+        expect(shell.getAttribute('data-drawer')).toBeNull();
+        expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(false);
+        await vi.waitFor(() => expect((element.querySelector('.menu-toggle') as HTMLElement).contains(document.activeElement)).toBe(true));
+      });
+
+      it('closes when a page is chosen, and when the scrim is pressed', async () => {
+        mediaQuery(false);
+        const { harness, element } = await open();
+        const shell = shellOf(element);
+
+        button(element, 'Open menu').click();
+        harness.detectChanges();
+        (element.querySelector('.scrim') as HTMLElement).click();
+        harness.detectChanges();
+        expect(shell.getAttribute('data-drawer')).toBeNull();
+
+        button(element, 'Open menu').click();
+        harness.detectChanges();
+        (menu(element).querySelector('a[href="/settings/theme"]') as HTMLElement).click();
+        await vi.waitFor(() => {
+          harness.detectChanges();
+          expect(shell.getAttribute('data-drawer')).toBeNull();
+        });
+      });
+
+      it('stays shut while the page is used, and is not a rail', async () => {
+        mediaQuery(false);
+        const { element } = await open();
+
+        expect(menu(element).hasAttribute('data-rail')).toBe(false);
+        expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(false);
+      });
+
+      it('closes by itself when the person puts the sidebar beside the page again, so nothing is left out of reach', async () => {
+        mediaQuery(false);
+        const { harness, element } = await open();
+        button(element, 'Open menu').click();
+        harness.detectChanges();
+        expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(true);
+
+        theme().patch({ sidebar: { state: 'expanded' } });
+        harness.detectChanges();
+
+        expect(element.querySelector('.main')?.hasAttribute('inert')).toBe(false);
+        expect(shellOf(element).getAttribute('data-drawer')).toBeNull();
+        expect(shellOf(element).getAttribute('data-layout')).toBe('expanded');
+      });
+
+      it('keeps the skip link working', async () => {
+        mediaQuery(false);
+        const { element } = await open();
+
+        (element.querySelector('a.skip-link') as HTMLElement).click();
+
+        expect(document.activeElement).toBe(element.querySelector('main'));
+      });
+
+      it('has nothing an accessibility check can fault, shut or open', async () => {
+        mediaQuery(false);
+        const { harness, element } = await open('/administration/companies');
+        await expectNoAxeViolations(element);
+
+        button(element, 'Open menu').click();
+        harness.detectChanges();
+        await expectNoAxeViolations(element);
+      });
+    });
+
+    describe('where the sidebar is', () => {
+      it('is at the end of the window when the person says so, and that is what mirrors in a language read from right to left', async () => {
+        theme().patch({ sidebar: { position: 'end' } });
+        const { element } = await open();
+
+        expect(shellOf(element).getAttribute('data-side')).toBe('end');
+        expect(shellOf(element).getAttribute('data-layout')).toBe('expanded');
+      });
+
+      it('tells a rail which side it is on, so its tooltips and flyouts open towards the page', async () => {
+        theme().patch({ sidebar: { state: 'collapsed', position: 'end' } });
+        const { harness, element } = await open();
+        harness.detectChanges();
+
+        const placements = harness.fixture.debugElement.queryAll(By.directive(Tooltip)).map((found) => found.injector.get(Tooltip).placement());
+        expect(placements.length).toBeGreaterThan(0);
+        expect(new Set(placements)).toEqual(new Set(['start']));
+        expect(shellOf(element).getAttribute('data-side')).toBe('end');
+      });
+
+      it('is the phone\'s drawer from the start on a phone, whatever was chosen: the phone layout wins', async () => {
+        theme().patch({ sidebar: { state: 'collapsed', position: 'end' } });
+        mediaQuery(true);
+        const { element } = await open();
+
+        expect(shellOf(element).getAttribute('data-layout')).toBe('drawer');
+        expect(shellOf(element).getAttribute('data-side')).toBe('start');
+        expect(menu(element).hasAttribute('data-rail')).toBe(false);
+      });
+    });
+
+    describe('the top bar', () => {
+      it('stays in view (fixed) or scrolls away with the page, as the person chose', async () => {
+        const { harness, element } = await open();
+        expect(shellOf(element).getAttribute('data-navbar')).toBe('fixed');
+
+        theme().patch({ navbar: { position: 'scrolling' } });
+        harness.detectChanges();
+
+        expect(shellOf(element).getAttribute('data-navbar')).toBe('scrolling');
+      });
+
+      it('has its style and its height on the document, for the tokens that draw them', async () => {
+        theme().patch({ navbar: { style: 'solid', height: 'tall' } });
+        await open();
+
+        expect(document.documentElement.getAttribute('data-navbar-style')).toBe('solid');
+        expect(document.documentElement.getAttribute('data-navbar-height')).toBe('tall');
+      });
+
+      it('applies on a phone too: only the sidebar gives way to the phone layout', async () => {
+        theme().patch({ navbar: { position: 'scrolling' } });
+        mediaQuery(true);
+        const { element } = await open();
+
+        expect(shellOf(element).getAttribute('data-navbar')).toBe('scrolling');
+      });
     });
   });
 

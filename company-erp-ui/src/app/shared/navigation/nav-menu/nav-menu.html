@@ -1,4 +1,4 @@
-<nav class="nav" [attr.aria-label]="name()">
+<nav class="nav" [attr.aria-label]="name()" [attr.data-rail]="rail() ? '' : null">
   <div #scroller class="scroll">
     <ul class="list" role="list">
       <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: tree().body }" />
@@ -20,7 +20,8 @@
   }
 </ng-template>
 
-<!-- A list of entries, drawn again for the ones inside it. -->
+<!-- A list of entries, drawn again for the ones inside it. In a rail the words of a row are for a screen reader and its tooltip (`erpTooltip` is empty, so off,
+     in a menu that is a list), and the pages of a menu are in a flyout beside the rail. -->
 <ng-template #entries let-list>
   @for (entry of list; track entry.key) {
     @switch (entry.type) {
@@ -30,7 +31,7 @@
             @if (entry.icon) {
               <erp-icon class="icon" [name]="entry.icon" size="sm" />
             }
-            <span>{{ entry.node.label }}</span>
+            <span class="words">{{ entry.node.label }}</span>
           </p>
           <ul class="items" role="list" [attr.aria-labelledby]="entry.domId">
             <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
@@ -56,6 +57,9 @@
             [attr.aria-current]="isCurrent(entry) ? 'page' : null"
             [attr.tabindex]="tabStop() === entry.key ? 0 : -1"
             [attr.data-nav-key]="entry.key"
+            [erpTooltip]="tip(entry)"
+            [erpTooltipPlacement]="tooltipPlacement()"
+            [erpTooltipDescribes]="false"
             (click)="onLinkClick($event, entry)"
           >
             <ng-container [ngTemplateOutlet]="glyph" [ngTemplateOutletContext]="{ $implicit: entry }" />
@@ -65,27 +69,65 @@
       }
       @case ('expander') {
         <li>
-          <button
-            type="button"
-            class="item"
-            [id]="entry.domId + '-button'"
-            [attr.aria-expanded]="open().has(entry.key)"
-            [attr.aria-controls]="entry.domId"
-            [attr.tabindex]="tabStop() === entry.key ? 0 : -1"
-            [attr.data-nav-key]="entry.key"
-            [attr.data-holds-current]="holdsCurrent(entry) ? '' : null"
-            (click)="toggle(entry)"
-          >
-            <ng-container [ngTemplateOutlet]="glyph" [ngTemplateOutletContext]="{ $implicit: entry }" />
-            <span class="label">{{ entry.node.label }}</span>
-            @if (holdsCurrent(entry)) {
-              <span class="here" aria-hidden="true"></span>
-            }
-            <erp-icon class="chevron" name="chevron-down" size="sm" />
-          </button>
-          <ul class="items nested" role="list" [id]="entry.domId" [attr.aria-labelledby]="entry.domId + '-button'" [hidden]="!open().has(entry.key)">
-            <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
-          </ul>
+          @if (rail()) {
+            <button
+              #popover="erpPopover"
+              type="button"
+              class="item"
+              [id]="entry.domId + '-button'"
+              [attr.tabindex]="tabStop() === entry.key ? 0 : -1"
+              [attr.data-nav-key]="entry.key"
+              [attr.data-holds-current]="holdsCurrent(entry) ? '' : null"
+              [erpTooltip]="flyout() === entry.key ? '' : tip(entry)"
+              [erpTooltipPlacement]="tooltipPlacement()"
+              [erpTooltipDescribes]="false"
+              [erpPopover]="flyoutPanel"
+              erpPopoverTrigger="manual"
+              erpPopoverRole="dialog"
+              [erpPopoverLabel]="entry.node.label"
+              [erpPopoverPlacement]="flyoutPlacement()"
+              [erpPopoverOpen]="flyout() === entry.key"
+              (erpPopoverOpenChange)="onFlyoutChange(entry, $event)"
+              (click)="toggleFlyout(entry)"
+            >
+              <ng-container [ngTemplateOutlet]="glyph" [ngTemplateOutletContext]="{ $implicit: entry }" />
+              <span class="label">{{ entry.node.label }}</span>
+            </button>
+            <ng-template #flyoutPanel>
+              <div class="flyout">
+                <p class="flyout-title">{{ entry.node.label }}</p>
+                <ul class="flyout-list" role="list" (keydown)="onFlyoutKeydown($event)">
+                  @for (link of flyoutLinks(entry); track link.key) {
+                    <li>
+                      <a class="flyout-link" [routerLink]="link.url" [attr.aria-current]="isCurrent(link) ? 'page' : null" (click)="onFlyoutLink($event, link, popover)">{{ link.node.label }}</a>
+                    </li>
+                  }
+                </ul>
+              </div>
+            </ng-template>
+          } @else {
+            <button
+              type="button"
+              class="item"
+              [id]="entry.domId + '-button'"
+              [attr.aria-expanded]="open().has(entry.key)"
+              [attr.aria-controls]="entry.domId"
+              [attr.tabindex]="tabStop() === entry.key ? 0 : -1"
+              [attr.data-nav-key]="entry.key"
+              [attr.data-holds-current]="holdsCurrent(entry) ? '' : null"
+              (click)="toggle(entry)"
+            >
+              <ng-container [ngTemplateOutlet]="glyph" [ngTemplateOutletContext]="{ $implicit: entry }" />
+              <span class="label">{{ entry.node.label }}</span>
+              @if (holdsCurrent(entry)) {
+                <span class="here" aria-hidden="true"></span>
+              }
+              <erp-icon class="chevron" name="chevron-down" size="sm" />
+            </button>
+            <ul class="items nested" role="list" [id]="entry.domId" [attr.aria-labelledby]="entry.domId + '-button'" [hidden]="!open().has(entry.key)">
+              <ng-container [ngTemplateOutlet]="entries" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
+            </ul>
+          }
         </li>
       }
       @case ('action') {
@@ -95,6 +137,9 @@
             class="item"
             [attr.tabindex]="tabStop() === entry.key ? 0 : -1"
             [attr.data-nav-key]="entry.key"
+            [erpTooltip]="tip(entry)"
+            [erpTooltipPlacement]="tooltipPlacement()"
+            [erpTooltipDescribes]="false"
             (click)="onAction(entry)"
           >
             <ng-container [ngTemplateOutlet]="glyph" [ngTemplateOutletContext]="{ $implicit: entry }" />

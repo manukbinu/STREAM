@@ -5,6 +5,8 @@
 //   `density`    sizes that follow the density
 
 :root {
+  // The sidebar is expanded, or a rail of icons (collapsed), or hidden until it is opened (overlay). The top bar is as tall as the Navbar
+  // setting says (tokens/_options.scss turns `--erp-topbar-height`).
   --erp-sidebar-width: 16rem;
   --erp-sidebar-width-collapsed: 4.5rem;
   --erp-topbar-height: 3.5rem;
@@ -41,7 +43,7 @@
   --erp-tab-indicator-size: 0.1875rem;
   --erp-tab-divider-width: var(--erp-border-width);
   // The count or word on a tab, and the room between the row and the panels under it.
-  --erp-tab-badge-radius: var(--erp-radius-full);
+  --erp-tab-badge-radius: var(--erp-radius-pill);
   --erp-tab-badge-padding-x: var(--erp-space-2);
   --erp-tab-badge-font-size: var(--erp-font-size-xs);
   --erp-tab-panel-gap: var(--erp-space-4);
@@ -49,6 +51,21 @@
 }
 
 @mixin theme {
+  // The two layers of the shell: glass by default, or a solid surface when the Navbar or Sidebar setting says so (tokens/_options.scss). A drawer
+  // (the sidebar on a phone, or hidden until opened) is over the page, so its glass is the stronger one that carries text.
+  --erp-topbar-bg: var(--erp-glass-bg);
+  --erp-topbar-border-color: var(--erp-glass-border);
+  --erp-topbar-shadow: var(--erp-glass-shadow);
+  --erp-topbar-backdrop: var(--erp-glass-backdrop);
+  --erp-sidebar-bg: var(--erp-glass-bg);
+  --erp-sidebar-bg-drawer: var(--erp-glass-bg-solid);
+  --erp-sidebar-border-color: var(--erp-glass-border);
+  --erp-sidebar-shadow: var(--erp-glass-shadow);
+  --erp-sidebar-backdrop: var(--erp-glass-backdrop);
+  // What a solid surface is: the reading surface and a plain hairline.
+  --erp-solid-bg: var(--erp-color-surface);
+  --erp-solid-border-color: var(--erp-color-border);
+
   // Only aliases of tier 2 colours and shadows, so the WCAG audit of those (on every surface and on the glass layers the menu sits
   // on) already covers every pair used here.
   --erp-nav-item-color: var(--erp-color-text-muted);

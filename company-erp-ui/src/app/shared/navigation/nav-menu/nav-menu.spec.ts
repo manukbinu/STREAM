@@ -1,9 +1,11 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
+import { Tooltip } from '../../overlays/tooltip/tooltip';
 import { DEFAULT_UI_TEXT, UI_TEXT } from '../../ui-text';
 import { NavMenu } from './nav-menu';
 import type { NavNode } from './nav-model';
@@ -18,6 +20,8 @@ class Blank {}
       [nodes]="nodes()"
       [label]="label()"
       [currentRoute]="currentRoute()"
+      [rail]="rail()"
+      [railSide]="railSide()"
       (navigated)="navigated.update((all) => [...all, $event.id])"
       (action)="actions.update((all) => [...all, $event.id])"
     />
@@ -27,6 +31,8 @@ class Host {
   readonly nodes = signal<readonly NavNode[]>([]);
   readonly label = signal<string | undefined>(undefined);
   readonly currentRoute = signal<string | null | undefined>(undefined);
+  readonly rail = signal(false);
+  readonly railSide = signal<'start' | 'end'>('start');
   readonly navigated = signal<readonly string[]>([]);
   readonly actions = signal<readonly string[]>([]);
 }
@@ -774,6 +780,253 @@ describe('NavMenu', () => {
 
       const ids = [...first.all('[id]'), ...second.all('[id]')].map((found) => found.id);
       expect(new Set(ids).size).toBe(ids.length);
+    });
+  });
+
+
+  describe('as a rail of icons', () => {
+    const overlay = () => document.querySelector('.cdk-overlay-container') as HTMLElement;
+    const flyoutLinks = () => [...overlay().querySelectorAll<HTMLAnchorElement>('.flyout-link')];
+
+    /** Lets what was just done be drawn, and the promises that follow settle (a popover opens in a moment). */
+    async function settle() {
+      for (let round = 0; round < 8; round++) {
+        TestBed.tick();
+        await Promise.resolve();
+      }
+    }
+
+    function renderRail() {
+      const view = render();
+      view.host.rail.set(true);
+      view.fixture.detectChanges();
+      return { ...view, tips: () => view.fixture.debugElement.queryAll(By.directive(Tooltip)).map((found) => found.injector.get(Tooltip)) };
+    }
+
+    afterEach(async () => {
+      TestBed.resetTestingModule();
+      await settle();
+    });
+
+    it('is a rail: every entry is still named, by its words, which are only for a screen reader', () => {
+      const { nav, items, texts } = renderRail();
+
+      expect(nav().hasAttribute('data-rail')).toBe(true);
+      expect(items().map((item) => item.textContent?.trim())).toEqual(['Companies', 'Branches', 'Users', 'Activity Log', 'Theme', 'Typography', 'Logout']);
+      expect(texts('.label')).toEqual(['Companies', 'Branches', 'Users', 'Activity Log', 'Theme', 'Typography', 'Logout']);
+    });
+
+    it('names each entry in a tooltip, which does not say it twice to a screen reader, and has no tooltip when the menu is a list', () => {
+      const { tips, items, host, fixture } = renderRail();
+
+      expect(tips().map((tip) => tip.text())).toEqual(['Companies', 'Branches', 'Users', 'Activity Log', 'Theme', 'Typography', 'Logout']);
+      expect(tips().every((tip) => !tip.describes())).toBe(true);
+      expect(items().some((item) => item.hasAttribute('aria-describedby'))).toBe(false);
+
+      host.rail.set(false);
+      fixture.detectChanges();
+      // (The two pages of Users are rows of the list now, and not of a flyout.)
+      expect(tips()).toHaveLength(8);
+      expect(tips().every((tip) => tip.text() === '')).toBe(true);
+    });
+
+    it('opens its tooltips and its flyouts towards the page, whichever edge it is on', () => {
+      const { tips, host, fixture } = renderRail();
+      expect(new Set(tips().map((tip) => tip.placement()))).toEqual(new Set(['end']));
+
+      host.railSide.set('end');
+      fixture.detectChanges();
+
+      expect(new Set(tips().map((tip) => tip.placement()))).toEqual(new Set(['start']));
+    });
+
+    it('keeps the groups named for a screen reader, though their headings are not shown', () => {
+      const { all } = renderRail();
+
+      const groups = all('ul[aria-labelledby]');
+      expect(groups.length).toBeGreaterThan(0);
+      for (const group of groups) {
+        expect(document.getElementById(group.getAttribute('aria-labelledby') as string)?.textContent?.trim()).toBeTruthy();
+      }
+    });
+
+    it('has one tab stop and the arrows between the icons, as the menu has, without ever walking into the pages of a menu', () => {
+      const { items, tabStops, focus, press, focused, itemNamed } = renderRail();
+      expect(tabStops()).toHaveLength(1);
+      expect(items().map((item) => item.textContent?.trim())).not.toContain('User');
+
+      focus(itemNamed('Branches'));
+      press(focused(), 'ArrowDown');
+      expect(focused().textContent?.trim()).toBe('Users');
+      press(focused(), 'ArrowDown');
+      expect(focused().textContent?.trim()).toBe('Activity Log');
+      press(focused(), 'End');
+      expect(focused().textContent?.trim()).toBe('Logout');
+    });
+
+    describe('a menu of pages', () => {
+      it('is a button that opens a flyout of its pages beside the rail, and not a list under it', () => {
+        const { itemNamed, all } = renderRail();
+        const users = itemNamed('Users');
+
+        expect(users.tagName).toBe('BUTTON');
+        expect(users.getAttribute('aria-expanded')).toBe('false');
+        expect(users.getAttribute('aria-haspopup')).toBe('dialog');
+        expect(all('ul.nested')).toHaveLength(0);
+      });
+
+      it('opens when pressed, with its name and its pages, and takes the focus', async () => {
+        const { itemNamed, fixture } = renderRail();
+
+        itemNamed('Users').click();
+        fixture.detectChanges();
+        await settle();
+
+        expect(itemNamed('Users').getAttribute('aria-expanded')).toBe('true');
+        expect(overlay().querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Users');
+        expect(overlay().querySelector('.flyout-title')?.textContent?.trim()).toBe('Users');
+        expect(flyoutLinks().map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+          ['User', '/administration/users'],
+          ['User access', '/administration/users/access'],
+        ]);
+        expect(overlay().contains(document.activeElement)).toBe(true);
+      });
+
+      it('opens with the Right arrow, which is how a menu opens in the list too', async () => {
+        const { itemNamed, focus, press, fixture } = renderRail();
+        focus(itemNamed('Users'));
+
+        press(itemNamed('Users'), 'ArrowRight');
+        await settle();
+        fixture.detectChanges();
+
+        expect(flyoutLinks()).toHaveLength(2);
+      });
+
+      it('closes with Escape and gives the focus back to its icon', async () => {
+        const { itemNamed, fixture } = renderRail();
+        itemNamed('Users').click();
+        fixture.detectChanges();
+        await settle();
+
+        flyoutLinks()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await settle();
+        fixture.detectChanges();
+
+        expect(flyoutLinks()).toHaveLength(0);
+        expect(itemNamed('Users').getAttribute('aria-expanded')).toBe('false');
+        await vi.waitFor(() => expect(document.activeElement).toBe(itemNamed('Users')));
+      });
+
+      it('closes when it is pressed again, and when another menu\'s is opened there is only the one', async () => {
+        const { itemNamed, fixture } = renderRail();
+        itemNamed('Users').click();
+        fixture.detectChanges();
+        await settle();
+        expect(flyoutLinks()).toHaveLength(2);
+
+        itemNamed('Users').click();
+        fixture.detectChanges();
+        await settle();
+        expect(itemNamed('Users').getAttribute('aria-expanded')).toBe('false');
+      });
+
+      it('is walked with Up and Down, Home and End, round the pages', async () => {
+        const { itemNamed, fixture } = renderRail();
+        itemNamed('Users').click();
+        fixture.detectChanges();
+        await settle();
+        const [first, second] = flyoutLinks();
+        first.focus();
+        const press = (key: string) => (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+        press('ArrowDown');
+        expect(document.activeElement).toBe(second);
+        press('ArrowDown');
+        expect(document.activeElement).toBe(first);
+        press('ArrowUp');
+        expect(document.activeElement).toBe(second);
+        press('Home');
+        expect(document.activeElement).toBe(first);
+        press('End');
+        expect(document.activeElement).toBe(second);
+      });
+
+      it('follows a page that is chosen, says so, and goes', async () => {
+        const { itemNamed, host, fixture } = renderRail();
+        itemNamed('Users').click();
+        fixture.detectChanges();
+        await settle();
+
+        flyoutLinks()[1].click();
+        fixture.detectChanges();
+        await settle();
+
+        expect(host.navigated()).toEqual(['access']);
+        expect(flyoutLinks()).toHaveLength(0);
+      });
+
+      it('says which menu holds the current page, and which page it is', async () => {
+        const { itemNamed, host, fixture } = renderRail();
+        host.currentRoute.set('/administration/users/access');
+        fixture.detectChanges();
+        expect(itemNamed('Users').hasAttribute('data-holds-current')).toBe(true);
+        expect(itemNamed('Companies').hasAttribute('data-holds-current')).toBe(false);
+
+        itemNamed('Users').click();
+        fixture.detectChanges();
+        await settle();
+
+        expect(overlay().querySelector('.flyout-link[aria-current="page"]')?.textContent?.trim()).toBe('User access');
+      });
+
+      it('goes when the menu is a list again', async () => {
+        const { itemNamed, host, fixture } = renderRail();
+        itemNamed('Users').click();
+        fixture.detectChanges();
+        await settle();
+
+        host.rail.set(false);
+        fixture.detectChanges();
+        await settle();
+        fixture.detectChanges();
+
+        expect(flyoutLinks()).toHaveLength(0);
+        expect(itemNamed('Users').getAttribute('aria-expanded')).toBe('false');
+      });
+    });
+
+    describe('the actions at the end', () => {
+      it('keeps Logout last, pinned below the icons, with its tooltip', () => {
+        const { all, items, tips } = renderRail();
+
+        expect(items().at(-1)?.textContent?.trim()).toBe('Logout');
+        expect(all('.foot .item')).toHaveLength(1);
+        expect(tips().at(-1)?.text()).toBe('Logout');
+      });
+
+      it('says it was pressed, as before', () => {
+        const { itemNamed, host, fixture } = renderRail();
+
+        itemNamed('Logout').click();
+        fixture.detectChanges();
+
+        expect(host.actions()).toEqual(['logout']);
+      });
+    });
+
+    describe('accessibility', () => {
+      it('has no violations, closed and with a flyout open', async () => {
+        const { element, itemNamed, fixture } = renderRail();
+        await expectNoAxeViolations(element);
+
+        itemNamed('Users').click();
+        fixture.detectChanges();
+        await settle();
+
+        await expectNoAxeViolations(element);
+        await expectNoAxeViolations(overlay());
+      });
     });
   });
 

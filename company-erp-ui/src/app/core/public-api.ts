@@ -53,10 +53,11 @@ export { NavigationService, type NavigationKind, type NavigationNode, type Navig
 export {
   PREFERENCE_KEYS,
   PreferencesService,
+  type AppearanceState,
   type PreferenceKey,
   type PreferenceValues,
 } from './preferences/preferences-service';
 
 export { provideCore } from './provide-core';
 
-export { BrandingService, DEFAULT_BRANDING, type Branding } from './branding/branding-service';
+export { BrandingService, DEFAULT_BRANDING, EMPTY_LOGIN_PAGE, type Branding, type LoginPageBranding } from './branding/branding-service';

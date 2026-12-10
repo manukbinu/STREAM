@@ -1,5 +1,7 @@
 using System.Text.Json;
 using CompanyERP.Administration.Application.Abstractions;
+using CompanyERP.Administration.Application.Appearance;
+using CompanyERP.Administration.Application.Settings;
 using CompanyERP.Administration.Domain.Preferences;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.SharedKernel.Identity;
@@ -14,6 +16,10 @@ namespace CompanyERP.Administration.Application.Preferences;
 /// Not an <see cref="ICommand{TResponse}"/>: a command runs inside a transaction, and a person's first two saves can race to create their row;
 /// the loser's insert is refused by the database, which would end such a transaction, so the handler starts over instead (see <see cref="ConflictRetry"/>).
 /// Each attempt is one save, which is atomic on its own.
+/// <para>
+/// A setting the organization has locked cannot be chosen: a set that holds a value for one is refused, as 400 <c>settings.locked</c> with a field error for each, and nothing is
+/// changed. (A <c>null</c> says "no value", so it is no choice.) What a person saved before a setting was locked stays saved, and is not used while the lock lasts.
+/// </para>
 /// </summary>
 /// <param name="Settings">Preference key to value, as sent. Null when the request had none, which is refused.</param>
 public sealed record SaveMyPreferencesCommand(IReadOnlyDictionary<string, JsonElement?>? Settings) : IRequest<MyPreferences>;
@@ -39,12 +45,25 @@ internal sealed class SaveMyPreferencesHandler(IAdministrationDb db, ICurrentUse
 
         // The keys are reported as they were sent, under "settings.", so each problem lands on the control it is about.
         var check = PreferenceRegistry.Check(command.Settings);
-        if (!check.IsValid)
+
+        // The organization's locks are read only when there is something to hold against them: a set with no values chooses nothing.
+        IReadOnlySet<string> lockedKeys = check.Accepted.Count == 0
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : AppearanceResolver.LockedKeys(await AppearancePolicies.ReadAsync(db, cancellationToken));
+        var chosenButLocked = check.Accepted.Keys.Where(lockedKeys.Contains).ToList();
+
+        if (!check.IsValid || chosenButLocked.Count > 0)
         {
+            var fields = check.Problems.ToDictionary(problem => $"settings.{problem.Key}", problem => new[] { problem.Value });
+            foreach (var key in chosenButLocked)
+            {
+                fields[$"settings.{key}"] = [SettingsErrors.LockedMessage];
+            }
+
             return Error.Validation(
-                ValidationErrors.Code,
-                "One or more validation errors occurred.",
-                check.Problems.ToDictionary(problem => $"settings.{problem.Key}", problem => new[] { problem.Value }));
+                chosenButLocked.Count > 0 ? SettingsErrors.LockedCode : ValidationErrors.Code,
+                chosenButLocked.Count > 0 ? "Some of these settings are set by your organization and cannot be changed." : "One or more validation errors occurred.",
+                fields);
         }
 
         await ConflictRetry.RunAsync(() => ReplaceAsync(userId, check.Accepted, cancellationToken), db.ChangeTracker.Clear);

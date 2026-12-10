@@ -1,0 +1,213 @@
+<!-- Colour picker -->
+<erp-card
+  heading="Colour picker"
+  subheading="A colour as #rrggbb: a swatch that opens the browser's own chooser, a field for the hex code, preset colours, and how well the colour reads on another one, in words and with a drawing. Half a code never leaves the control: type #7c and the form is invalid until it is six digits (or the short form, written out when you leave the field)."
+>
+  <div class="stack">
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">Reads on the page: the contrast is measured against a colour it is given, and passing is said in words, with a tick</p>
+        <erp-color-picker label="Text colour" against="#ffffff" againstLabel="the page" [presets]="textPresets" [formControl]="passing" />
+      </div>
+      <div class="case">
+        <p class="case__title">Does not read: the same words, with a cross. It is not refused here: whether a colour may be used is the screen's, and the theme engine's contrast guard</p>
+        <erp-color-picker label="Text colour" against="#ffffff" againstLabel="the page" [presets]="textPresets" [formControl]="failing" />
+      </div>
+      <div class="case">
+        <p class="case__title">May be left empty: a button puts it back to the built-in colour, which the swatch shows meanwhile</p>
+        <erp-color-picker label="Accent colour" clearable fallback="#0d9488" placeholder="Built-in colour" [formControl]="optional" />
+      </div>
+      <div class="case">
+        <p class="case__title">Required, and not chosen: said once the person has been there</p>
+        <erp-color-picker label="Brand colour" [formControl]="needed" />
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">With no form: <code>[(value)]</code>, a small one, with the colours of the brand</p>
+        <erp-color-picker ariaLabel="Brand colour" size="sm" clearable [presets]="brandPresets" [(value)]="brand" />
+        <p class="note" aria-live="polite">The colour is {{ brandText() }}.</p>
+      </div>
+      <div class="case">
+        <p class="case__title">Large, with no presets, a boundary held to 3:1</p>
+        <erp-color-picker label="Border colour" size="lg" against="#ffffff" [minContrast]="3" [presets]="[]" [formControl]="passing" />
+      </div>
+      <div class="case">
+        <p class="case__title">Disabled</p>
+        <erp-color-picker label="Brand colour" [formControl]="disabledColour" />
+      </div>
+      <div class="case">
+        <p class="case__title">Read-only: the colour and its code, flat</p>
+        <erp-color-picker label="Brand colour" [readonly]="true" [formControl]="readonlyColour" />
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Slider -->
+<erp-card
+  heading="Slider"
+  subheading="A number within limits, on a track you drag: the browser's own range field in the library's chrome. The value is read out beside it and said to a screen reader as words. Arrows move a step, Page Up and Page Down a tenth, Home and End to the ends."
+>
+  <div class="stack">
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">A number with its unit, a mark at every step, and what a screen reader says (Tab here, then use the arrows)</p>
+        <erp-slider label="Opacity" [min]="0" [max]="100" [step]="5" unit="%" [ticks]="true" [valueText]="percentText" hint="In steps of five." [formControl]="percent" />
+      </div>
+      <div class="case">
+        <p class="case__title">A word for each step: shown under the track, and said as the value</p>
+        <erp-slider label="Depth" [min]="0" [max]="2" [step]="1" [labels]="depthWords" [formControl]="depth" />
+      </div>
+      <div class="case">
+        <p class="case__title">Decimals: written as the step is, never as floating point has it</p>
+        <erp-slider label="Scale" [min]="0" [max]="1" [step]="0.1" [formControl]="decimals" />
+      </div>
+      <div class="case">
+        <p class="case__title">With no form: <code>[(value)]</code>, small</p>
+        <erp-slider ariaLabel="Volume" size="sm" [min]="0" [max]="10" [(value)]="volume" />
+        <p class="note" aria-live="polite">The volume is {{ volume() }}.</p>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">Large, and required but not chosen</p>
+        <erp-slider label="Weight" size="lg" [min]="0" [max]="10" [formControl]="missing" />
+      </div>
+      <div class="case">
+        <p class="case__title">Disabled</p>
+        <erp-slider label="Opacity" unit="%" [formControl]="disabledSlider" />
+      </div>
+      <div class="case">
+        <p class="case__title">Read-only: the value in words, flat</p>
+        <erp-slider label="Depth" [min]="0" [max]="2" [labels]="depthWords" [readonly]="true" [formControl]="readonlySlider" />
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Image upload -->
+<erp-card
+  heading="Image upload"
+  subheading="Chooses a PNG, JPEG or WebP, by a button or by dropping it on the zone, and shows it before anything is sent: its name, its pixels and its weight. The type is read from the file's first bytes, never from its name. It is checked at once, so that a person is told in a moment; the server has the last word. It does no HTTP: the screen sends the file."
+>
+  <div class="stack">
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">A logo: up to 1 MB and 1024 by 1024 pixels. Choose a file, or drop one; try a text file, or a GIF, to see why one is refused</p>
+        <erp-image-upload label="Logo" [maxBytes]="1048576" [maxWidth]="1024" [maxHeight]="1024" hint="Square or wide works best." [formControl]="logo" />
+        <p class="note" aria-live="polite">{{ logo.value ? 'Chosen: ' + logo.value.name : 'No file chosen.' }}</p>
+      </div>
+      <div class="case">
+        <p class="case__title">A picture that is already in use: shown as a file is, to replace or remove (what Remove does is the screen's to do)</p>
+        @if (inUseShown()) {
+          <erp-image-upload label="Current logo" [currentUrl]="inUse" currentName="company-logo.png" [maxBytes]="1048576" (removed)="removeInUse()" [formControl]="background" />
+        } @else {
+          <erp-button size="sm" (action)="bringBackInUse()">Bring the picture back</erp-button>
+        }
+      </div>
+      <div class="case">
+        <p class="case__title">Busy while it is sent: a spinner over the picture, the buttons off</p>
+        <erp-image-upload ariaLabel="Background" [currentUrl]="inUse" currentName="background.png" [busy]="sending()" [maxBytes]="4194304" />
+        <div class="row"><erp-button size="sm" [loading]="sending()" (action)="send()">Pretend to send</erp-button></div>
+      </div>
+      <div class="case">
+        <p class="case__title">The server refused it, in its own words</p>
+        <erp-image-upload ariaLabel="Background" [maxBytes]="4194304" [error]="serverSays" />
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">Required, and not chosen</p>
+        <erp-image-upload label="Logo" [maxBytes]="1048576" [formControl]="required" />
+      </div>
+      <div class="case">
+        <p class="case__title">Disabled</p>
+        <erp-image-upload label="Logo" [maxBytes]="1048576" [formControl]="disabledUpload" />
+      </div>
+      <div class="case">
+        <p class="case__title">Read-only</p>
+        <erp-image-upload label="Logo" [readonly]="true" [currentUrl]="inUse" currentName="company-logo.png" [formControl]="readonlyUpload" />
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- The options of the Settings module -->
+<erp-card
+  heading="Personalization options"
+  subheading="What the Settings module changes, applied to this whole page as the Settings screens apply it: scroll to any other card and look at it with each choice. A colour that cannot be read is not put on the page, and says why. Reset every setting puts everything back."
+>
+  <div class="stack">
+    @if (issues().length > 0) {
+      <erp-alert tone="danger" heading="These colours cannot be read, so they are not on the page">
+        <ul class="issues">
+          @for (issue of issues(); track issue.id + issue.theme) {
+            <li>{{ issue.summary }}</li>
+          }
+        </ul>
+      </erp-alert>
+    }
+
+    <div class="group">
+      <p class="group__title">The five colours (the status colours cannot be chosen)</p>
+      <div class="grid">
+        @for (seed of seeds; track seed.role) {
+          <div class="case">
+            <erp-color-picker
+              clearable
+              [label]="seed.label"
+              [fallback]="seed.builtIn"
+              placeholder="Built-in colour"
+              [against]="seed.role === 'text' ? textAgainst() : null"
+              [againstLabel]="seed.role === 'text' ? 'the page' : undefined"
+              [presets]="seed.presets ?? brandPresets"
+              [value]="theme.seeds()[seed.role]"
+              (valueChange)="setSeed(seed.role, $event)"
+            />
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">Everything else</p>
+      <div class="grid grid--narrow">
+        @for (choice of choices; track choice.id) {
+          <erp-segmented-control size="sm" [label]="choice.label" [options]="choice.options" [ngModel]="choice.get()" (ngModelChange)="choice.set($event)" />
+        }
+        <erp-select label="Font" [options]="fonts" [value]="theme.fontFamily()" (valueChange)="setFont($event)" />
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">In place</p>
+      <div class="sample">
+        <erp-card heading="A card" subheading="Raised, or flat" [headingLevel]="3">
+          <div class="sample">
+            <div class="row">
+              <erp-button variant="primary" icon="save">Primary</erp-button>
+              <erp-button>Secondary</erp-button>
+              <erp-button variant="ghost">Ghost</erp-button>
+              <erp-button variant="danger" icon="trash-2">Danger</erp-button>
+              <erp-icon-button icon="pencil" label="Edit" />
+            </div>
+            <div class="row">
+              @for (tone of tones; track tone) {
+                <erp-status-badge [tone]="tone" [label]="tone" />
+              }
+            </div>
+            <erp-text-input label="A field" icon="search" [formControl]="sample" />
+          </div>
+        </erp-card>
+      </div>
+    </div>
+
+    <div class="row">
+      <erp-button icon="rotate-ccw" (action)="resetAll()">Reset every setting</erp-button>
+    </div>
+  </div>
+</erp-card>

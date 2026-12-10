@@ -117,6 +117,12 @@ tbody tr:last-child .cell {
   border-block-end: 0;
 }
 
+// A striped table (the Layout setting) tints every second row. The tint is a token, and a plain table's is nothing; the pointer and a row that was
+// just saved are stronger, and come after.
+tbody tr:nth-child(even) .cell {
+  background: var(--erp-data-table-stripe-bg);
+}
+
 // (Not the placeholders of a table that is loading: they are not rows to point at.)
 tbody:not([aria-hidden='true']) tr:hover .cell {
   background: var(--erp-data-table-row-hover-bg);

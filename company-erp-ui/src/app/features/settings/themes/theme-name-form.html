@@ -1,0 +1,8 @@
+<erp-form-modal [form]="form" [save]="save" [successMessage]="successMessage">
+  <erp-form-section heading="Name" [description]="description" columns="1">
+    <erp-text-input label="Name" formControlName="name" required [maxlength]="maxLength" autocomplete="off" hint="Up to 60 characters." />
+    @if (asksWhoFor) {
+      <erp-checkbox label="Share it with everybody in the organization" formControlName="shared" hint="They can apply it, and you can still change or delete it." />
+    }
+  </erp-form-section>
+</erp-form-modal>

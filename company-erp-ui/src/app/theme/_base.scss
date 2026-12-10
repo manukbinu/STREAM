@@ -20,6 +20,8 @@ body {
   font-size: var(--erp-font-size-base);
   line-height: var(--erp-line-height);
   letter-spacing: var(--erp-letter-spacing);
+  // Body text is regular, or medium for a person who chose it (Typography): `--erp-font-weight-regular` is what moves.
+  font-weight: var(--erp-font-weight-regular);
   color: var(--erp-color-text);
   background: var(--erp-color-bg);
   -webkit-font-smoothing: antialiased;

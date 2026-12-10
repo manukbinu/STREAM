@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { SURFACE, TEXT_SURFACE, deriveBrandTones, parseHex } from '../src/app/theme/color.ts';
 
 const brandFile = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'src/app/theme/tokens/_brand.scss');
-const HUES = ['primary', 'success', 'warning', 'danger', 'info'];
+const HUES = ['primary', 'secondary', 'accent', 'success', 'warning', 'danger', 'info'];
 
 const source = readFileSync(brandFile, 'utf8');
 

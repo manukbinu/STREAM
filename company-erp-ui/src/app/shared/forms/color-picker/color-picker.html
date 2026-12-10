@@ -1,0 +1,92 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [controlId]="id"
+  [required]="isRequired()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="messages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+>
+  @if (isReadonly()) {
+    <div class="read">
+      @if (color(); as colour) {
+        <span class="swatch" [style.--_color]="colour"></span>
+      }
+      <erp-field-value [value]="readonlyText()" />
+    </div>
+  } @else {
+    <div class="picker" [attr.data-size]="size()" [attr.data-disabled]="isDisabled() ? '' : null">
+      <div class="row">
+        <!-- The swatch is the colour. The browser's own chooser is laid over it, so that pressing the colour opens it, and a keyboard reaches it with Tab. -->
+        <span class="swatch" [attr.data-empty]="color() === null ? '' : null" [attr.data-invalid]="invalidState() ? '' : null" [style.--_color]="color()">
+          <input
+            class="chooser"
+            type="color"
+            [value]="chooserValue()"
+            [disabled]="isDisabled()"
+            [attr.aria-label]="swatchName()"
+            (input)="onChosen($event)"
+            (change)="onChosen($event)"
+            (blur)="touch()"
+          />
+        </span>
+
+        <div class="well" data-trailing [attr.data-size]="size()" [attr.data-invalid]="invalidState() ? '' : null" [attr.data-disabled]="isDisabled() ? '' : null">
+          <input
+            #field
+            class="native"
+            type="text"
+            data-erp-focus
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="7"
+            [id]="id"
+            [value]="shown()"
+            [disabled]="isDisabled()"
+            [attr.name]="fieldName()"
+            [attr.placeholder]="placeholder() ?? text.colorPickerEmpty"
+            [attr.aria-label]="label() ? null : hexName()"
+            [attr.aria-required]="isRequired() ? 'true' : null"
+            [attr.aria-invalid]="invalidState() ? 'true' : null"
+            [attr.aria-describedby]="invalidState() ? messageId : hint() ? hintId : null"
+            (input)="onTyping($event)"
+            (keydown)="onKeydown($event)"
+            (blur)="onBlur()"
+          />
+          @if (canClear()) {
+            <!-- Pressing it with the mouse must not take the cursor out of the field. -->
+            <span class="clear" (mousedown)="$event.preventDefault()">
+              <erp-icon-button size="sm" icon="x" [label]="text.colorPickerClear" (action)="clear()" />
+            </span>
+          }
+        </div>
+      </div>
+
+      @if (swatches().length > 0) {
+        <erp-radio-group
+          variant="swatch"
+          [size]="size()"
+          [showLabel]="false"
+          [ariaLabel]="presetsName()"
+          [options]="swatches()"
+          [disabled]="isDisabled()"
+          [value]="value()"
+          (valueChange)="onPreset($event)"
+        />
+      }
+
+      @if (against() !== null) {
+        <!-- Said politely when it changes: a colour that is chosen is read at once, and the words are there for a person who cannot tell it by sight. -->
+        <p class="contrast" aria-live="polite" [attr.data-passes]="readout()?.passes ? '' : null" [attr.data-fails]="readout() && !readout()?.passes ? '' : null">
+          @if (readout(); as measured) {
+            <erp-icon [name]="measured.passes ? 'circle-check' : 'circle-x'" size="sm" />
+            <span>{{ measured.text }}</span>
+          }
+        </p>
+      }
+    </div>
+  }
+</erp-form-field>

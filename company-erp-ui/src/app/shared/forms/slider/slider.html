@@ -1,0 +1,63 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [controlId]="id"
+  [required]="isRequired()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="errorMessages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+>
+  @if (isReadonly()) {
+    <erp-field-value [value]="spoken()" />
+  } @else {
+    <div class="slider" [attr.data-size]="size()" [attr.data-disabled]="isDisabled() ? '' : null" [attr.data-invalid]="showErrors() ? '' : null">
+      <div class="body">
+        <div class="control" [style.--_ratio]="along()">
+          <span class="track" aria-hidden="true"><span class="fill"></span></span>
+          @if (marks().length > 0) {
+            <span class="ticks" aria-hidden="true">
+              @for (at of marks(); track $index) {
+                <span class="tick" [style.--_ratio]="at"></span>
+              }
+            </span>
+          }
+          <input
+            #field
+            class="native"
+            type="range"
+            data-erp-focus
+            [id]="id"
+            [min]="scale().min"
+            [max]="scale().max"
+            [step]="scale().step"
+            [value]="current()"
+            [disabled]="isDisabled()"
+            [attr.name]="fieldName()"
+            [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+            [attr.aria-valuetext]="spoken()"
+            [attr.aria-required]="isRequired() ? 'true' : null"
+            [attr.aria-invalid]="showErrors() ? 'true' : null"
+            [attr.aria-describedby]="describedBy()"
+            (input)="onInput($event)"
+            (change)="onInput($event)"
+            (keydown)="onKeydown($event)"
+            (blur)="onBlur()"
+          />
+        </div>
+        @if (words(); as names) {
+          <span class="words" aria-hidden="true">
+            @for (name of names; track $index) {
+              <span>{{ name }}</span>
+            }
+          </span>
+        }
+      </div>
+      @if (showValue()) {
+        <!-- The number is read out by the field itself (aria-valuetext); this is for the eyes. -->
+        <span class="readout" aria-hidden="true">{{ readout() }}</span>
+      }
+    </div>
+  }
+</erp-form-field>

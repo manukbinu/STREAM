@@ -1,4 +1,4 @@
-<main class="page" [attr.data-has-background]="backgroundImage() ? '' : null" [style.--_background-image]="backgroundImage()">
+<erp-auth-frame [branding]="loginPage()">
   <div class="appearance">
     <erp-segmented-control
       ariaLabel="Colour theme"
@@ -12,8 +12,8 @@
 
   <section class="card" aria-labelledby="login-heading">
     <header class="brand">
-      @if (branding.branding().logoUrl; as logo) {
-        <img class="logo" alt="" width="40" height="40" [ngSrc]="logo" />
+      @if (loginPage().logoUrl; as logo) {
+        <span class="logo"><img alt="" fill priority sizes="2.5rem" [ngSrc]="logo" /></span>
       } @else {
         <span class="mark"><erp-icon name="building-2" size="lg" /></span>
       }
@@ -21,8 +21,11 @@
     </header>
 
     <div>
-      <h1 id="login-heading" class="heading">Sign in</h1>
+      <h1 id="login-heading" class="heading">{{ loginPage().headline ?? 'Sign in' }}</h1>
       <p class="lead">Use your username or email address.</p>
+      @if (loginPage().message; as message) {
+        <p class="message">{{ message }}</p>
+      }
     </div>
 
     @if (notice(); as notice) {
@@ -48,4 +51,4 @@
       </div>
     </form>
   </section>
-</main>
+</erp-auth-frame>

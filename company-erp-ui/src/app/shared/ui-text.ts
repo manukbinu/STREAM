@@ -279,6 +279,52 @@ export interface UiText {
   readonly keysetOlder: string;
   readonly keysetNewest: string;
   // [activity-text-end]
+
+  // --- personalization (Stage 8): the colour picker, the slider and the image upload ---
+  // [personalization-text-begin] the owner of this group adds its words between these markers.
+  // A text with a `{name}` in it has that part filled in when it is shown (`fillText`), so another language can put it where it belongs.
+
+  /** The colour picker: what it is called when its screen gives it no name, and the names of its parts. `{name}` is the picker's own. */
+  readonly colorPickerName: string;
+  /** The swatch, which opens the browser's own colour chooser, and the field of the hex code, and the row of preset colours. */
+  readonly colorPickerSwatch: string;
+  readonly colorPickerHex: string;
+  readonly colorPickerPresets: string;
+  /** The button that puts the colour back to the built-in one (a colour picker that may be left empty). */
+  readonly colorPickerClear: string;
+  /** What the hex field says when it is empty and a colour is not needed. */
+  readonly colorPickerEmpty: string;
+  /** How a colour reads on what it is measured against: "4.8:1 passes AA", "2.1:1 fails AA", and the same with what it was measured against named. `{ratio}` is cut, never rounded up. */
+  readonly colorPickerPasses: string;
+  readonly colorPickerFails: string;
+  readonly colorPickerPassesAgainst: string;
+  readonly colorPickerFailsAgainst: string;
+
+  /** The image upload: its buttons, the words in its drop zone, the line that says what it accepts, and its states. */
+  readonly imageUploadChoose: string;
+  readonly imageUploadReplace: string;
+  readonly imageUploadRemove: string;
+  readonly imageUploadDrop: string;
+  readonly imageUploadDropping: string;
+  /** What it accepts: the formats, the most it weighs, and (when it says so) the most it measures. `{size}` and `{width}` and `{height}` are already written. */
+  readonly imageUploadAccepts: string;
+  readonly imageUploadAcceptsPixels: string;
+  /** What a picture is called for a screen reader: the one chosen ("Preview of {name}"), and the one that is already there. */
+  readonly imageUploadPreview: string;
+  readonly imageUploadCurrent: string;
+  /** Said when the control is waiting for the server, and once, politely, when an image is taken and when it is taken away. */
+  readonly imageUploadBusy: string;
+  readonly imageUploadAdded: string;
+  readonly imageUploadRemoved: string;
+  /** Why an image is not taken (the server has the last word; this is only to say it at once): not a PNG, JPEG or WebP, too heavy, too large, empty, or unreadable. */
+  readonly imageUploadWrongType: string;
+  readonly imageUploadTooHeavy: string;
+  readonly imageUploadTooLarge: string;
+  readonly imageUploadEmpty: string;
+  readonly imageUploadUnreadable: string;
+  /** Said when more than one file was dropped. */
+  readonly imageUploadOnlyOne: string;
+  // [personalization-text-end]
 }
 
 export const DEFAULT_UI_TEXT: UiText = {
@@ -473,6 +519,38 @@ export const DEFAULT_UI_TEXT: UiText = {
   keysetOlder: 'Older',
   keysetNewest: 'Newest',
   // [activity-defaults-end]
+
+  // [personalization-defaults-begin]
+  colorPickerName: 'Colour',
+  colorPickerSwatch: 'Choose {name} with the colour chooser',
+  colorPickerHex: '{name} as a hex code',
+  colorPickerPresets: 'Preset colours for {name}',
+  colorPickerClear: 'Use the built-in colour',
+  colorPickerEmpty: 'Built-in colour',
+  colorPickerPasses: '{ratio}:1 passes AA',
+  colorPickerFails: '{ratio}:1 fails AA',
+  colorPickerPassesAgainst: '{ratio}:1 against {name} passes AA',
+  colorPickerFailsAgainst: '{ratio}:1 against {name} fails AA',
+
+  imageUploadChoose: 'Choose an image',
+  imageUploadReplace: 'Replace',
+  imageUploadRemove: 'Remove',
+  imageUploadDrop: 'or drop an image here',
+  imageUploadDropping: 'Drop the image to use it',
+  imageUploadAccepts: 'PNG, JPEG or WebP, up to {size}.',
+  imageUploadAcceptsPixels: 'PNG, JPEG or WebP, up to {size} and {width} × {height} pixels.',
+  imageUploadPreview: 'Preview of {name}',
+  imageUploadCurrent: 'The image in use',
+  imageUploadBusy: 'Sending the image',
+  imageUploadAdded: 'Image added: {name}, {size}.',
+  imageUploadRemoved: 'Image removed.',
+  imageUploadWrongType: '{name} is not a PNG, JPEG or WebP image.',
+  imageUploadTooHeavy: '{name} is {size}; the most is {max}.',
+  imageUploadTooLarge: '{name} is {width} × {height} pixels; the most is {maxWidth} × {maxHeight}.',
+  imageUploadEmpty: '{name} is empty.',
+  imageUploadUnreadable: '{name} could not be read as an image.',
+  imageUploadOnlyOne: 'Only one image can be used, so the first was taken.',
+  // [personalization-defaults-end]
 };
 
 export const UI_TEXT = new InjectionToken<UiText>('UI_TEXT', { factory: () => DEFAULT_UI_TEXT });

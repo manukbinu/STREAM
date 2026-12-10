@@ -1,48 +1,52 @@
 <erp-page width="narrow">
   <erp-page-header heading="Theme" description="How the application looks for you. Your choices follow you to any device you sign in on." />
 
-  <erp-card heading="Colour theme" subheading="Light, dark, or whatever your device is set to.">
-    <erp-segmented-control
-      label="Colour theme"
-      [showLabel]="false"
-      [options]="modes"
-      [ngModel]="theme.mode()"
-      (ngModelChange)="theme.setMode($event)"
-    />
-  </erp-card>
-
-  <erp-card heading="Brand colour" subheading="Buttons, links and highlights follow it. It is adjusted where needed so text stays easy to read.">
-    <erp-radio-group variant="swatch" label="Brand colour" [showLabel]="false" [options]="swatches" [ngModel]="colour()" (ngModelChange)="chooseColour($event)" />
-  </erp-card>
-
-  <erp-card heading="Visual effects" subheading="Depth, blur and see-through panels. Choose Reduced or Off on a slow computer, or if you find them distracting.">
-    <erp-segmented-control
-      label="Visual effects"
-      [showLabel]="false"
-      [options]="effects"
-      [ngModel]="theme.effects()"
-      (ngModelChange)="theme.setEffects($event)"
-    />
-  </erp-card>
-
-  <erp-card heading="Sample" subheading="What your choices look like." variant="flat">
-    <div class="sample">
-      <div class="row">
-        <erp-button variant="primary" icon="save">Primary</erp-button>
-        <erp-button>Secondary</erp-button>
-        <erp-button variant="ghost">Ghost</erp-button>
-        <erp-button variant="danger" icon="trash-2">Danger</erp-button>
-      </div>
-      <div class="row">
-        <erp-status-badge tone="success" label="Active" />
-        <erp-status-badge tone="warning" label="Pending" />
-        <erp-status-badge tone="danger" label="Rejected" />
-        <erp-status-badge tone="info" label="Draft" />
-        <erp-status-badge tone="neutral" label="Inactive" />
-      </div>
-      <erp-alert tone="info" heading="A notice">Messages that belong to the page look like this.</erp-alert>
+  <erp-card heading="Mode and spacing" subheading="Light or dark, and how much room things take.">
+    <div class="fields">
+      <erp-appearance-field key="appearance.mode" />
+      @if (theme.followsBackground()) {
+        <erp-alert tone="info">Your page background colour decides whether the application is light or dark, so the colour theme is not used while a background is chosen.</erp-alert>
+      }
+      <erp-appearance-field key="appearance.density" />
     </div>
   </erp-card>
 
-  <erp-appearance-actions />
+  <erp-card heading="Colours" subheading="Five colours you can choose. The colours that say success, warning, danger and information stay as they are.">
+    <div class="fields">
+      @if (issues().length > 0) {
+        <erp-alert tone="danger" heading="These colours cannot be read, so they are not on the page">
+          <ul class="issues">
+            @for (issue of issues(); track issue.id + issue.theme) {
+              <li>{{ issue.summary }}</li>
+            }
+          </ul>
+          They cannot be saved as they are. Change them until they read, or go back to the defaults.
+        </erp-alert>
+      }
+      <erp-form-grid>
+        <erp-appearance-field key="appearance.primary" [note]="notes().primary" />
+        <erp-appearance-field key="appearance.secondary" [note]="notes().secondary" />
+        <erp-appearance-field key="appearance.accent" [note]="notes().accent" />
+        <erp-appearance-field key="appearance.background" [note]="notes().background" />
+        <erp-appearance-field key="appearance.text" [note]="notes().text" [against]="background()" againstLabel="the page" />
+      </erp-form-grid>
+    </div>
+  </erp-card>
+
+  <erp-card heading="Effects and depth" subheading="How much depth, blur and see-through the interface uses.">
+    <erp-form-grid>
+      <erp-appearance-field key="appearance.effects" />
+      <erp-appearance-field key="appearance.depth" />
+    </erp-form-grid>
+  </erp-card>
+
+  <erp-card heading="Themes" subheading="Save the look you have now with a name, and apply it again whenever you like. Your organization may share some too.">
+    <erp-custom-themes />
+  </erp-card>
+
+  <erp-card heading="Preview" subheading="What your choices look like in place.">
+    <erp-appearance-sample />
+  </erp-card>
+
+  <erp-appearance-actions [keys]="page.keys" [noun]="page.noun" />
 </erp-page>

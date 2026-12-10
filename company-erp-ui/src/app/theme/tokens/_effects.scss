@@ -8,9 +8,11 @@
 // colours from them, so every scoped `data-theme` region picks them up too, without any override having to know about regions.
 // `ThemeService` sets `data-effects` on <html>; the operating system's own preferences win over it, below.
 
+// The depth setting (subtle, default, strong: tokens/_options.scss) is `--erp-depth-scale`, a multiplier of the level's own depth, so `off` stays flat
+// whatever it says (nothing times 0 is anything), and the operating system's requests below still win.
 @mixin -level($depth, $blur, $opaque) {
-  --erp-depth: #{$depth};
-  --erp-depth-unit: #{5px * $depth};
+  --erp-depth: calc(#{$depth} * var(--erp-depth-scale));
+  --erp-depth-unit: calc(#{5px * $depth} * var(--erp-depth-scale));
   --erp-blur-sm: #{2px * $blur};
   --erp-blur-md: #{12px * $blur};
   --erp-blur-lg: #{18px * $blur};

@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="CompanyERP.Services.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Administration.Application/CompanyERP.Administration.Application.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Common/Common.Infrastructure/CompanyERP.Common.Infrastructure.csproj" />
   </ItemGroup>

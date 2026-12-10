@@ -17,12 +17,13 @@
 // one filled button of a view is the primary action. A button is identified by its label, so its edge is a lit highlight and not
 // a boundary that has to reach 3:1; what it must reach, and is audited for, is the label on the fill.
 .button {
-  // The colours of the variant and the size of the control, as private variables. Everything else reads tokens.
-  --_bg: var(--erp-color-surface-raised);
+  // The colours of the variant and the size of the control, as private variables. Everything else reads tokens. What a button rests on, and how
+  // it is raised (or not: the Layout setting for buttons), are tokens too, so one setting restyles every button.
+  --_bg: var(--erp-button-bg);
   --_bg-hover: var(--_bg);
   --_bg-active: var(--_bg);
   --_fg: var(--erp-color-text);
-  --_border: var(--erp-color-edge);
+  --_border: var(--erp-button-edge);
   // Hover and press change the depth only where a variant says so (the raised one); the others keep what they rest at.
   --_shadow: var(--erp-button-shadow);
   --_shadow-hover: var(--_shadow);
@@ -91,15 +92,15 @@
   --_bg-active: var(--erp-color-primary-active);
   --_fg: var(--erp-color-on-primary);
   --_border: transparent;
-  --_shadow: var(--erp-shadow-primary);
-  --_shadow-pressed: var(--erp-shadow-primary-pressed);
+  --_shadow: var(--erp-button-fill-shadow);
+  --_shadow-pressed: var(--erp-button-fill-shadow-pressed);
 }
 
 .button[data-variant='danger'],
 .button[data-variant='success'] {
   --_border: transparent;
   --_shadow: var(--erp-shadow-flat);
-  --_shadow-pressed: var(--erp-shadow-primary-pressed);
+  --_shadow-pressed: var(--erp-button-fill-shadow-pressed);
 }
 
 .button[data-variant='danger'] {
@@ -143,7 +144,7 @@
   --_bg: var(--erp-color-primary-subtle);
   --_fg: var(--erp-color-primary-text);
   --_border: var(--erp-color-primary-border);
-  --_shadow: var(--erp-shadow-inset);
+  --_shadow: var(--erp-button-shadow-pressed);
   --_shadow-hover: var(--_shadow);
   --_shadow-pressed: var(--_shadow);
 }

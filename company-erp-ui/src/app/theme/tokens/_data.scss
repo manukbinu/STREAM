@@ -22,6 +22,8 @@
   // While a table that has rows loads again, they stay, and a line runs along its top. (The rows are not dimmed with opacity: a status badge
   // is already at the least contrast that reads, so any opacity would take its words under it.)
   --erp-data-table-progress-height: 0.1875rem;
+  // A striped table (the Layout setting) tints every second row with this; a plain one leaves them as they are.
+  --erp-data-table-stripe-bg: transparent;
   --erp-data-table-progress-duration: 1.4s;
 
   // The paginator, the filter bar and the actions of a row.
@@ -52,6 +54,8 @@
   --erp-data-table-header-border-color: var(--erp-color-border);
   --erp-data-table-row-border-color: var(--erp-color-border);
   --erp-data-table-row-hover-bg: var(--erp-color-surface-hover);
+  // The tint of every second row of a striped table: less than the pointer's, so that the row under the pointer still stands out.
+  --erp-data-table-stripe-tint: color-mix(in srgb, var(--erp-color-text) 3%, var(--erp-color-surface));
   // What is switched off, and what is deleted (which also has a line through it): text that reads, but quieter.
   --erp-data-table-row-muted-color: var(--erp-color-text-muted);
   // The row that has just been saved.

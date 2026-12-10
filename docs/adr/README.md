@@ -38,5 +38,6 @@ which stage implements it; a decision can be accepted before it is built.
 | [0031](0031-financial-years-and-periods-as-built.md) | Financial years and periods as built: what a wrong move answers, what is locked while it runs, what can be chosen in the header (refines 0017) | Stage 5B |
 | [0032](0032-permission-management-as-built.md) | Permission management as built: what an administrator may give, what keeps somebody able to administer, an effective view that is the enforced one | Stage 6 |
 | [0033](0033-activity-log-queries-and-delivery-as-built.md) | The activity log as built: who may read what, paging that cannot skip an entry, a delivery status that says when a source is behind | Stage 7 |
+| [0034](0034-personalization-as-built.md) | Personalization as built: the server owns the settings, a colour that cannot be read is never painted, an uploaded picture is judged by its bytes | Stage 8 |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

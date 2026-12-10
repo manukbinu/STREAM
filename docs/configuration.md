@@ -38,6 +38,9 @@ Gateway only:
 | `RateLimiting:Global:PermitLimit` / `WindowSeconds` | `600` / `60` | Requests per client IP per window. `/health/**` is exempt |
 | `Downstream:Services:{name}:HealthUrl` | `http://localhost:720x/health/ready` | Readiness probes behind `/health/ready` and `/api/v1/system/status` |
 | `ReverseProxy:Routes` / `Clusters` | see `appsettings.json` | YARP routing table and the address of each service |
+| `ReverseProxy:Routes:administration-media-upload:MaxRequestBodySize` | 5242880 (5 MiB) | The upload route's own limit (a 4 MiB picture and the form); the service holds the same line. Other routes keep Kestrel's |
+| `Spa:Root` | none | The folder the Angular build wrote (`dist/company-erp-ui/browser`). With it the gateway serves the application: the page (never cached), files named by their content (kept for a year), the application's own addresses answered with the page, 404 for anything of the platform's own or a missing file. A Production gateway refuses to start if it is set to a folder that is not a build |
+| `Spa:ContentSecurityPolicy` | scripts only from the application; styles may be inline; everything from its own origin (a picture may also be a `data:` or `blob:` address the page made); no framing | Sent with the application's page and files (the API keeps `SecurityHeaders:ContentSecurityPolicy`) |
 | `ReverseProxy:Clusters:{name}:HttpClient:DangerousAcceptAnyServerCertificate` | `true` in Development only | Lets the gateway call a service that uses the developer certificate. Never set elsewhere |
 
 ## Database and outbox settings (Stage 2)
@@ -75,6 +78,12 @@ Outbox behaviour, under `Outbox:` in Identity and Administration. The defaults a
 
 Startup validation: a missing or malformed value (`Internal:Port`, a key that is too short, a bad proxy address, a rate-limit of zero) stops the process
 with a message naming the setting, rather than failing on the first request.
+
+## Uploaded images (Stage 8)
+
+| Key | Process | Meaning |
+|---|---|---|
+| `Media:StoragePath` | Administration | The folder uploaded pictures are kept in, one file each under a random 32-character name (mode 0600, folder 0700 on Unix), created if absent, never inside a web root. Relative to the service's folder when it is not absolute; `.run/media` in Development. With none, or one that cannot be used, an upload is refused (422 `media.storage_unavailable`) and everything else works. Back it up with the database |
 
 ## Authentication and authorization settings (Stage 3)
 

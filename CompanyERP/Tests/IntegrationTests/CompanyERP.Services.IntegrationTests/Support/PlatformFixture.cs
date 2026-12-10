@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using CompanyERP.Administration.Infrastructure.Persistence;
 using CompanyERP.Common.Infrastructure.Outbox;
 using CompanyERP.Identity.Infrastructure.Persistence;
@@ -15,6 +17,8 @@ public sealed class PlatformFixture : IAsyncLifetime
 {
     public PlatformFixture()
     {
+        MediaFolder = Path.Combine(Path.GetTempPath(), $"erp-test-media-{Guid.NewGuid():N}");
+
         Identity = new ServiceFactory<IdentityApi>
         {
             OutboxDestination = AuditDestination,
@@ -31,8 +35,13 @@ public sealed class PlatformFixture : IAsyncLifetime
             OutboxDestination = AdministrationOutbox,
             IdentityDestination = IdentityDestination,
 
-            // Administration also tells Identity about every change of a company or branch: the key it presents is Identity's internal one.
-            Settings = new Dictionary<string, string> { ["Outbox:Destinations:identity:ApiKey"] = ServiceFactory<IdentityApi>.InternalKey },
+            // Administration also tells Identity about every change of a company or branch: the key it presents is Identity's internal one. The images people upload go to a folder
+            // of this run alone, outside the repository, which is removed with the platform.
+            Settings = new Dictionary<string, string>
+            {
+                ["Outbox:Destinations:identity:ApiKey"] = ServiceFactory<IdentityApi>.InternalKey,
+                ["Media:StoragePath"] = MediaFolder,
+            },
             ConfigureTestHost = services =>
             {
                 services.AddControllers().AddApplicationPart(typeof(AuthorizationProbeController).Assembly);
@@ -43,6 +52,9 @@ public sealed class PlatformFixture : IAsyncLifetime
         // The people of the tests (see AdministrationPeople) can open the Audit service too: the activity log is read as a person with a scope.
         Audit = new ServiceFactory<AuditApi> { IdentityDestination = IdentityDestination, ConfigureTestHost = People.Install };
     }
+
+    /// <summary>Where the Administration service of this run keeps the images people upload: a folder of its own under the system's temporary folder, gone when the platform is.</summary>
+    public string MediaFolder { get; }
 
     /// <summary>The people who exist only in the tests of the Administration service, with the permissions and scope a test gives them.</summary>
     public AdministrationPeople People { get; } = new();
@@ -71,6 +83,34 @@ public sealed class PlatformFixture : IAsyncLifetime
         await AdministrationResidue.ClearAsync();
 
         Gateway = CreateGateway();
+
+        // The three hosts have only just started. A service that depends on Identity says it is not ready until it has heard Identity's change feed once (it will not guess who may do
+        // what), and that first poll is a fraction of a second after the start: the first test of a run, if it asks for readiness at once, used to meet a 503. Waiting here, for a
+        // bounded time, is what keeps a test from being the one that is asked.
+        await WaitUntilReadyAsync(Administration, internalPort: 7202);
+        await WaitUntilReadyAsync(Audit, internalPort: 7203);
+    }
+
+    /// <summary>Waits, for at most twenty seconds, until the service answers its readiness probe on its internal port. A service that is still not ready after that is left for the tests to report.</summary>
+    private static async Task WaitUntilReadyAsync<TMarker>(ServiceFactory<TMarker> service, int internalPort)
+        where TMarker : class
+    {
+        using var client = service.CreateClient();
+        var clock = Stopwatch.StartNew();
+
+        while (clock.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/health/ready");
+            request.Headers.Add(LocalPortStartupFilter.HeaderName, internalPort.ToString(CultureInfo.InvariantCulture));
+            using var response = await client.SendAsync(request, Ct);
+
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                return;
+            }
+
+            await Task.Delay(50, Ct);
+        }
     }
 
     /// <summary>
@@ -143,5 +183,10 @@ public sealed class PlatformFixture : IAsyncLifetime
         await Identity.DisposeAsync();
         await Administration.DisposeAsync();
         await Audit.DisposeAsync();
+
+        if (Directory.Exists(MediaFolder))
+        {
+            Directory.Delete(MediaFolder, recursive: true);
+        }
     }
 }

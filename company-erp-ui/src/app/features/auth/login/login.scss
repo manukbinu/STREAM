@@ -7,3 +7,9 @@
   inset-inline-end: var(--erp-space-4);
   z-index: var(--erp-z-sticky);
 }
+
+// What the organization says to everybody who is about to sign in: its lines are kept.
+.message {
+  margin: var(--erp-space-3) 0 0;
+  white-space: pre-line;
+}

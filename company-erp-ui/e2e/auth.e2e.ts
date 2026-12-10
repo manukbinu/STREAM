@@ -82,7 +82,8 @@ test.describe('signing in and out', () => {
 
     await submitSignIn(page, USERS.member);
 
-    await expect(page).toHaveURL(/localhost:4200\/$/);
+    // Home, on this site: not example.org, whatever port this site is served on.
+    await expect(page).toHaveURL(/^https?:\/\/localhost:\d+\/$/);
   });
 
   test('a person who is already signed in is sent away from the sign-in page', async ({ page }) => {

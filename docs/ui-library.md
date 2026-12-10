@@ -158,8 +158,11 @@ Built so far (Stage 2 and its addendum, and Stage 4). Each stage adds the ones i
 | `erp-timeline` | A vertical list of events (time, title, description, who, icon, tone) with a heading per day, loading, error and empty states and slots for "show more"; used for a record's history and a person's activity |
 | `injectKeysetQuery`, `erp-keyset-paginator` | The state of a list that is paged by cursor, in the address (filters and the cursor, defaults left out, a bad value falls back), and its Older / Newer buttons with the range of times shown; never page numbers or a count |
 | `erp-disclosure` | A heading that opens and closes a part of the page (technical details); keyboard and screen-reader complete |
+| `erp-color-picker` | A colour `#rrggbb` (or none): a swatch that opens the browser's chooser, a hex field (half a code never leaves it) and twelve brand-safe presets; with `against` (another colour, usually the page) it says in words and with a drawing whether the pair reads ("4.8:1 passes AA" or fails), in a polite live region |
+| `erp-slider` | A number on a step, within its ends: the native range, with arrows, Home, End, Page Up and Down (mirrored right to left), `aria-valuetext` from `valueText` or `labels`, and words under the track |
+| `erp-image-upload` | A picture to send: a button and a drop zone that tell PNG, JPEG and WebP from the first bytes and check structure, weight and pixels at once, a preview with its name and size, announced changes. It sends nothing (the screen does); the server judges the bytes again, because the browser's check is only a quick message |
 
-Still to come, by stage: the colour picker, slider and image upload (8). `erp-button-group` has not been needed yet.
+Every component the plan names is built. `erp-button-group` has not been needed yet and a future module adds what it needs to the library first.
 
 **Overlays are in the browser's top layer.** The CDK 22 draws every overlay, the modal included, as a native popover, so the `--erp-z-*` scale does not order them and a `z-index` cannot lift a toast above a modal. The toast list is a `popover="manual"` that is raised on each new toast, and again when a modal or a list opens after it (not for a tooltip), so a "Saved" toast is never
 under the scrim of the modal that has just closed. Where there is no popover support `--erp-z-toast` is the fallback. Providing `OVERLAY_DEFAULT_CONFIG { usePopover: false }` app-wide would restore z-index ordering; the library works either way.

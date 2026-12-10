@@ -1,0 +1,113 @@
+@use '../well';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+@include well.well;
+
+.picker {
+  --_height: var(--erp-control-height-md);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-color-picker-gap);
+  min-width: 0;
+}
+
+.picker[data-size='sm'] {
+  --_height: var(--erp-control-height-sm);
+}
+
+.picker[data-size='lg'] {
+  --_height: var(--erp-control-height-lg);
+}
+
+.row,
+.read {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-color-picker-gap);
+  min-width: 0;
+}
+
+// Read, the swatch is no bigger than a line of text.
+.read {
+  --_height: var(--erp-icon-size-lg);
+}
+
+// The colour itself, with a boundary (the colour may be the page's own). The browser's chooser is on top, see through, so a press opens it.
+.swatch {
+  --_size: var(--_height, var(--erp-control-height-md));
+
+  position: relative;
+  flex: none;
+  width: var(--_size);
+  height: var(--_size);
+  border: var(--erp-color-picker-swatch-border-width) solid var(--erp-color-picker-swatch-border-color);
+  border-radius: var(--erp-color-picker-swatch-radius);
+  background: var(--_color, var(--erp-color-picker-empty-pattern));
+}
+
+.swatch[data-empty] {
+  background: var(--erp-color-picker-empty-pattern);
+}
+
+.swatch[data-invalid] {
+  border-color: var(--erp-input-invalid-color);
+}
+
+.swatch:has(.chooser:focus-visible) {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: var(--erp-focus-ring-offset);
+}
+
+.chooser {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.well {
+  flex: 1 1 auto;
+  max-width: var(--erp-color-picker-hex-width);
+}
+
+.clear {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--erp-space-1);
+  display: flex;
+  align-items: center;
+}
+
+// The verdict: a drawing and a word, in the tone of the verdict. It keeps its line (it is there only where there is something to measure), so nothing moves.
+.contrast {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-color-picker-readout-gap);
+  min-height: var(--erp-field-message-min-height);
+  margin: 0;
+  font-size: var(--erp-color-picker-readout-size);
+}
+
+.contrast[data-passes] {
+  color: var(--erp-color-picker-passes-color);
+}
+
+.contrast[data-fails] {
+  color: var(--erp-color-picker-fails-color);
+}
+
+@media (forced-colors: active) {
+  .swatch {
+    forced-color-adjust: none;
+  }
+}

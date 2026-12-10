@@ -3,12 +3,12 @@
     <erp-alert class="failure" tone="danger">{{ message }}</erp-alert>
   }
 
-  <p class="status" role="status">{{ sync.hasUnsavedChanges() ? 'You have changes that are not saved yet.' : 'Everything you see here is saved to your account.' }}</p>
+  <p class="status" role="status">{{ status() }}</p>
 
   <div class="buttons">
-    <erp-reset-button [disabled]="busy()" (action)="resetToDefaults()">Reset to defaults</erp-reset-button>
+    <erp-reset-button [disabled]="busy() || allLocked()" (action)="resetToDefaults()">Reset to defaults</erp-reset-button>
     <span class="spacer"></span>
     <erp-cancel-button [disabled]="busy() || !sync.hasUnsavedChanges()" (action)="revert()">Discard changes</erp-cancel-button>
-    <erp-save-button [loading]="saving()" [disabled]="busy() || !sync.hasUnsavedChanges()" (action)="save()" />
+    <erp-save-button [loading]="saving()" [disabled]="busy() || !canSave()" (action)="save()" />
   </div>
 </div>

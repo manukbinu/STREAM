@@ -27,6 +27,9 @@ export default defineConfig({
     channel: 'chrome',
     viewport: { width: 1280, height: 800 },
     ignoreHTTPSErrors: true,
+    // Against the production build served by the gateway (E2E_PRODUCTION=1) the page is sent with a content security policy, which would also stop the
+    // accessibility checks from putting their script in the page: they run without it, and e2e/csp.e2e.ts is the test that has it enforced.
+    bypassCSP: process.env['E2E_PRODUCTION'] === '1',
     // Something that is not going to appear should fail the test in seconds, not after the whole test's allowance.
     actionTimeout: 10_000,
     navigationTimeout: 20_000,

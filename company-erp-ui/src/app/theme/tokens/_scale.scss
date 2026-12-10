@@ -5,8 +5,10 @@
 // browser's own font size both apply everywhere.
 
 :root {
-  // Typography
-  --erp-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  // Typography. The family is the system's own unless the person chose one of the bundled fonts (tokens/_options.scss puts it first in the
+  // stack, so the system font is also what shows while its files load, and wherever a glyph is missing).
+  --erp-font-family-system: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --erp-font-family: var(--erp-font-family-system);
   --erp-font-family-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --erp-text-scale: 1;
 
@@ -18,8 +20,11 @@
   --erp-font-size-2xl: 1.5rem;
   --erp-font-size-3xl: 1.875rem;
 
-  --erp-font-weight-regular: 400;
-  --erp-font-weight-medium: 500;
+  // Body text is regular, or medium for a person who reads better with a heavier stroke: the two lightest steps move together, so a label is
+  // still a step above the text it labels. The semibold and bold steps stay where they are.
+  --erp-weight-shift: 0;
+  --erp-font-weight-regular: calc(400 + var(--erp-weight-shift));
+  --erp-font-weight-medium: calc(500 + var(--erp-weight-shift));
   --erp-font-weight-semibold: 600;
   --erp-font-weight-bold: 700;
 
@@ -45,25 +50,32 @@
   --erp-space-12: 3rem;
   --erp-space-16: 4rem;
 
-  // Shape. `--erp-radius-scale` is the one knob the Layout menu will turn: 0 is square, 1 is the default, 1.5 is soft.
+  // Shape. `--erp-radius-scale` is the one knob the Layout menu turns: 0 is square (sharp), 1 is the default, 1.5 is soft (round).
   --erp-radius-scale: 1;
   --erp-radius-sm: calc(0.5rem * var(--erp-radius-scale));
   --erp-radius-md: calc(0.75rem * var(--erp-radius-scale));
   --erp-radius-lg: calc(1rem * var(--erp-radius-scale));
   --erp-radius-xl: calc(1.25rem * var(--erp-radius-scale));
+  // A circle (an avatar, a radio, a dot) is always round. A pill (a chip, a badge, the track of a segmented control) is as round as the scale
+  // lets it be: with sharp corners it is square, as everything else is.
   --erp-radius-full: 9999px;
+  --erp-radius-pill: min(9999px, calc(9999px * var(--erp-radius-scale)));
 
   --erp-border-width: 1px;
   --erp-border-width-strong: 2px;
   --erp-focus-ring-width: 2px;
   --erp-focus-ring-offset: 2px;
 
-  // Icons
-  --erp-icon-size-sm: 1rem;
-  --erp-icon-size-md: 1.25rem;
-  --erp-icon-size-lg: 1.5rem;
-  --erp-icon-size-xl: 2rem;
+  // Icons. `--erp-icon-scale` is the knob of the Layout menu's icon size: small, default, large.
+  --erp-icon-scale: 1;
+  --erp-icon-size-sm: calc(1rem * var(--erp-icon-scale));
+  --erp-icon-size-md: calc(1.25rem * var(--erp-icon-scale));
+  --erp-icon-size-lg: calc(1.5rem * var(--erp-icon-scale));
+  --erp-icon-size-xl: calc(2rem * var(--erp-icon-scale));
   --erp-icon-stroke-width: 2;
+
+  // How deep the neumorphic shadows are, as a multiplier of the effects level's own depth (tokens/_effects.scss): subtle, default, strong.
+  --erp-depth-scale: 1;
 
   // Layers
   --erp-z-base: 0;
@@ -102,7 +114,7 @@
   --erp-spinner-duration: 0.8s;
   --erp-spinner-pulse-duration: 1.6s;
 
-  --erp-skeleton-radius: var(--erp-radius-full);
+  --erp-skeleton-radius: var(--erp-radius-pill);
   --erp-skeleton-duration: 1.4s;
 
   // Modal: the widths of the four sizes, and what is left round the panel. How the panel is coloured is in the semantic tier.

@@ -60,6 +60,9 @@ export const DEFAULT_VALIDATION_MESSAGES: ValidationMessages = {
   dateRange: (error) => dateRangeMessage(error),
   // The date range picker: its first day is after its last.
   dateOrder: () => 'The first day must not be after the last day.',
+  // The colour picker: what was typed is not a colour (six hex digits), and the image upload: the image that was chosen cannot be used (the error is the words).
+  color: () => 'Enter a colour as six hex digits, like #2563eb.',
+  image: (error) => (typeof error === 'string' ? error : 'This image cannot be used.'),
   // For a confirm-password validator: `{ mismatch: true }` on the confirmation field.
   mismatch: () => 'The values do not match.',
   // `applyServerErrors` puts the server's own sentence here, and it is shown as it is.

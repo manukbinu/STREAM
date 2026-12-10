@@ -1,0 +1,38 @@
+<div
+  class="screen"
+  [attr.data-theme]="scheme()"
+  [attr.data-custom]="custom() ? '' : null"
+  [style]="accent()"
+  [style.background-color]="backgroundColor()"
+>
+  @if (backgroundUrl(); as picture) {
+    <img class="backdrop" alt="" fill priority sizes="30rem" [ngSrc]="picture" />
+    <span class="scrim" aria-hidden="true"></span>
+  }
+
+  <div class="card" inert aria-hidden="true">
+    <div class="brand">
+      @if (logoUrl(); as logo) {
+        <span class="logo"><img alt="" fill sizes="2.5rem" [ngSrc]="logo" /></span>
+      } @else {
+        <span class="mark"><erp-icon name="building-2" size="lg" /></span>
+      }
+      <p class="app-name">{{ name() }}</p>
+    </div>
+
+    <div>
+      <p class="heading">{{ headline() ?? 'Sign in' }}</p>
+      <p class="lead">Use your username or email address.</p>
+      @if (message(); as words) {
+        <p class="message">{{ words }}</p>
+      }
+    </div>
+
+    <div class="form">
+      <erp-text-input label="Username or email" />
+      <erp-password-input label="Password" />
+      <erp-checkbox label="Remember me on this computer" />
+      <erp-button class="action" variant="primary" size="lg" block>Sign in</erp-button>
+    </div>
+  </div>
+</div>

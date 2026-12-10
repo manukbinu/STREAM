@@ -5,6 +5,7 @@ import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validator
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService, BrandingService, safeReturnUrl } from '@erp/core';
 import { Alert, Button, Icon, NotificationService, PasswordInput, applyServerErrors } from '@erp/ui';
+import { AuthFrame } from '../auth-frame/auth-frame';
 
 /** The confirmation must be the same as the field it confirms. */
 const sameAs =
@@ -21,7 +22,7 @@ const sameAs =
  */
 @Component({
   selector: 'erp-change-password-page',
-  imports: [ReactiveFormsModule, NgOptimizedImage, Alert, Button, Icon, PasswordInput],
+  imports: [ReactiveFormsModule, NgOptimizedImage, Alert, AuthFrame, Button, Icon, PasswordInput],
   templateUrl: './change-password.html',
   styleUrl: './change-password.scss',
 })

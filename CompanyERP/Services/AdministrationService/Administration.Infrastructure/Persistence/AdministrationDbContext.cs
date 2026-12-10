@@ -4,7 +4,10 @@ using CompanyERP.Administration.Application.Common;
 using CompanyERP.Administration.Domain.Branches;
 using CompanyERP.Administration.Domain.Companies;
 using CompanyERP.Administration.Domain.Financial;
+using CompanyERP.Administration.Domain.LoginPage;
+using CompanyERP.Administration.Domain.Media;
 using CompanyERP.Administration.Domain.Preferences;
+using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Administration.Domain.WorkingContexts;
 using CompanyERP.Common.Infrastructure.Outbox;
 using CompanyERP.Common.Infrastructure.Persistence;
@@ -21,8 +24,9 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace CompanyERP.Administration.Infrastructure.Persistence;
 
 /// <summary>
-/// Administration's database: the platform tables every context gets (the outbox), each person's appearance choices, the companies and their branches, the financial
-/// years and periods of every company, and what each person last chose to work in. The branch table is the one branch-scoped rows of this service will refer to, and
+/// Administration's database: the platform tables every context gets (the outbox), each person's appearance choices and themes, what the organization says about the appearance
+/// (its defaults and locks, its themes), the sign-in page and the images it shows, the companies and their branches, the financial years and periods of every company, and what
+/// each person last chose to work in. The branch table is the one branch-scoped rows of this service will refer to, and
 /// the period table the one period-scoped rows will, and which the posting checks read.
 /// Every save notes, in the same transaction, which companies, branches, years and periods it changes and queues the event that tells the destinations that subscribe to
 /// them (Identity, for companies and branches; see <see cref="OrgChangeTracking"/>).
@@ -47,6 +51,14 @@ public sealed class AdministrationDbContext(
     protected override Type FinancialPeriodEntityType => typeof(FinancialPeriod);
 
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+
+    public DbSet<AppearancePolicy> AppearancePolicies => Set<AppearancePolicy>();
+
+    public DbSet<Theme> Themes => Set<Theme>();
+
+    public DbSet<LoginPageSettings> LoginPages => Set<LoginPageSettings>();
+
+    public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
 
     public DbSet<Company> Companies => Set<Company>();
 
@@ -88,6 +100,12 @@ public sealed class AdministrationDbContext(
             Set<OutboxMessage>().Add(OutboxMessage.Create(change.EventId, destination, OutboxMessageTypes.OrgChanged, payload, change.OccurredAt));
         }
     }
+
+    /// <summary>The key of the advisory lock that serializes saves of the organization's defaults (a number of this service: no other lock uses it). "ERPOrgDf" in ASCII.</summary>
+    private const long OrganizationDefaultsLockKey = 0x4552_504F_7267_4466;
+
+    public async Task LockOrganizationDefaultsAsync(CancellationToken cancellationToken) =>
+        _ = await Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({OrganizationDefaultsLockKey})", cancellationToken);
 
     public async Task<bool> LockFinancialYearAsync(long companyId, long yearId, bool exclusive, CancellationToken cancellationToken)
     {

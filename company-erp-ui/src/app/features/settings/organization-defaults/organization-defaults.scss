@@ -1,0 +1,109 @@
+:host {
+  display: contents;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-page-gap);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-4);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.summary {
+  margin: 0;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--erp-space-2);
+  margin: var(--erp-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.issues {
+  margin: 0 0 var(--erp-space-2);
+  padding-inline-start: var(--erp-space-5);
+}
+
+// A setting, and beside it (or under it, on a narrow card) whether it is locked.
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-5);
+  container-type: inline-size;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-space-3);
+  padding-block-end: var(--erp-space-5);
+  border-block-end: var(--erp-border-width) solid var(--erp-color-border);
+}
+
+.row:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+@container (min-width: 40rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
+    gap: var(--erp-space-6);
+  }
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-1);
+  min-width: 0;
+}
+
+.state,
+.fixed {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.clear {
+  margin-inline-start: var(--erp-space-2);
+}
+
+.error {
+  margin: 0;
+  color: var(--erp-color-danger-text);
+  font-size: var(--erp-font-size-sm);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.status {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}

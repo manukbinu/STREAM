@@ -26,6 +26,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Real and hostile image files, made once for the unit tests of the image inspector and used here to upload them. -->
+    <Compile Include="../../UnitTests/CompanyERP.Administration.Tests/Support/ImageSamples.cs" Link="Support/ImageSamples.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Shouldly" />
   </ItemGroup>

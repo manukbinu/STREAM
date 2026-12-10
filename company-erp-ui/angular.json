@@ -33,7 +33,32 @@
               }
             ],
             "styles": [
-              "src/styles.scss"
+              "src/styles.scss",
+              {
+                "input": "node_modules/@fontsource-variable/inter/index.css",
+                "bundleName": "font-inter",
+                "inject": false
+              },
+              {
+                "input": "node_modules/@fontsource-variable/source-sans-3/index.css",
+                "bundleName": "font-source-sans-3",
+                "inject": false
+              },
+              {
+                "input": "node_modules/@fontsource-variable/noto-sans/index.css",
+                "bundleName": "font-noto-sans",
+                "inject": false
+              },
+              {
+                "input": "node_modules/@fontsource-variable/open-sans/index.css",
+                "bundleName": "font-open-sans",
+                "inject": false
+              },
+              {
+                "input": "node_modules/@fontsource-variable/nunito-sans/index.css",
+                "bundleName": "font-nunito-sans",
+                "inject": false
+              }
             ]
           },
           "configurations": {
@@ -51,6 +76,14 @@
                 }
               ],
               "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              },
               "fileReplacements": [
                 {
                   "replace": "src/app/features/dev/dev.routes.ts",

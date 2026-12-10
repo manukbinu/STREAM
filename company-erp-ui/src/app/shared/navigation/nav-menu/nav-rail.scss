@@ -1,0 +1,92 @@
+// What the main menu looks like as a rail of icons, and the flyout of a menu in it: a second stylesheet of the same component, so that neither goes over
+// the size a component's styles may have (the build warns above 4 kB).
+
+@use '../../styles/mixins';
+
+// --- a rail of icons ----------------------------------------------------------------------------------------------------------
+// A collapsed sidebar: each entry is its icon, named by a tooltip. The words are still there for a screen reader, and a heading still names its group;
+// what a sighted person sees between the groups is a hairline. The pages of a menu are in a flyout beside the rail.
+
+.nav[data-rail] {
+  .heading,
+  .subheading,
+  .note,
+  .label {
+    @include mixins.visually-hidden;
+  }
+
+  .group:not(:first-child) {
+    margin-block-start: var(--erp-nav-group-gap);
+    padding-block-start: var(--erp-nav-group-gap);
+    border-block-start: var(--erp-border-width) solid var(--erp-nav-divider-color);
+  }
+
+  .item {
+    position: relative;
+    justify-content: center;
+    padding-inline: var(--erp-space-1);
+  }
+
+  // A menu that holds the current page says so with a dot as well as the colour of its icon.
+  .item[data-holds-current]::after {
+    content: '';
+    position: absolute;
+    inset-block-start: var(--erp-space-1);
+    inset-inline-end: var(--erp-space-1);
+    inline-size: var(--erp-nav-dot-size);
+    block-size: var(--erp-nav-dot-size);
+    border-radius: var(--erp-radius-full);
+    background: currentcolor;
+  }
+}
+
+// The pages of a menu, in a glass panel (the popover's) beside the rail. Its rows are flat, like the rows of the menu.
+.flyout {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: var(--erp-menu-min-width);
+  padding: var(--erp-popover-padding);
+}
+
+.flyout-title {
+  margin: 0;
+  padding: var(--erp-space-2) var(--erp-menu-item-padding-x) var(--erp-space-1);
+  color: var(--erp-nav-heading-color);
+  font-size: var(--erp-nav-heading-size);
+  font-weight: var(--erp-nav-heading-weight);
+  letter-spacing: var(--erp-nav-heading-letter-spacing);
+  text-transform: uppercase;
+}
+
+.flyout-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flyout-link {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--erp-menu-item-height);
+  padding: var(--erp-space-1) var(--erp-menu-item-padding-x);
+  border-radius: var(--erp-menu-item-radius);
+  color: var(--erp-color-text);
+  font-weight: var(--erp-nav-item-weight);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--erp-menu-item-hover-bg);
+  }
+
+  &:focus-visible {
+    outline-offset: calc(var(--erp-focus-ring-width) * -1);
+  }
+
+  &[aria-current='page'] {
+    background: var(--erp-menu-item-selected-bg);
+    color: var(--erp-nav-item-color-current);
+  }
+}

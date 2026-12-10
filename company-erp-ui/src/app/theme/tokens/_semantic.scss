@@ -22,39 +22,41 @@
 @use 'forms';
 @use 'navigation';
 @use 'overlays';
+@use 'personalization';
 @use 'tree';
 
-/// The tones of one hue for one mode. The brand colour prefers the engine's seed tones, so a user-chosen colour wins and the
-/// built-in colour is the fallback; status colours are fixed.
+/// A value the person's own seed may replace: `var(--erp-seed-<name>, <fallback>)`, the engine's custom property with the built-in value behind
+/// it. Where the seeds do not apply (printing is always on white paper) it is the built-in value alone.
+@function -seed($name, $fallback, $seeds: true) {
+  @if $seeds {
+    @return var(--erp-seed-#{$name}, #{$fallback});
+  }
+  @return $fallback;
+}
+
+/// The tones of one hue for one mode. A colour the person chose, and every hue on a page background they chose, takes the engine's seed
+/// tones, so the person's colour wins and the built-in colour is the fallback. (The status colours are never chosen; the engine only moves
+/// their tones, so that they stay readable on a background of the person's own.)
 ///
 /// The tint and border are mixed over the reference surface the contrast guarantee is measured on (see `--erp-color-reference-text`
 /// below): they are opaque colours, and text in the hue is guaranteed readable on that tint.
-@mixin -hue($name, $mode) {
+@mixin -hue($name, $mode, $seeds: true) {
   $tones: map.get(brand.$tones, $name, $mode);
 
   @each $tone, $suffix in (fill: '', hover: '-hover', active: '-active', text: '-text') {
-    $value: map.get($tones, $tone);
-    @if $name == primary {
-      --erp-color-#{$name}#{$suffix}: var(--erp-seed-#{$name}-#{$mode}-#{$tone}, #{$value});
-    } @else {
-      --erp-color-#{$name}#{$suffix}: #{$value};
-    }
+    --erp-color-#{$name}#{$suffix}: #{-seed('#{$name}-#{$mode}-#{$tone}', map.get($tones, $tone), $seeds)};
   }
 
-  @if $name == primary {
-    --erp-color-on-#{$name}: var(--erp-seed-#{$name}-#{$mode}-on, #{map.get($tones, on)});
-  } @else {
-    --erp-color-on-#{$name}: #{map.get($tones, on)};
-  }
+  --erp-color-on-#{$name}: #{-seed('#{$name}-#{$mode}-on', map.get($tones, on), $seeds)};
 
   // A tint of the hue (alerts, selected rows, badges) and a border that goes with it.
   --erp-color-#{$name}-subtle: color-mix(in srgb, var(--erp-color-#{$name}) 12%, var(--erp-color-reference-text));
   --erp-color-#{$name}-border: color-mix(in srgb, var(--erp-color-#{$name}) 40%, var(--erp-color-reference-text));
 }
 
-@mixin -hues($mode) {
-  @each $name in (primary, success, warning, danger, info) {
-    @include -hue($name, $mode);
+@mixin -hues($mode, $seeds: true) {
+  @each $name in (primary, secondary, accent, success, warning, danger, info) {
+    @include -hue($name, $mode, $seeds);
   }
 }
 
@@ -102,14 +104,42 @@
     );
 }
 
-@mixin light {
+/// What the Layout options turn: a card is raised or flat, a button is raised or flat (tokens/_options.scss). Each is the raised look; an option
+/// replaces it. The same in both themes, because they only alias colours and shadows that the theme has already defined.
+@mixin -surfaces-and-buttons {
+  --erp-card-bg: var(--erp-color-surface-raised);
+  --erp-card-border-color: var(--erp-color-edge);
+  --erp-card-shadow: var(--erp-shadow-raised);
+  --erp-card-flat-bg: var(--erp-color-surface);
+  --erp-card-flat-border-color: var(--erp-color-border);
+
+  --erp-button-bg: var(--erp-color-surface-raised);
+  --erp-button-edge: var(--erp-color-edge);
+  --erp-button-shadow: var(--erp-shadow-raised-sm);
+  --erp-button-shadow-hover: var(--erp-shadow-raised);
+  --erp-button-shadow-pressed: var(--erp-shadow-inset);
+  // The one filled action: its glow and its pressed state.
+  --erp-button-fill-shadow: var(--erp-shadow-primary);
+  --erp-button-fill-shadow-pressed: var(--erp-shadow-primary-pressed);
+  // What a flat button is (used when the buttons are flat): the reading surface with a boundary, and a tint over it where the pointer is and where it is
+  // pressed, which is what a shadow of no offset and a very wide spread paints (it stays inside the button, under its words).
+  --erp-button-flat-bg: var(--erp-color-surface);
+  --erp-button-flat-edge: var(--erp-color-border-strong);
+  --erp-button-flat-shadow-hover: inset 0 0 0 100rem var(--erp-color-hover);
+  --erp-button-flat-shadow-pressed: inset 0 0 0 100rem var(--erp-color-pressed);
+}
+
+/// A page background of the person's own is written by the engine as `--erp-seed-*` custom properties (src/app/theme/palette.ts): the surfaces, the
+/// text colours, the boundary of a control, and the tones of every hue on them. Each is `var(--erp-seed-<name>, <the built-in value>)`, so nothing
+/// changes until a colour is chosen. `$seeds: false` is for printing, which is always on white paper in the built-in colours.
+@mixin light($seeds: true) {
   color-scheme: light;
 
   // Surfaces. The canvas is a tinted off-white, never pure white, because neumorphic depth needs a mid-tone to work on.
-  --erp-color-bg: var(--erp-neutral-150);
-  --erp-color-surface: var(--erp-neutral-0); // flat reading surface: tables, long text, the fallback of solid glass
-  --erp-color-surface-raised: var(--erp-neutral-100); // neumorphic controls and cards
-  --erp-color-surface-sunken: var(--erp-neutral-200); // inset wells: inputs
+  --erp-color-bg: #{-seed(bg, var(--erp-neutral-150), $seeds)};
+  --erp-color-surface: #{-seed(surface, var(--erp-neutral-0), $seeds)}; // flat reading surface: tables, long text, the fallback of solid glass
+  --erp-color-surface-raised: #{-seed(surface-raised, var(--erp-neutral-100), $seeds)}; // neumorphic controls and cards
+  --erp-color-surface-sunken: #{-seed(surface-sunken, var(--erp-neutral-200), $seeds)}; // inset wells: inputs
   --erp-color-surface-hover: color-mix(in srgb, var(--erp-color-text) 6%, var(--erp-color-surface));
   --erp-color-surface-active: color-mix(in srgb, var(--erp-color-text) 12%, var(--erp-color-surface));
   // The same tints without a surface, for hover and press on whatever the control happens to sit on.
@@ -118,33 +148,33 @@
 
   // The surfaces the brand tones are guaranteed against (docs/adr/0013, 0014): the least favourable one a fill, and one that holds
   // brand-coloured text, can sit on. `src/app/theme/color.ts` holds the same two colours; tools/theme-tokens.test.mjs checks it.
-  --erp-color-reference: var(--erp-color-bg);
-  --erp-color-reference-text: var(--erp-color-bg);
+  --erp-color-reference: #{-seed(reference, var(--erp-color-bg), $seeds)};
+  --erp-color-reference-text: #{-seed(reference-text, var(--erp-color-bg), $seeds)};
 
-  --erp-color-text: var(--erp-neutral-900);
-  --erp-color-text-muted: var(--erp-neutral-600);
-  --erp-color-text-disabled: var(--erp-neutral-400);
-  --erp-color-text-inverse: var(--erp-neutral-0);
+  --erp-color-text: #{-seed(text-light-base, var(--erp-neutral-900), $seeds)};
+  --erp-color-text-muted: #{-seed(text-light-muted, var(--erp-neutral-600), $seeds)};
+  --erp-color-text-disabled: #{-seed(text-light-disabled, var(--erp-neutral-400), $seeds)};
+  --erp-color-text-inverse: #{-seed(text-light-inverse, var(--erp-neutral-0), $seeds)};
 
-  --erp-color-border: rgb(19 27 44 / 12%); // a hairline between things
-  --erp-color-border-strong: var(--erp-neutral-500); // the boundary of a control that is not identified by its text: 3:1
+  --erp-color-border: color-mix(in srgb, var(--erp-color-text) 12%, transparent); // a hairline between things
+  --erp-color-border-strong: #{-seed(border-strong, var(--erp-neutral-500), $seeds)}; // the boundary of a control that is not identified by its text: 3:1
   --erp-color-edge: rgb(255 255 255 / 80%); // the lit edge of a raised surface
 
-  --erp-color-disabled-bg: var(--erp-neutral-100);
-  --erp-color-disabled-border: var(--erp-neutral-200);
+  --erp-color-disabled-bg: #{-seed(disabled-bg, var(--erp-neutral-100), $seeds)};
+  --erp-color-disabled-border: #{-seed(disabled-border, var(--erp-neutral-200), $seeds)};
 
-  @include -hues(light);
+  @include -hues(light, $seeds);
 
   --erp-color-link: var(--erp-color-primary-text);
   --erp-color-focus-ring: var(--erp-color-primary-text);
 
   // Neumorphism.
   --erp-neu-light: rgb(255 255 255 / 95%);
-  --erp-neu-shade: rgb(150 166 192 / calc(48% * var(--erp-depth)));
+  --erp-neu-shade: rgb(#{-seed(shade-rgb, '150 166 192', $seeds)} / calc(48% * var(--erp-depth)));
   @include -depth;
 
   // Glass: a translucent fill (two strengths: for chrome, and for panels that carry text), a lit border, a soft shadow.
-  --erp-glass-rgb: 255 255 255;
+  --erp-glass-rgb: #{-seed(glass-rgb, '255 255 255', $seeds)};
   --erp-glass-alpha: calc(0.58 + 0.42 * var(--erp-opaque));
   --erp-glass-solid-alpha: calc(0.84 + 0.16 * var(--erp-opaque));
   --erp-glass-bg: rgb(var(--erp-glass-rgb) / var(--erp-glass-alpha));
@@ -157,7 +187,7 @@
   --erp-shadow-scroll-top: 0 8px 8px -8px rgb(19 27 44 / 22%);
   --erp-shadow-scroll-bottom: 0 -8px 8px -8px rgb(19 27 44 / 22%);
 
-  @include -canvas(#9678ff, #46bed7, 20%, 16%, 16%);
+  @include -canvas(#{-seed(glow-secondary-light, #9678ff, $seeds)}, #{-seed(glow-accent-light, #46bed7, $seeds)}, 20%, 16%, 16%);
 
   // Component tokens of each group of the shared library (tokens/_forms, _overlays, _display, _navigation).
   @include activity.theme;
@@ -166,29 +196,23 @@
   @include forms.theme;
   @include navigation.theme;
   @include overlays.theme;
+  @include personalization.theme;
   @include tree.theme;
 
   --erp-skeleton-bg: color-mix(in srgb, var(--erp-color-text) 9%, transparent);
 
-  // Component tokens that are only colours or shadows. A Layout or Navbar option later overrides these, not the semantic tokens.
-  --erp-card-bg: var(--erp-color-surface-raised);
-  --erp-card-border-color: var(--erp-color-edge);
-  --erp-card-shadow: var(--erp-shadow-raised);
-  --erp-card-flat-bg: var(--erp-color-surface);
-  --erp-card-flat-border-color: var(--erp-color-border);
-  --erp-button-shadow: var(--erp-shadow-raised-sm);
-  --erp-button-shadow-hover: var(--erp-shadow-raised);
-  --erp-button-shadow-pressed: var(--erp-shadow-inset);
+  // Component tokens that are only colours or shadows. The Layout and Navbar options (tokens/_options.scss) override these, not the semantic tokens.
+  @include -surfaces-and-buttons;
 }
 
-@mixin dark {
+@mixin dark($seeds: true) {
   color-scheme: dark;
 
   // Dark is designed on its own terms: a raised surface is a lighter one with a lit top edge, not an inverted shadow pair.
-  --erp-color-bg: var(--erp-neutral-925);
-  --erp-color-surface: var(--erp-neutral-900);
-  --erp-color-surface-raised: var(--erp-neutral-825);
-  --erp-color-surface-sunken: var(--erp-neutral-950);
+  --erp-color-bg: #{-seed(bg, var(--erp-neutral-925), $seeds)};
+  --erp-color-surface: #{-seed(surface, var(--erp-neutral-900), $seeds)};
+  --erp-color-surface-raised: #{-seed(surface-raised, var(--erp-neutral-825), $seeds)};
+  --erp-color-surface-sunken: #{-seed(surface-sunken, var(--erp-neutral-950), $seeds)};
   --erp-color-surface-hover: color-mix(in srgb, var(--erp-color-text) 8%, var(--erp-color-surface));
   --erp-color-surface-active: color-mix(in srgb, var(--erp-color-text) 14%, var(--erp-color-surface));
   --erp-color-hover: color-mix(in srgb, var(--erp-color-text) 8%, transparent);
@@ -196,22 +220,22 @@
 
   // On dark, fills sit on the flat surface and the canvas, but brand-coloured text also sits on raised controls and cards, which
   // are lighter: so text is guaranteed on the raised surface and fills on the flat one.
-  --erp-color-reference: var(--erp-color-surface);
-  --erp-color-reference-text: var(--erp-color-surface-raised);
+  --erp-color-reference: #{-seed(reference, var(--erp-color-surface), $seeds)};
+  --erp-color-reference-text: #{-seed(reference-text, var(--erp-color-surface-raised), $seeds)};
 
-  --erp-color-text: var(--erp-neutral-50);
-  --erp-color-text-muted: var(--erp-neutral-400);
-  --erp-color-text-disabled: var(--erp-neutral-600);
-  --erp-color-text-inverse: var(--erp-neutral-900);
+  --erp-color-text: #{-seed(text-dark-base, var(--erp-neutral-50), $seeds)};
+  --erp-color-text-muted: #{-seed(text-dark-muted, var(--erp-neutral-400), $seeds)};
+  --erp-color-text-disabled: #{-seed(text-dark-disabled, var(--erp-neutral-600), $seeds)};
+  --erp-color-text-inverse: #{-seed(text-dark-inverse, var(--erp-neutral-900), $seeds)};
 
-  --erp-color-border: rgb(255 255 255 / 10%);
-  --erp-color-border-strong: var(--erp-neutral-500);
+  --erp-color-border: color-mix(in srgb, var(--erp-color-text) 10%, transparent);
+  --erp-color-border-strong: #{-seed(border-strong, var(--erp-neutral-500), $seeds)};
   --erp-color-edge: rgb(255 255 255 / 10%);
 
-  --erp-color-disabled-bg: var(--erp-neutral-850);
-  --erp-color-disabled-border: var(--erp-neutral-800);
+  --erp-color-disabled-bg: #{-seed(disabled-bg, var(--erp-neutral-850), $seeds)};
+  --erp-color-disabled-border: #{-seed(disabled-border, var(--erp-neutral-800), $seeds)};
 
-  @include -hues(dark);
+  @include -hues(dark, $seeds);
 
   --erp-color-link: var(--erp-color-primary-text);
   --erp-color-focus-ring: var(--erp-color-primary-text);
@@ -220,7 +244,7 @@
   --erp-neu-shade: rgb(0 0 0 / calc(46% * var(--erp-depth)));
   @include -depth;
 
-  --erp-glass-rgb: 24 33 53;
+  --erp-glass-rgb: #{-seed(glass-rgb, '24 33 53', $seeds)};
   --erp-glass-alpha: calc(0.62 + 0.38 * var(--erp-opaque));
   --erp-glass-solid-alpha: calc(0.86 + 0.14 * var(--erp-opaque));
   --erp-glass-bg: rgb(var(--erp-glass-rgb) / var(--erp-glass-alpha));
@@ -233,7 +257,7 @@
   --erp-shadow-scroll-top: 0 8px 8px -8px rgb(0 0 0 / 60%);
   --erp-shadow-scroll-bottom: 0 -8px 8px -8px rgb(0 0 0 / 60%);
 
-  @include -canvas(#785af0, #1e96b4, 26%, 18%, 14%);
+  @include -canvas(#{-seed(glow-secondary-dark, #785af0, $seeds)}, #{-seed(glow-accent-dark, #1e96b4, $seeds)}, 26%, 18%, 14%);
 
   // Component tokens of each group of the shared library (tokens/_forms, _overlays, _display, _navigation).
   @include activity.theme;
@@ -242,18 +266,12 @@
   @include forms.theme;
   @include navigation.theme;
   @include overlays.theme;
+  @include personalization.theme;
   @include tree.theme;
 
   --erp-skeleton-bg: color-mix(in srgb, var(--erp-color-text) 9%, transparent);
 
-  --erp-card-bg: var(--erp-color-surface-raised);
-  --erp-card-border-color: var(--erp-color-edge);
-  --erp-card-shadow: var(--erp-shadow-raised);
-  --erp-card-flat-bg: var(--erp-color-surface);
-  --erp-card-flat-border-color: var(--erp-color-border);
-  --erp-button-shadow: var(--erp-shadow-raised-sm);
-  --erp-button-shadow-hover: var(--erp-shadow-raised);
-  --erp-button-shadow-pressed: var(--erp-shadow-inset);
+  @include -surfaces-and-buttons;
 }
 
 :root,
@@ -271,11 +289,12 @@
   }
 }
 
-// Printing is always on white paper: force the light tokens, whatever the screen theme is.
+// Printing is always on white paper, in the built-in colours: force the light tokens, whatever the screen theme is and whatever colours the
+// person chose.
 @media print {
   :root,
   :root:not([data-theme]),
   [data-theme] {
-    @include light;
+    @include light($seeds: false);
   }
 }

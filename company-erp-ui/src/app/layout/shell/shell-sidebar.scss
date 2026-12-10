@@ -1,0 +1,136 @@
+// The sidebar of the shell, and what it becomes as a rail of icons and as a drawer: a second stylesheet of the same component, so that neither goes over the
+// size a component's styles may have (the build warns above 4 kB). The layers, the grid and the page side are in shell.scss.
+
+.sidebar {
+  --_bg: var(--erp-sidebar-bg);
+  --_border: var(--erp-sidebar-border-color);
+  --_backdrop: var(--erp-sidebar-backdrop);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-2);
+  min-height: 0;
+  padding: var(--erp-space-4) var(--erp-space-3);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+  padding: var(--erp-space-1) var(--erp-space-2) var(--erp-space-3);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--erp-space-8);
+  height: var(--erp-space-8);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-primary);
+  color: var(--erp-color-on-primary);
+  box-shadow: var(--erp-shadow-primary);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--erp-font-size-lg);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  min-height: 0;
+}
+
+.menu {
+  flex: 1;
+  min-height: 0;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  padding: var(--erp-space-2);
+}
+
+// A rail of icons: the mark alone at the top, and the menu as its own narrow column. (The company's name is still there, for a screen reader.)
+.shell[data-layout='rail'] {
+  .sidebar {
+    padding-inline: var(--erp-space-2);
+  }
+
+  .brand {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .loading {
+    padding-inline: 0;
+  }
+}
+
+// --- a drawer: on a tablet or a phone, or because the person has it hidden until opened ------------------------------------------
+
+.shell[data-layout='drawer'] {
+  grid-template-columns: minmax(0, 1fr);
+
+  .menu-toggle,
+  .close-drawer {
+    display: inline-flex;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset-block: var(--erp-space-2);
+    inset-inline-start: var(--erp-space-2);
+    z-index: var(--erp-z-overlay);
+    width: min(var(--erp-sidebar-width), 85vw);
+    // Out of sight and out of reach (not focusable, not announced) until opened; it leaves with its own animation first.
+    visibility: hidden;
+    translate: calc(var(--_flip) * (-100% - var(--erp-space-4))) 0;
+    background: var(--erp-sidebar-bg-drawer);
+    // `visibility` changes at the end of the slide when leaving and at the start when arriving, so the drawer is never in the way.
+    transition:
+      translate var(--erp-duration-base) var(--erp-easing),
+      visibility var(--erp-duration-base);
+  }
+
+  // At the end of the window the drawer comes from there.
+  &[data-side='end'] .sidebar {
+    inset-inline: auto var(--erp-space-2);
+    translate: calc(var(--_flip) * (100% + var(--erp-space-4))) 0;
+  }
+
+  // Opening has no transition on `visibility`, so the drawer is visible at once and can take focus in the same frame.
+  &[data-drawer='open'] .sidebar {
+    visibility: visible;
+    translate: 0 0;
+    transition: translate var(--erp-duration-base) var(--erp-easing);
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--erp-z-dropdown);
+    background: var(--erp-color-scrim);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--erp-duration-base) var(--erp-easing);
+  }
+
+  &[data-drawer='open'] .scrim {
+    display: block;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

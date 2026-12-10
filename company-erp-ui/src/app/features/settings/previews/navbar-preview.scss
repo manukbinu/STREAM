@@ -1,0 +1,81 @@
+:host {
+  display: block;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+// The shell's own arrangement: with a bar that stays, the page scrolls under it; with one that scrolls, the bar and the page scroll together.
+.window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  block-size: 15rem;
+  padding: var(--erp-space-3);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-color-bg);
+}
+
+.window[data-position='scrolling'] {
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  .bar,
+  .content {
+    flex: none;
+  }
+}
+
+.window[data-position='fixed'] .content {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--erp-space-3);
+  min-block-size: var(--erp-topbar-height);
+  padding: var(--erp-space-2) var(--erp-space-3);
+  border: var(--erp-border-width) solid var(--erp-topbar-border-color);
+  border-radius: var(--erp-radius-xl);
+  background: var(--erp-topbar-bg);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-topbar-backdrop);
+  color: var(--erp-color-text);
+}
+
+.crumbs {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--erp-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.line {
+  display: block;
+  block-size: var(--erp-space-4);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-color-border);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}

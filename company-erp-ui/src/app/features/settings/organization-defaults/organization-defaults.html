@@ -1,0 +1,119 @@
+<erp-page>
+  <erp-page-header
+    heading="Organization defaults"
+    description="What everybody starts with, and what nobody can change. A person who has chosen something of their own keeps it, unless you lock that setting."
+  />
+
+  @switch (status()) {
+    @case ('loading') {
+      <div class="loading" aria-busy="true">
+        <span class="visually-hidden">Loading the organization defaults</span>
+        <erp-skeleton height="6rem" shape="block" />
+        <erp-skeleton height="12rem" shape="block" />
+      </div>
+    }
+    @case ('error') {
+      <erp-alert tone="danger" heading="The organization defaults could not be loaded">
+        {{ loadFailure() }}
+        <erp-button size="sm" icon="refresh-cw" (action)="load()">Try again</erp-button>
+      </erp-alert>
+    }
+    @default {
+      @if (!canEdit()) {
+        <erp-alert tone="info">You can look at the organization defaults. You may not change them.</erp-alert>
+      }
+
+      <erp-tabs label="Organization settings" [(selected)]="tab">
+        <erp-tab id="defaults" label="Defaults and locks" [badge]="lockedSettings().length > 0 ? lockedSettings().length + ' locked' : undefined" [error]="failure() !== null">
+          <ng-template erpTabContent>
+            <div class="stack">
+              <erp-card heading="What people cannot change" subheading="A locked setting is shown to people switched off, with its value and the words Set by your organization.">
+                @if (lockedSettings().length === 0) {
+                  <p class="summary">Nothing is locked. People start from the defaults below and can change all of it.</p>
+                } @else {
+                  <p class="summary">People cannot change these. Everybody has what is said here, or the application's own where no default is set.</p>
+                  <ul class="badges" aria-label="Locked settings">
+                    @for (setting of lockedSettings(); track setting.key) {
+                      <li><erp-status-badge tone="info" icon="lock" [label]="setting.label" /></li>
+                    }
+                  </ul>
+                }
+              </erp-card>
+
+              @if (failure(); as message) {
+                <erp-alert tone="danger" heading="The defaults were not saved">{{ message }}</erp-alert>
+              }
+
+              @if (issues().length > 0) {
+                <erp-alert tone="danger" heading="These colours cannot be read, so they cannot be saved">
+                  <ul class="issues">
+                    @for (issue of issues(); track issue.id + issue.theme) {
+                      <li>{{ issue.summary }}</li>
+                    }
+                  </ul>
+                  Change them until they read. People would be shown the application's own colours instead.
+                </erp-alert>
+              }
+
+              @for (group of groups; track group.id) {
+                <erp-card [heading]="group.heading" [subheading]="group.description">
+                  <div class="rows">
+                    @for (setting of group.settings; track setting.key) {
+                      <div class="row" role="group" [attr.aria-label]="setting.label">
+                        <div class="control">
+                          <erp-setting-field
+                            [setting]="setting"
+                            [value]="value(setting.key)"
+                            [readonly]="!canEdit()"
+                            [against]="setting.key === 'appearance.text' ? background() : null"
+                            againstLabel="the page"
+                            [note]="noteOf(setting)"
+                            (valueChange)="setValue(setting.key, $event)"
+                          />
+                          <p class="state">
+                            {{ stateOf(setting) }}
+                            @if (setting.kind !== 'colour' && value(setting.key) !== null && canEdit()) {
+                              <erp-button class="clear" size="sm" variant="ghost" icon="x" [label]="'Remove the default of ' + setting.label" (action)="setValue(setting.key, null)">Remove</erp-button>
+                            }
+                          </p>
+                          @for (message of errorsOf(setting.key); track $index) {
+                            <p class="error" role="alert">{{ setting.label }}: {{ message }}</p>
+                          }
+                        </div>
+                        <div class="lock">
+                          @if (setting.lockable) {
+                            <erp-checkbox label="Lock" hint="People cannot change this" [readonly]="!canEdit()" [value]="isLocked(setting.key)" (valueChange)="setLocked(setting.key, $event === true)" />
+                          } @else {
+                            <p class="fixed">Cannot be locked. It is an accessibility setting, so everybody keeps the choice of it.</p>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </erp-card>
+              }
+
+              @if (canEdit()) {
+                <div class="footer">
+                  <p class="status" role="status">{{ saveStatus() }}</p>
+                  <erp-form-actions>
+                    <erp-cancel-button [disabled]="saving() || !dirty()" (action)="discard()">Discard changes</erp-cancel-button>
+                    <erp-save-button [loading]="saving()" [disabled]="!canSave()" (action)="save()" />
+                  </erp-form-actions>
+                </div>
+              }
+            </div>
+          </ng-template>
+        </erp-tab>
+
+        <erp-tab id="themes" label="Organization themes">
+          <ng-template erpTabContent>
+            <erp-card heading="Shared themes" subheading="Looks that everybody in the organization can apply from Settings, Theme. Share the look you have on screen now, and rename or delete the ones shared before.">
+              <erp-custom-themes kind="organization" />
+            </erp-card>
+          </ng-template>
+        </erp-tab>
+      </erp-tabs>
+    }
+  }
+</erp-page>

@@ -3,8 +3,8 @@
 //
 //   - every text, icon and control colour pair meets WCAG 2.2 AA in both themes, on every surface it can sit on, including the
 //     glass layers at their most translucent over the canvas (docs/adr/0014);
-//   - the built-in brand and status tones are exactly what the theme engine's own maths (src/app/theme/color.ts) produces,
-//     so the CSS fallbacks and the engine can never drift apart;
+//   - the built-in brand and status tones (primary, secondary, accent, success, warning, danger, info) are exactly what the theme engine's own
+//     maths (src/app/theme/color.ts) produces, so the CSS fallbacks and the engine can never drift apart;
 //   - the surfaces the engine measures against are the surfaces the tokens define;
 //   - light and dark define the same tokens, and the "no script" dark fallback equals the dark theme;
 //   - every var(--erp-*) used anywhere in a stylesheet is a token that exists (a typo fails here, not silently in the browser).
@@ -13,160 +13,14 @@
 
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import * as sass from 'sass';
 import { INK, MIN_TEXT_CONTRAST, MIN_UI_CONTRAST, SURFACE, TEXT_SURFACE, contrastRatio, deriveBrandTones, mix, parseHex, toHex } from '../src/app/theme/color.ts';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sourceDir = join(root, 'src');
-const css = sass.compile(join(sourceDir, 'app/theme/_tokens.scss')).css;
-
-// --- a just-enough CSS reader -------------------------------------------------------------------------------------------
-
-function parseDeclarations(body) {
-  const declarations = new Map();
-  for (const part of body.split(';')) {
-    const colon = part.indexOf(':');
-    if (colon > 0) {
-      declarations.set(part.slice(0, colon).trim(), part.slice(colon + 1).trim());
-    }
-  }
-  return declarations;
-}
-
-/** Flat list of `{ media, selectors, declarations }`; the compiled tokens only nest rules inside @media and @supports. */
-function parseRules(text) {
-  const source = text.replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let position = 0;
-
-  const readBlock = (media) => {
-    while (position < source.length) {
-      const open = source.indexOf('{', position);
-      const close = source.indexOf('}', position);
-
-      if (open === -1 || (close !== -1 && close < open)) {
-        position = close === -1 ? source.length : close + 1;
-        return;
-      }
-
-      const header = source.slice(position, open).trim();
-      if (header.startsWith('@media') || header.startsWith('@supports')) {
-        position = open + 1;
-        readBlock(header);
-        continue;
-      }
-
-      const end = source.indexOf('}', open);
-      rules.push({
-        media,
-        selectors: header.split(',').map((selector) => selector.trim()),
-        declarations: parseDeclarations(source.slice(open + 1, end)),
-      });
-      position = end + 1;
-    }
-  };
-
-  readBlock('');
-  return rules;
-}
-
-const rules = parseRules(css);
-
-/** The custom properties in force on an element in `mode`: :root's, overlaid by the dark theme's when asked for. */
-function environment(mode) {
-  const env = new Map();
-  const layer = (rule) => {
-    for (const [name, value] of rule.declarations) {
-      if (name.startsWith('--')) {
-        env.set(name, value);
-      }
-    }
-  };
-
-  rules.filter((rule) => !rule.media && rule.selectors.includes(':root')).forEach(layer);
-  if (mode === 'dark') {
-    rules.filter((rule) => !rule.media && rule.selectors.includes('[data-theme=dark]')).forEach(layer);
-  }
-  return env;
-}
-
-/** The text between the parentheses of the call that opens at `start` (the index of its "("), and where it ends. */
-function readCall(text, start) {
-  let depth = 0;
-  for (let index = start; index < text.length; index++) {
-    if (text[index] === '(') depth++;
-    if (text[index] === ')' && --depth === 0) {
-      return { inner: text.slice(start + 1, index), end: index + 1 };
-    }
-  }
-  throw new Error(`unbalanced parentheses in: ${text}`);
-}
-
-function splitTopLevel(text, separator = ',') {
-  const parts = [];
-  let depth = 0;
-  let current = '';
-  for (const character of text) {
-    if (character === '(') depth++;
-    if (character === ')') depth--;
-    if (character === separator && depth === 0) {
-      parts.push(current.trim());
-      current = '';
-    } else {
-      current += character;
-    }
-  }
-  parts.push(current.trim());
-  return parts;
-}
-
-/** Replaces every var(--x, fallback) with what it resolves to. A name that is not defined falls back, as in a browser. */
-function substituteVariables(value, env) {
-  let result = value;
-  for (let index = result.indexOf('var('); index !== -1; index = result.indexOf('var(')) {
-    const { inner, end } = readCall(result, index + 3);
-    const [name, ...fallback] = splitTopLevel(inner);
-    const replacement = env.has(name)
-      ? substituteVariables(env.get(name), env)
-      : fallback.length > 0
-        ? substituteVariables(fallback.join(','), env)
-        : assert.fail(`${name} is used but not defined`);
-    result = result.slice(0, index) + replacement + result.slice(end);
-  }
-  return result;
-}
-
-/** A resolved colour expression as an Rgb: `#hex` or `color-mix(in srgb, a p%, b p%)`. */
-function toColor(expression) {
-  const text = expression.trim();
-  const hex = parseHex(text);
-  if (hex) {
-    return hex;
-  }
-
-  assert.ok(text.startsWith('color-mix('), `cannot evaluate colour: ${text}`);
-  const { inner } = readCall(text, 'color-mix'.length);
-  const [space, first, second] = splitTopLevel(inner);
-  assert.equal(space, 'in srgb', 'only srgb mixing is audited; it is what color.ts implements');
-
-  const part = (argument) => {
-    const match = /^(.*?)(?:\s+(\d+(?:\.\d+)?)%)?$/.exec(argument);
-    return { color: toColor(match[1]), percent: match[2] === undefined ? undefined : Number(match[2]) };
-  };
-  const a = part(first);
-  const b = part(second);
-  const percentB = b.percent ?? (a.percent === undefined ? 50 : 100 - a.percent);
-  return mix(a.color, b.color, percentB / 100);
-}
-
-const colorOf = (mode, token) => toColor(substituteVariables(`var(--erp-color-${token})`, environment(mode)));
+import { colorOf, css, environment, readCall, rules, root, sourceDir, splitTopLevel, substituteVariables, toColor } from './css-tokens.mjs';
 
 // --- the tests ----------------------------------------------------------------------------------------------------------
 
-const HUES = ['primary', 'success', 'warning', 'danger', 'info'];
+const HUES = ['primary', 'secondary', 'accent', 'success', 'warning', 'danger', 'info'];
 
 test('the surfaces the engine measures against are the surfaces the tokens define', () => {
   for (const mode of ['light', 'dark']) {
@@ -222,7 +76,7 @@ const SURFACES = ['bg', 'surface', 'surface-raised', 'surface-sunken'];
  */
 const TEXT_PAIRS = [
   ...[...SURFACES, 'surface-hover', 'surface-active'].map((background) => ['text', background]),
-  ...SURFACES.map((background) => ['text-muted', background]),
+  ...[...SURFACES, 'surface-hover', 'surface-active'].map((background) => ['text-muted', background]),
   ['text-inverse', 'text'],
   ...['bg', 'surface', 'surface-raised', 'reference-text'].map((background) => ['link', background]),
   ...HUES.flatMap((hue) => [
@@ -247,6 +101,8 @@ const UI_PAIRS = [
   ]),
   ...SURFACES.map((background) => ['border-strong', background]),
   ...SURFACES.map((background) => ['focus-ring', background]),
+  // The slider's fill runs along a well, and the boundary of a control sits on the well it bounds.
+  ['primary', 'surface-sunken'],
 ];
 
 for (const mode of ['light', 'dark']) {
@@ -287,12 +143,29 @@ test('the "no script" dark fallback is the dark theme', () => {
   assert.deepEqual(declarationsOf(fallback), declarationsOf(dark));
 });
 
-test('printing forces the light theme', () => {
+/** A value with every `var(--erp-seed-x, fallback)` replaced by its fallback: what the stylesheet says where the person's own colours do not apply. */
+function withoutSeeds(value) {
+  let result = value;
+  for (let index = result.indexOf('var(--erp-seed-'); index !== -1; index = result.indexOf('var(--erp-seed-')) {
+    const { inner, end } = readCall(result, index + 3);
+    const [, ...fallback] = splitTopLevel(inner);
+    result = result.slice(0, index) + withoutSeeds(fallback.join(',')) + result.slice(end);
+  }
+  return result;
+}
+
+// Printing is on white paper in the built-in colours: the colours a person chose (the engine's `--erp-seed-*`) are for the screen, and light text
+// on a dark page of their own would print as light text on white.
+test('printing forces the light theme, in the built-in colours', () => {
   const light = rules.find((rule) => !rule.media && rule.selectors.includes('[data-theme=light]'));
   const print = rules.find((rule) => rule.media.includes('print') && rule.selectors.includes('[data-theme]'));
 
   assert.ok(print, 'missing @media print { [data-theme] }');
-  assert.deepEqual(declarationsOf(print), declarationsOf(light));
+  assert.deepEqual(
+    declarationsOf(print),
+    declarationsOf(light).map(([name, value]) => [name, withoutSeeds(value)]),
+  );
+  assert.ok(![...print.declarations.values()].some((value) => value.includes('--erp-seed-')), 'the print rule must not read the person\'s colours');
 });
 
 // --- glass ----------------------------------------------------------------------------------------------------------------

@@ -1,20 +1,27 @@
 <erp-page width="narrow">
-  <erp-page-header heading="Typography" description="How large the text is. Your choice follows you to any device you sign in on." />
+  <erp-page-header heading="Typography" description="The typeface, the size and the weight of the text. Your choices follow you to any device you sign in on." />
 
-  <erp-card heading="Text size" subheading="Everything in the application grows or shrinks together.">
-    <erp-segmented-control label="Text size" [showLabel]="false" [options]="sizes" [ngModel]="theme.textScale()" (ngModelChange)="theme.setTextScale($event)" />
+  <erp-card heading="Typeface" subheading="The letters of the whole application.">
+    <erp-appearance-field key="typography.family" />
   </erp-card>
 
-  <erp-card heading="Sample" subheading="What your choice looks like." variant="flat">
+  <erp-card heading="Size and weight" subheading="Everything in the application grows or shrinks together. The text size of your browser, and its zoom, still apply on top.">
+    <div class="fields">
+      <erp-appearance-field key="typography.scale" />
+      <erp-appearance-field key="typography.weight" />
+    </div>
+  </erp-card>
+
+  <erp-card heading="Sample" subheading="What your choices look like." variant="flat">
     <div class="sample">
-      <h2 class="sample__title">Purchase order 2041</h2>
+      <h3 class="sample__title">Purchase order 2041</h3>
       <p class="sample__text">
-        Ordered by the Lagos branch on the 14th. Delivery is expected within five working days, and the supplier has confirmed the
-        agreed prices.
+        Ordered by the Lagos branch on the 14th. Delivery is expected within five working days, and the supplier has confirmed the agreed prices.
       </p>
+      <p class="sample__text"><strong>Total: 4,074.00</strong> across 20 items, in figures that line up: 0123456789.</p>
       <p class="sample__small">Last changed by Ada Lovelace, 3 minutes ago.</p>
     </div>
   </erp-card>
 
-  <erp-appearance-actions />
+  <erp-appearance-actions [keys]="page.keys" [noun]="page.noun" />
 </erp-page>

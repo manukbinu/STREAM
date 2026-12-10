@@ -15,6 +15,7 @@ import { TOOLTIP_HIDE_DELAY_MS, TOOLTIP_SHOW_DELAY_MS, TOOLTIP_WARM_MS, Tooltip 
     <button type="button" class="second" erpTooltip="Second tooltip">Second</button>
     <erp-icon-button class="icon" icon="pencil" label="Edit" erpTooltip="Edit this company" />
     <button type="button" class="plain">No tooltip</button>
+    <button type="button" class="named" erpTooltip="Companies" [erpTooltipDescribes]="false">Companies</button>
   `,
 })
 class Host {
@@ -326,6 +327,20 @@ describe('Tooltip', () => {
 
       expect(wrapper.hasAttribute('aria-describedby')).toBe(false);
       expect(description(wrapper.querySelector('button') as HTMLElement)).toEqual(['Edit this company']);
+    });
+
+    it('can be only to look at, where it says what the element already says (a row of icons with their names), so a screen reader does not say it twice', async () => {
+      await render();
+      const named = document.querySelector('.named') as HTMLElement;
+
+      expect(description(named)).toEqual([]);
+
+      hover(named, 'pointerenter');
+      await wait(TOOLTIP_SHOW_DELAY_MS);
+
+      expect(tips()).toHaveLength(1);
+      expect(tip().textContent?.trim()).toBe('Companies');
+      expect(description(named)).toEqual([]);
     });
 
     it('is never the accessible name: the button keeps its own', async () => {

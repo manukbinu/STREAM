@@ -77,6 +77,7 @@ test.describe('Companies', () => {
     await signIn(page, USERS.administrator);
     const { code, name } = await addCompany(page);
     await openList(page, '/administration/companies', code);
+    await expect(rowWith(page, code)).toBeVisible();
     const href = await rowWith(page, code).getByRole('link', { name: code }).getAttribute('href');
 
     await page.goto(href as string);
@@ -149,6 +150,7 @@ test.describe('Branches', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Branches');
     await expect(page.getByText(`The branches of ${company}.`)).toBeVisible();
+    await openList(page, '/administration/branches', `${code}-B1`);
     const row = rowWith(page, `${code}-B1`);
     await expect(row).toContainText(branch);
     await expect(row).toContainText('Active');

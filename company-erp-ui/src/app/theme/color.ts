@@ -47,8 +47,12 @@ export const MIN_TEXT_CONTRAST = 4.5;
  * (or an accessibility tool that reads it back as 8-bit channels) still measures at least 4.5:1.
  */
 const MARGIN = 0.05;
+/** What the derivation of text colours aims for: the AA minimum plus the margin above. */
+export const TEXT_TARGET = MIN_TEXT_CONTRAST + MARGIN;
 /** WCAG 2.2 AA: user interface components and graphics (1.4.11). */
 export const MIN_UI_CONTRAST = 3;
+/** What the derivation of boundaries and fills aims for: the AA minimum plus the margin. */
+export const UI_TARGET = MIN_UI_CONTRAST + MARGIN;
 /** A brand fill is held a little above the AA minimum so that its hover and active states still clear it. */
 export const MIN_FILL_CONTRAST = 3.5;
 
@@ -101,6 +105,17 @@ export function relativeLuminance(color: Rgb): number {
 export function contrastRatio(a: Rgb, b: Rgb): number {
   const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
+}
+
+/** Whether dark text reads better on this colour than light text does: the colour is a light one. */
+export function isLight(color: Rgb): boolean {
+  return contrastRatio(INK, color) >= contrastRatio(WHITE, color);
+}
+
+/** The channels of a colour as `r g b` (whole numbers), for a custom property that CSS puts inside `rgb(... / alpha)`. */
+export function rgbChannels(color: Rgb): string {
+  const channel = (value: number) => Math.round(Math.min(255, Math.max(0, value)));
+  return `${channel(color.r)} ${channel(color.g)} ${channel(color.b)}`;
 }
 
 /**

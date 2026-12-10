@@ -1,7 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, booleanAttribute, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink, containsTree, type IsActiveMatchOptions, type UrlTree } from '@angular/router';
 import { Icon } from '../../components/icon/icon';
+import { Popover, type PopoverPlacement } from '../../overlays/popover/popover';
+import { Tooltip, type TooltipPlacement } from '../../overlays/tooltip/tooltip';
 import { UI_TEXT } from '../../ui-text';
 import { ABSOLUTE_LINKS } from '../absolute-links';
 import { buildNavTree, focusableEntries, linkEntries, type NavEntry, type NavNode } from './nav-model';
@@ -10,6 +12,7 @@ import { buildNavTree, focusableEntries, linkEntries, type NavEntry, type NavNod
 const CURRENT_PAGE: Partial<IsActiveMatchOptions> = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' };
 
 const NOTHING_OPEN: readonly string[] = [];
+const NOTHING_OPEN_SET: ReadonlySet<string> = new Set();
 
 let nextMenuId = 0;
 
@@ -30,13 +33,19 @@ let nextMenuId = 0;
  * items on screen, Home and End to the first and last, ArrowRight opens and ArrowLeft closes a list (and leaves it for the expander
  * above). Tab leaves the menu; focus is never trapped.
  *
+ * `rail` draws the menu as a rail of icons, for a sidebar that is collapsed (Settings, Sidebar): an entry is its icon, which a tooltip names (and which a
+ * screen reader reads by its name, as before), the headings are not shown but are still what names their groups, and a menu that opens a list of pages opens
+ * it as a flyout beside the rail instead of under the entry. The keyboard is the same: one Tab stop, the arrows between the icons, and Right (or Enter) opens
+ * a flyout, in which Up and Down walk the pages, Escape closes it and gives the focus back to its icon. `railSide` says which edge of the window the rail is
+ * on (`end` for a sidebar on the right), so the tooltips and the flyouts open towards the page.
+ *
  * `currentRoute` replaces the router's URL as the current page. Leave it out in the application; it is for the UI kit and for tests.
  */
 @Component({
   selector: 'erp-nav-menu',
-  imports: [Icon, NgTemplateOutlet, RouterLink],
+  imports: [Icon, NgTemplateOutlet, Popover, RouterLink, Tooltip],
   templateUrl: './nav-menu.html',
-  styleUrl: './nav-menu.scss',
+  styleUrls: ['./nav-menu.scss', './nav-rail.scss'],
   providers: [ABSOLUTE_LINKS],
   // One listener each for the whole menu, not one per row: the keys and the focus of every row arrive here as they bubble.
   host: { '(focusin)': 'onFocusIn($event)', '(keydown)': 'onKeydown($event)' },
@@ -52,6 +61,10 @@ export class NavMenu {
   readonly label = input<string | undefined>(undefined);
   /** The route to treat as the current page. `undefined` (the default) follows the router; `null` says there is none. */
   readonly currentRoute = input<string | null | undefined>(undefined);
+  /** Draws the menu as a rail of icons (a collapsed sidebar). */
+  readonly rail = input(false, { transform: booleanAttribute });
+  /** The edge of the window a rail is on: its tooltips and flyouts open the other way. */
+  readonly railSide = input<'start' | 'end'>('start');
 
   /** A link was followed (not when it was opened in another tab). */
   readonly navigated = output<NavNode>();
@@ -59,6 +72,10 @@ export class NavMenu {
   readonly action = output<NavNode>();
 
   protected readonly name = computed(() => this.label() ?? this.text.mainMenu);
+  protected readonly tooltipPlacement = computed<TooltipPlacement>(() => (this.railSide() === 'end' ? 'start' : 'end'));
+  protected readonly flyoutPlacement = computed<PopoverPlacement>(() => (this.railSide() === 'end' ? 'start-start' : 'end-start'));
+  /** The menu whose flyout is open, by its key: one at a time. */
+  protected readonly flyout = signal<string | null>(null);
   protected readonly tree = computed(() => buildNavTree(this.nodes(), (route) => this.router.parseUrl(route), this.domPrefix));
 
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
@@ -83,7 +100,8 @@ export class NavMenu {
     computation: (expanders, previous) => new Set([...(previous?.value ?? []), ...expanders]),
   });
 
-  private readonly order = computed(() => focusableEntries([...this.tree().body, ...this.tree().pinned], this.open()));
+  // In a rail the pages of a menu are in its flyout, which is not part of the menu's own walk: only the icons are.
+  private readonly order = computed(() => focusableEntries([...this.tree().body, ...this.tree().pinned], this.rail() ? NOTHING_OPEN_SET : this.open()));
   private readonly focusedKey = signal<string | null>(null);
 
   /**
@@ -99,6 +117,13 @@ export class NavMenu {
   });
 
   constructor() {
+    // A flyout belongs to a rail: when the menu is a list again there is nothing for it to open from.
+    effect(() => {
+      if (!this.rail()) {
+        untracked(() => this.flyout.set(null));
+      }
+    });
+
     // A long menu keeps the current page in view when it is opened and when the route changes, by scrolling the menu's own area.
     afterRenderEffect(() => {
       const current = this.currentEntry();
@@ -121,9 +146,64 @@ export class NavMenu {
     }
   }
 
-  /** A closed menu that holds the current page says so, so a person who closes it does not lose where they are. */
+  /** A closed menu that holds the current page says so, so a person who closes it does not lose where they are. (A rail's menu is never open: its pages are in a flyout.) */
   protected holdsCurrent(entry: NavEntry): boolean {
-    return !this.open().has(entry.key) && (this.currentEntry()?.expanders.includes(entry.key) ?? false);
+    return (this.rail() || !this.open().has(entry.key)) && (this.currentEntry()?.expanders.includes(entry.key) ?? false);
+  }
+
+  /** What the tooltip of a row says: the row's name, in a rail, where the name is not otherwise to be seen. */
+  protected tip(entry: NavEntry): string {
+    return this.rail() ? entry.node.label : '';
+  }
+
+  /** Every page of a menu, for its flyout. */
+  protected flyoutLinks(entry: NavEntry): readonly NavEntry[] {
+    return linkEntries(entry.children);
+  }
+
+  protected toggleFlyout(entry: NavEntry): void {
+    this.flyout.update((open) => (open === entry.key ? null : entry.key));
+  }
+
+  /** The flyout was closed by the panel itself (Escape, a click elsewhere): the menu follows. */
+  protected onFlyoutChange(entry: NavEntry, open: boolean): void {
+    this.flyout.update((current) => (open ? entry.key : current === entry.key ? null : current));
+  }
+
+  /** A page was chosen in a flyout: it is followed like any link of the menu, and the flyout goes. */
+  protected onFlyoutLink(event: MouseEvent, entry: NavEntry, popover: Popover): void {
+    this.onLinkClick(event, entry);
+    popover.hide();
+  }
+
+  /** Up and Down walk the pages of a flyout, Home and End go to its ends. Tab and Escape are the panel's. */
+  protected onFlyoutKeydown(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+
+    const links = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('a')];
+    const index = links.indexOf(event.target as HTMLElement);
+    let target: HTMLElement | undefined;
+    switch (event.key) {
+      case 'ArrowDown':
+        target = links[index + 1] ?? links[0];
+        break;
+      case 'ArrowUp':
+        target = links[index - 1] ?? links[links.length - 1];
+        break;
+      case 'Home':
+        target = links[0];
+        break;
+      case 'End':
+        target = links[links.length - 1];
+        break;
+    }
+
+    if (target !== undefined && index !== -1) {
+      event.preventDefault();
+      target.focus();
+    }
   }
 
   protected toggle(entry: NavEntry): void {
@@ -182,7 +262,10 @@ export class NavMenu {
         if (entry.type !== 'expander') {
           return;
         }
-        if (isOpen) {
+        if (this.rail()) {
+          // The pages of a menu are in its flyout, which takes the focus when it opens.
+          this.flyout.set(entry.key);
+        } else if (isOpen) {
           target = order[index + 1]; // its first page
         } else {
           this.setOpen(entry, true);

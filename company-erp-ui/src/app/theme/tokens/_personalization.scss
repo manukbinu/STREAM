@@ -1,0 +1,85 @@
+// Tier 3, personalization: the colour picker, the slider and the image upload (Stage 8).
+//
+//   rule below   plain values
+//   `theme`      colours and shadows, included by both theme mixins
+//   `density`    sizes that follow the density
+//
+// What a person types into or drops onto is an inset well ("type here", docs/adr/0014); the thumb of the slider is the one thing here that is pressed,
+// so it is raised. Every colour pair is an alias of one the audit measures: text and muted text on the surfaces, the brand fill against them, and the
+// success and danger text for the verdict on a colour's contrast, which always comes with a word and a drawing.
+
+:root {
+  // The colour picker: a swatch that opens the browser's own picker, a hex field, a row of preset colours, and the contrast of the chosen colour.
+  --erp-color-picker-gap: var(--erp-space-3);
+  --erp-color-picker-swatch-radius: var(--erp-radius-md);
+  --erp-color-picker-swatch-border-width: var(--erp-border-width);
+  --erp-color-picker-readout-gap: var(--erp-space-2);
+  --erp-color-picker-readout-size: var(--erp-font-size-sm);
+  --erp-color-picker-hex-width: 9rem;
+
+  // The slider: a track with a fill, a thumb to drag, ticks under it and the value beside it.
+  --erp-slider-track-height: 0.5rem;
+  --erp-slider-track-radius: var(--erp-radius-pill);
+  --erp-slider-thumb-size: 1.25rem;
+  // The same thumb for a finger: a pointer target of at least 44 px.
+  --erp-slider-thumb-size-touch: 1.75rem;
+  --erp-slider-gap: var(--erp-space-4);
+  --erp-slider-tick-width: 0.125rem;
+  --erp-slider-tick-height: 0.375rem;
+  --erp-slider-label-size: var(--erp-font-size-xs);
+  --erp-slider-readout-min-width: 3rem;
+
+  // The image upload: a well that takes a picture dropped on it, with the picture's preview, its name and size, and the buttons that change it.
+  --erp-image-upload-gap: var(--erp-space-4);
+  --erp-image-upload-padding: var(--erp-space-4);
+  --erp-image-upload-radius: var(--erp-radius-lg);
+  --erp-image-upload-border-width: var(--erp-border-width-strong);
+  --erp-image-upload-preview-size: 6rem;
+  --erp-image-upload-preview-radius: var(--erp-radius-md);
+  --erp-image-upload-checker-size: 0.75rem;
+}
+
+@mixin theme {
+  // The colour picker. The swatch has the boundary of a control (3:1), because a colour that is the colour of the page would have none.
+  --erp-color-picker-swatch-border-color: var(--erp-color-border-strong);
+  // A swatch with no colour yet: the surfaces in stripes.
+  --erp-color-picker-empty-pattern: repeating-linear-gradient(
+    135deg,
+    var(--erp-color-surface-sunken) 0 0.25rem,
+    var(--erp-color-surface) 0.25rem 0.5rem
+  );
+  --erp-color-picker-passes-color: var(--erp-color-success-text);
+  --erp-color-picker-fails-color: var(--erp-color-danger-text);
+
+  // The slider: an inset track like the other wells, the brand colour for how far it is filled, a raised thumb with the boundary of a control.
+  --erp-slider-track-bg: var(--erp-input-bg);
+  --erp-slider-track-border-color: var(--erp-input-border-color);
+  --erp-slider-track-shadow: var(--erp-input-shadow);
+  --erp-slider-fill-bg: var(--erp-color-primary);
+  --erp-slider-thumb-bg: var(--erp-color-surface-raised);
+  --erp-slider-thumb-border-color: var(--erp-color-border-strong);
+  --erp-slider-thumb-shadow: var(--erp-shadow-raised-sm);
+  --erp-slider-tick-color: var(--erp-color-border-strong);
+  --erp-slider-label-color: var(--erp-color-text-muted);
+
+  // The image upload: the well, and the same well when a picture is being dragged over it (the brand colour on its tint).
+  --erp-image-upload-bg: var(--erp-input-bg);
+  --erp-image-upload-shadow: var(--erp-input-shadow);
+  --erp-image-upload-border-color: var(--erp-color-border-strong);
+  --erp-image-upload-active-bg: var(--erp-color-primary-subtle);
+  --erp-image-upload-active-border-color: var(--erp-color-primary);
+  --erp-image-upload-invalid-border-color: var(--erp-input-invalid-color);
+  // What shows through a picture that is see-through: a checkerboard of two surfaces, so a transparent logo can be told from a white one.
+  --erp-image-upload-checker: repeating-conic-gradient(var(--erp-color-surface-sunken) 0% 25%, var(--erp-color-surface) 0% 50%) 0 0 /
+    calc(var(--erp-image-upload-checker-size) * 2) calc(var(--erp-image-upload-checker-size) * 2);
+  --erp-image-upload-preview-border-color: var(--erp-color-border-strong);
+}
+
+@mixin density($density) {
+  // The preview shrinks with the density, as everything that holds a picture does.
+  @if $density == compact {
+    --erp-image-upload-preview-height: 5rem;
+  } @else {
+    --erp-image-upload-preview-height: 6rem;
+  }
+}

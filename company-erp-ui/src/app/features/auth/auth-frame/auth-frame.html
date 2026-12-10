@@ -1,0 +1,13 @@
+<main
+  class="page"
+  [attr.data-theme]="scheme()"
+  [attr.data-custom]="custom() ? '' : null"
+  [style]="accent()"
+  [style.background-color]="branding().backgroundColor"
+>
+  @if (branding().backgroundUrl; as picture) {
+    <img class="backdrop" alt="" fill priority sizes="100vw" [ngSrc]="picture" />
+    <span class="scrim" aria-hidden="true"></span>
+  }
+  <ng-content />
+</main>

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './support/app';
-import { addCompany, confirm, dialog, fill, openList, rowAction, rowWith, save, toast } from './support/administration';
+import { addCompany, dialog, openList, rowAction, rowWith, save, toast } from './support/administration';
 import { USERS } from './support/users';
 
 // What people do is written to the activity log by the platform, and read here: who did it, what changed, and the history of a record.

@@ -98,6 +98,17 @@ Overlap is refused twice, once by the handler (a message on the date field) and 
 
 A company's own entries carry its id as their company and a branch's its own as their branch, so the scope rule of the log ([`adr/0033`](adr/0033-activity-log-queries-and-delivery-as-built.md)) lets only the people who have them read about them.
 
+## What Stage 8 added
+
+| Table | Holds |
+|---|---|
+| `administration.appearance_policies` | What the organization says about each setting: an optional default value and whether it is locked (a lock on `typography.scale` or `appearance.effects` is refused: they are how some people can read the screen). One row per key it says something about; saving replaces the whole set under an advisory lock, and each save is logged with old and new values |
+| `administration.themes` | Named looks: the colours, mode, depth and effects of a person's own theme (twenty at most, a name unique per owner) or of an organization theme everybody may apply. Applying one copies its values into the person's own settings |
+| `administration.login_page_settings` | The sign-in page's headline, message, colours and the two pictures (one row for the organization) |
+| `administration.media_assets` | The pictures that were uploaded: the name it had (display only), the type found by reading the bytes, size, checksum, width and height, purpose, and where the file is. The file itself is in `Media:StoragePath` under a random name, outside any web root, exactly as uploaded |
+
+The effective value of a setting is worked out by one pure function from the person's own value (`user_preferences`), the organization's default and the lock ([`adr/0034`](adr/0034-personalization-as-built.md)).
+
 ## The eight standard columns
 
 Every table carries them, from one base class (`AuditableEntity`) and one EF convention (`ErpDbContext`), so a new table cannot leave one out.

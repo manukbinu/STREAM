@@ -1,12 +1,18 @@
 <a class="skip-link" href="#main-content" (click)="skipToContent($event)">Skip to content</a>
 
-<div class="shell" [attr.data-drawer]="drawerActive() ? 'open' : null">
+<div
+  class="shell"
+  [attr.data-layout]="layout()"
+  [attr.data-side]="side()"
+  [attr.data-navbar]="navbar().position"
+  [attr.data-drawer]="drawerActive() ? 'open' : null"
+>
   <div class="scrim" aria-hidden="true" (click)="closeDrawer()"></div>
 
   <aside #sidebar class="sidebar" aria-label="Application">
     <div class="brand">
       <span class="mark"><erp-icon name="building-2" size="lg" /></span>
-      <span class="name">{{ branding.displayName() }}</span>
+      <span class="name" [class.visually-hidden]="layout() === 'rail'">{{ branding.displayName() }}</span>
       <erp-icon-button class="close-drawer" icon="x" size="sm" label="Close menu" (action)="closeDrawer()" />
     </div>
 
@@ -26,7 +32,14 @@
           </erp-alert>
         }
       }
-      <erp-nav-menu class="menu" [nodes]="nodes()" (action)="onMenuAction($event)" (navigated)="closeDrawer()" />
+      <erp-nav-menu
+        class="menu"
+        [nodes]="nodes()"
+        [rail]="layout() === 'rail'"
+        [railSide]="side()"
+        (action)="onMenuAction($event)"
+        (navigated)="closeDrawer()"
+      />
     </div>
   </aside>
 
@@ -47,6 +60,7 @@
           size="sm"
           [iconOnly]="true"
           [options]="themeOptions"
+          [disabled]="modeLocked()"
           [ngModel]="theme.mode()"
           (ngModelChange)="setThemeMode($event)"
         />

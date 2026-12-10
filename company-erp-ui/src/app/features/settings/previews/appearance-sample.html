@@ -1,0 +1,30 @@
+<div class="sample">
+  <div class="row">
+    <erp-button variant="primary" icon="save">Primary</erp-button>
+    <erp-button>Secondary</erp-button>
+    <erp-button variant="ghost">Ghost</erp-button>
+    <erp-button variant="danger" icon="trash-2">Danger</erp-button>
+    <erp-icon-button icon="pencil" label="Edit the sample" />
+    <span class="icons" aria-hidden="true">
+      <erp-icon name="house" />
+      <erp-icon name="users" />
+      <erp-icon name="settings" />
+    </span>
+  </div>
+
+  <div class="row">
+    @for (item of tones; track item.tone) {
+      <erp-status-badge [tone]="item.tone" [label]="item.label" />
+    }
+  </div>
+
+  <erp-text-input label="Supplier" icon="search" hint="A field looks like this." [(value)]="supplier" />
+
+  <erp-alert tone="info" heading="A notice">Messages that belong to the page look like this.</erp-alert>
+
+  <erp-data-table label="Sample order lines" [rows]="lines" [rowKey]="byId">
+    <erp-column id="item" header="Item" primary><ng-template erpCell let-row>{{ row.item }}</ng-template></erp-column>
+    <erp-column id="quantity" header="Quantity" align="end"><ng-template erpCell let-row>{{ row.quantity }}</ng-template></erp-column>
+    <erp-column id="total" header="Total" align="end"><ng-template erpCell let-row>{{ row.total }}</ng-template></erp-column>
+  </erp-data-table>
+</div>

@@ -5,6 +5,12 @@ import type { IconName } from '../../components/icon/icons';
 export type StatusTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
 /**
+ * What a badge can be: a status tone, or one of the two colours a person may choose (Settings, Theme), `secondary` and `accent`, for what is not a status but
+ * a kind, a category, a label that wants a colour of its own.
+ */
+export type BadgeTone = StatusTone | 'secondary' | 'accent';
+
+/**
  * A small pill that says where something stands: `Active`, `Closed`, `Overdue`. It is read, not pressed, so it is flat.
  *
  * Colour is never the only signal. The words say it; the dot and the tint only repeat it, and each tone is text in its own hue on its
@@ -34,7 +40,7 @@ export type StatusTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
   host: { '[attr.data-tone]': 'tone()' },
 })
 export class StatusBadge {
-  readonly tone = input<StatusTone>('neutral');
+  readonly tone = input<BadgeTone>('neutral');
   /** What the badge says. Instead of it, the text written inside the tag is used. */
   readonly label = input<string | undefined>(undefined);
   /** A drawing that goes with the words and takes the place of the dot. */

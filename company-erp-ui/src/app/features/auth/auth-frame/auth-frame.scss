@@ -1,0 +1,40 @@
+:host {
+  display: contents;
+}
+
+// The canvas, and what the organization put on it. The page is the room of the picture, so a picture that arrives late moves nothing.
+.page {
+  --_card-bg: var(--erp-glass-bg-solid);
+  --_card-backdrop: var(--erp-glass-backdrop);
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--erp-space-6) var(--erp-space-4);
+  color: var(--erp-color-text);
+}
+
+// A colour or a picture is behind the card: the card is opaque, with a surface of its own, and not glass over whatever there is.
+.page[data-custom] {
+  --_card-bg: var(--erp-color-surface);
+  --_card-backdrop: none;
+}
+
+.backdrop {
+  object-fit: cover;
+}
+
+// The picture is dimmed, so that the card stands out of any picture, and it does so by the theme's own scrim.
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--erp-color-scrim);
+}
+
+@media (max-width: 30rem) {
+  .page {
+    place-items: stretch;
+    padding: 0;
+  }
+}

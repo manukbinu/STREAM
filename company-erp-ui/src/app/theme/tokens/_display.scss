@@ -23,7 +23,7 @@
   --erp-badge-padding-x: var(--erp-space-2);
   --erp-badge-gap: calc(var(--erp-space-1) * 1.5);
   --erp-badge-dot-size: 0.4375rem;
-  --erp-badge-icon-size: 0.875rem;
+  --erp-badge-icon-size: calc(0.875rem * var(--erp-icon-scale));
   --erp-badge-font-size: var(--erp-font-size-xs);
   --erp-badge-font-weight: var(--erp-font-weight-semibold);
   --erp-badge-border-width: var(--erp-border-width);

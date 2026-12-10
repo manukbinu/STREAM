@@ -48,7 +48,7 @@
         <erp-icon class="option-icon" [name]="option.icon" />
       }
       <span class="option-text">
-        <span class="option-label">{{ option.label }}</span>
+        <span class="option-label" [style.font-family]="option.fontFamily ?? null">{{ option.label }}</span>
         @if (option.description) {
           <span class="option-description">{{ option.description }}</span>
         }

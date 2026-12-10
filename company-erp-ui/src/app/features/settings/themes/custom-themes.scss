@@ -1,0 +1,53 @@
+:host {
+  display: block;
+}
+
+.themes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-4);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+  min-width: 0;
+}
+
+.swatches {
+  display: inline-flex;
+  flex: none;
+}
+
+// A few colours that overlap, like a hand of cards.
+.swatch {
+  display: block;
+  inline-size: var(--erp-space-5);
+  block-size: var(--erp-space-5);
+  border: var(--erp-border-width) solid var(--erp-color-border-strong);
+  border-radius: var(--erp-radius-full);
+  background: var(--_swatch, var(--erp-color-surface-sunken));
+}
+
+.swatch + .swatch {
+  margin-inline-start: calc(var(--erp-space-2) * -1);
+}
+
+.words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

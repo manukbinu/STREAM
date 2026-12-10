@@ -47,7 +47,7 @@
       @if (leadingIcon(); as leading) {
         <erp-icon class="leading" [name]="leading" />
       }
-      <span class="value" [class.placeholder]="!hasValue()">{{ shownText() }}</span>
+      <span class="value" [class.placeholder]="!hasValue()" [style.font-family]="selected()?.fontFamily ?? null">{{ shownText() }}</span>
       @if (!readonly()) {
         <erp-icon class="chevron" name="chevron-down" />
       }

@@ -1,0 +1,31 @@
+<div class="preview" role="group" [attr.aria-label]="summary()">
+  <div class="window" aria-hidden="true" [attr.data-state]="sidebar().state" [attr.data-side]="sidebar().position">
+    <div class="page">
+      <div class="bar">
+        @if (sidebar().state === 'overlay') {
+          <erp-icon name="menu" />
+        }
+        <span class="crumbs">Home / Settings / Sidebar</span>
+      </div>
+      <div class="lines">
+        @for (width of lines; track $index) {
+          <span class="line" [style.inline-size.%]="width"></span>
+        }
+      </div>
+    </div>
+
+    <div class="menu">
+      <div class="brand">
+        <span class="mark"><erp-icon name="building-2" /></span>
+        <span class="name">Company ERP</span>
+      </div>
+      @for (entry of entries; track entry.label) {
+        <div class="entry" [attr.data-current]="entry.current ? '' : null">
+          <erp-icon [name]="entry.icon" />
+          <span class="name">{{ entry.label }}</span>
+        </div>
+      }
+    </div>
+  </div>
+  <p class="note">{{ note() }}</p>
+</div>

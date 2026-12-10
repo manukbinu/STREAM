@@ -1,0 +1,30 @@
+<div class="preview" role="group" [attr.aria-label]="summary()">
+  <div
+    class="window"
+    [attr.data-position]="navbar().position"
+    [attr.tabindex]="fixed() ? null : 0"
+    [attr.role]="fixed() ? null : 'region'"
+    [attr.aria-label]="fixed() ? null : 'Page to scroll'"
+    [attr.aria-describedby]="fixed() ? null : noteId"
+  >
+    <div class="bar" aria-hidden="true">
+      <erp-icon name="menu" />
+      <span class="crumbs">Home / Settings / Navbar</span>
+      <erp-avatar name="Ada Lovelace" size="sm" />
+    </div>
+    <div
+      class="content"
+      [attr.tabindex]="fixed() ? 0 : null"
+      [attr.role]="fixed() ? 'region' : null"
+      [attr.aria-label]="fixed() ? 'Page to scroll' : null"
+      [attr.aria-describedby]="fixed() ? noteId : null"
+    >
+      <div class="lines" aria-hidden="true">
+        @for (width of lines; track $index) {
+          <span class="line" [style.inline-size.%]="width"></span>
+        }
+      </div>
+    </div>
+  </div>
+  <p class="note" [id]="noteId">{{ note() }}</p>
+</div>

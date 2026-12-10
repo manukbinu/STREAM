@@ -16,7 +16,7 @@ namespace CompanyERP.Administration.API.Controllers;
 public sealed record SavePreferencesRequest(Dictionary<string, JsonElement?>? Settings);
 
 /// <summary>
-/// The signed-in user's own appearance choices (mode, density, effects, colour, type size). Any signed-in person may keep their own and nobody
+/// The signed-in user's own appearance choices (the mode, density, effects level, colours, depth, type, bars, sidebar and layout: see the settings registry). Any signed-in person may keep their own and nobody
 /// else's: there is no permission to ask for, and no way to name another user, because whose they are comes from the access token. They belong to the
 /// person, not to a company, so the working-context headers are not looked at (a person with no company, or a stale one, can still change their theme).
 /// </summary>
@@ -34,7 +34,10 @@ public sealed class PreferencesController(
     public async Task<IActionResult> Get(CancellationToken cancellationToken) =>
         FromResult(await get.HandleAsync(new GetMyPreferencesQuery(), cancellationToken));
 
-    /// <summary>Replaces the whole set. Answers with the set as stored (values normalised, nulls left out). Sending the same body again changes nothing.</summary>
+    /// <summary>
+    /// Replaces the whole set. Answers with the set as stored (values normalised, nulls left out). Sending the same body again changes nothing. A setting the organization has locked cannot be
+    /// chosen: a set that holds a value for one is a 400 with the code <c>settings.locked</c> and a field error under <c>settings.&lt;key&gt;</c> for each, and nothing is changed.
+    /// </summary>
     [HttpPut]
     [Authorize]
     public async Task<IActionResult> Put([FromBody] SavePreferencesRequest request, CancellationToken cancellationToken) =>

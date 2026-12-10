@@ -151,6 +151,53 @@ describe('ChangePasswordPage', () => {
     await vi.waitFor(() => expect(auth.isAuthenticated()).toBe(false));
   });
 
+  describe('on the organization\'s page', () => {
+    const CHOSEN = {
+      applicationName: 'Company ERP',
+      companyName: 'Northwind Traders',
+      loginPage: {
+        headline: 'Welcome to Northwind',
+        message: 'Authorised staff only.',
+        accentColor: '#0d9488',
+        backgroundColor: '#0f2a22',
+        logoUrl: '/api/v1/public/media/7',
+        backgroundUrl: '/api/v1/public/media/8',
+      },
+    };
+
+    async function openBranded() {
+      const opened = await open({ forced: true });
+      opened.http.expectOne('/api/v1/public/branding').flush(CHOSEN);
+      await vi.waitFor(() => {
+        opened.harness.detectChanges();
+        expect(textOf(opened.element)).toContain('Northwind Traders');
+      });
+      return opened;
+    }
+
+    it('is drawn on the same page as signing in: the picture, the colour, the logo and the name', async () => {
+      const { element } = await openBranded();
+
+      expect((element.querySelector('img.backdrop') as HTMLImageElement).getAttribute('src')).toBe('/api/v1/public/media/8');
+      expect((element.querySelector('.brand .logo img') as HTMLImageElement).getAttribute('src')).toBe('/api/v1/public/media/7');
+      expect((element.querySelector('erp-auth-frame main') as HTMLElement).hasAttribute('data-custom')).toBe(true);
+      expect(element.querySelector('.brand .mark')).toBeNull();
+    });
+
+    it('keeps its own words, which are about this page and not about signing in', async () => {
+      const { element } = await openBranded();
+
+      expect(headingText(element)).toBe('Choose a new password');
+      expect(textOf(element)).not.toContain('Welcome to Northwind');
+      expect(textOf(element)).not.toContain('Authorised staff only.');
+    });
+
+    it('has nothing an accessibility check can fault, with a colour and a picture behind the card', async () => {
+      const { element } = await openBranded();
+      await expectNoAxeViolations(element);
+    });
+  });
+
   it('has nothing an accessibility check can fault', async () => {
     const { harness, element } = await open({ forced: true });
     await expectNoAxeViolations(element);

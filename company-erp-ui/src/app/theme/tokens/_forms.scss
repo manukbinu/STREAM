@@ -36,7 +36,7 @@
 
   // Segmented control: a pill track with the chosen option raised in it.
   --erp-seg-padding: 0.1875rem;
-  --erp-seg-radius: var(--erp-radius-full);
+  --erp-seg-radius: var(--erp-radius-pill);
   --erp-seg-option-padding-x: var(--erp-space-3);
 
   // Round colour swatches of a radio group (a brand colour, a tag colour). The swatch is this much of the target it sits in, which is
@@ -49,14 +49,14 @@
   --erp-chip-height-sm: 1.25rem;
   --erp-chip-height-md: 1.5rem;
   --erp-chip-height-lg: 1.75rem;
-  --erp-chip-radius: var(--erp-radius-full);
+  --erp-chip-radius: var(--erp-radius-pill);
   --erp-chip-border-width: var(--erp-border-width);
   --erp-chip-padding-x: var(--erp-space-2);
   --erp-chip-gap: var(--erp-space-1);
   --erp-chip-font-size: var(--erp-font-size-xs);
   --erp-chip-font-weight: var(--erp-font-weight-medium);
   --erp-chip-max-width: 12rem;
-  --erp-chip-remove-icon-size: 0.75rem;
+  --erp-chip-remove-icon-size: calc(0.75rem * var(--erp-icon-scale));
 
   // The small box in front of an option in the list of a multi-select: a checkbox, drawn smaller than a form's, because it is a row.
   --erp-option-check-size: 1rem;

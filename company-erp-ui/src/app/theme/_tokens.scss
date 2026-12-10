@@ -4,10 +4,11 @@
 //   Effects            tokens/_effects                                    the depth, blur and translucency level (full, reduced, off)
 //   Tier 2 semantic    tokens/_semantic, tokens/_density                  roles: surface, text, primary, control height
 //   Tier 3 component   declared next to the tier 2 tokens they depend on   --erp-card-*, --erp-control-*, ...
+//   Options            tokens/_options                                    what each Settings choice does: radius, depth, fonts, styles
 //
 // A component stylesheet reads tiers 2 and 3 only, never a primitive, and never contains a literal: stylelint enforces it.
-// The theme engine (theme.ts) changes the look of the whole application by setting `data-theme`, `data-density` and `data-effects` on <html>
-// and a handful of `--erp-seed-*` variables; nothing here is rewritten at run time.
+// The theme engine (theme.ts) changes the look of the whole application by setting `data-theme`, `data-density`, `data-effects` and the
+// attribute of every personalization option on <html>, and a handful of `--erp-seed-*` variables; nothing here is rewritten at run time.
 //
 // Emitted once, in this order. The order matters: where two rules set the same property on the same element, the later wins.
 
@@ -16,3 +17,4 @@
 @use 'tokens/effects';
 @use 'tokens/semantic';
 @use 'tokens/density';
+@use 'tokens/options';

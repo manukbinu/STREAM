@@ -10,6 +10,8 @@ const lastChoice = (page: Page) => page.getByRole('status').filter({ hasText: 'L
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the working-context bar, ${scheme}`, () => {
+    test.skip(process.env['E2E_PRODUCTION'] === '1', 'The UI kit is in development builds only.');
+
     test.beforeEach(async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('/dev/ui-kit');

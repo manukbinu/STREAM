@@ -184,6 +184,135 @@ describe('LoginPage', () => {
     await vi.waitFor(() => expect(textOf(element)).toContain('Company ERP'));
   });
 
+  describe('what the organization chose for the page', () => {
+    const CHOSEN = {
+      applicationName: 'Company ERP',
+      companyName: 'Northwind Traders',
+      loginPage: {
+        headline: 'Welcome to Northwind',
+        message: 'Authorised staff only.\nAsk IT if you cannot sign in.',
+        accentColor: '#0d9488',
+        backgroundColor: '#0f2a22',
+        logoUrl: '/api/v1/public/media/7',
+        backgroundUrl: '/api/v1/public/media/8',
+      },
+    };
+
+    const frame = (element: HTMLElement) => element.querySelector('erp-auth-frame main') as HTMLElement;
+
+    async function openBranded(branding: Record<string, unknown> = CHOSEN) {
+      const opened = await open();
+      opened.http.expectOne('/api/v1/public/branding').flush(branding);
+      await vi.waitFor(() => {
+        opened.harness.detectChanges();
+        expect(textOf(opened.element)).toContain('Northwind');
+      });
+      return opened;
+    }
+
+    it('says the headline in place of "Sign in", and the message under it with its lines, and still says what to type', async () => {
+      const { element } = await openBranded();
+
+      expect(headingText(element)).toBe('Welcome to Northwind');
+      expect(textOf(element)).toContain('Use your username or email address.');
+      const message = element.querySelector('p.message') as HTMLElement;
+      expect(message.textContent).toBe('Authorised staff only.\nAsk IT if you cannot sign in.');
+      expect(buttonByName(element, 'Sign in')).toBeTruthy();
+    });
+
+    it('says "Sign in" when the organization said nothing', async () => {
+      const { element } = await openBranded({ applicationName: 'Company ERP', companyName: 'Northwind Traders', loginPage: {} });
+
+      expect(headingText(element)).toBe('Sign in');
+      expect(element.querySelector('p.message')).toBeNull();
+    });
+
+    it('shows the logo, in a slot of its own that is the room kept for it, in place of the mark', async () => {
+      const { element } = await openBranded();
+      const logo = element.querySelector('.brand .logo img') as HTMLImageElement;
+
+      expect(logo.getAttribute('src')).toBe('/api/v1/public/media/7');
+      expect(logo.getAttribute('alt')).toBe('');
+      // The picture fills its slot (it is not told a size that its shape may not have), is the first thing fetched, and is drawn in a slot of 2.5 rem.
+      expect(logo.hasAttribute('width')).toBe(false);
+      expect(logo.getAttribute('fetchpriority')).toBe('high');
+      expect(logo.getAttribute('sizes')).toBe('2.5rem');
+      expect(element.querySelector('.brand .mark')).toBeNull();
+    });
+
+    it('shows the background picture behind everything, fetched first, in the room of the page, with a dimming layer and no words of its own', async () => {
+      const { element } = await openBranded();
+      const picture = element.querySelector('img.backdrop') as HTMLImageElement;
+
+      expect(picture.getAttribute('src')).toBe('/api/v1/public/media/8');
+      expect(picture.getAttribute('fetchpriority')).toBe('high');
+      expect(picture.getAttribute('sizes')).toBe('100vw');
+      expect(picture.getAttribute('alt')).toBe('');
+      expect(frame(element).querySelector('.scrim')).not.toBeNull();
+      expect(frame(element).hasAttribute('data-custom')).toBe(true);
+    });
+
+    it('shows the background colour behind the card, which shows until a picture has arrived', async () => {
+      const { element } = await openBranded({ ...CHOSEN, loginPage: { ...CHOSEN.loginPage, backgroundUrl: null } });
+
+      expect(frame(element).style.backgroundColor).toBe('rgb(15, 42, 34)');
+      expect(element.querySelector('img.backdrop')).toBeNull();
+      expect(frame(element).hasAttribute('data-custom')).toBe(true);
+    });
+
+    it('is a region of the theme in force, made from the accent, and only then', async () => {
+      const { element } = await openBranded();
+      const main = frame(element);
+
+      expect(['light', 'dark']).toContain(main.getAttribute('data-theme'));
+      expect(main.getAttribute('data-theme')).toBe(TestBed.inject(ThemeService).resolvedTheme());
+      expect(main.style.getPropertyValue('--erp-seed-primary-light-fill')).toMatch(/^#[0-9a-f]{6}$/);
+      expect(main.style.getPropertyValue('--erp-seed-primary-dark-fill')).toMatch(/^#[0-9a-f]{6}$/);
+      expect(document.documentElement.style.getPropertyValue('--erp-seed-primary-light-fill')).toBe('');
+    });
+
+    it('follows the theme the visitor chooses', async () => {
+      const { harness, element } = await openBranded();
+
+      buttonByName(element, 'Dark').click();
+      harness.detectChanges();
+
+      expect(frame(element).getAttribute('data-theme')).toBe('dark');
+    });
+
+    it('is the application\'s own page when the organization chose no colour or picture', async () => {
+      const { element } = await openBranded({ applicationName: 'Company ERP', companyName: 'Northwind Traders', loginPage: { headline: 'Hello' } });
+      const main = frame(element);
+
+      expect(main.hasAttribute('data-theme')).toBe(false);
+      expect(main.hasAttribute('data-custom')).toBe(false);
+      expect(main.getAttribute('style') ?? '').toBe('');
+      expect(element.querySelector('img.backdrop')).toBeNull();
+    });
+
+    it('does not fetch a picture from anywhere but this server', async () => {
+      const { element } = await openBranded({
+        ...CHOSEN,
+        loginPage: { ...CHOSEN.loginPage, logoUrl: 'https://elsewhere.example/logo.png', backgroundUrl: '//elsewhere.example/b.png' },
+      });
+
+      expect(element.querySelector('img')).toBeNull();
+    });
+
+    it('has nothing an accessibility check can fault with a colour and a picture behind the card, in both themes', async () => {
+      const { harness, element } = await openBranded();
+      await expectNoAxeViolations(element);
+
+      buttonByName(element, 'Dark').click();
+      harness.detectChanges();
+      await expectNoAxeViolations(element);
+
+      buttonByName(element, 'Sign in').click();
+      harness.detectChanges();
+      await expectNoAxeViolations(element);
+    });
+  });
+
   it('has nothing an accessibility check can fault, empty, with errors showing, and after a failed sign-in', async () => {
     const { harness, element, http } = await open();
     await expectNoAxeViolations(element);

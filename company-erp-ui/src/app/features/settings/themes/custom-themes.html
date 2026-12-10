@@ -1,0 +1,47 @@
+<div class="themes">
+  <div class="top">
+    <erp-button icon="plus" [disabled]="!canSave()" (action)="saveCurrent()">{{ saveLabel() }}</erp-button>
+    @if (atLimit()) {
+      <p class="note" role="status">{{ limitMessage }}</p>
+    } @else if (unreadable()) {
+      <p class="note" role="status">The colours on screen cannot be read yet, so they cannot be saved as a theme. Change them first.</p>
+    }
+  </div>
+
+  <erp-data-table
+    label="Saved themes"
+    [rows]="rows()"
+    [rowKey]="byId"
+    [loading]="loading()"
+    [error]="failure()"
+    [skeletonRows]="3"
+    emptyTitle="No themes yet"
+    [emptyDescription]="emptyDescription()"
+    (retry)="load()"
+  >
+    <erp-column id="name" header="Theme" primary>
+      <ng-template erpCell let-row>
+        <span class="name">
+          <span class="swatches" aria-hidden="true">
+            @for (colour of swatches(row); track $index) {
+              <span class="swatch" [style.--_swatch]="colour"></span>
+            } @empty {
+              <span class="swatch" data-none></span>
+            }
+          </span>
+          <span class="words">{{ row.name }}</span>
+        </span>
+      </ng-template>
+    </erp-column>
+    @if (!forEverybody()) {
+      <erp-column id="scope" header="For" width="fit" hideBelow="md">
+        <ng-template erpCell let-row><erp-status-badge [tone]="row.scope === 'organization' ? 'info' : 'neutral'" [label]="whoFor(row)" /></ng-template>
+      </erp-column>
+    }
+    <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+      <ng-template erpCell let-row>
+        <erp-row-actions [actions]="actionsOf(row)" [context]="row.name" [inlineCount]="3" (action)="run($event, row)" />
+      </ng-template>
+    </erp-column>
+  </erp-data-table>
+</div>

@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Branding;
+using CompanyERP.Administration.Infrastructure.Media;
 using CompanyERP.Administration.Infrastructure.Persistence;
 using CompanyERP.Common.Infrastructure.DependencyInjection;
 using CompanyERP.Common.Infrastructure.Persistence;
@@ -14,7 +15,7 @@ public static class DependencyInjection
     /// <summary>
     /// Administration's persistence: its DbContext (connection string <c>ConnectionStrings:Administration</c>), the outbox
     /// dispatcher that delivers its activity events, and the database and outbox health checks. Also the settings it reads
-    /// (<c>Branding</c>), so one registration is all a host needs.
+    /// (<c>Branding</c>) and the place uploaded images are kept (<c>Media:StoragePath</c>), so one registration is all a host needs.
     /// </summary>
     public static IServiceCollection AddAdministrationInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
@@ -23,6 +24,9 @@ public static class DependencyInjection
         services.AddErpOutbox<AdministrationDbContext>(configuration);
 
         services.AddSingleton(configuration.GetSection(BrandingSettings.SectionName).Get<BrandingSettings>() ?? new BrandingSettings());
+
+        services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));
+        services.AddSingleton<IMediaStore, FileMediaStore>();
 
         return services;
     }

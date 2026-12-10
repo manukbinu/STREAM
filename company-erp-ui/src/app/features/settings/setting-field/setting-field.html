@@ -1,0 +1,35 @@
+@switch (setting().kind) {
+  @case ('colour') {
+    <erp-color-picker
+      [label]="setting().label"
+      [hint]="hint()"
+      [presets]="colour()?.presets ?? []"
+      [fallback]="fallback()"
+      placeholder="Built-in colour"
+      [clearable]="clearable()"
+      [against]="against()"
+      [againstLabel]="againstLabel()"
+      [disabled]="off()"
+      [readonly]="readonly()"
+      [value]="value()"
+      (valueChange)="chooseColour($event)"
+    />
+    @if (restorable()) {
+      <erp-button class="restore" size="sm" variant="ghost" icon="rotate-ccw" (action)="restore()">Use your organization's colour</erp-button>
+    }
+  }
+  @case ('font') {
+    <erp-select [label]="setting().label" [hint]="hint()" [options]="options()" [disabled]="off()" [readonly]="readonly()" [value]="value()" (valueChange)="choose($event)" />
+  }
+  @default {
+    <erp-segmented-control
+      [label]="setting().label"
+      [hint]="hint()"
+      [options]="options()"
+      [disabled]="off()"
+      [readonly]="readonly()"
+      [value]="value()"
+      (valueChange)="choose($event)"
+    />
+  }
+}

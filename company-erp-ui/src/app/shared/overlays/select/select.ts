@@ -42,6 +42,8 @@ export interface SelectOption<T = unknown> {
   readonly description?: string;
   readonly icon?: IconName;
   readonly disabled?: boolean;
+  /** A `font-family` to show the option's words in, as a list of fonts shows each in its own face. It is the screen's own, never typed by a person. */
+  readonly fontFamily?: string;
 }
 
 /** Where the active option starts when the list opens. */

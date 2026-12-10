@@ -1,0 +1,199 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.slider {
+  --_height: var(--erp-control-height-md);
+  --_thumb: var(--erp-slider-thumb-size);
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--erp-slider-gap);
+  min-width: 0;
+}
+
+.slider[data-size='sm'] {
+  --_height: var(--erp-control-height-sm);
+}
+
+.slider[data-size='lg'] {
+  --_height: var(--erp-control-height-lg);
+}
+
+// A finger needs a bigger thumb.
+@media (pointer: coarse) {
+  .slider {
+    --_thumb: var(--erp-slider-thumb-size-touch);
+  }
+}
+
+.body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+// The track and its fill are drawn here, under a field that is see-through but for its thumb: so the field is the real thing (its keyboard, its focus,
+// the way it is dragged), and what it looks like is the library's. Everything is placed along the track by `--_ratio`, 0 to 1, and from the start edge, so it mirrors.
+.control {
+  position: relative;
+  height: var(--_height);
+  border-radius: var(--erp-radius-md);
+}
+
+.control:has(.native:focus-visible) {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: var(--erp-focus-ring-offset);
+}
+
+.track {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0;
+  height: var(--erp-slider-track-height);
+  margin-block: auto;
+  overflow: hidden;
+  border: var(--erp-input-border-width) solid var(--erp-slider-track-border-color);
+  border-radius: var(--erp-slider-track-radius);
+  background: var(--erp-slider-track-bg);
+  box-shadow: var(--erp-slider-track-shadow);
+}
+
+// Up to the middle of the thumb.
+.fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(var(--_thumb) / 2 + (100% - var(--_thumb)) * var(--_ratio));
+  background: var(--erp-slider-fill-bg);
+}
+
+.ticks {
+  position: absolute;
+  inset-block: calc(50% + var(--erp-slider-track-height) / 2);
+  inset-inline: 0;
+}
+
+.tick {
+  position: absolute;
+  inset-block-start: var(--erp-space-1);
+  inset-inline-start: calc(var(--_thumb) / 2 + (100% - var(--_thumb)) * var(--_ratio) - var(--erp-slider-tick-width) / 2);
+  width: var(--erp-slider-tick-width);
+  height: var(--erp-slider-tick-height);
+  background: var(--erp-slider-tick-color);
+}
+
+.native {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  outline: none;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.native::-webkit-slider-runnable-track {
+  height: var(--_height);
+  background: transparent;
+}
+
+.native::-moz-range-track {
+  height: var(--_height);
+  background: transparent;
+}
+
+.native::-webkit-slider-thumb {
+  width: var(--_thumb);
+  height: var(--_thumb);
+  margin-top: calc((var(--_height) - var(--_thumb)) / 2);
+  border: var(--erp-input-border-width) solid var(--erp-slider-thumb-border-color);
+  border-radius: var(--erp-radius-full);
+  background: var(--erp-slider-thumb-bg);
+  box-shadow: var(--erp-slider-thumb-shadow);
+  cursor: grab;
+  appearance: none;
+}
+
+.native::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--_thumb);
+  height: var(--_thumb);
+  border: var(--erp-input-border-width) solid var(--erp-slider-thumb-border-color);
+  border-radius: var(--erp-radius-full);
+  background: var(--erp-slider-thumb-bg);
+  box-shadow: var(--erp-slider-thumb-shadow);
+  cursor: grab;
+}
+
+.native:active::-webkit-slider-thumb {
+  cursor: grabbing;
+}
+
+.native:active::-moz-range-thumb {
+  cursor: grabbing;
+}
+
+.words {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--erp-space-2);
+  color: var(--erp-slider-label-color);
+  font-size: var(--erp-slider-label-size);
+  line-height: var(--erp-line-height-tight);
+}
+
+.readout {
+  flex: none;
+  min-width: var(--erp-slider-readout-min-width);
+  height: var(--_height);
+  color: var(--erp-color-text);
+  font-size: var(--erp-control-font-size-md);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--_height);
+  text-align: end;
+}
+
+.slider[data-invalid] .track {
+  border-color: var(--erp-input-invalid-color);
+}
+
+.slider[data-disabled] {
+  .track {
+    border-color: var(--erp-input-disabled-border-color);
+    background: var(--erp-input-disabled-bg);
+    box-shadow: var(--erp-shadow-flat);
+  }
+
+  .fill {
+    background: var(--erp-color-text-disabled);
+  }
+
+  .native,
+  .native::-webkit-slider-thumb,
+  .native::-moz-range-thumb {
+    cursor: not-allowed;
+  }
+
+  // The value is still information: quieter than the base text, never below what can be read.
+  .readout {
+    color: var(--erp-color-text-muted);
+  }
+}
+
+@media (forced-colors: active) {
+  .fill {
+    background: highlight;
+  }
+
+  .native::-webkit-slider-thumb {
+    background: buttonface;
+  }
+
+  .native::-moz-range-thumb {
+    background: buttonface;
+  }
+}

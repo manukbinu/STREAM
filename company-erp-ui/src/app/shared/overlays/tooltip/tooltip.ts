@@ -76,6 +76,11 @@ export class Tooltip {
   readonly placement = input<TooltipPlacement>('top', { alias: 'erpTooltipPlacement' });
   /** No tooltip, for when there is nothing to explain at the moment. */
   readonly disabled = input(false, { alias: 'erpTooltipDisabled', transform: booleanAttribute });
+  /**
+   * Whether the text is also the element's description for a screen reader (the default). Turn it off where the tooltip only repeats what the element is
+   * already called, as a row of icons does with its names: a screen reader would otherwise say every name twice.
+   */
+  readonly describes = input(true, { alias: 'erpTooltipDescribes', transform: booleanAttribute });
 
   private ref: OverlayRef | null = null;
   private panelElement: HTMLElement | null = null;
@@ -93,7 +98,7 @@ export class Tooltip {
     afterRenderEffect({
       write: (onCleanup) => {
         const text = this.text();
-        if (this.disabled() || !text) {
+        if (this.disabled() || !text || !this.describes()) {
           return;
         }
         const control = interactiveElementOf(this.host);

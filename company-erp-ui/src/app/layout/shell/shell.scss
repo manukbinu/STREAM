@@ -21,81 +21,55 @@
   }
 }
 
+// The shell is laid out by what the person chose (docs/adr/0034), told by the component as attributes:
+//   data-layout   `expanded` (the sidebar beside the page), `rail` (a column of icons) or `drawer` (hidden until opened: on a phone, or by choice)
+//   data-side     which edge of the window the sidebar is at: `start` (the left, in a language read from left to right) or `end`
+//   data-navbar   `fixed` (the top bar stays in view) or `scrolling` (it goes away with the page)
+// Grid columns follow the reading direction, so the sidebar at the end is on the right in one language and on the left in another.
 .shell {
+  --_sidebar: var(--erp-sidebar-width);
+  // 1 reads left to right and -1 right to left: what a sliding drawer needs, because `translate` has no logical form.
+  --_flip: 1;
+
   display: grid;
-  grid-template-columns: var(--erp-sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--_sidebar) minmax(0, 1fr);
   gap: var(--erp-space-4);
   height: 100dvh;
   padding: var(--erp-space-4);
+
+  &:dir(rtl) {
+    --_flip: -1;
+  }
+}
+
+.shell[data-layout='rail'] {
+  --_sidebar: var(--erp-sidebar-width-collapsed);
+}
+
+.shell[data-side='end']:not([data-layout='drawer']) {
+  grid-template-columns: minmax(0, 1fr) var(--_sidebar);
+
+  .sidebar {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .main {
+    grid-column: 1;
+    grid-row: 1;
+  }
 }
 
 // --- the two glass layers ---------------------------------------------------------------------------------------------------
+// Each is glass, or solid when the person chose it: the tokens (tokens/_navigation.scss, _options.scss) say what its fill, edge and blur are.
 
 .sidebar,
 .topbar {
-  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border: var(--erp-border-width) solid var(--_border);
   border-radius: var(--erp-radius-xl);
-  background: var(--erp-glass-bg);
+  background: var(--_bg);
   box-shadow: var(--erp-glass-shadow);
-  backdrop-filter: var(--erp-glass-backdrop);
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--erp-space-2);
-  min-height: 0;
-  padding: var(--erp-space-4) var(--erp-space-3);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--erp-space-3);
-  padding: var(--erp-space-1) var(--erp-space-2) var(--erp-space-3);
-}
-
-.mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--erp-space-8);
-  height: var(--erp-space-8);
-  border-radius: var(--erp-radius-md);
-  background: var(--erp-color-primary);
-  color: var(--erp-color-on-primary);
-  box-shadow: var(--erp-shadow-primary);
-}
-
-.name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--erp-font-size-lg);
-  font-weight: var(--erp-font-weight-semibold);
-  letter-spacing: var(--erp-letter-spacing-tight);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-area {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--erp-space-3);
-  min-height: 0;
-}
-
-.menu {
-  flex: 1;
-  min-height: 0;
-}
-
-.loading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--erp-space-3);
-  padding: var(--erp-space-2);
+  backdrop-filter: var(--_backdrop);
 }
 
 // --- the page side -----------------------------------------------------------------------------------------------------------
@@ -109,11 +83,16 @@
 }
 
 .topbar {
+  --_bg: var(--erp-topbar-bg);
+  --_border: var(--erp-topbar-border-color);
+  --_backdrop: var(--erp-topbar-backdrop);
+
   display: flex;
   flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--erp-space-2) var(--erp-space-4);
+  min-block-size: var(--erp-topbar-height);
   padding: var(--erp-space-2) var(--erp-space-3) var(--erp-space-2) var(--erp-space-4);
 }
 
@@ -141,6 +120,19 @@
   }
 }
 
+// A top bar that scrolls away: the whole page side is what scrolls, the bar with the content, and not the content alone beneath a bar that stays.
+.shell[data-navbar='scrolling'] {
+  .main {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .content {
+    flex: none;
+    overflow: visible;
+  }
+}
+
 .menu-toggle,
 .close-drawer,
 .scrim {
@@ -159,62 +151,17 @@
   clip-path: inset(50%);
 }
 
-// --- tablet and phone: the menu is a drawer ------------------------------------------------------------------------------------
+// --- tablet and phone: less room ---------------------------------------------------------------------------------------------
 
 @media (max-width: 64rem) {
   .shell {
-    grid-template-columns: minmax(0, 1fr);
     gap: var(--erp-space-2);
     padding: var(--erp-space-2);
-  }
-
-  .menu-toggle,
-  .close-drawer {
-    display: inline-flex;
   }
 
   .context {
     order: 5;
     flex-basis: 100%;
-  }
-
-  .sidebar {
-    position: fixed;
-    inset-block: var(--erp-space-2);
-    inset-inline-start: var(--erp-space-2);
-    z-index: var(--erp-z-overlay);
-    width: min(var(--erp-sidebar-width), 85vw);
-    // Out of sight and out of reach (not focusable, not announced) until opened; it leaves with its own animation first.
-    visibility: hidden;
-    translate: calc(-100% - var(--erp-space-4)) 0;
-    background: var(--erp-glass-bg-solid);
-    // `visibility` changes at the end of the slide when leaving and at the start when arriving, so the drawer is never in the way.
-    transition:
-      translate var(--erp-duration-base) var(--erp-easing),
-      visibility var(--erp-duration-base);
-  }
-
-  // Opening has no transition on `visibility`, so the drawer is visible at once and can take focus in the same frame.
-  .shell[data-drawer='open'] .sidebar {
-    visibility: visible;
-    translate: 0 0;
-    transition: translate var(--erp-duration-base) var(--erp-easing);
-  }
-
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: var(--erp-z-dropdown);
-    background: var(--erp-color-scrim);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--erp-duration-base) var(--erp-easing);
-  }
-
-  .shell[data-drawer='open'] .scrim {
-    display: block;
-    opacity: 1;
-    pointer-events: auto;
   }
 }
 

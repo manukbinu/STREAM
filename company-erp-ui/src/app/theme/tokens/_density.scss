@@ -12,6 +12,7 @@
 @use 'forms';
 @use 'navigation';
 @use 'overlays';
+@use 'personalization';
 @use 'tree';
 
 @mixin -sizes($density) {
@@ -51,6 +52,7 @@
   @include forms.density($density);
   @include navigation.density($density);
   @include overlays.density($density);
+  @include personalization.density($density);
   @include tree.density($density);
 
   // Controls of one size line up, whatever they are: buttons, inputs and selects share these.

@@ -30,6 +30,7 @@ import { KitFinancialSection } from './sections/financial-section';
 import { KitFormsSection } from './sections/forms-section';
 import { KitNavigationSection } from './sections/navigation-section';
 import { KitOverlaysSection } from './sections/overlays-section';
+import { KitPersonalizationSection } from './sections/personalization-section';
 import { KitShellSection } from './sections/shell-section';
 import { KitTreeSection } from './sections/tree-section';
 
@@ -84,6 +85,7 @@ const RESTRICTED = 'demo.restricted';
     KitFormsSection,
     KitNavigationSection,
     KitOverlaysSection,
+    KitPersonalizationSection,
     KitShellSection,
     KitTreeSection,
   ],
@@ -123,6 +125,8 @@ export class UiKitPage implements PermissionChecker {
     { name: 'Surfaces', tokens: ['bg', 'surface', 'surface-raised', 'surface-sunken', 'surface-hover', 'surface-active'] },
     { name: 'Text and lines', tokens: ['text', 'text-muted', 'text-disabled', 'border', 'border-strong', 'focus-ring'] },
     { name: 'Brand', tokens: ['primary', 'primary-hover', 'primary-active', 'primary-text', 'primary-subtle', 'primary-border'] },
+    { name: 'Secondary', tokens: ['secondary', 'secondary-hover', 'secondary-active', 'secondary-text', 'secondary-subtle', 'secondary-border'] },
+    { name: 'Accent', tokens: ['accent', 'accent-hover', 'accent-active', 'accent-text', 'accent-subtle', 'accent-border'] },
     { name: 'Success', tokens: ['success', 'success-hover', 'success-active', 'success-text', 'success-subtle', 'success-border'] },
     { name: 'Warning', tokens: ['warning', 'warning-hover', 'warning-active', 'warning-text', 'warning-subtle', 'warning-border'] },
     { name: 'Danger', tokens: ['danger', 'danger-hover', 'danger-active', 'danger-text', 'danger-subtle', 'danger-border'] },

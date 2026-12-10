@@ -46,5 +46,8 @@ internal static class AdministrationResidue
             """,
             limit);
         await AdminDb.ExecuteAsync($"DELETE FROM administration.outbox_messages WHERE created_by >= @first AND {OldEnough}", limit);
+
+        // The themes of the people of the tests (their own, and the organization's that they made): nothing refers to them.
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.themes WHERE created_by >= @first AND {OldEnough}", limit);
     }
 }

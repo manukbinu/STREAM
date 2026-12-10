@@ -9,14 +9,26 @@
 // and dark surfaces, and tools/theme-tokens.test.mjs fails if a value here ever differs from that function. To change a colour,
 // change its seed and run `node tools/derive-tones.mjs --write`.
 //
-// Only `primary` can be re-seeded by users (Stage 4 and 8). The theme engine writes the same five tones for a chosen colour as
-// `--erp-seed-primary-<mode>-<tone>` on <html>, and the semantic tokens prefer them over these defaults.
+// Only `primary`, `secondary` and `accent` can be re-seeded by users (Stages 4 and 8); the status colours cannot. The theme engine writes the
+// same five tones for a chosen colour as `--erp-seed-<hue>-<mode>-<tone>` on <html>, and the semantic tokens prefer them over these defaults.
+// (It also writes them for the status colours, on a page whose background the person chose, so that they stay readable on it: the colour is the
+// same, only its tones move.)
 
 $tones: (
   primary: (
     seed: #2563eb,
     light: (fill: #2563eb, hover: #2159d4, active: #1e51c1, on: #ffffff, text: #2157cf),
     dark: (fill: #2c68ec, hover: #285ed4, active: #2455c2, on: #ffffff, text: #759cf2),
+  ),
+  secondary: (
+    seed: #7c3aed,
+    light: (fill: #7c3aed, hover: #7034d5, active: #6630c2, on: #ffffff, text: #7336dc),
+    dark: (fill: #884cef, hover: #7a44d7, active: #703ec4, on: #ffffff, text: #b18af4),
+  ),
+  accent: (
+    seed: #0d9488,
+    light: (fill: #0b847a, hover: #0a776e, active: #096c64, on: #ffffff, text: #096c64),
+    dark: (fill: #0d9488, hover: #259f94, active: #39a79d, on: #0c1220, text: #4aafa6),
   ),
   success: (
     seed: #15803d,

@@ -1,0 +1,80 @@
+:host {
+  display: contents;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-4);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+// The form, and beside it (on a wide screen) the preview, which stays in view while the form is scrolled. What a container asks about is its own width,
+// so the page's width, not the window's, decides.
+.area {
+  container-type: inline-size;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--erp-page-gap);
+}
+
+@container (min-width: 60rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+  }
+
+  .preview {
+    position: sticky;
+    inset-block-start: var(--erp-space-4);
+  }
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-page-gap);
+  min-width: 0;
+}
+
+.pictures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-5);
+}
+
+.sending {
+  margin: var(--erp-space-1) 0 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.sending:empty {
+  display: none;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.status {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}

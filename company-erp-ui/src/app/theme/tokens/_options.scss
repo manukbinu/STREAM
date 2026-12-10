@@ -1,0 +1,147 @@
+// The personalization options: what each choice of the Settings module does to the tokens (docs/adr/0034).
+//
+// The theme engine sets one attribute on <html> for every choice (`data-radius="round"`, `data-card-style="flat"`, ...), and this file is the
+// whole of what each of them means. It is emitted last, so where an option and a theme declare the same token on the same element, the option
+// wins; and nothing here is rewritten at run time. There are two kinds of option:
+//
+//   numbers and names   a knob that is a plain value (a scale, a width, a font stack). It is declared on the element that has the attribute and
+//                       inherited, like the effects level, so a region with a theme of its own follows it.
+//   styles              a choice between two looks of something a theme composes (a flat card, an outlined field, a solid bar). A theme
+//                       declares its colours and shadows on its own element, so a style has to be declared there too: `-when` writes the
+//                       option's rule for <html> and for every element under it that scopes a theme. A style only aliases tokens that
+//                       the theme has defined, so it follows the theme it is in.
+
+@mixin -when($attribute, $value) {
+  [#{$attribute}='#{$value}'],
+  [#{$attribute}='#{$value}'] [data-theme] {
+    @content;
+  }
+}
+
+// --- numbers ------------------------------------------------------------------------------------------------------------------
+
+// Depth: how deep the neumorphic shadows are (`--erp-depth-scale` multiplies the effects level's own depth: tokens/_effects.scss).
+[data-depth='subtle'] {
+  --erp-depth-scale: 0.55;
+}
+
+[data-depth='strong'] {
+  --erp-depth-scale: 1.5;
+}
+
+// Corners: 0 is square, 1 the default, 1.5 soft (`--erp-radius-scale`, tokens/_scale.scss).
+[data-radius='sharp'] {
+  --erp-radius-scale: 0;
+}
+
+[data-radius='round'] {
+  --erp-radius-scale: 1.5;
+}
+
+// Icons: every size of icon follows one number.
+[data-icon-size='small'] {
+  --erp-icon-scale: 0.875;
+}
+
+[data-icon-size='large'] {
+  --erp-icon-scale: 1.25;
+}
+
+// Body weight: the two lightest weights step up together (`--erp-weight-shift`, tokens/_scale.scss).
+[data-weight='medium'] {
+  --erp-weight-shift: 100;
+}
+
+// How wide a page's content may be. A page that asks for `narrow` (a form) or `full` (a wide table) keeps what it asked for.
+[data-content-width='narrow'] {
+  --erp-page-max-width: 64rem;
+}
+
+[data-content-width='wide'] {
+  --erp-page-max-width: 100rem;
+}
+
+[data-content-width='full'] {
+  --erp-page-max-width: none;
+}
+
+// How tall the top bar is.
+[data-navbar-height='compact'] {
+  --erp-topbar-height: 3rem;
+}
+
+[data-navbar-height='tall'] {
+  --erp-topbar-height: 4.5rem;
+}
+
+// --- fonts --------------------------------------------------------------------------------------------------------------------
+
+// The bundled families are variable fonts whose files are loaded only when one is chosen (the engine adds their stylesheet); the system stack stays
+// behind them, so the text is readable while the files arrive and where a family has no glyph. The names are the ones the packages declare
+// (tools/theme-fonts.test.mjs checks them).
+[data-font='inter'] {
+  --erp-font-family: 'Inter Variable', var(--erp-font-family-system);
+}
+
+[data-font='source-sans-3'] {
+  --erp-font-family: 'Source Sans 3 Variable', var(--erp-font-family-system);
+}
+
+[data-font='noto-sans'] {
+  --erp-font-family: 'Noto Sans Variable', var(--erp-font-family-system);
+}
+
+[data-font='open-sans'] {
+  --erp-font-family: 'Open Sans Variable', var(--erp-font-family-system);
+}
+
+[data-font='nunito-sans'] {
+  --erp-font-family: 'Nunito Sans Variable', var(--erp-font-family-system);
+}
+
+// --- styles -------------------------------------------------------------------------------------------------------------------
+
+// A flat card is a plain bordered surface: the look `erp-card variant="flat"` has.
+@include -when(data-card-style, flat) {
+  --erp-card-bg: var(--erp-card-flat-bg);
+  --erp-card-border-color: var(--erp-card-flat-border-color);
+  --erp-card-shadow: var(--erp-shadow-flat);
+}
+
+// A flat button has no depth to press: the reading surface with a boundary, a tint over it under the pointer and another for a press, and the filled
+// action without its glow.
+@include -when(data-button-style, flat) {
+  --erp-button-bg: var(--erp-button-flat-bg);
+  --erp-button-edge: var(--erp-button-flat-edge);
+  --erp-button-shadow: var(--erp-shadow-flat);
+  --erp-button-shadow-hover: var(--erp-button-flat-shadow-hover);
+  --erp-button-shadow-pressed: var(--erp-button-flat-shadow-pressed);
+  --erp-button-fill-shadow: var(--erp-shadow-flat);
+  --erp-button-fill-shadow-pressed: var(--erp-shadow-flat);
+}
+
+// An outlined field is the reading surface with the same boundary: no well to type in. The boundary is what tells it from the page, and it is the
+// same 3:1 colour as the well's.
+@include -when(data-field-style, outlined) {
+  --erp-input-bg: var(--erp-color-surface);
+  --erp-input-shadow: var(--erp-shadow-flat);
+}
+
+// A striped table tints every second row.
+@include -when(data-table-style, striped) {
+  --erp-data-table-stripe-bg: var(--erp-data-table-stripe-tint);
+}
+
+// A solid bar is the reading surface with a hairline, and no blur behind it.
+@include -when(data-navbar-style, solid) {
+  --erp-topbar-bg: var(--erp-solid-bg);
+  --erp-topbar-border-color: var(--erp-solid-border-color);
+  --erp-topbar-backdrop: none;
+}
+
+@include -when(data-sidebar-style, solid) {
+  --erp-sidebar-bg: var(--erp-solid-bg);
+  --erp-sidebar-bg-drawer: var(--erp-solid-bg);
+  --erp-sidebar-border-color: var(--erp-solid-border-color);
+  --erp-sidebar-backdrop: none;
+}

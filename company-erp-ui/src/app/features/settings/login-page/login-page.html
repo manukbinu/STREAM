@@ -1,0 +1,145 @@
+<erp-page>
+  <erp-page-header
+    heading="Login page"
+    description="What the sign-in page says and shows to everybody who is about to sign in: your logo, a picture or a colour behind it, and a few words."
+  />
+
+  @switch (status()) {
+    @case ('loading') {
+      <div class="loading" aria-busy="true">
+        <span class="visually-hidden">Loading the login page</span>
+        <erp-skeleton height="8rem" shape="block" />
+        <erp-skeleton height="14rem" shape="block" />
+      </div>
+    }
+    @case ('error') {
+      <erp-alert tone="danger" heading="The login page could not be loaded">
+        {{ loadFailure() }}
+        <erp-button size="sm" icon="refresh-cw" (action)="load()">Try again</erp-button>
+      </erp-alert>
+    }
+    @default {
+      @if (!canEdit()) {
+        <erp-alert tone="info">You can look at the login page. You may not change it.</erp-alert>
+      }
+
+      <div class="area">
+        <div class="layout">
+          <form class="controls" novalidate [formGroup]="form" (ngSubmit)="save()">
+            @if (failure(); as message) {
+              <erp-alert tone="danger" heading="The login page was not saved">{{ message }}</erp-alert>
+            }
+
+            <erp-card heading="Words" subheading="A headline in place of Sign in, and a few words under it for everybody who is about to sign in.">
+              <erp-form-grid columns="1">
+                <erp-text-input
+                  label="Headline"
+                  formControlName="headline"
+                  [maxlength]="headlineMax"
+                  [readonly]="!canEdit()"
+                  hint="One line, in place of Sign in. Leave it empty to keep Sign in."
+                />
+                <erp-textarea
+                  label="Message"
+                  formControlName="message"
+                  [rows]="4"
+                  [maxlength]="messageMax"
+                  [counter]="true"
+                  [readonly]="!canEdit()"
+                  hint="A notice for everybody who is about to sign in. Lines are kept."
+                  erpFormSpan="full"
+                />
+              </erp-form-grid>
+            </erp-card>
+
+            <erp-card heading="Pictures" subheading="A picture is sent as soon as you choose it, and is on the sign-in page at once, in place of the one it had. Removing one is kept when you save, and deletes it for good.">
+              <div class="pictures">
+                <div class="picture">
+                  <erp-image-upload
+                    label="Logo"
+                    hint="Shown beside the name, in the card. A square or a wide logo, up to 1 MB and 1024 pixels a side."
+                    [maxBytes]="logoLimits.maxBytes"
+                    [maxWidth]="logoLimits.maxPixels"
+                    [maxHeight]="logoLimits.maxPixels"
+                    [busy]="logoUpload.busy()"
+                    [error]="logoUpload.error()"
+                    [currentUrl]="logo()?.url"
+                    [currentName]="logo()?.fileName"
+                    [readonly]="!canEdit()"
+                    formControlName="logoFile"
+                    (removed)="removeLogo()"
+                  />
+                  <p class="sending" role="status">{{ logoUpload.sending() }}</p>
+                </div>
+                <div class="picture">
+                  <erp-image-upload
+                    label="Background picture"
+                    hint="Behind the card, dimmed so that the card stands out. Up to 4 MB and 4096 pixels a side."
+                    [maxBytes]="backgroundLimits.maxBytes"
+                    [maxWidth]="backgroundLimits.maxPixels"
+                    [maxHeight]="backgroundLimits.maxPixels"
+                    [busy]="backgroundUpload.busy()"
+                    [error]="backgroundUpload.error()"
+                    [currentUrl]="background()?.url"
+                    [currentName]="background()?.fileName"
+                    [readonly]="!canEdit()"
+                    formControlName="backgroundFile"
+                    (removed)="removeBackground()"
+                  />
+                  <p class="sending" role="status">{{ backgroundUpload.sending() }}</p>
+                </div>
+              </div>
+            </erp-card>
+
+            <erp-card heading="Colours" subheading="The card has a surface of its own, so what is written on it reads on any colour or picture.">
+              <erp-form-grid>
+                <erp-color-picker
+                  label="Accent colour"
+                  formControlName="accentColor"
+                  [clearable]="true"
+                  [fallback]="builtInAccent"
+                  placeholder="Built-in colour"
+                  [hint]="accentNote() ?? 'The colour of the buttons, links and mark. It is adjusted where needed so that text stays easy to read.'"
+                  [readonly]="!canEdit()"
+                />
+                <erp-color-picker
+                  label="Background colour"
+                  formControlName="backgroundColor"
+                  [clearable]="true"
+                  placeholder="Built-in colour"
+                  [presets]="backgrounds"
+                  hint="Behind the card, where there is no picture, and while it loads."
+                  [readonly]="!canEdit()"
+                />
+              </erp-form-grid>
+            </erp-card>
+
+            @if (canEdit()) {
+              <div class="footer">
+                <p class="status" role="status">{{ saveStatus() }}</p>
+                <erp-form-actions>
+                  <erp-cancel-button [disabled]="saving() || uploading() || !dirty()" (action)="discard()">Discard changes</erp-cancel-button>
+                  <erp-save-button [loading]="saving()" [disabled]="!canSave()" />
+                </erp-form-actions>
+              </div>
+            }
+          </form>
+
+          <div class="preview">
+            <erp-card heading="Preview" subheading="The sign-in page as it will look, as you type. Nothing is changed for anybody until you save." variant="flat">
+              <erp-sign-in-preview
+                [name]="displayName()"
+                [headline]="input().headline"
+                [message]="input().message"
+                [accentColor]="input().accentColor"
+                [backgroundColor]="input().backgroundColor"
+                [logoUrl]="logo()?.url ?? null"
+                [backgroundUrl]="background()?.url ?? null"
+              />
+            </erp-card>
+          </div>
+        </div>
+      </div>
+    }
+  }
+</erp-page>

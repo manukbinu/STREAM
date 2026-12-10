@@ -1,0 +1,165 @@
+:host {
+  display: block;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+// The page is first in the markup so that a menu that covers it is drawn over it; the menu goes first in the row, and at the end with `row-reverse`.
+.window {
+  position: relative;
+  display: flex;
+  gap: var(--erp-space-3);
+  block-size: 15rem;
+  padding: var(--erp-space-3);
+  overflow: hidden;
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-color-bg);
+}
+
+.window[data-side='end'] {
+  flex-direction: row-reverse;
+}
+
+.page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+  min-block-size: var(--erp-space-10);
+  padding: var(--erp-space-2) var(--erp-space-3);
+  border: var(--erp-border-width) solid var(--erp-topbar-border-color);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-topbar-bg);
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-sm);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.line {
+  display: block;
+  block-size: var(--erp-space-4);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-color-border);
+}
+
+.menu {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--erp-space-1);
+  order: -1;
+  inline-size: calc(var(--erp-sidebar-width) * 0.5);
+  padding: var(--erp-space-3) var(--erp-space-2);
+  border: var(--erp-border-width) solid var(--erp-sidebar-border-color);
+  border-radius: var(--erp-radius-xl);
+  background: var(--erp-sidebar-bg);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--erp-sidebar-backdrop);
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-sm);
+}
+
+.brand,
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+  padding: var(--erp-space-1) var(--erp-space-2);
+  border: var(--erp-border-width) solid transparent;
+  border-radius: var(--erp-radius-md);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--erp-space-8);
+  block-size: var(--erp-space-8);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-primary);
+  color: var(--erp-color-on-primary);
+  box-shadow: var(--erp-shadow-primary);
+}
+
+.brand {
+  margin-block-end: var(--erp-space-2);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry {
+  color: var(--erp-nav-item-color);
+}
+
+.entry[data-current] {
+  border-color: var(--erp-nav-item-border-color-current);
+  background: var(--erp-nav-item-bg-current);
+  box-shadow: var(--erp-nav-item-shadow-current);
+  color: var(--erp-nav-item-color-current);
+}
+
+.window[data-state='collapsed'] .menu {
+  inline-size: calc(var(--erp-sidebar-width-collapsed) * 0.7);
+  padding-inline: var(--erp-space-1);
+
+  .name {
+    display: none;
+  }
+
+  .brand,
+  .entry {
+    justify-content: center;
+  }
+}
+
+// Hidden until opened: opened, it covers the page at its own side, and the page is dimmed behind it.
+.window[data-state='overlay'] {
+  .menu {
+    position: absolute;
+    inset-block: var(--erp-space-3);
+    inset-inline-start: var(--erp-space-3);
+    background: var(--erp-sidebar-bg-drawer);
+  }
+
+  .page::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--erp-radius-lg);
+    background: var(--erp-color-scrim);
+  }
+}
+
+.window[data-state='overlay'][data-side='end'] .menu {
+  inset-inline: auto var(--erp-space-3);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}

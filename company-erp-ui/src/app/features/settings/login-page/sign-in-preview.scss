@@ -1,0 +1,115 @@
+:host {
+  display: block;
+}
+
+// The sign-in page in miniature: the canvas, and the card on it. The card is the sign-in page's own (features/auth/auth-page.scss), whole.
+.screen {
+  --_card-bg: var(--erp-glass-bg-solid);
+  --_card-backdrop: var(--erp-glass-backdrop);
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: var(--erp-space-6) var(--erp-space-4);
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-color-bg);
+  color: var(--erp-color-text);
+}
+
+.screen[data-custom] {
+  --_card-bg: var(--erp-color-surface);
+  --_card-backdrop: none;
+}
+
+.backdrop {
+  object-fit: cover;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--erp-color-scrim);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-5);
+  width: min(var(--erp-auth-card-width), 100%);
+  padding: var(--erp-space-6) var(--erp-space-5);
+  border: var(--erp-border-width) solid var(--erp-glass-border);
+  border-radius: var(--erp-radius-xl);
+  background: var(--_card-bg);
+  box-shadow: var(--erp-glass-shadow);
+  backdrop-filter: var(--_card-backdrop);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--erp-space-10);
+  height: var(--erp-space-10);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-primary);
+  color: var(--erp-color-on-primary);
+  box-shadow: var(--erp-shadow-primary);
+}
+
+.logo {
+  position: relative;
+  flex: none;
+  width: var(--erp-space-10);
+  height: var(--erp-space-10);
+  border-radius: var(--erp-radius-md);
+
+  img {
+    object-fit: contain;
+  }
+}
+
+.app-name {
+  margin: 0;
+  font-size: var(--erp-font-size-lg);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-tight);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--erp-font-size-2xl);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-tight);
+  line-height: var(--erp-line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  margin: var(--erp-space-1) 0 0;
+  color: var(--erp-color-text-muted);
+}
+
+.message {
+  margin: var(--erp-space-3) 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-2);
+}
+
+.action {
+  margin-block-start: var(--erp-space-3);
+}

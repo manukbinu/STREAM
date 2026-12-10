@@ -7,7 +7,7 @@ const inPage = (page: Page) => page.getByRole('main');
 /** The toasts as a person sees them; the live regions beside them say the same words to a screen reader, and are not what is meant. */
 const toasts = (page: Page) => page.getByRole('region', { name: 'Notifications' });
 
-async function openSettings(page: Page, name: 'Theme' | 'Typography') {
+async function openSettings(page: Page, name: 'Theme' | 'Typography' | 'Navbar' | 'Sidebar' | 'Layout') {
   await mainMenu(page).getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
 }
@@ -15,12 +15,20 @@ async function openSettings(page: Page, name: 'Theme' | 'Typography') {
 /** Saves, and waits until it has been saved: the footer says so. (A toast from an earlier save may still be on screen, so a toast proves nothing.) */
 async function save(page: Page) {
   await expect(page.getByText('You have changes that are not saved yet.')).toBeVisible();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Everything you see here is saved to your account.')).toBeVisible();
 }
 
-/** Puts the person's saved appearance back to the defaults, whatever a test left. */
+/**
+ * Puts the person's saved appearance back to the defaults, whatever a test left. A screen forgets only its own settings, so the ones these tests
+ * change (the text size, on Typography, and the colour theme, on Theme) are each reset on their own screen; the test ends on Theme.
+ */
 async function resetAppearance(page: Page) {
+  await openSettings(page, 'Typography');
+  await page.getByRole('button', { name: 'Reset to defaults' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Reset to defaults' }).click();
+  await expect(toasts(page).getByText('Your typography settings were reset.')).toBeVisible();
+
   await openSettings(page, 'Theme');
   await page.getByRole('button', { name: 'Reset to defaults' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reset to defaults' }).click();
