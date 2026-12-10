@@ -83,6 +83,14 @@ public sealed class Role : AuditableEntity, IHasAuditLabel
         return Result.Success();
     }
 
+    /// <summary>
+    /// Records that one permission was given to the role or taken from it, as one activity against the role's record. What a role grants is rows of its own
+    /// (<see cref="RoleGrant"/>); the entry is written in the same save as they are, so a grant and its record commit together or not at all.
+    /// </summary>
+    /// <param name="activityType"><see cref="RoleActivities.GrantPermission"/> or <see cref="RoleActivities.RevokePermission"/>.</param>
+    public void RecordGrantChange(string activityType, string description, object before, object after, object? details = null) =>
+        Raise(activityType, description, before, after, details);
+
     private static Error SystemRoleImmutable => Error.Conflict("role.system_immutable", "A system role cannot be changed.");
 }
 
@@ -90,6 +98,8 @@ public sealed class Role : AuditableEntity, IHasAuditLabel
 public static class RoleActivities
 {
     public const string ChangeStatus = "ChangeStatus";
+    public const string GrantPermission = "GrantPermission";
+    public const string RevokePermission = "RevokePermission";
 }
 
 /// <summary>Roles the platform itself relies on. They are created by the migrator, marked as system roles, and cannot be changed or removed.</summary>

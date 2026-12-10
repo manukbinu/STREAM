@@ -36,5 +36,6 @@ which stage implements it; a decision can be accepted before it is built.
 | [0029](0029-people-roles-and-access-as-built.md) | People, roles and access as built: safeguards, one version for a person, what an administrator may give | Stage 5 |
 | [0030](0030-companies-branches-and-the-working-context-as-built.md) | Companies, branches and the working context as built: who sees what, a branch without a foreign key, one remembered choice per person and company | Stage 5 |
 | [0031](0031-financial-years-and-periods-as-built.md) | Financial years and periods as built: what a wrong move answers, what is locked while it runs, what can be chosen in the header (refines 0017) | Stage 5B |
+| [0032](0032-permission-management-as-built.md) | Permission management as built: what an administrator may give, what keeps somebody able to administer, an effective view that is the enforced one | Stage 6 |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

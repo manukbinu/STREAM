@@ -209,28 +209,8 @@ internal sealed class SaveUserAccessHandler(
         return await forms.BuildAsync(user, cancellationToken);
     }
 
-    private static void RecordRoles(User user, AccessPlan plan, Dictionary<long, (string Code, string Name)> roles, IReadOnlySet<long> before)
-    {
-        object Describe(IEnumerable<long> ids) => new
-        {
-            roles = ids.Where(roles.ContainsKey).Order().Select(id => new { id, code = roles[id].Code, name = roles[id].Name }).ToList(),
-        };
-
-        string Names(IEnumerable<long> ids) => string.Join(", ", ids.Where(roles.ContainsKey).Select(id => roles[id].Name));
-
-        var parts = new List<string>();
-        if (plan.RolesToAdd.Count > 0)
-        {
-            parts.Add($"added {Names(plan.RolesToAdd)}");
-        }
-
-        if (plan.RolesToRemove.Count > 0)
-        {
-            parts.Add($"removed {Names(plan.RolesToRemove)}");
-        }
-
-        user.RecordRoleChange($"Changed the roles of '{user.Username}' ({string.Join("; ", parts)})", Describe(before), Describe(plan.RoleIdsAfter));
-    }
+    private static void RecordRoles(User user, AccessPlan plan, Dictionary<long, (string Code, string Name)> roles, IReadOnlySet<long> before) =>
+        UserRoleRecords.Record(user, roles, plan.RolesToAdd, plan.RolesToRemove, before, plan.RoleIdsAfter);
 }
 
 /// <summary>What the activity log says about a person's access: the companies and branches by name, not only by id.</summary>

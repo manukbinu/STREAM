@@ -9,8 +9,8 @@ public sealed record CatalogPermissionInfo(long PageNodeId, string ActionCode, s
 /// <summary>A grant by an <i>active</i> role. Grants of inactive roles are filtered out before the evaluator sees them.</summary>
 public sealed record RoleGrantInfo(string RoleCode, long NodeId, string ActionCode);
 
-/// <summary>A grant or denial given to one user directly.</summary>
-public sealed record UserRuleInfo(long NodeId, string ActionCode, PermissionEffect Effect);
+/// <summary>A grant or denial given to one user directly. The reason is only explanation: it never changes what is decided.</summary>
+public sealed record UserRuleInfo(long NodeId, string ActionCode, PermissionEffect Effect, string? Reason = null);
 
 /// <summary>What decided a permission.</summary>
 public enum DecisionSource
@@ -31,6 +31,10 @@ public enum DecisionSource
     Disabled = 4,
 }
 
+/// <summary>One role that grants a permission, and the node it grants it on: the page itself, or a menu, section or module above it.</summary>
+/// <param name="NodeCode">The node of the role's grant nearest the page (a role may also grant the same thing higher up).</param>
+public sealed record RoleGrantSource(string RoleCode, string NodeCode, NodeType NodeLevel);
+
 /// <summary>
 /// The outcome for one permission, with the reason: what the administration screens show beside it, and what enforcement acts on, from the same
 /// computation, so the two cannot disagree.
@@ -45,7 +49,14 @@ public sealed record PermissionDecision(
     DecisionSource Source,
     string? SourceNodeCode,
     NodeType? SourceLevel,
-    IReadOnlyList<string> Roles);
+    IReadOnlyList<string> Roles)
+{
+    /// <summary>For a role grant, each of those roles with the node it grants through (the same roles as <see cref="Roles"/>, in the same order); otherwise empty.</summary>
+    public IReadOnlyList<RoleGrantSource> RoleSources { get; init; } = [];
+
+    /// <summary>For a decision made by a direct user rule, the reason that was given with it (null when there was none); otherwise null.</summary>
+    public string? Reason { get; init; }
+}
 
 public sealed class EffectivePermissions(IReadOnlyList<PermissionDecision> decisions)
 {
@@ -141,32 +152,52 @@ public static class PermissionEvaluator
 
         bool Covers(string grantedAction) => grantedAction == permission.ActionCode || grantedAction == ActionCodes.All;
 
-        // The most specific node first, so the reason names the rule closest to the page.
-        CatalogNodeInfo? Deepest(IEnumerable<long> nodeIds)
+        // The rule of the given effect that decides: on the node nearest the page, and on that node the rule for the action itself before the rule for all actions,
+        // so the reason names the rule closest to what was asked.
+        (CatalogNodeInfo Node, UserRuleInfo Rule)? Decisive(PermissionEffect effect)
         {
-            var ids = nodeIds.ToHashSet();
-            return chain.FirstOrDefault(node => ids.Contains(node.Id));
+            var applying = userRules.Where(rule => rule.Effect == effect && Covers(rule.ActionCode)).ToList();
+            foreach (var node in chain)
+            {
+                var onNode = applying.Where(rule => rule.NodeId == node.Id).ToList();
+                if (onNode.Count > 0)
+                {
+                    return (node, onNode.FirstOrDefault(rule => rule.ActionCode == permission.ActionCode) ?? onNode[0]);
+                }
+            }
+
+            return null;
         }
 
-        var deny = Deepest(userRules.Where(rule => rule.Effect == PermissionEffect.Deny && Covers(rule.ActionCode)).Select(rule => rule.NodeId));
-        if (deny is not null)
+        if (Decisive(PermissionEffect.Deny) is { } denial)
         {
-            return new PermissionDecision(permission.Code, false, DecisionSource.UserDeny, deny.Code, deny.Type, []);
+            return new PermissionDecision(permission.Code, false, DecisionSource.UserDeny, denial.Node.Code, denial.Node.Type, []) { Reason = denial.Rule.Reason };
         }
 
-        var grant = Deepest(userRules.Where(rule => rule.Effect == PermissionEffect.Grant && Covers(rule.ActionCode)).Select(rule => rule.NodeId));
-        if (grant is not null)
+        if (Decisive(PermissionEffect.Grant) is { } userGrant)
         {
-            return new PermissionDecision(permission.Code, true, DecisionSource.UserGrant, grant.Code, grant.Type, []);
+            return new PermissionDecision(permission.Code, true, DecisionSource.UserGrant, userGrant.Node.Code, userGrant.Node.Type, []) { Reason = userGrant.Rule.Reason };
         }
 
         var chainIds = chain.Select(node => node.Id).ToHashSet();
         var viaRoles = roleGrants.Where(roleGrant => chainIds.Contains(roleGrant.NodeId) && Covers(roleGrant.ActionCode)).ToList();
         if (viaRoles.Count > 0)
         {
-            var node = Deepest(viaRoles.Select(roleGrant => roleGrant.NodeId))!;
-            var roles = viaRoles.Select(roleGrant => roleGrant.RoleCode).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-            return new PermissionDecision(permission.Code, true, DecisionSource.RoleGrant, node.Code, node.Type, roles);
+            // Each role is named once, with the node of its grant nearest the page; the decision as a whole names the nearest of all of them.
+            var sources = viaRoles
+                .GroupBy(roleGrant => roleGrant.RoleCode, StringComparer.Ordinal)
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group =>
+                {
+                    var nodeIds = group.Select(roleGrant => roleGrant.NodeId).ToHashSet();
+                    var nearest = chain.First(node => nodeIds.Contains(node.Id));
+                    return new RoleGrantSource(group.Key, nearest.Code, nearest.Type);
+                })
+                .ToList();
+
+            var nodeIdsOfAll = viaRoles.Select(roleGrant => roleGrant.NodeId).ToHashSet();
+            var node = chain.First(candidate => nodeIdsOfAll.Contains(candidate.Id));
+            return new PermissionDecision(permission.Code, true, DecisionSource.RoleGrant, node.Code, node.Type, [.. sources.Select(source => source.RoleCode)]) { RoleSources = sources };
         }
 
         return new PermissionDecision(permission.Code, false, DecisionSource.NoGrant, null, null, []);

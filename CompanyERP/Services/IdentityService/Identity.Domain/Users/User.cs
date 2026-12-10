@@ -210,6 +210,14 @@ public sealed class User : AuditableEntity, IHasAuditLabel
         Raise(UserActivities.ChangeRoles, description, before, after);
 
     /// <summary>
+    /// Records that one permission was given to the person directly, or taken from them (or a direct rule was lifted), as one activity against their record. The rules
+    /// are rows of their own (<see cref="Authorization.UserPermissionRule"/>); the entry is written in the same save as they are.
+    /// </summary>
+    /// <param name="activityType"><see cref="UserActivities.GrantPermission"/> or <see cref="UserActivities.RevokePermission"/>.</param>
+    public void RecordRuleChange(string activityType, string description, object before, object after, object? details = null) =>
+        Raise(activityType, description, before, after, details);
+
+    /// <summary>
     /// Changes where the person starts working, and records the change of their companies and branches (the rows are saved by the caller, in the same
     /// save) as one activity against their record. A branch needs a company.
     /// </summary>
@@ -244,4 +252,6 @@ public static class UserActivities
     public const string ResetPassword = "ResetPassword";
     public const string ChangeRoles = "ChangeUserRole";
     public const string ChangeAccess = "ChangeUserAccess";
+    public const string GrantPermission = "GrantPermission";
+    public const string RevokePermission = "RevokePermission";
 }
