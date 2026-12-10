@@ -16,6 +16,7 @@
 
 @use 'sass:map';
 @use 'brand';
+@use 'activity';
 @use 'data';
 @use 'display';
 @use 'forms';
@@ -159,6 +160,7 @@
   @include -canvas(#9678ff, #46bed7, 20%, 16%, 16%);
 
   // Component tokens of each group of the shared library (tokens/_forms, _overlays, _display, _navigation).
+  @include activity.theme;
   @include data.theme;
   @include display.theme;
   @include forms.theme;
@@ -234,6 +236,7 @@
   @include -canvas(#785af0, #1e96b4, 26%, 18%, 14%);
 
   // Component tokens of each group of the shared library (tokens/_forms, _overlays, _display, _navigation).
+  @include activity.theme;
   @include data.theme;
   @include display.theme;
   @include forms.theme;

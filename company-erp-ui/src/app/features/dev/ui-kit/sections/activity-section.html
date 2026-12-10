@@ -1,0 +1,231 @@
+<!-- Date range picker -->
+<erp-card
+  heading="Date range picker"
+  subheading="Two days in the inset wells of the library, the browser's own date fields, and quick choices under them. What it holds is { from, to }, each a yyyy-MM-dd day or nothing: a range may be open at one end. A first day after the last is wrong, and says so."
+>
+  <div class="stack">
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">The usual, with no form: press a quick choice, or type a day. The one that is on is pressed; pressing it again, or Clear, puts the range back</p>
+        <erp-date-range-picker label="Date range" hint="Counted from {{ today }} here." [today]="today" [(value)]="range" />
+        <p class="note" aria-live="polite">The range is {{ rangeText() }}.</p>
+      </div>
+
+      <div class="case">
+        <p class="case__title">Open at one end: everything since the first of December</p>
+        <erp-date-range-picker label="Since" [today]="today" [(value)]="openRange" />
+      </div>
+
+      <div class="case">
+        <p class="case__title">In a form, the wrong way round: both days are marked, and the message is under the control</p>
+        <erp-date-range-picker label="Posting dates" [today]="today" [formControl]="reversed" />
+      </div>
+
+      <div class="case">
+        <p class="case__title">In a row of filters: no label above it, no quick choices, no line kept for a message</p>
+        <div class="bar">
+          <erp-date-range-picker ariaLabel="Date range, without quick choices" [presets]="false" [reserve]="false" [today]="today" [formControl]="wholeYear" />
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">Disabled</p>
+        <erp-date-range-picker label="Date range" [today]="today" [formControl]="disabledRange" />
+      </div>
+      <div class="case">
+        <p class="case__title">Read-only: the range in words</p>
+        <erp-date-range-picker label="Date range" [readonly]="true" [formControl]="readonlyRange" />
+      </div>
+      <div class="case">
+        <p class="case__title">Read-only, nothing chosen</p>
+        <erp-date-range-picker label="Date range" [readonly]="true" [formControl]="nothingRange" />
+      </div>
+      <div class="case">
+        <p class="case__title">Large</p>
+        <erp-date-range-picker label="Date range" size="lg" [today]="today" [formControl]="nothingRange" />
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Diff viewer -->
+<erp-card
+  heading="Diff viewer"
+  subheading="What changed between an old and a new set of values: each property with what it was and what it is, side by side where there is room and one over the other where there is not. What was is struck through with a minus, what is has a plus, and each property says in words whether it was added, removed or changed: never colour alone."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">A person was changed. Names are made readable, the screen gave "Full name" and the words for two roles; a day and a moment are written as people write them (point at the moment for UTC); the note is cut and opens</p>
+      <div class="panel panel--pad">
+        <erp-diff-viewer label="Changes to Ada" [old]="updated.old" [new]="updated.new" [labels]="updatedLabels" />
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">A record that was created: every property is added</p>
+        <div class="panel panel--pad"><erp-diff-viewer label="A company that was created" [new]="created" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">A record that was deleted: every property is removed</p>
+        <div class="panel panel--pad"><erp-diff-viewer label="A company that was deleted" [old]="created" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">Nested values and lists: the path of each, and a place in a list is "Item" and its number</p>
+        <div class="panel panel--pad"><erp-diff-viewer label="Nested changes" [old]="nested.old" [new]="nested.new" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">A property that became another kind of thing says what each was, and nothing, a blank and an empty list are words</p>
+        <div class="panel panel--pad"><erp-diff-viewer label="Types that changed" [old]="types.old" [new]="types.new" /></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">A comparison that is not a change: the two sides are called what the screen says, and what is the same is shown</p>
+        <div class="panel panel--pad"><erp-diff-viewer label="Where the person was and is" beforeLabel="From" afterLabel="To" [hideUnchanged]="false" [old]="context.old" [new]="context.new" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">What is the same is left out unless it is asked for</p>
+        <div class="row"><erp-button size="sm" [pressed]="showUnchanged()" (action)="showUnchanged.set(!showUnchanged())">Show what did not change</erp-button></div>
+        <div class="panel panel--pad">
+          <erp-diff-viewer label="With and without what is the same" [hideUnchanged]="!showUnchanged()" [old]="{ name: 'Ada', city: 'Dubai', age: 36 }" [new]="{ name: 'Ada', city: 'Abu Dhabi', age: 36 }" />
+        </div>
+      </div>
+      <div class="case">
+        <p class="case__title">Nothing recorded</p>
+        <div class="panel panel--pad"><erp-diff-viewer label="Nothing recorded" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">Nothing changed</p>
+        <div class="panel panel--pad"><erp-diff-viewer label="Nothing changed" [old]="{ a: 1 }" [new]="{ a: 1 }" /></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">About as wide as a phone: it measures the room it is given, and each property is over its two values</p>
+      <div class="frame frame--phone">
+        <erp-diff-viewer label="Changes, in a narrow space" [old]="updated.old" [new]="updated.new" [labels]="updatedLabels" />
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Timeline -->
+<erp-card
+  heading="Timeline"
+  subheading="What happened, a day at a time: a heading for each day, and under it each event with a marker, what happened, when (in your own time; point at it for UTC) and who did it. It is for a record's history and for what a person did. Under an event the screen can draw what it likes, and under the list it puts the button for older ones."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">The history of a financial period, newest first: markers with a drawing and a tone, a dot for what has neither, and "Show changes" under each event, which is the screen's own button</p>
+      <div class="panel panel--pad">
+        <erp-timeline label="History of December 2026" [events]="events()" [today]="today">
+          <ng-template erpTimelineDetail let-event>
+            <erp-button size="sm" variant="ghost" [icon]="isOpen(event.id) ? 'eye-off' : 'eye'" (action)="toggle(event.id)">{{ isOpen(event.id) ? 'Hide changes' : 'Show changes' }}</erp-button>
+            @if (isOpen(event.id)) {
+              <erp-diff-viewer [label]="'Changes of event ' + event.id" [old]="{ status: 'Open' }" [new]="{ status: 'Closed' }" />
+            }
+          </ng-template>
+          @if (shown() < history.length) {
+            <erp-button erpTimelineMore icon="chevron-down" (action)="showOlder()">Older</erp-button>
+          }
+        </erp-timeline>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">Loading for the first time: placeholders where the events will be, and it says so once</p>
+        <div class="panel panel--pad"><erp-timeline label="History, loading" [events]="[]" [loading]="true" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">Loading again: the events stay, and it says it is busy</p>
+        <div class="panel panel--pad"><erp-timeline label="History, loading again" [events]="history.slice(0, 2)" [loading]="true" [today]="today" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">It could not be loaded: the reason, and Retry</p>
+        <div class="panel panel--pad">
+          <erp-timeline label="History, failed" [events]="[]" error="The server cannot be reached. Check your connection and try again." (retry)="retried.set(retried() + 1)" />
+        </div>
+        <p class="note" aria-live="polite">Retry was pressed {{ retried() }} times.</p>
+      </div>
+      <div class="case">
+        <p class="case__title">Nothing has happened yet: the library's words, and the screen's own</p>
+        <div class="panel panel--pad">
+          <erp-timeline label="History, empty" [events]="[]" />
+          <erp-timeline label="History, empty with its own words" [events]="[]" emptyTitle="No history yet" emptyDescription="Nothing has been done to this record." />
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">About as wide as a phone</p>
+      <div class="frame frame--phone">
+        <erp-timeline label="History, in a narrow space" [events]="history.slice(0, 3)" [today]="today" />
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Keyset paginator -->
+<erp-card
+  heading="Keyset paginator"
+  subheading="The control under a list that has no pages: where you are, in words the list wrote, and the way to the older rows and to the newer ones. Press the buttons (the page changes to keep you in the list); a button that has taken you to an end hands its focus to the one on the other side."
+>
+  <div class="stack">
+    <div class="group">
+      <div class="panel panel--pad">
+        <erp-keyset-paginator
+          label="Log pages"
+          [summary]="keysetSummary()"
+          [hasNewer]="where() !== 'newest'"
+          [hasOlder]="where() !== 'oldest'"
+          [pageSize]="pageSize()"
+          (older)="go('older')"
+          (newer)="go('newer')"
+          (newest)="go('newest')"
+          (pageSizeChange)="pageSize.set($event)"
+        />
+      </div>
+      <p class="note" aria-live="polite">{{ pageSize() }} rows a page; you are on {{ where() === 'newest' ? 'the newest page' : where() === 'oldest' ? 'the last page' : 'a page in the middle' }}.</p>
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">Nothing newer: the newest page</p>
+        <div class="panel panel--pad"><erp-keyset-paginator label="Log pages, the newest" summary="50 entries, from 10 Dec 2026, 13:30 back to 9 Dec 2026, 08:12" [hasOlder]="true" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">Nothing older: the last page</p>
+        <div class="panel panel--pad"><erp-keyset-paginator label="Log pages, the last" summary="7 entries, from 2 Dec 2026, 09:00 back to 1 Dec 2026, 11:45" [hasNewer]="true" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">Nothing at all</p>
+        <div class="panel panel--pad"><erp-keyset-paginator label="Log pages, none" summary="No entries" /></div>
+      </div>
+      <div class="case">
+        <p class="case__title">About as wide as a phone: the size control gives way</p>
+        <div class="frame frame--phone">
+          <erp-keyset-paginator label="Log pages, narrow" summary="50 entries, from 10 Dec 2026, 13:30 back to 9 Dec 2026, 08:12" [hasNewer]="true" [hasOlder]="true" />
+        </div>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Disclosure -->
+<erp-card heading="Disclosure" subheading="A part of a page that is shut until a person asks for it. It is the browser's own, so the keyboard, the screen reader's expanded and collapsed, and Find in page work with nothing written for them.">
+  <div class="grid">
+    <div class="case">
+      <p class="case__title">Shut, to start</p>
+      <erp-disclosure label="Technical details"><p class="note">Request 42, correlation 8f2a-91, from 10.0.0.7, in a browser.</p></erp-disclosure>
+    </div>
+    <div class="case">
+      <p class="case__title">Open</p>
+      <erp-disclosure label="More options" [open]="true"><p class="note">Whatever is under it, in as many lines as it takes.</p></erp-disclosure>
+    </div>
+  </div>
+</erp-card>

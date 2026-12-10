@@ -192,6 +192,10 @@ namespace CompanyERP.Audit.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_activity_logs_period")
                         .HasFilter("financial_period_id IS NOT NULL");
 
+                    b.HasIndex("SourceService", "ActivityDateTime")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_activity_logs_source");
+
                     b.HasIndex("SourceService", "EventId")
                         .IsUnique()
                         .HasDatabaseName("ux_activity_logs_event");
@@ -213,6 +217,89 @@ namespace CompanyERP.Audit.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_activity_logs_module");
 
                     b.ToTable("activity_logs", "activity");
+                });
+
+            modelBuilder.Entity("CompanyERP.Audit.Domain.Activity.SourceStatus", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<long>("Id"), 1000L, null, null, null, null, null);
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("LastDeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_delivered_at");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<long>("OldestPendingSeconds")
+                        .HasColumnType("bigint")
+                        .HasColumnName("oldest_pending_seconds");
+
+                    b.Property<int>("Parked")
+                        .HasColumnType("integer")
+                        .HasColumnName("parked");
+
+                    b.Property<int>("Pending")
+                        .HasColumnType("integer")
+                        .HasColumnName("pending");
+
+                    b.Property<DateTimeOffset>("ReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reported_at");
+
+                    b.Property<string>("Service")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("service");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_source_statuses");
+
+                    b.HasIndex("Service")
+                        .IsUnique()
+                        .HasDatabaseName("ux_source_statuses_service")
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("source_statuses", "activity");
                 });
 #pragma warning restore 612, 618
         }

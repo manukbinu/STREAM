@@ -258,7 +258,13 @@ internal sealed class ApplyOrgChangesHandler(
             RecordId: creator.Id.ToString(CultureInfo.InvariantCulture),
             NewValues: JsonSerializer.SerializeToElement(
                 new { grantedBy = "creation", entity = change.Entity, companyId = change.CompanyId, branchId = change.Entity == OrgEntities.Branch ? change.Id : (long?)null }),
-            AdditionalMetadata: JsonSerializer.SerializeToElement(new { eventId = change.EventId })));
+            AdditionalMetadata: JsonSerializer.SerializeToElement(
+                new
+                {
+                    eventId = change.EventId,
+                    labels = change.Entity == OrgEntities.Branch ? (object)new { branch = change.Name } : new { company = change.Name },
+                }),
+            Label: creator.Username));
     }
 
     private static ActivityEventResult Superseded(OrgChangedEvent change) =>

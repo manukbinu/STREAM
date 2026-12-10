@@ -28,7 +28,7 @@
     (sortChange)="query.setSort($event)"
     (retry)="list.reload()"
     [emptyTitle]="query.activeFilterCount() > 0 ? 'No user matches' : 'No users yet'"
-    [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : 'Add the first user.'"
+    [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : emptyText('Add the first user.')"
   >
     <erp-column id="displayName" header="Name" sortable primary>
       <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.displayName }}</erp-record-link></ng-template>

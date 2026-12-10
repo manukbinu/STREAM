@@ -116,6 +116,16 @@ describe('CompanyList', () => {
     expect(() => buttonByName(element, 'Add company')).toThrow();
   });
 
+  it('does not tell a person who may not add companies to add the first one', async () => {
+    allowed = (code) => !code.endsWith('.create');
+    list.mockReturnValue(of(page([])));
+    const { element } = await open();
+
+    expect(textOf(element)).toContain('No companies yet');
+    expect(textOf(element)).toContain('No company is in your scope yet');
+    expect(textOf(element)).not.toContain('Add the first company');
+  });
+
   it('offers a row what the record and the person allow: a deleted company only View and Restore', async () => {
     const { element } = await open();
 

@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.SharedKernel.Entities;
+using CompanyERP.SharedKernel.Organization;
 using CompanyERP.SharedKernel.Results;
 
 namespace CompanyERP.Administration.Domain.Companies;
@@ -28,7 +29,7 @@ public sealed record CompanyProfile(
 /// as a named activity, so a status can never change without its entry in the activity log.
 /// </summary>
 [ActivityScope("Administration", "Basic")]
-public sealed class Company : AuditableEntity, IHasAuditLabel
+public sealed class Company : AuditableEntity, IHasAuditLabel, ICompanyRecord
 {
     private Company()
     {

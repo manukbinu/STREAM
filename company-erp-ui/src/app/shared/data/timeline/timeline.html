@@ -1,0 +1,72 @@
+@if (error(); as message) {
+  <div class="notice">
+    <erp-alert tone="danger" [heading]="text.timelineLoadFailed">
+      <p class="message">{{ message }}</p>
+      <erp-button size="sm" icon="refresh-cw" (action)="retry.emit()">{{ text.tableRetry }}</erp-button>
+    </erp-alert>
+  </div>
+}
+
+@if (showSkeleton()) {
+  <!-- Placeholders are decoration: the timeline says it is busy, once. -->
+  <div class="placeholders" aria-hidden="true">
+    @for (placeholder of placeholders(); track placeholder) {
+      <div class="placeholder">
+        <erp-skeleton shape="circle" />
+        <div class="lines">
+          <erp-skeleton [width]="placeholder % 2 === 0 ? '62%' : '48%'" />
+          <erp-skeleton width="34%" />
+        </div>
+      </div>
+    }
+  </div>
+} @else if (hasEvents()) {
+  <div class="timeline" role="group" [attr.aria-label]="label()" [attr.aria-busy]="loading() ? 'true' : null">
+    @for (day of days(); track $index; let index = $index) {
+      <div class="day">
+        @if (headingOf(day); as heading) {
+          <div class="heading" role="heading" [id]="headingId(index)" [attr.aria-level]="headingLevel()">{{ heading }}</div>
+        }
+        <ol class="events" [attr.aria-labelledby]="day.day === '' ? null : headingId(index)" [attr.aria-label]="day.day === '' ? label() : null">
+          @for (entry of day.entries; track entry.event.id) {
+            <li class="event" [attr.data-tone]="toneOf(entry.event)">
+              <span class="marker" aria-hidden="true">
+                @if (entry.event.icon; as icon) {
+                  <erp-icon [name]="icon" size="sm" />
+                } @else {
+                  <span class="dot"></span>
+                }
+              </span>
+              <div class="body">
+                <div class="head">
+                  <span class="title">{{ entry.event.title }}</span>
+                  @if (entry.iso) {
+                    <time class="time" [attr.datetime]="entry.iso" [erpTooltip]="entry.utc ?? ''">{{ entry.time }}</time>
+                  }
+                </div>
+                @if (entry.event.description) {
+                  <p class="description">{{ entry.event.description }}</p>
+                }
+                @if (entry.event.actor) {
+                  <p class="actor">{{ entry.event.actor }}</p>
+                }
+                @if (detail(); as slot) {
+                  <div class="detail"><ng-container [ngTemplateOutlet]="slot.template" [ngTemplateOutletContext]="{ $implicit: entry.event, event: entry.event }" /></div>
+                }
+              </div>
+            </li>
+          }
+        </ol>
+      </div>
+    }
+  </div>
+}
+
+@if (showEmpty()) {
+  <erp-empty-state [icon]="emptyIcon()" [heading]="emptyTitle() ?? text.timelineEmptyTitle" [description]="emptyDescription()" [headingLevel]="headingLevel()" />
+}
+
+<div class="more"><ng-content select="[erpTimelineMore]" /></div>
+
+<!-- What a person who cannot see the timeline is told: that it is loading. -->
+<div class="status" role="status">{{ loading() ? text.loading : '' }}</div>

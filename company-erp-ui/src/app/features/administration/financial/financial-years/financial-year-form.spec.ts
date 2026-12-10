@@ -7,6 +7,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../../testing/dom';
 import { monthsOf2026, periodSummary, yearDetail } from '../../../../../testing/financial';
+import { ActivityLogApi } from '../../activity-log/activity-log-api';
 import { ADMINISTRATION_PERMISSIONS } from '../../permissions';
 import { financialPeriodModal } from '../financial-periods/financial-period-modal';
 import { FinancialPeriodsApi } from '../financial-periods/financial-periods-api';
@@ -28,12 +29,14 @@ describe('FinancialYearForm', () => {
   const refreshNow = vi.fn(() => Promise.resolve());
   const refreshSoon = vi.fn();
   const openRecord = vi.fn();
+  const recordHistory = vi.fn();
   let allowed: (code: string) => boolean;
   /** The route the form was opened from: what the address says, which a test changes before it opens a form. */
   const route = { snapshot: { queryParamMap: convertToParamMap({}) } };
 
   beforeEach(() => {
-    [create, update, run, get, runPeriod, ask, askReason, refreshNow, refreshSoon, openRecord].forEach((call) => call.mockReset());
+    [create, update, run, get, runPeriod, ask, askReason, refreshNow, refreshSoon, openRecord, recordHistory].forEach((call) => call.mockReset());
+    recordHistory.mockReturnValue(of([]));
     run.mockReturnValue(of(null));
     runPeriod.mockReturnValue(of(null));
     get.mockReturnValue(of(yearDetail()));
@@ -51,6 +54,7 @@ describe('FinancialYearForm', () => {
         { provide: ConfirmService, useValue: { ask, askReason } },
         { provide: WorkingContextStore, useValue: { refreshNow, refreshSoon } },
         { provide: RecordModals, useValue: { open: openRecord } },
+        { provide: ActivityLogApi, useValue: { recordHistory, get: vi.fn() } },
         { provide: ActivatedRoute, useValue: route },
       ],
     });
@@ -383,6 +387,60 @@ describe('FinancialYearForm', () => {
       buttonByName(dialog(), 'Edit').click();
 
       expect(typeof (await lastValueFrom(ref.closed))).toBe('symbol');
+    });
+  });
+
+  describe('the history of the year', () => {
+    const YEAR = yearDetail({ periods: monthsOf2026(1, 3) });
+    const historyButton = () => [...dialog().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'History of this year');
+
+    it('is one button away, in Where it stands: it opens what was done to the year, in a modal over this one, from the activity log', async () => {
+      await open('edit', YEAR);
+
+      expect(textOf(dialog())).toContain('Where it stands');
+      historyButton()?.click();
+
+      await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2));
+      expect(recordHistory).toHaveBeenCalledExactlyOnceWith('FinancialYear', '41');
+      expect(textOf(document.querySelectorAll<HTMLElement>('[role="dialog"]')[1])).toContain('History of this record');
+      expect(textOf(document.querySelectorAll<HTMLElement>('[role="dialog"]')[1])).toContain('Financial year “2026” #41');
+    });
+
+    it('is there when looking at a year as well', async () => {
+      await open('view', YEAR);
+
+      expect(historyButton()).toBeDefined();
+    });
+
+    it('is not there while adding a year: there is nothing to have a history yet', async () => {
+      await open('create');
+
+      expect(historyButton()).toBeUndefined();
+    });
+
+    it('is not there for a person who may not read the activity log', async () => {
+      allowed = (code) => code !== ADMINISTRATION_PERMISSIONS.activityLog.view;
+      await open('edit', YEAR);
+
+      expect(historyButton()).toBeUndefined();
+    });
+
+    it('is not there when the year is itself the second modal over the page, which cannot have another over it', async () => {
+      await open('view', yearDetail({ id: 40, code: 'FY2025', name: '2025' }));
+      await open('view', YEAR);
+      const forms = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')];
+
+      expect([...forms[0].querySelectorAll('button')].some((button) => button.textContent?.trim() === 'History of this year')).toBe(true);
+      expect([...forms[1].querySelectorAll('button')].some((button) => button.textContent?.trim() === 'History of this year')).toBe(false);
+    });
+
+    it('does not change what the footer offers, nor make the year dirty', async () => {
+      await open('edit', YEAR);
+
+      historyButton()?.click();
+      await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2));
+
+      expect(lifecycleLabels()).toEqual(['Open year']);
     });
   });
 

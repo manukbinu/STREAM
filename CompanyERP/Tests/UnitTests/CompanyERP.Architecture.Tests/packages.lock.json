@@ -356,7 +356,8 @@
           "CompanyERP.Audit.Domain": "[1.0.0, )",
           "CompanyERP.Common.Application": "[1.0.0, )",
           "CompanyERP.Contracts": "[1.0.0, )",
-          "CompanyERP.SharedKernel": "[1.0.0, )"
+          "CompanyERP.SharedKernel": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore": "[10.0.16, )"
         }
       },
       "companyerp.audit.domain": {

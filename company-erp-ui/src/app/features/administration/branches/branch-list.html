@@ -26,7 +26,7 @@
       (sortChange)="query.setSort($event)"
       (retry)="list.reload()"
       [emptyTitle]="query.activeFilterCount() > 0 ? 'No branch matches' : 'No branches yet'"
-      [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filter, or clear them.' : 'Add the first branch of ' + companyName() + '.'"
+      [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filter, or clear them.' : emptyText('Add the first branch of ' + companyName() + '.', 'There is no branch of ' + companyName() + ' to show.')"
     >
       <erp-column id="code" header="Code" sortable primary>
         <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.code }}</erp-record-link></ng-template>

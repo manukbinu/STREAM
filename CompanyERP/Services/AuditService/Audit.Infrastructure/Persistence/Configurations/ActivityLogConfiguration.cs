@@ -50,5 +50,8 @@ internal sealed class ActivityLogConfiguration : IEntityTypeConfiguration<Activi
         builder.HasIndex(log => new { log.ModuleName, log.SectionName, log.ActivityDateTime }).IsDescending(false, false, true).HasDatabaseName("ix_activity_logs_module");
         builder.HasIndex(log => new { log.ActivityType, log.ActivityDateTime }).IsDescending(false, true).HasDatabaseName("ix_activity_logs_type");
         builder.HasIndex(log => log.CorrelationId).HasDatabaseName("ix_activity_logs_correlation");
+
+        // "When did this service last put something in the log?", for the sources the screen reports on: the newest entry of one service is the first of its index.
+        builder.HasIndex(log => new { log.SourceService, log.ActivityDateTime }).IsDescending(false, true).HasDatabaseName("ix_activity_logs_source");
     }
 }

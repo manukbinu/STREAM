@@ -1,0 +1,34 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+// The pieces of the facts, which the description list draws in its own terms: the time with the same moment in UTC under it, an id that is quieter.
+.when {
+  display: block;
+}
+
+.utc,
+.id {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-regular);
+}
+
+.utc {
+  display: block;
+}
+
+.record {
+  display: block;
+  margin-block-end: var(--erp-space-2);
+}
+
+.actions {
+  flex: 1;
+}
+
+// A section after the last one is set apart, as the sections of a form are.
+erp-disclosure {
+  margin-block-start: var(--erp-form-section-gap);
+}

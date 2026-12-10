@@ -75,7 +75,8 @@ internal sealed class ChangePasswordHandler(
                     : $"Wrong current password while '{user.Username}' tried to change the password",
                 ModuleName: "Authentication",
                 EntityName: nameof(User),
-                RecordId: user.Id.ToString(CultureInfo.InvariantCulture)));
+                RecordId: user.Id.ToString(CultureInfo.InvariantCulture),
+                Label: user.Username));
 
             await db.SaveChangesAsync(cancellationToken);
             return AuthErrors.CurrentPasswordIncorrect;
@@ -92,20 +93,14 @@ internal sealed class ChangePasswordHandler(
             return AuthErrors.PasswordUnacceptable(problems);
         }
 
-        user.SetPassword(passwords.Hash(command.NewPassword), mustChange: false);
+        // The entity records this itself (one entry, whether or not the person had to choose a password), in the same save as the change.
+        user.ChangePassword(passwords.Hash(command.NewPassword));
 
         // A changed password signs out everywhere else: whoever may have had the old one must start again.
         var others = await db.UserSessions
             .Where(session => session.UserId == user.Id && session.RevokedAt == null && session.Id != currentUser.SessionId)
             .ToListAsync(cancellationToken);
         others.ForEach(session => session.Revoke(now, SessionRevocationReasons.PasswordChanged));
-
-        activity.Stage(new ActivityRecord(
-            ActivityTypes.ChangePassword,
-            $"'{user.Username}' changed their password",
-            ModuleName: "Authentication",
-            EntityName: nameof(User),
-            RecordId: user.Id.ToString(CultureInfo.InvariantCulture)));
 
         await db.SaveChangesAsync(cancellationToken);
         return Unit.Value;

@@ -6,6 +6,7 @@
 //   comfortable   the default
 //   compact       denser tables and forms for people who work in the application all day
 
+@use 'activity';
 @use 'data';
 @use 'display';
 @use 'forms';
@@ -44,6 +45,7 @@
     --erp-form-actions-gap: var(--erp-space-3);
   }
 
+  @include activity.density($density);
   @include data.density($density);
   @include display.density($density);
   @include forms.density($density);

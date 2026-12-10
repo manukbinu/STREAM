@@ -23,6 +23,7 @@ public sealed class UserPreference : AuditableEntity, IHasAuditLabel
     /// The choices as a JSON object of preference key to value (a <c>jsonb</c> column). Whoever writes it has already passed the set through
     /// <see cref="PreferenceRegistry"/>, so it holds only known keys and valid, normalised values.
     /// </summary>
+    [RecordedAsJson]
     public string Settings { get; private set; } = "{}";
 
     public string AuditLabel => $"user {UserId}";

@@ -1,0 +1,77 @@
+// The banner and the filters share the one place above the table, with the room between them that the page gives between its own parts.
+.top {
+  display: grid;
+  gap: var(--erp-list-page-gap);
+  min-inline-size: 0;
+}
+
+// The two controls that are not chips are as tall as the chips are, and as wide as what they hold needs.
+.person {
+  inline-size: 14rem;
+  max-inline-size: 100%;
+}
+
+.dates {
+  flex: 1 1 100%;
+  max-inline-size: 34rem;
+}
+
+.when {
+  white-space: nowrap;
+}
+
+// What happened: the words, with what kind of thing it was under them.
+.what {
+  display: grid;
+  justify-items: start;
+  gap: var(--erp-space-1);
+  min-inline-size: 0;
+}
+
+.kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-1) var(--erp-space-3);
+  min-inline-size: 0;
+}
+
+// The person and the time, under the words, for a table that is too narrow for the columns of their own (the table measures itself: a container query).
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--erp-space-3);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
+}
+
+@container erp-data-table (width >= 40rem) {
+  .meta {
+    display: none;
+  }
+}
+
+.where {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.quiet {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
+}
+
+.none {
+  color: var(--erp-color-text-muted);
+}
+
+// For a screen reader, where the eye has a dash.
+.hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

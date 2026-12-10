@@ -6,7 +6,9 @@ namespace CompanyERP.Audit.Application.Ingestion;
 /// <summary>
 /// The Audit service's own defence against secrets in the log, independent of what the sender did: any value whose key looks
 /// like a password, token, key, cookie or connection string is replaced, at any depth, and very long text is cut. Over-redacting
-/// (a property that merely contains the word "token") is the safe side to err on.
+/// (a property that merely contains the word "token") is the safe side to err on, with one exception: a flag (<c>true</c>,
+/// <c>false</c>) or nothing at all (<c>null</c>) cannot hold a secret, so <c>mustChangePassword: true</c> is shown as it is. Without that, every
+/// entry that made a person would say "[redacted]" where the log should say whether they must choose a password.
 /// </summary>
 public static class ActivityPayloadScrubber
 {
@@ -43,7 +45,11 @@ public static class ActivityPayloadScrubber
                 {
                     if (IsSensitive(key))
                     {
-                        obj[key] = Redacted;
+                        if (!CannotHoldASecret(obj[key]))
+                        {
+                            obj[key] = Redacted;
+                        }
+
                         continue;
                     }
 
@@ -77,6 +83,10 @@ public static class ActivityPayloadScrubber
                 return node;
         }
     }
+
+    /// <summary>A flag or an empty value: whatever the key says, there is nothing in it to protect.</summary>
+    private static bool CannotHoldASecret(JsonNode? value) =>
+        value is null || value is JsonValue json && json.GetValueKind() is JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null;
 
     private static bool IsSensitive(string key)
     {

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../../testing/dom';
 import { chooseOption, monthsOf2026, pageOf, periodDetail, yearDetail, yearSummary } from '../../../../../testing/financial';
+import { ActivityLogApi } from '../../activity-log/activity-log-api';
 import { ADMINISTRATION_PERMISSIONS } from '../../permissions';
 import { FinancialYearsApi } from '../financial-years/financial-years-api';
 import { FinancialPeriodForm } from './financial-period-form';
@@ -27,6 +28,7 @@ describe('FinancialPeriodForm', () => {
   const askReason = vi.fn();
   const refreshNow = vi.fn(() => Promise.resolve());
   const refreshSoon = vi.fn();
+  const recordHistory = vi.fn();
   let allowed: (code: string) => boolean;
   let address: Record<string, string>;
   /** The route the form was opened from: what the address says, which a test changes before it opens a form. */
@@ -34,7 +36,8 @@ describe('FinancialPeriodForm', () => {
   let workingYear: { id: number; code: string; name: string } | null;
 
   beforeEach(() => {
-    [create, update, run, listYears, getYear, ask, askReason, refreshNow, refreshSoon].forEach((call) => call.mockReset());
+    [create, update, run, listYears, getYear, ask, askReason, refreshNow, refreshSoon, recordHistory].forEach((call) => call.mockReset());
+    recordHistory.mockReturnValue(of([]));
     listYears.mockReturnValue(of(pageOf(YEARS)));
     getYear.mockReturnValue(of(yearDetail({ periods: monthsOf2026(1, 3, 'Open') })));
     run.mockReturnValue(of(null));
@@ -50,6 +53,7 @@ describe('FinancialPeriodForm', () => {
         { provide: FinancialYearsApi, useValue: { list: listYears, get: getYear } },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
         { provide: ConfirmService, useValue: { ask, askReason } },
+        { provide: ActivityLogApi, useValue: { recordHistory, get: vi.fn() } },
         { provide: WorkingContextStore, useValue: { selection: () => ({ companyId: 1, branchId: 11, yearId: workingYear?.id ?? null, periodId: null }), year: () => workingYear, refreshNow, refreshSoon } },
         { provide: ActivatedRoute, useValue: route },
       ],
@@ -430,6 +434,47 @@ describe('FinancialPeriodForm', () => {
       buttonByName(dialog(), 'Edit').click();
 
       expect(typeof (await lastValueFrom(ref.closed))).toBe('symbol');
+    });
+  });
+
+  describe('the history of the period', () => {
+    const historyButton = () => [...dialog().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'History of this period');
+
+    it('is one button away, in Where it stands: it opens what was done to the period, in a modal over this one, from the activity log', async () => {
+      await open('view', periodDetail());
+
+      historyButton()?.click();
+
+      await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2));
+      expect(recordHistory).toHaveBeenCalledExactlyOnceWith('FinancialPeriod', '52');
+      expect(textOf(document.querySelectorAll<HTMLElement>('[role="dialog"]')[1])).toContain('Financial period “December 2026” #52');
+    });
+
+    it('is there while changing a period, and not while adding one', async () => {
+      await open('edit', periodDetail());
+      expect(historyButton()).toBeDefined();
+      TestBed.inject(ModalService).closeAll();
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+
+      await open('create');
+      expect(historyButton()).toBeUndefined();
+    });
+
+    it('is not there for a person who may not read the activity log', async () => {
+      allowed = (code) => code !== ADMINISTRATION_PERMISSIONS.activityLog.view;
+      await open('view', periodDetail());
+
+      expect(historyButton()).toBeUndefined();
+    });
+
+    it('is not there when the period is itself the second modal over the page, as it is when it is opened from the Periods tab of its year', async () => {
+      await open('view', periodDetail({ id: 51, name: 'November 2026' }));
+      await open('view', periodDetail());
+      await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"] form')).toHaveLength(2));
+      const forms = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')];
+
+      expect([...forms[0].querySelectorAll('button')].some((button) => button.textContent?.trim() === 'History of this period')).toBe(true);
+      expect([...forms[1].querySelectorAll('button')].some((button) => button.textContent?.trim() === 'History of this period')).toBe(false);
     });
   });
 

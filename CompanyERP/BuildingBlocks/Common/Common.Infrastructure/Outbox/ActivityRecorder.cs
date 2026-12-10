@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CompanyERP.Common.Infrastructure.Persistence;
 using CompanyERP.Common.Infrastructure.Persistence.Interceptors;
 using CompanyERP.Contracts.Activity;
@@ -55,7 +56,7 @@ public sealed class ActivityRecorder<TContext>(
             activity.RecordId,
             activity.OldValues,
             activity.NewValues,
-            activity.AdditionalMetadata,
+            ActivityMetadata.Labelled(activity.AdditionalMetadata, activity.Label),
             activity.UserId,
             activity.Username,
             activity.CompanyId,
@@ -68,5 +69,36 @@ public sealed class ActivityRecorder<TContext>(
             OutboxMessageTypes.ActivityRecorded,
             JsonSerializer.Serialize(evt, ActivityJson.Options),
             evt.OccurredAt);
+    }
+}
+
+/// <summary>What the metadata of an entry is made of, written once for everything that writes an entry.</summary>
+public static class ActivityMetadata
+{
+    /// <summary>
+    /// The metadata of an activity, with the record's name in it as <c>label</c> and <c>labels.record</c> (see <see cref="ActivityRecord.Label"/>). What the writer gave is kept as it is,
+    /// <c>labels</c> included: the record's name is only added where the writer did not already say it.
+    /// </summary>
+    public static JsonElement? Labelled(JsonElement? metadata, string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return metadata;
+        }
+
+        var merged = metadata is { ValueKind: JsonValueKind.Object } given
+            ? JsonNode.Parse(given.GetRawText())!.AsObject()
+            : metadata is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined } other ? new JsonObject { ["details"] = JsonNode.Parse(other.GetRawText()) } : [];
+
+        merged["label"] ??= label;
+        var labels = merged["labels"] as JsonObject;
+        if (labels is null)
+        {
+            labels = [];
+            merged["labels"] = labels;
+        }
+
+        labels["record"] ??= label;
+        return JsonSerializer.SerializeToElement(merged);
     }
 }

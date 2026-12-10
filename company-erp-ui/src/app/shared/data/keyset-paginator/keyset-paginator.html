@@ -1,0 +1,26 @@
+<nav class="paginator" [attr.aria-label]="label() ?? text.paginatorLabel">
+  @if (choosable()) {
+    <div class="size">
+      <!-- The chip names itself ("Rows per page: 50"), so these words are only for the eye. -->
+      <span class="size-label" aria-hidden="true">{{ text.paginatorRowsPerPage }}</span>
+      <erp-select variant="chip" size="sm" [ariaLabel]="text.paginatorRowsPerPage" [options]="sizeOptions()" [value]="pageSize()" (valueChange)="onSize($event)" />
+    </div>
+  }
+
+  <div class="where">
+    <!-- The one live region: what it says changes with where the person is, and that is what is read out. -->
+    <p class="range" aria-live="polite" aria-atomic="true">{{ summary() }}</p>
+
+    <div class="buttons">
+      <span class="nav" data-page-button="newest">
+        <erp-icon-button icon="chevrons-left" variant="secondary" size="sm" [label]="text.keysetNewest" [disabled]="!hasNewer()" (action)="go('newest')" />
+      </span>
+      <span class="nav" data-page-button="newer">
+        <erp-button variant="secondary" size="sm" icon="chevron-left" [disabled]="!hasNewer()" (action)="go('newer')">{{ text.keysetNewer }}</erp-button>
+      </span>
+      <span class="nav" data-page-button="older">
+        <erp-button variant="secondary" size="sm" icon="chevron-right" iconPosition="end" [disabled]="!hasOlder()" (action)="go('older')">{{ text.keysetOlder }}</erp-button>
+      </span>
+    </div>
+  </div>
+</nav>

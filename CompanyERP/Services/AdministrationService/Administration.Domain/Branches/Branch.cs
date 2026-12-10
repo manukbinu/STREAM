@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.SharedKernel.Entities;
+using CompanyERP.SharedKernel.Organization;
 using CompanyERP.SharedKernel.Results;
 
 namespace CompanyERP.Administration.Domain.Branches;
@@ -23,7 +24,7 @@ public sealed record BranchProfile(
 /// copy of its code, name and state, fed by an event written whenever it changes. Switching it on or off is recorded by the entity itself.
 /// </summary>
 [ActivityScope("Administration", "Basic")]
-public sealed class Branch : CompanyEntity, IHasAuditLabel
+public sealed class Branch : CompanyEntity, IHasAuditLabel, IBranchRecord
 {
     private Branch()
     {

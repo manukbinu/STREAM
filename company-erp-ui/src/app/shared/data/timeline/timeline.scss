@@ -1,0 +1,175 @@
+@use '../../styles/mixins';
+
+// Flat: it is read (docs/adr/0014). A line runs down the markers, each marker is a small round tint with a hairline, and nothing has depth or blur.
+
+:host {
+  display: block;
+  min-inline-size: 0;
+  color: var(--erp-color-text);
+}
+
+.notice {
+  margin-block-end: var(--erp-space-4);
+}
+
+.message {
+  margin: 0 0 var(--erp-space-3);
+}
+
+.timeline {
+  display: grid;
+  gap: var(--erp-timeline-day-gap);
+}
+
+.day {
+  display: grid;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+}
+
+.heading {
+  color: var(--erp-timeline-heading-color);
+  font-size: var(--erp-timeline-heading-size);
+  font-weight: var(--erp-timeline-heading-weight);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  line-height: var(--erp-line-height-tight);
+  text-transform: uppercase;
+}
+
+.events {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--erp-timeline-marker-size) minmax(0, 1fr);
+  column-gap: var(--erp-timeline-column-gap);
+  padding-block-end: var(--erp-timeline-event-gap);
+}
+
+.event:last-child {
+  padding-block-end: 0;
+}
+
+// The line: from under this marker to where the next one begins. The last event has nothing below it.
+.event::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--erp-timeline-marker-size) 0;
+  inset-inline-start: calc((var(--erp-timeline-marker-size) - var(--erp-timeline-line-width)) / 2);
+  inline-size: var(--erp-timeline-line-width);
+  background: var(--erp-timeline-line-color);
+}
+
+.event:last-child::before {
+  display: none;
+}
+
+// A marker: the kind of event, as a drawing. The tint is only the same thing said again; the title says it in words.
+.marker {
+  display: grid;
+  place-items: center;
+  inline-size: var(--erp-timeline-marker-size);
+  block-size: var(--erp-timeline-marker-size);
+  border: var(--erp-border-width) solid var(--erp-timeline-marker-border-color);
+  border-radius: var(--erp-radius-full);
+  background: var(--erp-timeline-marker-bg);
+  color: var(--erp-timeline-marker-color);
+}
+
+@each $tone in (success, warning, danger, info) {
+  .event[data-tone='#{$tone}'] .marker {
+    border-color: var(--erp-color-#{$tone}-border);
+    background: var(--erp-color-#{$tone}-subtle);
+    color: var(--erp-color-#{$tone}-text);
+  }
+}
+
+.dot {
+  inline-size: var(--erp-badge-dot-size);
+  block-size: var(--erp-badge-dot-size);
+  border-radius: var(--erp-radius-full);
+  background: currentcolor;
+}
+
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--erp-space-1);
+  min-inline-size: 0;
+  // The marker is as tall as a line of text and a little more: the first line is centred on it.
+  padding-block-start: max(0rem, calc((var(--erp-timeline-marker-size) - 1lh) / 2));
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--erp-space-3);
+}
+
+.title {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  font-weight: var(--erp-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.time {
+  flex: none;
+  color: var(--erp-timeline-time-color);
+  font-size: var(--erp-timeline-time-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.description,
+.actor {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  min-inline-size: 0;
+  margin-block-start: var(--erp-space-1);
+}
+
+.detail:empty {
+  display: none;
+}
+
+.placeholders {
+  display: grid;
+  gap: var(--erp-timeline-event-gap);
+}
+
+.placeholder {
+  display: grid;
+  grid-template-columns: var(--erp-timeline-marker-size) minmax(0, 1fr);
+  column-gap: var(--erp-timeline-column-gap);
+  align-items: center;
+}
+
+.lines {
+  display: grid;
+  gap: var(--erp-space-2);
+}
+
+.more {
+  margin-block-start: var(--erp-space-4);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.status {
+  @include mixins.visually-hidden;
+}

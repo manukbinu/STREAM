@@ -49,6 +49,10 @@
                 />
               </erp-description-list>
 
+              @if (canShowHistory()) {
+                <div erpFormSpan="full"><erp-button variant="secondary" size="sm" icon="history" (action)="showHistory()">History of this year</erp-button></div>
+              }
+
               @if (dirty() && footerActions().length > 0) {
                 <erp-alert erpFormSpan="full" tone="info">Save your changes before opening, closing, locking or reopening this year: those act on the year as it was saved.</erp-alert>
               }

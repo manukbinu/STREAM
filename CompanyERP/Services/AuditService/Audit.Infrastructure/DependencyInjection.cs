@@ -17,6 +17,8 @@ public static class DependencyInjection
     {
         services.AddErpPersistence<AuditDbContext>(ServiceNames.Audit, DatabaseSchemas.Activity, "Audit");
         services.AddScoped<IActivityLogStore, ActivityLogStore>();
+        services.AddScoped<IAuditDb>(provider => provider.GetRequiredService<AuditDbContext>());
+        services.AddScoped<ISourceStatusStore, SourceStatusStore>();
         return services;
     }
 }

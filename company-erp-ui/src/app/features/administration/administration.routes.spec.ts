@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, type ActivatedRouteSnapshot, type CanActivateFn, type RouterStateSnapshot } from '@angular/router';
 import { PermissionStore } from '@erp/core';
+import { ActivityLogList } from './activity-log/activity-log-list';
 import { ADMINISTRATION_ROUTES } from './administration.routes';
 import { FinancialPeriodList } from './financial/financial-periods/financial-period-list';
 import { FinancialYearList } from './financial/financial-years/financial-year-list';
@@ -12,6 +13,7 @@ describe('the Administration routes', () => {
   describe.each([
     ['financial-years', 'Financial years', ADMINISTRATION_PERMISSIONS.financialYear.view, () => FinancialYearList],
     ['financial-periods', 'Financial periods', ADMINISTRATION_PERMISSIONS.financialPeriod.view, () => FinancialPeriodList],
+    ['activity-log', 'Activity log', ADMINISTRATION_PERMISSIONS.activityLog.view, () => ActivityLogList],
   ] as const)('%s', (path, title, view, screen) => {
     it('is a screen of its own, with a title, loaded when it is opened', async () => {
       const route = routeOf(path);
@@ -63,6 +65,6 @@ describe('the Administration routes', () => {
     const paths = ADMINISTRATION_ROUTES.map((route) => route.path ?? '');
 
     expect(paths.filter((path) => /(^|\/)(new|create|add|edit)$/.test(path))).toEqual([]);
-    expect(paths).toEqual(expect.arrayContaining(['companies', 'branches', 'users', 'roles', 'financial-years', 'financial-periods']));
+    expect(paths).toEqual(expect.arrayContaining(['companies', 'branches', 'users', 'roles', 'financial-years', 'financial-periods', 'activity-log']));
   });
 });

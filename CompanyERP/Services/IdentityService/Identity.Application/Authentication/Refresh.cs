@@ -122,7 +122,8 @@ internal sealed class RefreshHandler(
             ModuleName: "Authentication",
             EntityName: nameof(UserSession),
             RecordId: session.Id.ToString(CultureInfo.InvariantCulture),
-            AdditionalMetadata: JsonSerializer.SerializeToElement(new { reason = SessionRevocationReasons.TokenReuse })));
+            AdditionalMetadata: JsonSerializer.SerializeToElement(new { reason = SessionRevocationReasons.TokenReuse }),
+            Label: user.Username));
 
         await db.SaveChangesAsync(cancellationToken);
     }

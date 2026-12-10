@@ -213,6 +213,72 @@ export interface UiText {
   readonly permissionTreeKeyDenied: string;
   readonly permissionTreeKeyNone: string;
   // [tree-text-end]
+
+  // --- activity (Stage 7): the date range picker, the diff viewer, the timeline, the keyset paginator ---
+  // [activity-text-begin] the owner of this group adds its words between these markers.
+  // A text with a `{name}` in it has that part filled in when it is shown (`fillText`), so another language can put it where it belongs.
+
+  /** The date range picker: its default name, the two ends, the name of the row of quick choices and what each of them is. */
+  readonly dateRangeLabel: string;
+  readonly dateRangeFrom: string;
+  readonly dateRangeTo: string;
+  readonly dateRangePresets: string;
+  readonly dateRangeToday: string;
+  readonly dateRangeLast7Days: string;
+  readonly dateRangeLast30Days: string;
+  readonly dateRangeThisMonth: string;
+  readonly dateRangeClear: string;
+  /** What a read-only range says when only one end is set: "From 1 Jan 2026", "Until 31 Dec 2026". `{date}` is the day, already written. */
+  readonly dateRangeFromOnly: string;
+  readonly dateRangeUntilOnly: string;
+
+  /** The diff viewer: its default name, the headings of its columns, and what became of a property. */
+  readonly diffLabel: string;
+  readonly diffProperty: string;
+  readonly diffBefore: string;
+  readonly diffAfter: string;
+  readonly diffAdded: string;
+  readonly diffRemoved: string;
+  readonly diffChanged: string;
+  readonly diffUnchanged: string;
+  /** What a value that is nothing is called: nothing at all, an empty text, an empty list, an empty object. And yes and no. */
+  readonly diffEmpty: string;
+  readonly diffEmptyText: string;
+  readonly diffEmptyList: string;
+  readonly diffEmptyObject: string;
+  readonly diffYes: string;
+  readonly diffNo: string;
+  /** One place in a list: "Item 3". `{n}` is its number, from 1. */
+  readonly diffItem: string;
+  /** What a screen reader hears where a property was not there (before it was added, after it was removed). */
+  readonly diffNotThere: string;
+  readonly diffNoValues: string;
+  readonly diffNothingChanged: string;
+  /** How many properties are left out because there are too many: "Not shown: 12 more." */
+  readonly diffOmitted: string;
+  /** The buttons that show the rest of a long value, and less of it again; `{name}` is the property. */
+  readonly diffShowMore: string;
+  readonly diffShowLess: string;
+  readonly diffShowMoreOf: string;
+  readonly diffShowLessOf: string;
+  /** What kind of value a property had and has, when that is what changed: "5 · number" and "5 · text". */
+  readonly diffTypeText: string;
+  readonly diffTypeNumber: string;
+  readonly diffTypeYesNo: string;
+  readonly diffTypeList: string;
+  readonly diffTypeObject: string;
+
+  /** The timeline: the words over a day, and what it says when it is empty and when it could not be loaded. */
+  readonly timelineToday: string;
+  readonly timelineYesterday: string;
+  readonly timelineEmptyTitle: string;
+  readonly timelineLoadFailed: string;
+
+  /** The keyset paginator, for a list that has no pages but a way to the older and to the newer: its buttons. */
+  readonly keysetNewer: string;
+  readonly keysetOlder: string;
+  readonly keysetNewest: string;
+  // [activity-text-end]
 }
 
 export const DEFAULT_UI_TEXT: UiText = {
@@ -355,6 +421,58 @@ export const DEFAULT_UI_TEXT: UiText = {
   permissionTreeKeyDenied: 'Taken away directly',
   permissionTreeKeyNone: 'Not given',
   // [tree-defaults-end]
+
+  // [activity-defaults-begin]
+  dateRangeLabel: 'Date range',
+  dateRangeFrom: 'From',
+  dateRangeTo: 'To',
+  dateRangePresets: 'Quick choices',
+  dateRangeToday: 'Today',
+  dateRangeLast7Days: 'Last 7 days',
+  dateRangeLast30Days: 'Last 30 days',
+  dateRangeThisMonth: 'This month',
+  dateRangeClear: 'Clear',
+  dateRangeFromOnly: 'From {date}',
+  dateRangeUntilOnly: 'Until {date}',
+
+  diffLabel: 'Changes',
+  diffProperty: 'Property',
+  diffBefore: 'Before',
+  diffAfter: 'After',
+  diffAdded: 'Added',
+  diffRemoved: 'Removed',
+  diffChanged: 'Changed',
+  diffUnchanged: 'Unchanged',
+  diffEmpty: 'empty',
+  diffEmptyText: 'empty text',
+  diffEmptyList: 'empty list',
+  diffEmptyObject: 'empty object',
+  diffYes: 'Yes',
+  diffNo: 'No',
+  diffItem: 'Item {n}',
+  diffNotThere: 'Not there',
+  diffNoValues: 'No values were recorded.',
+  diffNothingChanged: 'Nothing changed.',
+  diffOmitted: 'Not shown: {count} more.',
+  diffShowMore: 'Show more',
+  diffShowLess: 'Show less',
+  diffShowMoreOf: 'Show more of {name}',
+  diffShowLessOf: 'Show less of {name}',
+  diffTypeText: 'text',
+  diffTypeNumber: 'number',
+  diffTypeYesNo: 'yes or no',
+  diffTypeList: 'list',
+  diffTypeObject: 'object',
+
+  timelineToday: 'Today',
+  timelineYesterday: 'Yesterday',
+  timelineEmptyTitle: 'Nothing here yet',
+  timelineLoadFailed: 'This could not be loaded',
+
+  keysetNewer: 'Newer',
+  keysetOlder: 'Older',
+  keysetNewest: 'Newest',
+  // [activity-defaults-end]
 };
 
 export const UI_TEXT = new InjectionToken<UiText>('UI_TEXT', { factory: () => DEFAULT_UI_TEXT });

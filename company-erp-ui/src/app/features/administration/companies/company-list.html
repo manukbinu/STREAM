@@ -25,7 +25,7 @@
     (sortChange)="query.setSort($event)"
     (retry)="list.reload()"
     [emptyTitle]="query.activeFilterCount() > 0 ? 'No company matches' : 'No companies yet'"
-    [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filter, or clear them.' : 'Add the first company: the header, the branches and the people all start from it.'"
+    [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filter, or clear them.' : emptyText('Add the first company: the header, the branches and the people all start from it.', 'No company is in your scope yet. An administrator gives people the companies they work in.')"
   >
     <erp-column id="code" header="Code" sortable primary>
       <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.code }}</erp-record-link></ng-template>

@@ -4,8 +4,8 @@ import { ADMINISTRATION_PERMISSIONS as permissions } from './permissions';
 
 /**
  * The Administration screens, loaded together and only when one of them is opened. Each is a list; adding, changing and looking at a record
- * happen in the modal over it, so there is no route to add or edit (docs/adr/0015, 0028). The menu entries that have no screen yet (the activity
- * log) are not here: they land on the placeholder like every other entry.
+ * happen in the modal over it, so there is no route to add or edit (docs/adr/0015, 0028). A menu entry that has no screen yet is not here: it lands
+ * on the placeholder like every other entry.
  */
 export const ADMINISTRATION_ROUTES: Routes = [
   {
@@ -45,5 +45,12 @@ export const ADMINISTRATION_ROUTES: Routes = [
     title: 'Financial periods',
     canActivate: [permissionGuard(permissions.financialPeriod.view)],
     loadComponent: () => import('./financial/financial-periods/financial-period-list').then((module) => module.FinancialPeriodList),
+  },
+  // The activity log (Stage 7): read, filtered, paged and opened; nothing in it can be changed, so it has no permission but the one to look.
+  {
+    path: 'activity-log',
+    title: 'Activity log',
+    canActivate: [permissionGuard(permissions.activityLog.view)],
+    loadComponent: () => import('./activity-log/activity-log-list').then((module) => module.ActivityLogList),
   },
 ];

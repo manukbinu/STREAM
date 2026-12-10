@@ -56,7 +56,7 @@ test.describe('from desktop to phone', () => {
 
     for (const size of [SIZES.tablet, SIZES.phone]) {
       await page.setViewportSize(size);
-      for (const path of ['/administration/companies', '/administration/branches', '/administration/users', '/administration/roles', '/administration/financial-years', '/administration/financial-periods']) {
+      for (const path of ['/administration/companies', '/administration/branches', '/administration/users', '/administration/roles', '/administration/financial-years', '/administration/financial-periods', '/administration/activity-log']) {
         await page.goto(path);
         await expect(page.getByRole('main')).toBeVisible();
         await expectNoSidewaysScroll(page);

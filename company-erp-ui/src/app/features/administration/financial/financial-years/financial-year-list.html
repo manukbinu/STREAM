@@ -30,7 +30,7 @@
       [emptyDescription]="
         query.activeFilterCount() > 0
           ? 'Change the search or the filters, or clear them.'
-          : 'Add the first financial year of ' + companyName() + ': its periods are made with it, and nothing is posted until it is open.'
+          : emptyText('Add the first financial year of ' + companyName() + ': its periods are made with it, and nothing is posted until it is open.', companyName() + ' has no financial year yet.')
       "
     >
       <erp-column id="code" header="Code" sortable primary width="fit">

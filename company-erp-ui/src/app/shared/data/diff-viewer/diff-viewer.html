@@ -1,0 +1,62 @@
+@if (rows().length === 0) {
+  <p class="empty" role="status">{{ emptyMessage() }}</p>
+} @else {
+  <!-- The words over the columns, for the eye: every value has its own "Before" or "After" for a screen reader, which is why this is not read. -->
+  <div class="head" aria-hidden="true">
+    <span>{{ text.diffProperty }}</span>
+    <span>{{ beforeHeading() }}</span>
+    <span>{{ afterHeading() }}</span>
+  </div>
+
+  <ul class="rows" [attr.aria-label]="label() ?? text.diffLabel">
+    @for (row of rows(); track row.key) {
+      <li class="row" [attr.data-kind]="row.kind">
+        <div class="name">
+          <span class="property">{{ row.name }}</span>
+          <erp-status-badge [tone]="row.badge.tone" [icon]="row.badge.icon" [label]="row.badge.label" />
+        </div>
+        <ng-container [ngTemplateOutlet]="cell" [ngTemplateOutletContext]="{ $implicit: row.before, side: 'before', row: row }" />
+        <ng-container [ngTemplateOutlet]="cell" [ngTemplateOutletContext]="{ $implicit: row.after, side: 'after', row: row }" />
+      </li>
+    }
+  </ul>
+
+  @if (omitted() > 0) {
+    <p class="note">{{ omittedText() }}</p>
+  }
+}
+
+<!-- One side of a property. A side that is not there (before an addition, after a removal) says so in words that only a screen reader hears. -->
+<ng-template #cell let-cell let-side="side" let-row="row">
+  <div class="cell" [attr.data-side]="side">
+    <span class="side">{{ sideLabel(side) }}</span>
+    @if (cell) {
+      <span class="box">
+        @if (row.kind !== 'unchanged') {
+          <erp-icon class="mark" [name]="side === 'before' ? 'minus' : 'plus'" size="sm" />
+        }
+        <span class="body">
+          @if (cell.shown.kind === 'instant') {
+            <time class="value" [attr.datetime]="cell.shown.instant.iso" [erpTooltip]="cell.shown.instant.utc">{{ cell.text }}</time>
+          } @else {
+            <span class="value" [attr.data-kind]="cell.shown.kind">{{ cell.text }}</span>
+          }
+          <!-- The spaces are not seen, because the parts are flex items; they are what keeps "Viewer", "(3)" and "number" from running together in the name. -->
+          @if (cell.shown.raw) {
+            &ngsp;<span class="raw">({{ cell.shown.raw }})</span>
+          }
+          @if (cell.type) {
+            &ngsp;<span class="type">{{ cell.type }}</span>
+          }
+        </span>
+      </span>
+      @if (cell.long) {
+        <erp-button class="more" size="sm" variant="ghost" [label]="toggleLabel(row, cell)" (action)="toggle(cell)">
+          {{ cell.open ? text.diffShowLess : text.diffShowMore }}
+        </erp-button>
+      }
+    } @else {
+      <span class="absent"><span aria-hidden="true">&mdash;</span><span class="hidden">{{ text.diffNotThere }}</span></span>
+    }
+  </div>
+</ng-template>

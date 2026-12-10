@@ -21,6 +21,7 @@ import {
   type SelectOption,
 } from '@erp/ui';
 import { catchError, map, of } from 'rxjs';
+import { injectEmptyText } from '../data/empty-text';
 import { injectRecordList, type RowCommand } from '../data/record-list';
 import { rowActionsFor } from '../data/row-actions';
 import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../data/status';
@@ -48,6 +49,7 @@ export class UserList {
   private readonly modals = inject(ModalService);
   private readonly me = inject(AuthService);
   protected readonly permissions = ADMINISTRATION_PERMISSIONS.user;
+  protected readonly emptyText = injectEmptyText(this.permissions.create);
 
   protected readonly query = injectListQuery({
     defaultSort: { by: 'displayName', direction: 'asc' },

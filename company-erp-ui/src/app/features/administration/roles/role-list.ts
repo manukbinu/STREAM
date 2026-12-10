@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, PERMISSION_CHECKER, Paginator, RecordLink, RecordModals, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type RowAction, type SelectOption } from '@erp/ui';
+import { injectEmptyText } from '../data/empty-text';
 import { injectRecordList, type RowCommand } from '../data/record-list';
 import { rowActionsFor } from '../data/row-actions';
 import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../data/status';
@@ -26,6 +27,7 @@ export class RoleList {
   private readonly checker = inject(PERMISSION_CHECKER);
   private readonly recordModals = inject(RecordModals);
   protected readonly permissions = ADMINISTRATION_PERMISSIONS.role;
+  protected readonly emptyText = injectEmptyText(this.permissions.create);
 
   protected readonly query = injectListQuery({
     defaultSort: { by: 'name', direction: 'asc' },

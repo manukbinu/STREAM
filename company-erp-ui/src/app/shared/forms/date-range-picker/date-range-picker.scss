@@ -1,0 +1,83 @@
+@use '../well';
+
+// Two inset wells ("type here") and a row of small raised choices under them (docs/adr/0014). The wells share a line when there is room and take a line
+// each when there is not, and the choices wrap. Each well says its own word ("From", "To"), so nothing between them has to stay in step with the wrapping.
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+@include well.well;
+
+.range {
+  display: grid;
+  gap: var(--erp-space-2);
+  min-width: 0;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-date-range-gap);
+  min-width: 0;
+}
+
+// A well that holds the word in front of its date: "From", then the browser's own field.
+.well {
+  display: flex;
+  flex: 1 1 var(--erp-date-range-field-width);
+  align-items: center;
+  gap: var(--erp-date-range-prefix-gap);
+  min-width: 0;
+  padding-inline-start: var(--erp-input-padding-x);
+}
+
+.prefix {
+  flex: none;
+  color: var(--erp-input-placeholder);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-field-label-weight);
+}
+
+// The field is the browser's own: its keyboard, its calendar, the order of its day, month and year. What is decided here is how it sits in the well.
+.native {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  padding-inline-start: 0;
+}
+
+// Nothing chosen yet: "dd/mm/yyyy" is muted, as a placeholder is, until the person is in the field.
+.native[data-empty]:not(:focus) {
+  color: var(--erp-input-placeholder);
+}
+
+.native::-webkit-datetime-edit {
+  padding: 0;
+}
+
+// The button that opens the calendar. `color-scheme` follows the theme, so the browser draws it light on a dark well and dark on a light one.
+.native::-webkit-calendar-picker-indicator {
+  margin: 0;
+  margin-inline-start: var(--erp-space-2);
+  padding: var(--erp-space-1);
+  border-radius: var(--erp-radius-sm);
+  cursor: pointer;
+}
+
+.native::-webkit-calendar-picker-indicator:hover {
+  background-color: var(--erp-color-hover);
+}
+
+.native:disabled::-webkit-calendar-picker-indicator {
+  cursor: not-allowed;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-date-range-gap);
+}

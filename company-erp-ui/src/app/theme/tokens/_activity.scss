@@ -1,0 +1,71 @@
+// Tier 3, activity: the date range picker, the diff viewer, the timeline and the keyset paginator (Stage 7).
+//
+//   rule below   plain values
+//   `theme`      colours, included by both theme mixins
+//   `density`    sizes that follow the density
+//
+// What repeats and scrolls is flat (docs/adr/0014): the rows of a diff and the events of a timeline are told apart by a hairline and by what they
+// say, with no depth and no blur. The only controls in this group that are drawn raised or inset are the ones a person presses and types in: the
+// two wells of the date range and its quick choices.
+
+:root {
+  // The date range picker: the space between its two wells, and between its quick choices. The word in front of a date ("From") is part of its well.
+  --erp-date-range-gap: var(--erp-space-2);
+  --erp-date-range-field-width: 11rem;
+  --erp-date-range-prefix-gap: var(--erp-space-2);
+
+  // The diff viewer. It measures the room it is given, not the window: side by side where there is room, stacked where there is not.
+  --erp-diff-font-size: var(--erp-font-size-sm);
+  --erp-diff-head-font-size: var(--erp-font-size-xs);
+  --erp-diff-head-weight: var(--erp-font-weight-semibold);
+  --erp-diff-name-width: 13rem;
+  --erp-diff-gap: var(--erp-space-3);
+  --erp-diff-value-padding-x: var(--erp-space-3);
+  --erp-diff-value-padding-y: var(--erp-space-2);
+  --erp-diff-value-radius: var(--erp-radius-sm);
+  --erp-diff-new-weight: var(--erp-font-weight-medium);
+
+  // The timeline: a line down the markers, and a marker for each event.
+  --erp-timeline-line-width: 0.125rem;
+  --erp-timeline-column-gap: var(--erp-space-3);
+  --erp-timeline-day-gap: var(--erp-space-6);
+  --erp-timeline-heading-size: var(--erp-font-size-xs);
+  --erp-timeline-heading-weight: var(--erp-font-weight-semibold);
+  --erp-timeline-time-size: var(--erp-font-size-xs);
+
+  // The keyset paginator: the paginator's own spacing.
+  --erp-keyset-gap: var(--erp-space-3);
+}
+
+@mixin theme {
+  // Only aliases of tier 2 colours, so the WCAG audit of those (text and muted text on every surface, the status text on its own tint) already
+  // covers every pair used here. What was is the danger hue's text on its tint and what is is the success hue's, each with a line, a sign and a word
+  // beside it: never colour alone.
+
+  --erp-diff-row-border-color: var(--erp-color-border);
+  --erp-diff-head-color: var(--erp-color-text-muted);
+  --erp-diff-removed-bg: var(--erp-color-danger-subtle);
+  --erp-diff-removed-color: var(--erp-color-danger-text);
+  --erp-diff-added-bg: var(--erp-color-success-subtle);
+  --erp-diff-added-color: var(--erp-color-success-text);
+
+  --erp-timeline-line-color: var(--erp-color-border-strong);
+  --erp-timeline-heading-color: var(--erp-color-text-muted);
+  --erp-timeline-time-color: var(--erp-color-text-muted);
+  // A marker is a small well of the sunken surface with a hairline, as a badge is a tint with one.
+  --erp-timeline-marker-bg: var(--erp-color-surface-sunken);
+  --erp-timeline-marker-color: var(--erp-color-text-muted);
+  --erp-timeline-marker-border-color: var(--erp-color-border-strong);
+}
+
+@mixin density($density) {
+  @if $density == compact {
+    --erp-timeline-marker-size: 1.5rem;
+    --erp-timeline-event-gap: var(--erp-space-3);
+    --erp-diff-row-padding-y: var(--erp-space-2);
+  } @else {
+    --erp-timeline-marker-size: 1.75rem;
+    --erp-timeline-event-gap: var(--erp-space-4);
+    --erp-diff-row-padding-y: var(--erp-space-3);
+  }
+}

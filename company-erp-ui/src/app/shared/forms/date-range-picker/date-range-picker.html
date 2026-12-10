@@ -1,0 +1,67 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [required]="isRequired()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="messages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+  [reserve]="reserve()"
+>
+  @if (isReadonly()) {
+    <erp-field-value [value]="readonlyText()" />
+  } @else {
+    <!-- The two fields and the quick choices are one control: a group, named by the label, or by what the screen says, or by the library's own words. -->
+    <div class="range" role="group" [attr.aria-labelledby]="label() ? labelId : null" [attr.aria-label]="label() ? null : (ariaLabel() ?? text.dateRangeLabel)">
+      <div class="fields">
+        <div class="well" [attr.data-size]="size()" [attr.data-invalid]="invalidFrom() ? '' : null" [attr.data-disabled]="isDisabled() ? '' : null">
+          <label class="prefix" [attr.for]="fromId">{{ text.dateRangeFrom }}</label>
+          <input
+            #fromField
+            class="native"
+            type="date"
+            data-erp-focus
+            [id]="fromId"
+            [disabled]="isDisabled()"
+            [attr.max]="range().to"
+            [attr.data-empty]="fromEmpty() ? '' : null"
+            [attr.aria-required]="isRequired() ? 'true' : null"
+            [attr.aria-invalid]="invalidFrom() ? 'true' : null"
+            [attr.aria-describedby]="describedByIds()"
+            (input)="onInput('from')"
+            (change)="onInput('from')"
+            (blur)="onBlur('from')"
+          />
+        </div>
+        <div class="well" [attr.data-size]="size()" [attr.data-invalid]="invalidTo() ? '' : null" [attr.data-disabled]="isDisabled() ? '' : null">
+          <label class="prefix" [attr.for]="toId">{{ text.dateRangeTo }}</label>
+          <input
+            #toField
+            class="native"
+            type="date"
+            [id]="toId"
+            [disabled]="isDisabled()"
+            [attr.min]="range().from"
+            [attr.data-empty]="toEmpty() ? '' : null"
+            [attr.aria-required]="isRequired() ? 'true' : null"
+            [attr.aria-invalid]="invalidTo() ? 'true' : null"
+            [attr.aria-describedby]="describedByIds()"
+            (input)="onInput('to')"
+            (change)="onInput('to')"
+            (blur)="onBlur('to')"
+          />
+        </div>
+      </div>
+
+      @if (presets()) {
+        <div class="presets" role="group" [attr.aria-label]="text.dateRangePresets">
+          @for (choice of choices(); track choice.id) {
+            <erp-button size="sm" [pressed]="choice.active" [disabled]="isDisabled()" (action)="choose(choice)">{{ choice.label }}</erp-button>
+          }
+          <erp-button size="sm" variant="ghost" icon="x" [disabled]="isDisabled() || !canClear()" (action)="clear()">{{ text.dateRangeClear }}</erp-button>
+        </div>
+      }
+    </div>
+  }
+</erp-form-field>

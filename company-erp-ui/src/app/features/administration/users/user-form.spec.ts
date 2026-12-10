@@ -7,6 +7,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
 import { permissionCatalog } from '../../../../testing/permissions';
+import { ActivityLogApi } from '../activity-log/activity-log-api';
 import { PermissionsApi } from '../permissions-api';
 import { UserForm } from './user-form';
 import type { UserAccess, UserDetail } from './user-models';
@@ -61,12 +62,14 @@ describe('UserForm', () => {
   const catalog = vi.fn();
   const userPermissions = vi.fn();
   const setUserRule = vi.fn();
+  const userActivity = vi.fn();
   let allowed: (code: string) => boolean;
   let tab: string | null;
 
   beforeEach(() => {
-    [create, update, access, saveAccess, catalog, userPermissions, setUserRule].forEach((call) => call.mockReset());
+    [create, update, access, saveAccess, catalog, userPermissions, setUserRule, userActivity].forEach((call) => call.mockReset());
     access.mockReturnValue(of(ACCESS));
+    userActivity.mockReturnValue(of({ items: [], olderCursor: null, newerCursor: null }));
     catalog.mockReturnValue(of(permissionCatalog()));
     userPermissions.mockReturnValue(of({ version: 41, rules: [] }));
     allowed = () => true;
@@ -75,6 +78,7 @@ describe('UserForm', () => {
       providers: [
         { provide: UsersApi, useValue: { create, update, access, saveAccess } },
         { provide: PermissionsApi, useValue: { catalog, userPermissions, setUserRule, removeUserRule: vi.fn() } },
+        { provide: ActivityLogApi, useValue: { userActivity, get: vi.fn() } },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(tab === null ? {} : { tab }) } } },
       ],
@@ -152,12 +156,13 @@ describe('UserForm', () => {
   });
 
   describe('changing a person', () => {
-    it('has a Profile tab, a Roles and access tab and a Permissions tab, shows the username but does not let it change', async () => {
+    it('has a Profile tab, a Roles and access tab, a Permissions tab and an Activity tab, shows the username but does not let it change', async () => {
       await open('edit', USER);
 
       expect(tabButton('Profile')).toBeTruthy();
       expect(tabButton('Roles and access')).toBeTruthy();
       expect(tabButton('Permissions')).toBeTruthy();
+      expect(tabButton('Activity')).toBeTruthy();
       expect(field('Username').value).toBe('ada');
       expect(field('Username').disabled).toBe(true);
       expect(field('Display name').value).toBe('Ada Lovelace');
@@ -230,6 +235,43 @@ describe('UserForm', () => {
       // Save does what it always does: the profile, against the version it was loaded with.
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
+      expect(update).toHaveBeenCalledExactlyOnceWith(7, { displayName: 'Ada L.', email: 'ada@example.test', version: 41 });
+      expect(saveAccess).not.toHaveBeenCalled();
+    });
+
+    it('loads what the person did only when the Activity tab is shown, and shows it', async () => {
+      userActivity.mockReturnValue(
+        of({ items: [{ id: 5, activityDateTime: '2026-12-09T12:00:00Z', userId: 7, username: 'ada', companyId: null, branchId: null, financialPeriodId: null, activityType: 'Login', module: null, section: null, entity: null, recordId: null, actionDescription: 'Signed in', sourceService: 'identity' }], olderCursor: null, newerCursor: null }),
+      );
+      await open('edit', USER);
+      expect(userActivity).not.toHaveBeenCalled();
+
+      tabButton('Activity').click();
+
+      await vi.waitFor(() => expect(userActivity).toHaveBeenCalledExactlyOnceWith(7, { limit: 25 }));
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('What Ada Lovelace did'));
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Signed in'));
+    });
+
+    it('opens on the activity tab when the address asks for it', async () => {
+      await open('edit', USER, 'activity');
+
+      await vi.waitFor(() => expect(userActivity).toHaveBeenCalledWith(7, { limit: 25 }));
+      expect(tabButton('Activity').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('does not make the record dirty, or change what Save does, when the Activity tab has been looked at', async () => {
+      update.mockReturnValue(of({ ...USER, displayName: 'Ada L.', version: 42 }));
+      const ref = await open('edit', USER);
+      tabButton('Activity').click();
+      await vi.waitFor(() => expect(userActivity).toHaveBeenCalled());
+      tabButton('Profile').click();
+      await vi.waitFor(() => expect(field('Display name')).toBeTruthy());
+
+      typeInto(field('Display name'), 'Ada L.');
+      buttonByName(dialog(), 'Save').click();
+
+      expect((await lastValueFrom(ref.closed))?.displayName).toBe('Ada L.');
       expect(update).toHaveBeenCalledExactlyOnceWith(7, { displayName: 'Ada L.', email: 'ada@example.test', version: 41 });
       expect(saveAccess).not.toHaveBeenCalled();
     });
@@ -309,6 +351,21 @@ describe('UserForm', () => {
 
       expect(tabButton('Roles and access')).toBeUndefined();
       expect(tabButton('Permissions')).toBeUndefined();
+    });
+
+    it('hides the Activity tab from a person who may not read the activity log, and shows the rest', async () => {
+      allowed = (code) => !code.includes('.activity-log.');
+      await open('edit', USER);
+
+      expect(tabButton('Activity')).toBeUndefined();
+      expect(tabButton('Roles and access')).toBeTruthy();
+      expect(userActivity).not.toHaveBeenCalled();
+    });
+
+    it('shows the Activity tab in a view, where it is the same list', async () => {
+      await open('view', USER);
+
+      expect(tabButton('Activity')).toBeTruthy();
     });
 
     it('shows the permissions given directly as they are, with no way to change them, in a view', async () => {

@@ -31,15 +31,10 @@ public sealed class ActivityEventValidator : AbstractValidator<ActivityEvent>
 {
     private const int MaxPayloadBytes = 64 * 1024;
 
-    private static readonly HashSet<string> KnownSources = new(StringComparer.Ordinal)
-    {
-        ServiceNames.Gateway, ServiceNames.Identity, ServiceNames.Administration, ServiceNames.Audit,
-    };
-
     public ActivityEventValidator(TimeProvider timeProvider)
     {
         RuleFor(e => e.EventId).NotEmpty();
-        RuleFor(e => e.SourceService).NotEmpty().Must(source => KnownSources.Contains(source)).WithMessage("Unknown source service.");
+        RuleFor(e => e.SourceService).NotEmpty().Must(source => KnownSources.Names.Contains(source)).WithMessage("Unknown source service.");
         RuleFor(e => e.OccurredAt)
             .Must(at => at != default).WithMessage("occurredAt is required.")
             .Must(at => at <= timeProvider.GetUtcNow().AddMinutes(5)).WithMessage("occurredAt is in the future.");

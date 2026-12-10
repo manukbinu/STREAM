@@ -89,6 +89,15 @@ A company or branch that Administration changes reaches Identity through the out
 
 Overlap is refused twice, once by the handler (a message on the date field) and once by PostgreSQL: the migration installs the trusted extension `btree_gist` and adds two exclusion constraints, `ex_financial_years_no_overlap` and `ex_financial_periods_no_overlap` (`EXCLUDE USING gist (company_id WITH =, daterange(start_date, end_date, '[]') WITH &&) WHERE (is_deleted = false)`), so two administrators saving at the same moment cannot both succeed; the loser gets the same answer. Year commands lock the year row (`FOR NO KEY UPDATE`) and period commands share-lock it inside their transaction, so a close and a write cannot pass each other. Like branches, the two tables have no foreign key to `companies` ([`adr/0030`](adr/0030-companies-branches-and-the-working-context-as-built.md)). The posting guard of Stage 3B reads these rows (`IFinancialPeriodRecord`) when a transaction is posted.
 
+## What Stage 7 added
+
+| Table | Holds |
+|---|---|
+| `activity.source_statuses` | The latest backlog each service reported (one row per service): events waiting, events parked, the age of the oldest, when it last delivered, and when Audit heard from it. Written through the one grant the application role has beyond INSERT and SELECT; the log itself stays insert-only |
+| `activity.activity_logs` (guarded further) | A trigger now refuses TRUNCATE as well as UPDATE and DELETE, for everyone including the owner role |
+
+A company's own entries carry its id as their company and a branch's its own as their branch, so the scope rule of the log ([`adr/0033`](adr/0033-activity-log-queries-and-delivery-as-built.md)) lets only the people who have them read about them.
+
 ## The eight standard columns
 
 Every table carries them, from one base class (`AuditableEntity`) and one EF convention (`ErpDbContext`), so a new table cannot leave one out.

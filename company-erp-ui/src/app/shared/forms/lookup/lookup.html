@@ -8,6 +8,7 @@
   [messages]="errorMessages()"
   [messageId]="messageId"
   [readonly]="isReadonly()"
+  [reserve]="reserve()"
 >
   @if (isReadonly()) {
     <erp-field-value [value]="readonlyText()" />

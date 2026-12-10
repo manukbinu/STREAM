@@ -38,7 +38,7 @@
       [emptyDescription]="
         query.activeFilterCount() > 0
           ? 'Change the search or the filters, or clear them.'
-          : 'A financial year has its periods made with it. Add one here to a year that has none, or to add one by hand.'
+          : emptyText('A financial year has its periods made with it. Add one here to a year that has none, or to add one by hand.', 'There is no financial period to show.')
       "
     >
       <erp-column id="sequenceNumber" header="No." sortable width="fit" align="end">

@@ -409,9 +409,10 @@ describe('UiKitPage', () => {
     });
   });
 
+  // Axe reads the whole page, which has grown with every group of the library: more than the default five seconds of a test.
   it('has no accessibility violations (colour contrast is audited on the tokens and in the browser)', async () => {
     const { element } = render();
 
     await expectNoAxeViolations(element);
-  });
+  }, 30_000);
 });

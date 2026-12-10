@@ -31,6 +31,13 @@ public sealed class SettlementDataAttribute : Attribute;
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class RecordedByActivityAttribute : Attribute;
 
+/// <summary>
+/// Marks a text property that holds JSON (a <c>jsonb</c> column read as text). The activity log records it as the JSON it is, so a person comparing the values before and
+/// after reads <c>{ "appearance.mode": "dark" }</c> and not a string with the quotes of that object escaped inside it. Text that is not valid JSON is recorded as the text it is.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class RecordedAsJsonAttribute : Attribute;
+
 /// <summary>Excludes an entity type from automatic activity capture (the outbox itself, the activity log itself).</summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class NotAuditedAttribute : Attribute;

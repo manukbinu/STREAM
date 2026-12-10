@@ -20,6 +20,7 @@ import {
   type RowAction,
   type SelectOption,
 } from '@erp/ui';
+import { injectEmptyText } from '../../data/empty-text';
 import { injectRecordList, type RowCommand } from '../../data/record-list';
 import { rowActionsFor } from '../../data/row-actions';
 import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../../data/status';
@@ -50,6 +51,7 @@ const PERIODS: RowAction = { id: 'periods', label: 'Periods', icon: 'calendar', 
 export class FinancialYearList {
   protected readonly context = inject(WorkingContextStore);
   protected readonly permissions = ADMINISTRATION_PERMISSIONS.financialYear;
+  protected readonly emptyText = injectEmptyText(this.permissions.create);
 
   protected readonly hasCompany = computed(() => this.context.selection().companyId !== null);
   protected readonly companyName = computed(() => this.context.company()?.name ?? null);

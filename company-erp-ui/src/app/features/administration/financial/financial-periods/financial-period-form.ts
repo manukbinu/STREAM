@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, untracked } from '@angular/core';
+import { Component, Injector, computed, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -7,6 +7,7 @@ import { WorkingContextStore } from '@erp/core';
 import {
   ActionButton,
   Alert,
+  Button,
   Checkbox,
   DatePicker,
   DescriptionItem,
@@ -14,6 +15,7 @@ import {
   FormModal,
   FormSection,
   FormSpan,
+  ModalService,
   NotificationService,
   PERMISSION_CHECKER,
   Select,
@@ -28,6 +30,7 @@ import {
   type SelectOption,
 } from '@erp/ui';
 import { firstValueFrom } from 'rxjs';
+import { canOpenHistory, openRecordHistory } from '../../activity-log/record-history';
 import { requiredText, trimmed } from '../../data/validators';
 import { saveFinancial } from '../financial-save';
 import { editableFields, lifecycleActions, lifecycleBadge, type LifecycleAction } from '../lifecycle';
@@ -64,7 +67,7 @@ const WHY: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'erp-financial-period-form',
-  imports: [ReactiveFormsModule, ActionButton, Alert, Checkbox, DatePicker, DatePipe, DescriptionItem, DescriptionList, FormModal, FormSection, FormSpan, Select, StatusBadge, TextInput],
+  imports: [ReactiveFormsModule, ActionButton, Alert, Button, Checkbox, DatePicker, DatePipe, DescriptionItem, DescriptionList, FormModal, FormSection, FormSpan, Select, StatusBadge, TextInput],
   templateUrl: './financial-period-form.html',
 })
 export class FinancialPeriodForm {
@@ -73,6 +76,8 @@ export class FinancialPeriodForm {
   private readonly permissions = inject(PERMISSION_CHECKER);
   private readonly workingContext = inject(WorkingContextStore);
   private readonly notifications = inject(NotificationService);
+  private readonly modals = inject(ModalService);
+  private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   protected readonly context = injectRecordModal<FinancialPeriodDetail, FinancialPeriodDetail>();
   private readonly years = injectYearChoices();
@@ -94,6 +99,11 @@ export class FinancialPeriodForm {
   protected readonly why = this.context.mode === 'edit' && this.record !== null ? (WHY[this.record.status] ?? null) : null;
 
   protected readonly canEdit = computed(() => this.permissions.can(PERMISSIONS.edit) && this.editable !== 'none' && this.record?.isDeleted !== true);
+  /**
+   * The history of the period is read from the activity log: for a person who may read it, over a period that exists, and while there is a modal to
+   * spare (a period opened from the Periods tab of its year is the second modal over the page, which cannot have another over it).
+   */
+  protected readonly canShowHistory = computed(() => this.record !== null && this.permissions.can(ADMINISTRATION_PERMISSIONS.activityLog.view) && canOpenHistory(this.context.modal.level));
 
   protected readonly form = new FormGroup({
     financialYearId: new FormControl<number | null>(null, { validators: [Validators.required] }),
@@ -201,6 +211,14 @@ export class FinancialPeriodForm {
   /** A period was added and the form starts over for the next one in the same year: say what comes next. */
   protected onSaved(): void {
     void this.suggest(this.form.controls.financialYearId.value);
+  }
+
+  /** What was done to the period, from its being made to now: opened in a modal over this one. */
+  protected showHistory(): void {
+    const period = this.record;
+    if (period !== null) {
+      void openRecordHistory(this.modals, { entity: 'FinancialPeriod', recordId: String(period.id), name: period.name }, this.injector);
+    }
   }
 
   protected async run(action: LifecycleAction): Promise<void> {

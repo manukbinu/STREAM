@@ -100,13 +100,17 @@ public abstract class AuditableEntity : Entity, ISoftDeletable
     /// <param name="newValues">What changed, after.</param>
     /// <param name="details">Anything else worth keeping with the entry, such as the reason for a reopening.</param>
     /// <param name="financialPeriodId">The financial period the activity is about, when it is about one.</param>
+    /// <param name="module">Files the entry under this module instead of the entity's own (<see cref="ActivityScopeAttribute"/>); give <paramref name="section"/> with it, or none.</param>
+    /// <param name="section">See <paramref name="module"/>.</param>
     protected void Raise(
         string activityType,
         string description,
         object? oldValues = null,
         object? newValues = null,
         object? details = null,
-        long? financialPeriodId = null)
+        long? financialPeriodId = null,
+        string? module = null,
+        string? section = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(activityType);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
@@ -117,7 +121,9 @@ public abstract class AuditableEntity : Entity, ISoftDeletable
             ToElement(oldValues),
             ToElement(newValues),
             ToElement(details),
-            financialPeriodId));
+            financialPeriodId,
+            module,
+            section));
     }
 
     /// <summary>Called by the persistence layer when the entity is saved: hands over what was raised, and forgets it.</summary>

@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { WorkingContextStore } from '@erp/core';
 import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type SelectOption } from '@erp/ui';
 import { countryName } from '../data/countries';
+import { injectEmptyText } from '../data/empty-text';
 import { injectRecordList, type RowCommand } from '../data/record-list';
 import { rowActionsFor } from '../data/row-actions';
 import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../data/status';
@@ -21,6 +22,7 @@ import type { CompanySummary } from './company-models';
 })
 export class CompanyList {
   protected readonly permissions = ADMINISTRATION_PERMISSIONS.company;
+  protected readonly emptyText = injectEmptyText(this.permissions.create);
 
   protected readonly query = injectListQuery({
     defaultSort: { by: 'name', direction: 'asc' },

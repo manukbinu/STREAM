@@ -1,0 +1,175 @@
+@use '../../styles/mixins';
+
+// Flat: it is read (docs/adr/0014). Hairlines between the properties, and a tint under what was and what is. It measures the room it is
+// given, not the window: side by side where there is room, and each property over its two values where there is not.
+
+:host {
+  display: block;
+  min-inline-size: 0;
+  container: erp-diff / inline-size;
+  color: var(--erp-color-text);
+  font-size: var(--erp-diff-font-size);
+}
+
+// A property, and what it was, and what it is.
+.head,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-space-2) var(--erp-diff-gap);
+  align-items: start;
+}
+
+// Stacked, the words over the columns have nothing to be over.
+.head {
+  display: none;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  padding-block: var(--erp-diff-row-padding-y);
+  border-block-end: var(--erp-border-width) solid var(--erp-diff-row-border-color);
+}
+
+.row:last-child {
+  border-block-end: 0;
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-1) var(--erp-space-2);
+  min-inline-size: 0;
+}
+
+.property {
+  min-inline-size: 0;
+  font-weight: var(--erp-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+// One side of a property.
+.cell {
+  display: grid;
+  justify-items: start;
+  gap: var(--erp-space-1);
+  min-inline-size: 0;
+}
+
+// "Before" and "After": over each value when stacked, and only for a screen reader when side by side (the columns have their own).
+.side {
+  color: var(--erp-diff-head-color);
+  font-size: var(--erp-diff-head-font-size);
+  font-weight: var(--erp-diff-head-weight);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+// The value, with its sign. It is the one part that is tinted: the sign, the line and the words say what the tint says.
+.box {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--erp-space-2);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--erp-diff-value-padding-y) var(--erp-diff-value-padding-x);
+  border-radius: var(--erp-diff-value-radius);
+}
+
+.mark {
+  flex: none;
+  // The first line of the value, whatever size it is.
+  margin-block-start: 0.125em;
+}
+
+.body {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--erp-space-2);
+  min-inline-size: 0;
+}
+
+.value {
+  min-inline-size: 0;
+  // The line breaks of a text are kept, and a word that is too long for its room breaks where it has to.
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// Nothing, an empty text, a list or an object with nothing in it: a word about there being nothing, not a value.
+.value[data-kind='empty'] {
+  font-style: italic;
+}
+
+.raw,
+.type {
+  font-size: var(--erp-diff-head-font-size);
+}
+
+.absent {
+  color: var(--erp-diff-head-color);
+}
+
+// What was: the danger hue's words on its tint, with a line through them. What is: the success hue's, a little heavier.
+.row[data-kind='removed'] .cell[data-side='before'] .box,
+.row[data-kind='changed'] .cell[data-side='before'] .box {
+  background: var(--erp-diff-removed-bg);
+  color: var(--erp-diff-removed-color);
+}
+
+.row[data-kind='removed'] .cell[data-side='before'] .value:not([data-kind='empty']),
+.row[data-kind='changed'] .cell[data-side='before'] .value:not([data-kind='empty']) {
+  text-decoration: line-through;
+}
+
+.row[data-kind='added'] .cell[data-side='after'] .box,
+.row[data-kind='changed'] .cell[data-side='after'] .box {
+  background: var(--erp-diff-added-bg);
+  color: var(--erp-diff-added-color);
+  font-weight: var(--erp-diff-new-weight);
+}
+
+.hidden {
+  @include mixins.visually-hidden;
+}
+
+.empty,
+.note {
+  margin: 0;
+  color: var(--erp-diff-head-color);
+}
+
+.note {
+  margin-block-start: var(--erp-space-3);
+  font-size: var(--erp-diff-head-font-size);
+}
+
+// Side by side: the name, what it was and what it is, with the words over the columns.
+@container erp-diff (width >= 36rem) {
+  .head,
+  .row {
+    grid-template-columns: minmax(8rem, var(--erp-diff-name-width)) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .head {
+    display: grid;
+    padding-block-end: var(--erp-space-2);
+    border-block-end: var(--erp-border-width) solid var(--erp-diff-row-border-color);
+    color: var(--erp-diff-head-color);
+    font-size: var(--erp-diff-head-font-size);
+    font-weight: var(--erp-diff-head-weight);
+    letter-spacing: var(--erp-letter-spacing-wide);
+    text-transform: uppercase;
+  }
+
+  .side {
+    @include mixins.visually-hidden;
+  }
+}

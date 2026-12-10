@@ -67,6 +67,28 @@ public sealed class ActivityPayloadScrubberTests
     }
 
     [Fact]
+    public void A_flag_or_an_empty_value_under_a_secret_looking_key_holds_no_secret_and_is_kept()
+    {
+        var result = Scrubbed("""{ "mustChangePassword": true, "hasPassword": false, "refreshToken": null, "passwordHash": "x", "token": 0 }""");
+
+        result.GetProperty("mustChangePassword").GetBoolean().ShouldBeTrue();
+        result.GetProperty("hasPassword").GetBoolean().ShouldBeFalse();
+        result.GetProperty("refreshToken").ValueKind.ShouldBe(JsonValueKind.Null);
+        result.GetProperty("passwordHash").GetString().ShouldBe(ActivityPayloadScrubber.Redacted, "text is still redacted");
+        result.GetProperty("token").GetString().ShouldBe(ActivityPayloadScrubber.Redacted, "so is a number: a numeric token is a token");
+    }
+
+    [Fact]
+    public void A_flag_is_kept_at_any_depth_but_an_object_or_a_list_under_the_same_key_is_not()
+    {
+        var result = Scrubbed("""{ "user": { "mustChangePassword": true, "password": { "inner": true }, "secrets": [true] } }""");
+
+        result.GetProperty("user").GetProperty("mustChangePassword").GetBoolean().ShouldBeTrue();
+        result.GetProperty("user").GetProperty("password").GetString().ShouldBe(ActivityPayloadScrubber.Redacted);
+        result.GetProperty("user").GetProperty("secrets").GetString().ShouldBe(ActivityPayloadScrubber.Redacted);
+    }
+
+    [Fact]
     public void Ordinary_values_of_every_type_pass_through_unchanged()
     {
         var result = Scrubbed("""{ "name": "Acme", "count": 3, "active": true, "ratio": 1.5, "missing": null, "tags": ["a", "b"] }""");

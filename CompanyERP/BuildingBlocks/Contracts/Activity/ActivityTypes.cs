@@ -57,6 +57,16 @@ public static class ActivityTypes
 
     public const string SecurityAlert = "SecurityAlert";
     public const string SystemEvent = "SystemEvent";
+
+    /// <summary>Every well-known type, as the Activity Log screen offers them to filter by (read from the constants above, so a new one cannot be forgotten).</summary>
+    public static IReadOnlyList<string> All { get; } =
+    [
+        .. typeof(ActivityTypes)
+            .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly)
+            .Where(field => field is { IsLiteral: true, IsInitOnly: false } && field.FieldType == typeof(string))
+            .Select(field => (string)field.GetRawConstantValue()!)
+            .Order(StringComparer.Ordinal),
+    ];
 }
 
 /// <summary>Where a service's outbox sends events. The name is the key under <c>Outbox:Destinations</c> in configuration.</summary>
@@ -72,6 +82,15 @@ public static class OutboxDestinations
 public static class InternalRoutes
 {
     public const string ActivityEvents = "/internal/v1/activity-events";
+
+    /// <summary>The Audit service's endpoint for the backlog every service reports about its own outbox (<see cref="SourceStatusReport"/>).</summary>
+    public const string SourceStatus = "/internal/v1/source-status";
+
+    /// <summary>
+    /// A service's endpoint that puts its parked outbox events back in the queue and answers how many it put back. It exists on every service that has an outbox
+    /// (Identity, Administration); <c>scripts/ops/requeue-outbox.sh</c> calls it.
+    /// </summary>
+    public const string OutboxRequeue = "/internal/v1/outbox/requeue";
 
     /// <summary>Identity's endpoint for the companies and branches Administration sends (<see cref="Organization.OrgChangedBatch"/>).</summary>
     public const string OrgEvents = "/internal/v1/org-events";

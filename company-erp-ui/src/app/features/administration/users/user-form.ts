@@ -5,6 +5,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { DescriptionItem, DescriptionList, FormModal, FormSection, PERMISSION_CHECKER, PasswordInput, Tab, TabContent, Tabs, TextInput, injectRecordModal, type FormSaveResult } from '@erp/ui';
 import { saveRecord, textOrNull } from '../data/save-result';
 import { requiredText, trimmed } from '../data/validators';
+import { UserActivityTab } from '../activity-log/user-activity-tab';
 import { ADMINISTRATION_PERMISSIONS } from '../permissions';
 import { companiesWithoutBranches, isAccessChanged, toSaveAccess, type AccessValue } from './user-access';
 import { UserAccessTab } from './user-access-tab';
@@ -19,15 +20,16 @@ const partlyDone = (done: string, reason: string): FormSaveResult<UserDetail> =>
 
 /**
  * A person: opened in the record modal to add, change or look at one (docs/adr/0015). Adding asks for who they are and a first password they
- * must replace. Changing and looking have three tabs: **Profile** (who they are, what state the account is in), **Roles and access** (what they
- * may do and where, which has a permission of its own) and **Permissions** (what they have been given or refused directly, apart from their roles, and
- * what they may do in the end). One Save does what changed in the first two: the profile first, then the access, each with the version the last answer
- * gave; if the second fails, the first is already kept and the message says so. The third is not part of Save: each rule is added or taken away at once,
- * and does not move the person's version.
+ * must replace. Changing and looking have up to four tabs: **Profile** (who they are, what state the account is in), **Roles and access** (what they
+ * may do and where, which has a permission of its own), **Permissions** (what they have been given or refused directly, apart from their roles, and
+ * what they may do in the end) and **Activity** (what they did, read from the activity log: for a person who may read it). One Save does what changed
+ * in the first two: the profile first, then the access, each with the version the last answer gave; if the second fails, the first is already kept and
+ * the message says so. The third is not part of Save: each rule is added or taken away at once, and does not move the person's version. Neither is the
+ * fourth: it only reads.
  */
 @Component({
   selector: 'erp-user-form',
-  imports: [ReactiveFormsModule, DatePipe, DescriptionItem, DescriptionList, FormModal, FormSection, PasswordInput, Tab, TabContent, Tabs, TextInput, UserAccessTab, UserPermissionsTab],
+  imports: [ReactiveFormsModule, DatePipe, DescriptionItem, DescriptionList, FormModal, FormSection, PasswordInput, Tab, TabContent, Tabs, TextInput, UserAccessTab, UserActivityTab, UserPermissionsTab],
   templateUrl: './user-form.html',
 })
 export class UserForm {
@@ -44,11 +46,13 @@ export class UserForm {
   protected readonly canEditProfile = computed(() => this.permissions.can(ADMINISTRATION_PERMISSIONS.user.edit));
   protected readonly canViewAccess = computed(() => !this.creating && this.permissions.can(ADMINISTRATION_PERMISSIONS.userAccess.view));
   protected readonly canEditAccess = computed(() => !this.viewing && this.permissions.can(ADMINISTRATION_PERMISSIONS.userAccess.edit));
+  /** What the person did is read from the activity log, and is for a person who may read it. */
+  protected readonly canViewActivity = computed(() => !this.creating && this.permissions.can(ADMINISTRATION_PERMISSIONS.activityLog.view));
   /** The view offers Edit to a person who may change either half. */
   protected readonly canEdit = computed(() => this.canEditProfile() || this.permissions.can(ADMINISTRATION_PERMISSIONS.userAccess.edit));
 
-  /** The tab that is shown: `?tab=access` asks for the second, `?tab=permissions` for the third. */
-  protected readonly tab = signal<string | null>(['access', 'permissions'].includes(this.route.snapshot.queryParamMap.get('tab') ?? '') ? this.route.snapshot.queryParamMap.get('tab') : 'profile');
+  /** The tab that is shown: `?tab=access` asks for the second, `?tab=permissions` for the third, `?tab=activity` for the fourth. */
+  protected readonly tab = signal<string | null>(['access', 'permissions', 'activity'].includes(this.route.snapshot.queryParamMap.get('tab') ?? '') ? this.route.snapshot.queryParamMap.get('tab') : 'profile');
 
   protected readonly profile = new FormGroup({
     username: new FormControl('', { nonNullable: true, validators: [requiredText, Validators.maxLength(100), trimmed(Validators.pattern(USERNAME_PATTERN))] }),

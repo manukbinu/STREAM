@@ -39,7 +39,9 @@ public sealed class PlatformFixture : IAsyncLifetime
                 People.Install(services);
             },
         };
-        Audit = new ServiceFactory<AuditApi> { IdentityDestination = IdentityDestination };
+
+        // The people of the tests (see AdministrationPeople) can open the Audit service too: the activity log is read as a person with a scope.
+        Audit = new ServiceFactory<AuditApi> { IdentityDestination = IdentityDestination, ConfigureTestHost = People.Install };
     }
 
     /// <summary>The people who exist only in the tests of the Administration service, with the permissions and scope a test gives them.</summary>

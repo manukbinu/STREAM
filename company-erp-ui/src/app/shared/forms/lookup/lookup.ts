@@ -104,6 +104,8 @@ export class Lookup<T = unknown> extends ErpControl<T> {
   readonly clearable = input(true, { transform: booleanAttribute });
   /** How two values are told to be the same one, for values that are objects. Default: `Object.is`. */
   readonly compareWith = input<(a: T, b: T) => boolean>(Object.is);
+  /** Keeps the line under the control for a message even when there is nothing to say (the default). Leave it off for a row of filters. */
+  readonly reserve = input(true, { transform: booleanAttribute });
 
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly well = viewChild<ElementRef<HTMLElement>>('well');

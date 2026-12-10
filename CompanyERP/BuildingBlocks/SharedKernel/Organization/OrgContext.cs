@@ -90,6 +90,19 @@ public interface IFinancialPeriodScoped : ICompanyScoped
     long FinancialPeriodId { get; }
 }
 
+/// <summary>
+/// The record <em>is</em> a company (it has none of its own to be scoped to: it is global master data). What the activity log writes about it is filed under its own id as
+/// the company, so that it is seen by the people who have the company in their scope and by nobody else; without this, what is said about a company (its name, its tax
+/// number, its address) would carry no company at all, and be seen by everyone who may open the log.
+/// </summary>
+public interface ICompanyRecord;
+
+/// <summary>
+/// The record <em>is</em> a branch. What the activity log writes about it is filed under its own id as the branch, so that a person who was given some branches of its
+/// company does not read about the others.
+/// </summary>
+public interface IBranchRecord : ICompanyScoped;
+
 /// <summary>The date a period-scoped record is posted on. It must lie inside the record's financial period.</summary>
 public interface ITransactionDated
 {

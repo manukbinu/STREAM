@@ -34,6 +34,15 @@ public sealed class OutboxOptions
     /// <summary>Delivered messages are physically deleted after this many days.</summary>
     public int RetentionDays { get; set; } = 14;
 
+    /// <summary>The most this service waits before it tells the Audit service how its outbox stands (<see cref="SourceStatusReport"/>), whether or not anything changed.</summary>
+    public TimeSpan StatusReportInterval { get; set; } = SourceStatusRules.ReportInterval;
+
+    /// <summary>How often the service looks at whether a report is due. A look costs nothing unless a delivery round noted trouble or the interval is over.</summary>
+    public TimeSpan StatusCheckInterval { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long a report may take before it is given up on. Short on purpose: a report is never worth waiting for.</summary>
+    public TimeSpan StatusTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
     public Dictionary<string, OutboxDestinationOptions> Destinations { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -55,6 +64,9 @@ public sealed class OutboxDestinationOptions
     public string? BaseUrl { get; set; }
 
     public string Path { get; set; } = "/internal/v1/activity-events";
+
+    /// <summary>Where the service reports how its outbox stands, on the Audit service's internal address; only the <c>audit</c> destination is reported to.</summary>
+    public string StatusPath { get; set; } = InternalRoutes.SourceStatus;
 
     /// <summary>The key the destination accepts in <c>X-Internal-Api-Key</c>. A secret: user-secrets or an environment variable.</summary>
     public string? ApiKey { get; set; }

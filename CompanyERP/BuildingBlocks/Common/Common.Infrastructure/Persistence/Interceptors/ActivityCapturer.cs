@@ -59,9 +59,9 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                 recordId: entity.Id.ToString(CultureInfo.InvariantCulture),
                 oldValues: values.Old,
                 newValues: values.New,
-                metadata: JsonSerializer.SerializeToElement(new { label }, ActivityJson.Options),
-                companyId: (entity as ICompanyScoped)?.CompanyId,
-                branchId: (entity as IBranchScoped)?.BranchId,
+                metadata: Labelled(entity, label, details: null),
+                companyId: CompanyOf(entity),
+                branchId: BranchOf(entity),
                 financialPeriodId: PeriodOf(entity));
 
             Queue(context, activity, userId, now);
@@ -85,21 +85,37 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                     activityType: activity.ActivityType,
                     description: activity.Description,
                     now: now,
-                    moduleName: info.Module,
-                    sectionName: info.Section,
+                    moduleName: activity.Module ?? info.Module,
+                    sectionName: activity.Module is null ? info.Section : activity.Section,
                     entityName: entity.GetType().Name,
                     recordId: entity.Id.ToString(CultureInfo.InvariantCulture),
                     oldValues: activity.OldValues,
                     newValues: activity.NewValues,
-                    metadata: WithLabel(label, activity.Details),
-                    companyId: (entity as ICompanyScoped)?.CompanyId,
-                    branchId: (entity as IBranchScoped)?.BranchId,
+                    metadata: Labelled(entity, label, activity.Details),
+                    companyId: CompanyOf(entity),
+                    branchId: BranchOf(entity),
                     financialPeriodId: activity.FinancialPeriodId ?? PeriodOf(entity));
 
                 Queue(context, evt, userId, now);
             }
         }
     }
+
+    /// <summary>The company an entry is filed under: the one a record belongs to, or, for a company itself, the company it is.</summary>
+    private static long? CompanyOf(AuditableEntity entity) => entity switch
+    {
+        ICompanyScoped scoped => scoped.CompanyId,
+        ICompanyRecord => entity.Id,
+        _ => null,
+    };
+
+    /// <summary>The branch an entry is filed under: the one a record was made in, or, for a branch itself, the branch it is.</summary>
+    private static long? BranchOf(AuditableEntity entity) => entity switch
+    {
+        IBranchScoped scoped => scoped.BranchId,
+        IBranchRecord => entity.Id,
+        _ => null,
+    };
 
     /// <summary>The period an entry is about: the period a record belongs to, or, for the financial period table itself, the period the record is.</summary>
     private static long? PeriodOf(AuditableEntity entity) => entity switch
@@ -123,10 +139,30 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
         context.Set<OutboxMessage>().Add(message);
     }
 
-    /// <summary>The record's label, with whatever else the entity said about the activity (a reason, say) beside it.</summary>
-    private static JsonElement WithLabel(string label, JsonElement? details)
+    /// <summary>
+    /// What an entry says about its record besides the values: <c>label</c>, the record's name (kept as it always was), and <c>labels</c>, the names a reader of the log cannot
+    /// look up later (the record may have been renamed or removed since): <c>record</c>, and the name of the company, branch or financial period when the record <em>is</em> one.
+    /// Whatever else the entity said about the activity (a reason, say) goes beside them.
+    /// </summary>
+    private static JsonElement Labelled(AuditableEntity entity, string label, JsonElement? details)
     {
-        var merged = new JsonObject { ["label"] = label };
+        var labels = new JsonObject { ["record"] = label };
+        if (entity is ICompanyRecord)
+        {
+            labels["company"] = label;
+        }
+
+        if (entity is IBranchRecord)
+        {
+            labels["branch"] = label;
+        }
+
+        if (entity is IFinancialPeriodRecord period)
+        {
+            labels["financialPeriod"] = period.Name;
+        }
+
+        var merged = new JsonObject { ["label"] = label, ["labels"] = labels };
 
         if (details is { ValueKind: JsonValueKind.Object } given)
         {
@@ -197,7 +233,7 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
             switch (change.Kind)
             {
                 case ChangeKind.Create:
-                    (newValues ??= [])[key] = ToNode(property.CurrentValue);
+                    (newValues ??= [])[key] = ToNode(property.CurrentValue, info.Json.Contains(metadata.Name));
                     break;
 
                 case ChangeKind.Update:
@@ -206,17 +242,17 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                         continue;
                     }
 
-                    (oldValues ??= [])[key] = ToNode(property.OriginalValue);
-                    (newValues ??= [])[key] = ToNode(property.CurrentValue);
+                    (oldValues ??= [])[key] = ToNode(property.OriginalValue, info.Json.Contains(metadata.Name));
+                    (newValues ??= [])[key] = ToNode(property.CurrentValue, info.Json.Contains(metadata.Name));
                     changed.Add(key);
                     break;
 
                 case ChangeKind.Delete:
-                    (oldValues ??= [])[key] = ToNode(property.CurrentValue);
+                    (oldValues ??= [])[key] = ToNode(property.CurrentValue, info.Json.Contains(metadata.Name));
                     break;
 
                 case ChangeKind.Restore:
-                    (newValues ??= [])[key] = ToNode(property.CurrentValue);
+                    (newValues ??= [])[key] = ToNode(property.CurrentValue, info.Json.Contains(metadata.Name));
                     break;
             }
         }
@@ -227,8 +263,27 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
             changed);
     }
 
-    private static JsonNode? ToNode(object? value) =>
-        value is null ? null : JsonSerializer.SerializeToNode(value, value.GetType(), ActivityJson.Options);
+    private static JsonNode? ToNode(object? value, bool isJsonText = false)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (isJsonText && value is string text)
+        {
+            try
+            {
+                return JsonNode.Parse(text);
+            }
+            catch (JsonException)
+            {
+                // Not JSON after all: it is recorded as the text it is.
+            }
+        }
+
+        return JsonSerializer.SerializeToNode(value, value.GetType(), ActivityJson.Options);
+    }
 
     private readonly record struct CapturedValues(JsonElement? Old, JsonElement? New, IReadOnlyList<string> Changed)
     {
@@ -248,6 +303,9 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
 
         public HashSet<string> RecordedByActivity { get; private init; } = [];
 
+        /// <summary>The properties that hold JSON text, which the log records as JSON (<see cref="RecordedAsJsonAttribute"/>).</summary>
+        public HashSet<string> Json { get; private init; } = [];
+
         public static EntityAuditInfo For(Type type)
         {
             var scope = type.GetCustomAttribute<ActivityScopeAttribute>(inherit: true);
@@ -266,6 +324,11 @@ internal sealed class ActivityCapturer(ActivityEventFactory factory)
                 RecordedByActivity = type
                     .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                     .Where(property => property.GetCustomAttribute<RecordedByActivityAttribute>(inherit: true) is not null)
+                    .Select(property => property.Name)
+                    .ToHashSet(StringComparer.Ordinal),
+                Json = type
+                    .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                    .Where(property => property.GetCustomAttribute<RecordedAsJsonAttribute>(inherit: true) is not null)
                     .Select(property => property.Name)
                     .ToHashSet(StringComparer.Ordinal),
             };

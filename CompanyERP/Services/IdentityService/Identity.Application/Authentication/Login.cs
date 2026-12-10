@@ -86,7 +86,8 @@ internal sealed partial class LoginHandler(
                     EntityName: nameof(User),
                     RecordId: user.Id.ToString(CultureInfo.InvariantCulture),
                     UserId: user.Id,
-                    Username: user.Username));
+                    Username: user.Username,
+                    Label: user.Username));
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -116,7 +117,8 @@ internal sealed partial class LoginHandler(
             ModuleName: "Authentication",
             EntityName: nameof(UserSession),
             RecordId: session.Id.ToString(CultureInfo.InvariantCulture),
-            AdditionalMetadata: JsonSerializer.SerializeToElement(new { persistent = command.RememberMe })));
+            AdditionalMetadata: JsonSerializer.SerializeToElement(new { persistent = command.RememberMe }),
+            Label: user.Username));
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -142,7 +144,8 @@ internal sealed partial class LoginHandler(
         RecordId: user?.Id.ToString(CultureInfo.InvariantCulture),
         AdditionalMetadata: JsonSerializer.SerializeToElement(new { reason }),
         UserId: user?.Id,
-        Username: user?.Username);
+        Username: user?.Username,
+        Label: user?.Username);
 
     /// <summary>
     /// The name someone typed, but only when it could be a username or an email address. People sometimes put their password in the username

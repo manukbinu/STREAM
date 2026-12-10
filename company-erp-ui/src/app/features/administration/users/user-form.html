@@ -52,6 +52,14 @@
           </ng-template>
         </erp-tab>
       }
+
+      @if (canViewActivity()) {
+        <erp-tab id="activity" label="Activity" icon="history">
+          <ng-template erpTabContent>
+            <erp-user-activity-tab [userId]="record!.id" [userName]="record!.displayName" />
+          </ng-template>
+        </erp-tab>
+      }
     </erp-tabs>
   }
 </erp-form-modal>

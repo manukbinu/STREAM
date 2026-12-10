@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using CompanyERP.Common.Infrastructure.Persistence;
+using CompanyERP.SharedKernel.Activity;
 using CompanyERP.SharedKernel.Organization;
 using CompanyERP.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,7 @@ public sealed partial class OutboxDispatcher<TContext>(
     IOptions<OutboxOptions> options,
     TimeProvider timeProvider,
     ILogger<OutboxDispatcher<TContext>> logger)
+    : IOutboxMaintenance
     where TContext : ErpDbContext
 {
     private readonly ConcurrentDictionary<string, OutageState> _outages = new(StringComparer.OrdinalIgnoreCase);
@@ -80,7 +82,10 @@ public sealed partial class OutboxDispatcher<TContext>(
             .ExecuteDeleteAsync(cancellationToken);
     }
 
-    /// <summary>Puts every parked message back in the queue (for example after the receiver's bug was fixed).</summary>
+    /// <summary>
+    /// Puts every parked message back in the queue (for example after the receiver's bug was fixed), with its attempts forgotten, and says how many. Reached from outside
+    /// through <c>POST /internal/v1/outbox/requeue</c> (<see cref="IOutboxMaintenance"/>).
+    /// </summary>
     public async Task<int> RequeueParkedAsync(CancellationToken cancellationToken = default)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -94,6 +99,11 @@ public sealed partial class OutboxDispatcher<TContext>(
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        if (parked.Count > 0)
+        {
+            LogRequeued(logger, parked.Count);
+        }
+
         return parked.Count;
     }
 
@@ -198,6 +208,9 @@ public sealed partial class OutboxDispatcher<TContext>(
         scope.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.OutboxDispatcher);
         return scope.ServiceProvider.GetRequiredService<TContext>();
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} parked outbox message(s) were put back in the queue.")]
+    private static partial void LogRequeued(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Outbox message {EventId} for {Destination} was rejected {Attempts} times and is parked: {Reason}")]
     private static partial void LogParked(ILogger logger, Guid eventId, string destination, int attempts, string? reason);

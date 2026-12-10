@@ -56,7 +56,8 @@ internal sealed class LogoutHandler(IIdentityDb db, TimeProvider time, IActingUs
             $"'{user?.Username ?? "unknown"}' signed out",
             ModuleName: "Authentication",
             EntityName: nameof(UserSession),
-            RecordId: session.Id.ToString(CultureInfo.InvariantCulture)));
+            RecordId: session.Id.ToString(CultureInfo.InvariantCulture),
+            Label: user?.Username));
 
         await db.SaveChangesAsync(cancellationToken);
         return Unit.Value;

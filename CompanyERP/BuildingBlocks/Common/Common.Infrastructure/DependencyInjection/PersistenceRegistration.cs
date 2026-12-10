@@ -88,6 +88,8 @@ public static class PersistenceRegistration
         services.AddHttpClient(HttpOutboxTransport.ClientName);
         services.TryAddSingleton<IOutboxTransport, HttpOutboxTransport>();
         services.AddSingleton<OutboxDispatcher<TContext>>();
+        services.AddSingleton<IOutboxMaintenance>(provider => provider.GetRequiredService<OutboxDispatcher<TContext>>());
+        services.AddSingleton<OutboxStatusReporter<TContext>>();
         services.AddHostedService<OutboxDispatcherService<TContext>>();
         services.AddHealthChecks().AddCheck<OutboxHealthCheck<TContext>>("outbox", tags: [HealthTags.Ready]);
 

@@ -34,4 +34,10 @@ export const ADMINISTRATION_PERMISSIONS = {
   rolePermissions: { view: 'administration.basic.roles.permissions.view', edit: 'administration.basic.roles.permissions.edit' },
   financialYear: lifecycle('administration.basic.financial-management.financial-year'),
   financialPeriod: lifecycle('administration.basic.financial-management.financial-period'),
+  /** The activity log (Stage 7): reading it, and, not built yet, exporting and printing what it shows. Nothing in it is ever changed. */
+  activityLog: {
+    view: 'administration.activity.activity-logs.activity-log.view',
+    export: 'administration.activity.activity-logs.activity-log.export',
+    print: 'administration.activity.activity-logs.activity-log.print',
+  },
 } as const;

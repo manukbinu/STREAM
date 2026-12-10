@@ -99,6 +99,13 @@ class InModal {
   readonly control = new FormControl<number | null>(null);
 }
 
+/** A lookup in a row of filters: no hint, and it gives up the line under it. */
+@Component({ imports: [Lookup], template: `<erp-lookup ariaLabel="Person" [search]="search" [reserve]="reserve()" />` })
+class FilterHost {
+  readonly search = search;
+  readonly reserve = signal(false);
+}
+
 describe('Lookup', () => {
   /** Lets what was just done be drawn: the list is created in one pass and renders in the next. */
   async function settle() {
@@ -159,6 +166,18 @@ describe('Lookup', () => {
       expect(message()).toBe('Who sells it');
       expect(field().getAttribute('placeholder')).toBe(DEFAULT_UI_TEXT.lookupPlaceholder);
       expect(field().value).toBe('');
+    });
+
+    it('keeps the line under it for a message, and gives it up when it is asked to, for a row of filters', async () => {
+      const fixture = TestBed.createComponent(FilterHost);
+      fixture.detectChanges();
+      const message = () => (fixture.nativeElement as HTMLElement).querySelector('.message') as HTMLElement;
+
+      expect(message().hasAttribute('data-collapsed')).toBe(true);
+
+      fixture.componentInstance.reserve.set(true);
+      fixture.detectChanges();
+      expect(message().hasAttribute('data-collapsed')).toBe(false);
     });
 
     it('takes its own placeholder', async () => {

@@ -58,6 +58,8 @@ export const DEFAULT_VALIDATION_MESSAGES: ValidationMessages = {
   // The date picker: what was typed is not a date (`date`), or is a date outside what the field allows (`dateRange`, with its `min` and `max`).
   date: () => 'Enter a valid date.',
   dateRange: (error) => dateRangeMessage(error),
+  // The date range picker: its first day is after its last.
+  dateOrder: () => 'The first day must not be after the last day.',
   // For a confirm-password validator: `{ mismatch: true }` on the confirmation field.
   mismatch: () => 'The values do not match.',
   // `applyServerErrors` puts the server's own sentence here, and it is shown as it is.

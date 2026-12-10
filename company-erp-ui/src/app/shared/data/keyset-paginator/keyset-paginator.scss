@@ -1,0 +1,67 @@
+// The keyset paginator measures the room it is given, not the window: in a narrow list, a modal or a phone it drops the page-size control. It is a
+// quiet row of text and small buttons, so it has no surface of its own: it sits on whatever is under the list.
+
+:host {
+  display: block;
+  min-inline-size: 0;
+  container: erp-keyset-paginator / inline-size;
+}
+
+.paginator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-keyset-gap);
+}
+
+.size {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// Where the person is and the buttons stay together at the end of the line.
+.where {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--erp-keyset-gap);
+}
+
+.range {
+  margin: 0;
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-space-1);
+}
+
+// The span is only there to be found by the focus rule; it adds no box of its own.
+.nav {
+  display: contents;
+}
+
+// On a phone the buttons are what is wanted, and the words over them take their own line.
+@container erp-keyset-paginator (width < 36rem) {
+  .size {
+    display: none;
+  }
+
+  .where {
+    justify-content: space-between;
+    inline-size: 100%;
+  }
+
+  .range {
+    flex: 1 1 100%;
+  }
+}

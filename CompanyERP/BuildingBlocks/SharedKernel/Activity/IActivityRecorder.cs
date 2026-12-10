@@ -16,6 +16,10 @@ namespace CompanyERP.SharedKernel.Activity;
 /// The financial period the activity is about (a period was closed, the working period changed). Left out when the activity does not belong
 /// to one: the period selected in the header says nothing about, for instance, a change to a user.
 /// </param>
+/// <param name="Label">
+/// The name of the record the activity is about, as a person knows it (a username, a company's name): it travels with the entry as <c>label</c> and as <c>labels.record</c>, because the
+/// log is read long after, and the record may have been renamed or removed since. What a writer put in <paramref name="AdditionalMetadata"/> under <c>labels</c> is kept beside it.
+/// </param>
 public sealed record ActivityRecord(
     string ActivityType,
     string ActionDescription,
@@ -30,7 +34,8 @@ public sealed record ActivityRecord(
     string? Username = null,
     long? CompanyId = null,
     long? BranchId = null,
-    long? FinancialPeriodId = null);
+    long? FinancialPeriodId = null,
+    string? Label = null);
 
 /// <summary>
 /// Writes explicit activity events to the service's outbox. Never put passwords, tokens or other secrets in a record.

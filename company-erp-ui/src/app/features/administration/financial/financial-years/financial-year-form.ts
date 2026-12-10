@@ -7,6 +7,7 @@ import { ApiError, WorkingContextStore } from '@erp/core';
 import {
   ActionButton,
   Alert,
+  Button,
   Checkbox,
   DataCell,
   DataColumn,
@@ -17,6 +18,7 @@ import {
   FormModal,
   FormSection,
   FormSpan,
+  ModalService,
   NotificationService,
   PERMISSION_CHECKER,
   RecordModals,
@@ -37,6 +39,7 @@ import {
   type SegmentedOption,
 } from '@erp/ui';
 import { firstValueFrom } from 'rxjs';
+import { canOpenHistory, openRecordHistory } from '../../activity-log/record-history';
 import { requiredText, trimmed } from '../../data/validators';
 import { ADMINISTRATION_PERMISSIONS } from '../../permissions';
 import { financialPeriodModal } from '../financial-periods/financial-period-modal';
@@ -85,6 +88,7 @@ const VIEW_PERIOD: RowAction = { id: 'view', label: 'View', icon: 'eye' };
     NgTemplateOutlet,
     ActionButton,
     Alert,
+    Button,
     Checkbox,
     DataCell,
     DataColumn,
@@ -113,6 +117,7 @@ export class FinancialYearForm {
   private readonly workingContext = inject(WorkingContextStore);
   private readonly notifications = inject(NotificationService);
   private readonly recordModals = inject(RecordModals);
+  private readonly modals = inject(ModalService);
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   protected readonly context = injectRecordModal<FinancialYearDetail, FinancialYearDetail>();
@@ -135,6 +140,8 @@ export class FinancialYearForm {
   protected readonly canEdit = computed(() => this.permissions.can(PERMISSIONS.edit) && this.editable !== 'none' && this.record?.isDeleted !== true);
   /** The periods are listed to a person who may see periods at all. */
   protected readonly canViewPeriods = computed(() => this.permissions.can(PERIOD_PERMISSIONS.view));
+  /** The history of the year is read from the activity log: for a person who may read it, over a year that exists, and while there is a modal to spare. */
+  protected readonly canShowHistory = computed(() => this.record !== null && this.permissions.can(ADMINISTRATION_PERMISSIONS.activityLog.view) && canOpenHistory(this.context.modal.level));
 
   /** The tab that is shown: `?tab=periods` asks for the second. */
   protected readonly tab = signal<string | null>(this.route.snapshot.queryParamMap.get('tab') === 'periods' ? 'periods' : 'details');
@@ -217,6 +224,14 @@ export class FinancialYearForm {
       },
     });
   };
+
+  /** What was done to the year, from its being made to now: opened in a modal over this one. */
+  protected showHistory(): void {
+    const year = this.record;
+    if (year !== null) {
+      void openRecordHistory(this.modals, { entity: 'FinancialYear', recordId: String(year.id), name: year.name }, this.injector);
+    }
+  }
 
   /** Opens, closes, locks or reopens the year, as saved. When it has been done the modal closes with the year, and the list that opened it loads again. */
   protected async run(action: LifecycleAction): Promise<void> {

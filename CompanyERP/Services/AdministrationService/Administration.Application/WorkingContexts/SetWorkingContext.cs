@@ -224,19 +224,43 @@ internal sealed class SetWorkingContextHandler(
             OldValues: previous is null ? null : JsonSerializer.SerializeToElement(new { companyId = previous.CompanyId, branchId = previous.BranchId, financialPeriodId = previous.FinancialPeriodId }, Json),
             NewValues: JsonSerializer.SerializeToElement(new { companyId = company.Id, branchId = branch?.Id, financialPeriodId = period?.Id }, Json),
 
-            // The whole context before and after, with the names: the ids above are what the log filters on, these are what a person reads.
+            // The whole context before and after, by id and by name: the ids are what the log filters on, the names are what a person reads ("from ... to ...").
+            // The labels are the names of what the entry carries, as every entry of the log gives them.
             AdditionalMetadata: JsonSerializer.SerializeToElement(
                 new
                 {
-                    old = previous is null ? null : new { company = previousCompany, branch = previousBranch, financialYear = previousYear, financialPeriod = previousPeriod },
-                    @new = new { company = company.Name, branch = branch?.Name, financialYear = period?.YearName, financialPeriod = period?.Name },
+                    old = previous is null
+                        ? null
+                        : new
+                        {
+                            companyId = previous.CompanyId,
+                            company = previousCompany,
+                            branchId = previous.BranchId,
+                            branch = previousBranch,
+                            financialPeriodId = previous.FinancialPeriodId,
+                            financialYear = previousYear,
+                            financialPeriod = previousPeriod,
+                        },
+                    @new = new
+                    {
+                        companyId = company.Id,
+                        company = company.Name,
+                        branchId = branch?.Id,
+                        branch = branch?.Name,
+                        financialYearId = period?.YearId,
+                        financialYear = period?.YearName,
+                        financialPeriodId = period?.Id,
+                        financialPeriod = period?.Name,
+                    },
+                    labels = new { record = to, company = company.Name, branch = branch?.Name, financialPeriod = period?.Name },
                 },
                 Json),
 
             // The entry is filed under the context they chose, not under whatever the request's own headers said, and is about the period they chose (if they chose one).
             CompanyId: company.Id,
             BranchId: branch?.Id,
-            FinancialPeriodId: period?.Id);
+            FinancialPeriodId: period?.Id,
+            Label: to);
     }
 
     private static string Label(string company, string? branch, string? period)

@@ -121,6 +121,17 @@ public sealed class User : AuditableEntity, IHasAuditLabel
         LockoutEndAt = null;
     }
 
+    /// <summary>
+    /// The person chose a new password themselves, having given the current one: it is stored (hashed), any lockout ends, and they no longer have to choose another. Recorded
+    /// as one activity, filed with the other things a person does to sign in rather than with the administration of people, and never with a password or its hash. The change of
+    /// the flag that says they must choose a password is part of it, so it is not recorded a second time.
+    /// </summary>
+    public void ChangePassword(string passwordHash)
+    {
+        SetPassword(passwordHash, mustChange: false);
+        Raise(UserActivities.ChangePassword, $"'{Username}' changed their password", module: "Authentication", section: null);
+    }
+
     /// <summary>Replaces the hash after a successful sign-in because the hashing parameters have been strengthened since it was made.</summary>
     public void RehashPassword(string passwordHash) => PasswordHash = passwordHash;
 
@@ -250,6 +261,7 @@ public static class UserActivities
 {
     public const string ChangeStatus = "ChangeUserStatus";
     public const string ResetPassword = "ResetPassword";
+    public const string ChangePassword = "ChangePassword";
     public const string ChangeRoles = "ChangeUserRole";
     public const string ChangeAccess = "ChangeUserAccess";
     public const string GrantPermission = "GrantPermission";

@@ -80,3 +80,10 @@ export * from './navigation';
 export * from './data';
 export * from './records';
 export * from './tree';
+
+// Stage 7 (activity logging): the date range picker, the diff viewer, the timeline, the keyset paginator and the disclosure. Each folder has an index of its own.
+export * from './forms/date-range-picker';
+export * from './data/diff-viewer';
+export * from './data/timeline';
+export * from './data/keyset-paginator';
+export * from './display/disclosure';

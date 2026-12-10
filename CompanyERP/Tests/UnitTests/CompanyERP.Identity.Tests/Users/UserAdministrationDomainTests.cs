@@ -226,6 +226,7 @@ public sealed class ActivityNameAgreementTests
     {
         UserActivities.ChangeStatus.ShouldBe(ActivityTypes.ChangeUserStatus);
         UserActivities.ResetPassword.ShouldBe(ActivityTypes.ResetPassword);
+        UserActivities.ChangePassword.ShouldBe(ActivityTypes.ChangePassword);
         UserActivities.ChangeRoles.ShouldBe(ActivityTypes.ChangeUserRole);
         UserActivities.ChangeAccess.ShouldBe(ActivityTypes.ChangeUserAccess);
         RoleActivities.ChangeStatus.ShouldBe(ActivityTypes.ChangeStatus);

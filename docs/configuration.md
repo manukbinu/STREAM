@@ -71,6 +71,7 @@ Outbox behaviour, under `Outbox:` in Identity and Administration. The defaults a
 | `RetentionDays` | 14 | Delivered events are physically deleted after this |
 | `Destinations:{name}:Path` / `Timeout` | `/internal/v1/activity-events` / 10 s | Where and how long to wait |
 | `Destinations:{name}:Entities` | `company`, `branch` | Which organization entities a destination subscribes to (`company`, `branch`, `financial-year`, `financial-period`). Identity takes companies and branches only; a service that keeps a copy of years and periods adds them. Never set on the Audit destination |
+| `StatusReportInterval` / `StatusCheckInterval` / `StatusTimeout` | 30 s / 5 s / 5 s | How often a service tells Audit its backlog, how often it looks for a material change, and how long a report may take (a report never delays a delivery). `Destinations:audit:StatusPath` is where it goes (`/internal/v1/source-status`) |
 
 Startup validation: a missing or malformed value (`Internal:Port`, a key that is too short, a bad proxy address, a rate-limit of zero) stops the process
 with a message naming the setting, rather than failing on the first request.

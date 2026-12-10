@@ -19,6 +19,7 @@ import {
   type SelectOption,
 } from '@erp/ui';
 import { countryName } from '../data/countries';
+import { injectEmptyText } from '../data/empty-text';
 import { injectRecordList, type RowCommand } from '../data/record-list';
 import { rowActionsFor } from '../data/row-actions';
 import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../data/status';
@@ -39,6 +40,7 @@ import type { BranchSummary } from './branch-models';
 export class BranchList {
   protected readonly context = inject(WorkingContextStore);
   protected readonly permissions = ADMINISTRATION_PERMISSIONS.branch;
+  protected readonly emptyText = injectEmptyText(this.permissions.create);
 
   protected readonly hasCompany = computed(() => this.context.selection().companyId !== null);
   protected readonly companyName = computed(() => this.context.company()?.name ?? null);

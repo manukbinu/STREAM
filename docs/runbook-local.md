@@ -79,6 +79,16 @@ curl -ks -b jar.txt -c jar.txt -H 'X-Erp-Client: web' -X POST https://localhost:
 Until the password is changed, everything but `/me`, `/auth/change-password` and `/auth/logout` answers `auth.password_change_required`. A person who has lost their password is given a temporary one by an administrator (Users → Reset password), and must replace it at the next sign-in. If it is the first administrator who is locked out, then in development, with no data worth keeping, the cure is to drop `mainDB` and run `scripts/db/setup-local.sh` and `scripts/db/migrate.sh` again: the administrator is created afresh with the initial password that is still in user-secrets.
 The error codes you may see (`auth.*`) are listed in [`adr/0019`](adr/0019-sessions-refresh-tokens-and-sign-in.md) and [`adr/0021`](adr/0021-propagating-permission-changes.md).
 
+## Events that did not arrive
+
+Every service with an outbox tells the Audit service how many events are waiting or parked. **Administration → Activity → Activity Log** shows a banner when a source is behind. From the command line, `GET /api/v1/administration/activity-logs/sources` (with a token that may view the log) lists each source with `pending`, `parked`, `oldestPendingSeconds` and `behind`. Events that were parked after repeated rejections are kept, never dropped; put them back with
+
+```bash
+ERP_INTERNAL_API_KEY=<that service's internal key> scripts/ops/requeue-outbox.sh identity        # or administration
+```
+
+An outage of the Audit service does not use up an event's attempts: stop it, make changes, start it again, and every event arrives once.
+
 ## End-to-end tests
 
 Playwright drives the Google Chrome installed on the machine (nothing is downloaded) against the real application and platform. The platform must be running, with the sign-in limit raised: the tests sign in many times a minute from one address, and the default is ten.

@@ -1,0 +1,60 @@
+@let shown = view();
+
+<erp-form-section heading="What happened">
+  <erp-description-list erpFormSpan="full" columns="1">
+    <erp-description-item label="Description" [value]="entry.actionDescription" multiline />
+  </erp-description-list>
+  <erp-description-list erpFormSpan="full" columns="2">
+    <erp-description-item label="Kind"><erp-status-badge [tone]="shown.kind.tone" [icon]="shown.kind.icon" [label]="shown.kind.label" /></erp-description-item>
+    <erp-description-item label="When"
+      ><time class="when" [attr.datetime]="shown.iso">{{ shown.local }}</time
+      >@if (shown.utc) {
+        &ngsp;<span class="utc">{{ shown.utc }}</span>
+      }</erp-description-item
+    >
+    <erp-description-item label="Who"
+      >{{ shown.who }}@if (shown.userId !== null) {
+        <span class="id"> (user {{ shown.userId }})</span>
+      }</erp-description-item
+    >
+    <erp-description-item label="Raised by" [value]="shown.source" />
+  </erp-description-list>
+</erp-form-section>
+
+<erp-form-section heading="Where, and what it is about">
+  <erp-description-list erpFormSpan="full" columns="2">
+    <erp-description-item label="Company" [value]="shown.company" />
+    <erp-description-item label="Branch" [value]="shown.branch" />
+    <erp-description-item label="Financial period" [value]="shown.period" />
+    <erp-description-item label="Area" [value]="shown.where" />
+    <erp-description-item label="Record"
+      >@if (shown.record) {
+        <span class="record">{{ shown.record }}</span>
+        @if (canShowHistory()) {
+          <erp-button class="history" size="sm" variant="secondary" icon="history" (action)="showHistory()">History of this record</erp-button>
+        }
+      }</erp-description-item
+    >
+  </erp-description-list>
+</erp-form-section>
+
+<erp-form-section heading="What changed">
+  <erp-activity-changes erpFormSpan="full" [entry]="entry" />
+</erp-form-section>
+
+<erp-disclosure label="Technical details">
+  <erp-description-list columns="2">
+    <erp-description-item label="Request id" [value]="entry.requestId" />
+    <erp-description-item label="Correlation id" [value]="entry.correlationId" />
+    <erp-description-item label="IP address" [value]="entry.ipAddress" />
+    <erp-description-item label="Browser" [value]="entry.browser" />
+    <erp-description-item label="Device" [value]="entry.device" />
+    <erp-description-item label="Event id" [value]="entry.eventId" />
+  </erp-description-list>
+</erp-disclosure>
+
+<ng-template erpModalFooter>
+  <erp-form-actions class="actions">
+    <erp-button variant="primary" (action)="context.modal.requestClose()">Close</erp-button>
+  </erp-form-actions>
+</ng-template>

@@ -25,7 +25,7 @@
     (sortChange)="query.setSort($event)"
     (retry)="list.reload()"
     [emptyTitle]="query.activeFilterCount() > 0 ? 'No role matches' : 'No roles yet'"
-    [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filter, or clear them.' : 'Add a role, then give it to people.'"
+    [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filter, or clear them.' : emptyText('Add a role, then give it to people.')"
   >
     <erp-column id="name" header="Name" sortable primary>
       <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.name }}</erp-record-link></ng-template>

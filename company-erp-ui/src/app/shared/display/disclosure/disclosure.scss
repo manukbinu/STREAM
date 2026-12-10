@@ -1,0 +1,68 @@
+// Flat: it is read (docs/adr/0014). A hairline over it and a line of words that can be pressed, with a mark that turns when it is open.
+
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.disclosure {
+  border-block-start: var(--erp-border-width) solid var(--erp-color-border);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+  margin-block-start: var(--erp-space-2);
+  padding: var(--erp-space-1) var(--erp-space-2);
+  border-radius: var(--erp-radius-sm);
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+
+// A browser draws a triangle of its own; there is one of ours.
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover {
+  background: var(--erp-color-hover);
+}
+
+.summary:active {
+  background: var(--erp-color-pressed);
+}
+
+.summary:focus-visible {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: var(--erp-focus-ring-offset);
+}
+
+.chevron {
+  flex: none;
+  transition: transform var(--erp-duration-fast) var(--erp-easing);
+}
+
+.disclosure[open] > .summary .chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+.label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel {
+  padding-block: var(--erp-space-3) var(--erp-space-1);
+  padding-inline: var(--erp-space-2);
+  min-inline-size: 0;
+}

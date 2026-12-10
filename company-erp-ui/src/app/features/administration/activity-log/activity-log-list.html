@@ -1,0 +1,144 @@
+<erp-list-page
+  heading="Activity log"
+  description="Everything that was done in the platform, newest first: who did it, where, and what it changed. Entries are kept as they were written and cannot be changed."
+  width="full"
+>
+  <erp-refresh-button erpListActions (action)="refresh()" />
+
+  <div erpListFilters class="top">
+    <erp-activity-delivery-banner />
+
+    <erp-filter-bar
+      label="Filter the activity log"
+      searchLabel="Search the activity log"
+      searchPlaceholder="Description, person or record"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-multi-select
+        variant="chip"
+        icon="filter"
+        ariaLabel="Kind of activity"
+        placeholder="All kinds"
+        [reserve]="false"
+        [options]="typeOptions()"
+        [loading]="meta.isLoading()"
+        [value]="query.lists.activityType()"
+        (valueChange)="query.setList('activityType', $event ?? [])"
+      />
+      <erp-select variant="chip" icon="layers" ariaLabel="Module" [options]="moduleOptions()" [loading]="meta.isLoading()" [value]="query.filters.module()" (valueChange)="query.setFilter('module', $event)" />
+      <erp-select variant="chip" icon="layout-dashboard" ariaLabel="Section" [options]="sectionOptions()" [loading]="meta.isLoading()" [value]="query.filters.section()" (valueChange)="query.setFilter('section', $event)" />
+      <erp-select variant="chip" icon="table" ariaLabel="Kind of record" [searchable]="true" [options]="entityOptions()" [loading]="meta.isLoading()" [value]="query.filters.entity()" (valueChange)="query.setFilter('entity', $event)" />
+      @if (canPickUser()) {
+        <erp-lookup
+          class="person"
+          ariaLabel="Person"
+          icon="user"
+          placeholder="Anybody"
+          size="sm"
+          [reserve]="false"
+          [search]="findUser"
+          [resolve]="resolveUser"
+          [value]="user()"
+          (valueChange)="setUser($event)"
+        />
+      }
+      <erp-select variant="chip" icon="building" ariaLabel="Company" [searchable]="true" [options]="companyOptions()" [value]="query.filters.companyId()" (valueChange)="query.setFilter('companyId', $event)" />
+      <erp-select variant="chip" icon="map-pin" ariaLabel="Branch" [options]="branchOptions()" [value]="query.filters.branchId()" (valueChange)="query.setFilter('branchId', $event)" />
+      <erp-select variant="chip" icon="calendar" ariaLabel="Financial period" [searchable]="true" [options]="periodOptions()" [value]="query.filters.financialPeriodId()" (valueChange)="query.setFilter('financialPeriodId', $event)" />
+      <erp-date-range-picker class="dates" ariaLabel="Date range" size="sm" [reserve]="false" [value]="range()" (valueChange)="setRange($event)" />
+    </erp-filter-bar>
+  </div>
+
+  <erp-data-table
+    label="Activity log"
+    [rows]="rows()"
+    [rowKey]="rowKey"
+    [loading]="loading()"
+    [error]="error()?.message"
+    (retry)="refresh()"
+    [emptyTitle]="query.activeFilterCount() > 0 ? 'No entry matches' : 'Nothing has been recorded yet'"
+    [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : 'Entries appear here as people and the platform make changes.'"
+  >
+    <erp-column id="time" header="Time" width="fit" hideBelow="md">
+      <ng-template erpCell let-row>
+        <time class="when" [attr.datetime]="row.iso" [erpTooltip]="row.utc">{{ row.local }}</time>
+      </ng-template>
+    </erp-column>
+    <erp-column id="what" header="What happened" primary>
+      <ng-template erpCell let-row>
+        <div class="what">
+          <erp-record-link [view]="row.item.id">{{ row.item.actionDescription }}</erp-record-link>
+          <div class="kind">
+            <erp-status-badge [tone]="row.kind.tone" [icon]="row.kind.icon" [label]="row.kind.label" />
+            <!-- Where the table is too narrow for the columns of the person and the time, they go here, so that a row still says who did it and when. -->
+            <span class="meta">
+              <span>{{ row.who }}</span>&ngsp;<time [attr.datetime]="row.iso" [erpTooltip]="row.utc">{{ row.local }}</time>
+            </span>
+          </div>
+        </div>
+      </ng-template>
+    </erp-column>
+    <erp-column id="person" header="Person" hideBelow="md">
+      <ng-template erpCell let-row>{{ row.who }}</ng-template>
+    </erp-column>
+    <erp-column id="record" header="Record" hideBelow="xl">
+      <ng-template erpCell let-row>
+        @if (row.record) {
+          <erp-button size="sm" variant="ghost" [label]="'History of ' + row.record" (action)="showHistory(row)">{{ row.record }}</erp-button>
+        } @else {
+          <span class="none" aria-hidden="true">&mdash;</span><span class="hidden">Not about a record</span>
+        }
+      </ng-template>
+    </erp-column>
+    <erp-column id="where" header="Company and branch" hideBelow="lg">
+      <ng-template erpCell let-row>
+        @if (row.company || row.branch) {
+          <div class="where">
+            @if (row.company) {
+              <span>{{ row.company }}</span>
+            }
+            @if (row.branch) {
+              <span class="quiet">{{ row.branch }}</span>
+            }
+          </div>
+        } @else {
+          <span class="none" aria-hidden="true">&mdash;</span><span class="hidden">None</span>
+        }
+      </ng-template>
+    </erp-column>
+    <erp-column id="period" header="Period" hideBelow="lg">
+      <ng-template erpCell let-row>
+        @if (row.period) {
+          {{ row.period }}
+        } @else {
+          <span class="none" aria-hidden="true">&mdash;</span><span class="hidden">None</span>
+        }
+      </ng-template>
+    </erp-column>
+    <erp-column id="source" header="Raised by" hideBelow="xl">
+      <ng-template erpCell let-row>{{ row.source }}</ng-template>
+    </erp-column>
+    <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+      <ng-template erpCell let-row>
+        <erp-row-actions [actions]="actions" [context]="'entry ' + row.item.id" (action)="act($event, row)" />
+      </ng-template>
+    </erp-column>
+  </erp-data-table>
+
+  <erp-keyset-paginator
+    erpListFooter
+    label="Activity log pages"
+    [summary]="summary()"
+    [hasOlder]="hasOlder()"
+    [hasNewer]="hasNewer()"
+    [pageSize]="query.pageSize()"
+    [pageSizes]="query.pageSizes"
+    (older)="older()"
+    (newer)="newer()"
+    (newest)="query.newest()"
+    (pageSizeChange)="query.setPageSize($event)"
+  />
+</erp-list-page>

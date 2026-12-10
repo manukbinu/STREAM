@@ -1,0 +1,28 @@
+<section class="activity" aria-labelledby="user-activity-heading">
+  <div class="head">
+    <h3 class="heading" id="user-activity-heading">What {{ userName() }} did</h3>
+    <erp-refresh-button [disabled]="loading()" (action)="load()" />
+  </div>
+  <p class="note">Everything they did on the platform, newest first. What was done to them (their roles and access) is in the history of their record.</p>
+
+  <erp-timeline
+    [label]="'Activity of ' + userName()"
+    [events]="events()"
+    [loading]="loading()"
+    [error]="failure()"
+    [emptyTitle]="userName() + ' has not done anything yet'"
+    emptyDescription="Entries appear here as they make changes, and only the ones you may see."
+    (retry)="load()"
+  >
+    <ng-template erpTimelineDetail let-event><erp-activity-event-changes [id]="event.id" /></ng-template>
+
+    @if (olderCursor() !== null) {
+      <div erpTimelineMore class="older">
+        @if (moreFailure(); as reason) {
+          <erp-alert tone="danger" heading="The older entries could not be loaded">{{ reason }}</erp-alert>
+        }
+        <erp-button icon="chevron-down" [loading]="loadingMore()" (action)="older()">Older</erp-button>
+      </div>
+    }
+  </erp-timeline>
+</section>
