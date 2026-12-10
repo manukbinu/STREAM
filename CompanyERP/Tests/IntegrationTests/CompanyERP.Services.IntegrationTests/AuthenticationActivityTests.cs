@@ -165,19 +165,22 @@ public sealed class AuthenticationActivityTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task A_failed_sign_in_for_a_name_that_does_not_exist_is_logged_but_never_a_password_typed_into_the_name_box()
+    public async Task A_failed_sign_in_for_a_name_that_does_not_exist_is_logged_with_a_fingerprint_and_never_what_was_typed()
     {
         var since = await DatabaseNowAsync();
         var plausibleName = $"nobody-{Guid.NewGuid():N}";
-        const string passwordInTheNameBox = "my secret passphrase with spaces 5528";
+        const string passwordThatLooksLikeAName = "Hunter2Passphrase5528";
+        const string passwordWithSpaces = "my secret passphrase with spaces 5528";
 
         (await NewClient().LoginAsync(plausibleName, "whatever")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await NewClient().LoginAsync(passwordInTheNameBox, "whatever")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await NewClient().LoginAsync(passwordThatLooksLikeAName, "whatever")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await NewClient().LoginAsync(passwordWithSpaces, "whatever")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
         await DrainAsync();
 
-        (await RowsContainingAsync(since, plausibleName)).ShouldBeGreaterThanOrEqualTo(1, "a name that could be a username is useful to whoever investigates");
-        (await RowsContainingAsync(since, passwordInTheNameBox)).ShouldBe(0, "something that cannot be a username may be a password");
+        (await RowsContainingAsync(since, "Failed sign-in for an unknown account (name fingerprint ")).ShouldBeGreaterThanOrEqualTo(3, "each attempt is logged, so a guessing attack can be seen");
+        (await RowsContainingAsync(since, plausibleName)).ShouldBe(0, "what was typed is never kept, even when it looks like a username: it may be a password");
+        (await RowsContainingAsync(since, passwordThatLooksLikeAName)).ShouldBe(0);
         (await RowsContainingAsync(since, "my secret passphrase")).ShouldBe(0);
     }
 }

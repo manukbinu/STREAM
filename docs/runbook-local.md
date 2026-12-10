@@ -95,7 +95,7 @@ The gateway can serve the built application itself, as it does on a server ([`de
 
 ```bash
 cd company-erp-ui && npm run build                                        # writes dist/company-erp-ui/browser
-cd .. && Spa__Root="$PWD/company-erp-ui/dist/company-erp-ui/browser" Auth__RateLimits__Login__PermitLimit=1000 RateLimiting__Global__PermitLimit=100000 scripts/dev/run-all.sh --no-ui
+cd .. && Spa__Root="$PWD/company-erp-ui/dist/company-erp-ui/browser" Auth__RateLimits__Login__PermitLimit=1000 Auth__RateLimits__Refresh__PermitLimit=100000 RateLimiting__Global__PermitLimit=100000 scripts/dev/run-all.sh --no-ui
 open https://localhost:7100                                               # the application and the API from one origin
 cd company-erp-ui && E2E_PRODUCTION=1 E2E_BASE_URL=https://localhost:7100 npm run e2e
 ```
@@ -104,10 +104,10 @@ With `E2E_PRODUCTION=1` the end-to-end tests run against that build: the UI kit 
 
 ## End-to-end tests
 
-Playwright drives the Google Chrome installed on the machine (nothing is downloaded) against the real application and platform. The platform must be running, with the limits raised: the tests sign in many times a minute and make thousands of requests from one address, and the defaults are ten sign-ins and 600 requests a minute.
+Playwright drives the Google Chrome installed on the machine (nothing is downloaded) against the real application and platform. The platform must be running, with the limits raised: the tests sign in many times a minute renew the session on every page load and make thousands of requests from one address, and the defaults are ten sign-ins, sixty renewals and 600 requests a minute.
 
 ```bash
-Auth__RateLimits__Login__PermitLimit=1000 RateLimiting__Global__PermitLimit=100000 scripts/dev/run-all.sh      # the platform, and the Angular dev server on 4200
+Auth__RateLimits__Login__PermitLimit=1000 Auth__RateLimits__Refresh__PermitLimit=100000 RateLimiting__Global__PermitLimit=100000 scripts/dev/run-all.sh      # the platform, and the Angular dev server on 4200
 cd company-erp-ui && npm run e2e                                       # everything (about two minutes); npm run e2e -- e2e/auth.e2e.ts for one file
 ```
 

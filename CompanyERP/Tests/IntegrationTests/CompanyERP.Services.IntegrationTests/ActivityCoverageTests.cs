@@ -60,7 +60,8 @@ public sealed class ActivityCoverageTests(PlatformFixture platform)
         var unknown = (await DuringAsync(async () => (await visitor!.Identity.LoginAsync(unknownName, "whatever-123456")).Dispose())).ShouldHaveSingleItem();
         unknown.Type.ShouldBe(ActivityTypes.FailedLogin);
         (unknown.Entity, unknown.RecordId, unknown.UserId, unknown.Username).ShouldBe(("User", null, 1, "system"));
-        unknown.Description.ShouldBe($"Failed sign-in for an unknown account '{unknownName}'");
+        unknown.Description.ShouldMatch(@"^Failed sign-in for an unknown account \(name fingerprint [0-9a-f]{8}\)$");
+        unknown.Description.ShouldNotContain(unknownName, Case.Insensitive, "what was typed in the name box may be a password: only a fingerprint of it is kept");
         unknown.MetaText("reason").ShouldBe("unknown_account");
         unknown.Label("record").ShouldBeNull("there is no record, so there is no name for it");
 

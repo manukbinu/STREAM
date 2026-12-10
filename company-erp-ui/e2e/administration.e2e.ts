@@ -134,6 +134,7 @@ test.describe('Roles', () => {
     await expect(rowWith(page, code)).toHaveCount(0);
 
     // The role the platform relies on can be looked at and nothing else.
+    await openList(page, '/administration/roles', 'system-administrator');
     const system = rowWith(page, 'System Administrator');
     await expect(system).toContainText('System role');
     await expect(system.getByRole('button', { name: /^Edit,/ })).toHaveCount(0);

@@ -39,5 +39,6 @@ which stage implements it; a decision can be accepted before it is built.
 | [0032](0032-permission-management-as-built.md) | Permission management as built: what an administrator may give, what keeps somebody able to administer, an effective view that is the enforced one | Stage 6 |
 | [0033](0033-activity-log-queries-and-delivery-as-built.md) | The activity log as built: who may read what, paging that cannot skip an entry, a delivery status that says when a source is behind | Stage 7 |
 | [0034](0034-personalization-as-built.md) | Personalization as built: the server owns the settings, a colour that cannot be read is never painted, an uploaded picture is judged by its bytes | Stage 8 |
+| [0035](0035-the-gateway-serves-the-application.md) | The gateway serves the application: one origin, a policy that allows scripts only from itself, files that are never stale | Stage 9 |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

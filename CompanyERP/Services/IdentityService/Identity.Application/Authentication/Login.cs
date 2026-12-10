@@ -1,6 +1,7 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Contracts.Activity;
 using CompanyERP.Identity.Application.Abstractions;
@@ -137,7 +138,7 @@ internal sealed partial class LoginHandler(
     private static ActivityRecord FailedLoginRecord(string attempted, User? user, string reason) => new(
         ActivityTypes.FailedLogin,
         user is null
-            ? $"Failed sign-in for an unknown account{LoggableName(attempted)}"
+            ? $"Failed sign-in for an unknown account{NameFingerprint(attempted)}"
             : $"Failed sign-in for '{user.Username}'",
         ModuleName: "Authentication",
         EntityName: nameof(User),
@@ -148,11 +149,10 @@ internal sealed partial class LoginHandler(
         Label: user?.Username);
 
     /// <summary>
-    /// The name someone typed, but only when it could be a username or an email address. People sometimes put their password in the username
-    /// box; anything with spaces or symbols beyond those of a name is left out of the log rather than risk recording it.
+    /// What the log says of a name that belongs to no account: a short fingerprint, never the name. People sometimes put their password in the username
+    /// box, and a log must never hold what could be one. The same name always gives the same fingerprint, so repeated attempts at one name can still be
+    /// told from attempts at many, which is what somebody looking for a guessing attack needs.
     /// </summary>
-    private static string LoggableName(string attempted) => PlausibleName().IsMatch(attempted) ? $" '{attempted}'" : string.Empty;
-
-    [GeneratedRegex("^[A-Za-z0-9._@+-]{1,100}$")]
-    private static partial Regex PlausibleName();
+    private static string NameFingerprint(string attempted) =>
+        $" (name fingerprint {Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(attempted.Trim().ToLowerInvariant())).AsSpan(0, 4))})";
 }

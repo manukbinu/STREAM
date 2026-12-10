@@ -25,6 +25,9 @@ return ErpLogging.Run(ServiceNames.Gateway, () =>
     }
 
     app.UseHttpsRedirection();
+
+    // The application's files come before the rate limiter: loading it takes dozens of requests, and a limit is for the API.
+    app.UseErpSpa();
     app.UseRateLimiter();
 
     app.MapGatewayEndpoints();
