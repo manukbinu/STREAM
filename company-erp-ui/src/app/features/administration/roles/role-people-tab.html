@@ -1,0 +1,69 @@
+<div class="people">
+  <section class="part" aria-labelledby="role-people-heading">
+    <h3 class="heading" id="role-people-heading">People who hold this role</h3>
+    <p class="note">
+      @if (editable()) {
+        Adding or taking off a person here is done at once and is not part of Save. A person keeps what their other roles give them.
+      } @else {
+        Everybody who holds this role. Their other roles are not shown here.
+      }
+    </p>
+  </section>
+
+  @if (failure(); as reason) {
+    <erp-alert tone="danger" heading="That could not be done" dismissible (dismissed)="failure.set(null)">{{ reason }}</erp-alert>
+  }
+
+  @if (editable()) {
+    <div class="add">
+      <erp-lookup class="who" label="Add a person" icon="user-plus" placeholder="Search by name or username" [search]="find" [(value)]="chosen" (keydown.enter)="enterInLookup($event)" />
+      <erp-button class="go" icon="user-plus" [disabled]="chosen() === null" [loading]="adding()" (action)="add()">Add person</erp-button>
+    </div>
+  }
+
+  <!-- Enter in the search box passes the search on, and that is all: the form round it (the role) would save on it, by the form modal and by the browser. -->
+  <erp-filter-bar
+    label="Find people"
+    searchLabel="Find people"
+    searchPlaceholder="Name or username"
+    [search]="search()"
+    (searchChange)="setSearch($event)"
+    (keydown.enter)="$event.preventDefault(); $event.stopPropagation()"
+  />
+
+  <div class="panel">
+    <erp-data-table
+      label="People who hold this role"
+      [rows]="rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="loading()"
+      [error]="error()"
+      (retry)="reload()"
+      [emptyTitle]="search() !== '' ? 'Nobody matches' : 'Nobody holds this role yet'"
+      [emptyDescription]="search() !== '' ? 'Change what you are looking for.' : editable() ? 'Add a person above.' : 'It can be given to a person from their roles and access.'"
+    >
+      <erp-column id="displayName" header="Name" primary>
+        <ng-template erpCell let-row>{{ row.displayName }}</ng-template>
+      </erp-column>
+      <erp-column id="username" header="Username" hideBelow="sm">
+        <ng-template erpCell let-row>{{ row.username }}</ng-template>
+      </erp-column>
+      <erp-column id="isActive" header="Status" width="fit">
+        <ng-template erpCell let-row><erp-status-badge [tone]="status(row).tone" [label]="status(row).label" /></ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.displayName" (action)="act($event, row)" /></ng-template>
+      </erp-column>
+    </erp-data-table>
+    <erp-paginator
+      class="footer"
+      label="People who hold this role"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [total]="total()"
+      (pageChange)="page.set($event)"
+      (pageSizeChange)="setPageSize($event)"
+    />
+  </div>
+</div>

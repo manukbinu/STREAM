@@ -154,6 +154,65 @@ export interface UiText {
   /** The accessible name of the button that closes a drawer. */
   readonly drawerClose: string;
   // [containers-text-end]
+
+  // --- trees (Stage 6): the tree and the permission matrix ---
+  // [tree-text-begin] the owner of this group adds its words between these markers.
+  // A text with a `{name}` in it has that part filled in when it is shown (`fillText`), so another language can put it where it belongs.
+
+  /** The tree: what it says when it has nothing in it. */
+  readonly treeEmpty: string;
+
+  /** The permission matrix: its default name, the heading of its first column, and the heading of the column that grants everything. */
+  readonly permissionTreeLabel: string;
+  readonly permissionTreeWhere: string;
+  readonly permissionTreeAllActions: string;
+  /** Its toolbar: the name of the search box and of its landmark (`{name}` is the matrix's own, so that two matrices on a page are told apart), what it asks for, and the two buttons that open and close every row. */
+  readonly permissionTreeFilter: string;
+  readonly permissionTreeFilterPlaceholder: string;
+  readonly permissionTreeExpandAll: string;
+  readonly permissionTreeCollapseAll: string;
+  /** What it says when the filter finds nothing (`{filter}` is what was typed), and when the catalog has nothing in it. */
+  readonly permissionTreeNoMatches: string;
+  readonly permissionTreeEmpty: string;
+  /** How many permissions the grants cover, read out as they change: "1 permission granted", "{count} permissions granted". */
+  readonly permissionTreeGrantedOne: string;
+  readonly permissionTreeGranted: string;
+  /** The same count for what a person may do, in the effective view. */
+  readonly permissionTreeAllowedOne: string;
+  readonly permissionTreeAllowed: string;
+  /** What a row says of its actions: "3 of 8", and the same in words for a screen reader. */
+  readonly permissionTreeRowCount: string;
+  readonly permissionTreeRowCountLabel: string;
+  /** The name of a box: "Edit on Company", and for a row that has others under it. */
+  readonly permissionTreeCell: string;
+  readonly permissionTreeCellGroup: string;
+  /** What a box says when something above it already covers it: "from Administration" and "from All actions on this row". */
+  readonly permissionTreeCoveredBy: string;
+  readonly permissionTreeCoveredByAll: string;
+  /** For a screen reader: a cell with nothing in it, and a row that is switched off. */
+  readonly permissionTreeNotAvailable: string;
+  readonly permissionTreeSwitchedOff: string;
+  /** The effective view: what a cell says, and where it comes from. `{via}` is what the server named: the roles, or the node a rule is on and its reason. */
+  readonly permissionTreeYes: string;
+  readonly permissionTreeTakenAway: string;
+  readonly permissionTreeNotGiven: string;
+  readonly permissionTreeFromRole: string;
+  readonly permissionTreeFromRoles: string;
+  readonly permissionTreeGivenDirectly: string;
+  readonly permissionTreeGivenDirectlyWhy: string;
+  readonly permissionTreeTakenAwayDirectly: string;
+  readonly permissionTreeTakenAwayDirectlyWhy: string;
+  readonly permissionTreeNobodyGives: string;
+  /** The key under the toolbar: what each mark means. */
+  readonly permissionTreeKey: string;
+  readonly permissionTreeKeyGranted: string;
+  readonly permissionTreeKeyCovered: string;
+  readonly permissionTreeKeyOff: string;
+  readonly permissionTreeKeyRole: string;
+  readonly permissionTreeKeyDirect: string;
+  readonly permissionTreeKeyDenied: string;
+  readonly permissionTreeKeyNone: string;
+  // [tree-text-end]
 }
 
 export const DEFAULT_UI_TEXT: UiText = {
@@ -252,6 +311,50 @@ export const DEFAULT_UI_TEXT: UiText = {
   tabError: 'has errors',
   drawerClose: 'Close drawer',
   // [containers-defaults-end]
+
+  // [tree-defaults-begin]
+  treeEmpty: 'Nothing to show',
+
+  permissionTreeLabel: 'Permissions',
+  permissionTreeWhere: 'Where',
+  permissionTreeAllActions: 'All actions',
+  permissionTreeFilter: 'Filter {name}',
+  permissionTreeFilterPlaceholder: 'Find a menu or a page',
+  permissionTreeExpandAll: 'Expand all',
+  permissionTreeCollapseAll: 'Collapse all',
+  permissionTreeNoMatches: 'Nothing is called “{filter}”.',
+  permissionTreeEmpty: 'There are no permissions to show yet.',
+  permissionTreeGrantedOne: '1 permission granted',
+  permissionTreeGranted: '{count} permissions granted',
+  permissionTreeAllowedOne: '1 permission allowed',
+  permissionTreeAllowed: '{count} permissions allowed',
+  permissionTreeRowCount: '{granted} of {total}',
+  permissionTreeRowCountLabel: '{granted} of {total} actions',
+  permissionTreeCell: '{action} on {node}',
+  permissionTreeCellGroup: '{action} on {node} and everything under it',
+  permissionTreeCoveredBy: 'from {source}',
+  permissionTreeCoveredByAll: 'from All actions on this row',
+  permissionTreeNotAvailable: 'Not available',
+  permissionTreeSwitchedOff: 'Switched off',
+  permissionTreeYes: 'Allowed',
+  permissionTreeTakenAway: 'Taken away',
+  permissionTreeNotGiven: 'Not given',
+  permissionTreeFromRole: 'From role {via}',
+  permissionTreeFromRoles: 'From roles {via}',
+  permissionTreeGivenDirectly: 'Given directly',
+  permissionTreeGivenDirectlyWhy: 'Given directly on {via}',
+  permissionTreeTakenAwayDirectly: 'Taken away directly',
+  permissionTreeTakenAwayDirectlyWhy: 'Taken away directly on {via}',
+  permissionTreeNobodyGives: 'No role or rule gives it',
+  permissionTreeKey: 'Key',
+  permissionTreeKeyGranted: 'Granted on this row',
+  permissionTreeKeyCovered: 'Covered by a grant above',
+  permissionTreeKeyOff: 'Not granted',
+  permissionTreeKeyRole: 'Allowed by a role',
+  permissionTreeKeyDirect: 'Given directly',
+  permissionTreeKeyDenied: 'Taken away directly',
+  permissionTreeKeyNone: 'Not given',
+  // [tree-defaults-end]
 };
 
 export const UI_TEXT = new InjectionToken<UiText>('UI_TEXT', { factory: () => DEFAULT_UI_TEXT });

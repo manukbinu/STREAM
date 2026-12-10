@@ -1,0 +1,129 @@
+@use '../styles/mixins';
+
+// The cell sits in the matrix's own cell, which centres it.
+:host {
+  display: contents;
+}
+
+.box {
+  position: relative;
+  display: inline-flex;
+  inline-size: var(--erp-permission-tree-box-size);
+  block-size: var(--erp-permission-tree-box-size);
+  vertical-align: middle;
+}
+
+// The native checkbox is the box, as it is in `erp-checkbox`: it keeps the keyboard and the semantics, and the library draws it.
+.native {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  border: var(--erp-input-border-width) solid var(--erp-choice-border-color);
+  border-radius: var(--erp-permission-tree-box-radius);
+  background: var(--erp-choice-bg);
+  box-shadow: var(--erp-choice-shadow);
+  cursor: pointer;
+  appearance: none;
+  transition: var(--erp-input-transition);
+}
+
+.native:hover {
+  border-color: var(--erp-input-border-color-hover);
+}
+
+// Granted here: the checkbox's own fill and tick.
+.native:checked {
+  border-color: var(--erp-choice-checked-bg);
+  background: var(--erp-choice-checked-bg);
+  box-shadow: var(--erp-shadow-flat);
+}
+
+.native:focus-visible {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: var(--erp-focus-ring-offset);
+}
+
+.tick {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--erp-choice-checked-fg);
+  pointer-events: none;
+}
+
+// Covered by a grant above: the same tick, quieter, and it cannot be pressed.
+.box[data-state='covered'] .native {
+  border-color: var(--erp-permission-tree-covered-border-color);
+  background: var(--erp-permission-tree-covered-bg);
+  box-shadow: var(--erp-shadow-flat);
+  cursor: default;
+}
+
+.box[data-state='covered'] .tick {
+  color: var(--erp-permission-tree-covered-fg);
+}
+
+// When nothing may be changed the boxes are flat, "read me": a tick in the brand colour in an outline, and a covered one with a dashed edge.
+:host([data-readonly]) {
+  .native,
+  .native:checked {
+    border-color: var(--erp-permission-tree-flat-border-color);
+    background: transparent;
+    box-shadow: var(--erp-shadow-flat);
+    cursor: default;
+  }
+
+  .box[data-state='covered'] .native {
+    border-style: dashed;
+  }
+
+  .tick {
+    color: var(--erp-color-primary-text);
+  }
+}
+
+// --- the effective view: a drawing over a word, in the tone of the answer ------------------------------------------------------
+
+.mark {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--erp-permission-tree-yes-color);
+  font-size: var(--erp-permission-tree-mark-font-size);
+  line-height: var(--erp-line-height-tight);
+}
+
+.mark[data-state='direct-deny'] {
+  color: var(--erp-permission-tree-no-color);
+}
+
+.mark[data-state='none'] {
+  color: var(--erp-permission-tree-none-color);
+}
+
+.word {
+  white-space: nowrap;
+}
+
+.sr {
+  @include mixins.visually-hidden;
+}
+
+@media (forced-colors: active) {
+  .native:checked,
+  .box[data-state='covered'] .native {
+    border-color: highlight;
+    background: highlight;
+  }
+
+  .tick,
+  .box[data-state='covered'] .tick {
+    color: highlighttext;
+  }
+
+  .box[data-state='covered'] .native {
+    border-style: dashed;
+  }
+}

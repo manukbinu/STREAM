@@ -11,6 +11,7 @@
 @use 'forms';
 @use 'navigation';
 @use 'overlays';
+@use 'tree';
 
 @mixin -sizes($density) {
   @if $density == compact {
@@ -48,6 +49,7 @@
   @include forms.density($density);
   @include navigation.density($density);
   @include overlays.density($density);
+  @include tree.density($density);
 
   // Controls of one size line up, whatever they are: buttons, inputs and selects share these.
   --erp-control-font-size-sm: var(--erp-font-size-sm);

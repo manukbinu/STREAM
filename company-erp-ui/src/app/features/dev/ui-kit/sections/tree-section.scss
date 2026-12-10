@@ -1,0 +1,116 @@
+// The cards of the tree group of the UI kit. Everything here is the kit's own layout; the components are drawn from the library.
+
+:host {
+  display: contents;
+}
+
+.stack {
+  display: grid;
+  gap: var(--erp-space-6);
+}
+
+.group {
+  display: grid;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+}
+
+.group__title,
+.case__title {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.case__title {
+  font-weight: var(--erp-font-weight-medium);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: var(--erp-space-5) var(--erp-space-4);
+}
+
+.case {
+  display: grid;
+  gap: var(--erp-space-2);
+  min-inline-size: 0;
+}
+
+// The flat surface a tree sits on: the flat card.
+.panel {
+  display: grid;
+  gap: var(--erp-space-2);
+  min-inline-size: 0;
+  overflow: hidden;
+  border: var(--erp-card-border-width) solid var(--erp-card-flat-border-color);
+  border-radius: var(--erp-card-radius);
+  background: var(--erp-card-flat-bg);
+}
+
+.panel--pad {
+  padding: var(--erp-space-3);
+}
+
+.panel--narrow {
+  max-inline-size: 18rem;
+}
+
+// A node whose template says more than its label does.
+.node {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-1) var(--erp-space-3);
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+
+.node__name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+// About as wide as a phone: what is inside measures this, not the window.
+.frame {
+  min-inline-size: 0;
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-color-bg);
+}
+
+.frame--phone {
+  max-inline-size: 22rem;
+  padding: var(--erp-space-3);
+}
+
+.codes {
+  display: grid;
+  gap: var(--erp-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.codes__item {
+  font-family: var(--erp-font-family-mono);
+  font-size: var(--erp-font-size-xs);
+  overflow-wrap: anywhere;
+}

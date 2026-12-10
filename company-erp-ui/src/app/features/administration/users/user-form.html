@@ -45,6 +45,12 @@
             <erp-user-access-tab [userId]="record!.id" [group]="accessGroup" [editable]="canEditAccess()" (loaded)="accessLoaded($event)" />
           </ng-template>
         </erp-tab>
+
+        <erp-tab id="permissions" label="Permissions" icon="key-round">
+          <ng-template erpTabContent>
+            <erp-user-permissions-tab [userId]="record!.id" [userName]="record!.displayName" [editable]="canEditAccess()" />
+          </ng-template>
+        </erp-tab>
       }
     </erp-tabs>
   }

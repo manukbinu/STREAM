@@ -21,13 +21,13 @@
       }
 
       <section class="part" aria-labelledby="access-roles">
-        <h4 class="heading" id="access-roles">Roles</h4>
+        <h3 class="heading" id="access-roles">Roles</h3>
         <p class="note">What a person may do comes from their roles. A role you cannot give is shown but cannot be changed: it grants more than you hold.</p>
         <erp-multi-select label="Roles" formControlName="roleIds" [options]="roleOptions()" placeholder="No role" />
       </section>
 
       <section class="part" aria-labelledby="access-companies">
-        <h4 class="heading" id="access-companies">Companies and branches</h4>
+        <h3 class="heading" id="access-companies">Companies and branches</h3>
         <p class="note">Where the person may work. Give a company with all its branches (including branches added later) or with chosen ones.</p>
 
         <div class="companies" formArrayName="companies">
@@ -56,7 +56,7 @@
 
       @if (defaultCompanyOptions().length > 0) {
         <section class="part" aria-labelledby="access-start">
-          <h4 class="heading" id="access-start">Where the person starts</h4>
+          <h3 class="heading" id="access-start">Where the person starts</h3>
           <p class="note">On their first sign-in, and when nothing is remembered. Optional.</p>
           <div class="starts">
             <erp-select label="Company" formControlName="defaultCompanyId" [options]="defaultCompanyOptions()" [clearable]="true" placeholder="No preference" />

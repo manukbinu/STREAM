@@ -1,0 +1,83 @@
+@if (loading()) {
+  <!-- Placeholders are decoration: the matrix says it is busy, once. -->
+  <div class="busy" aria-busy="true">
+    <span class="sr">{{ text.loading }}</span>
+    @for (width of placeholders; track $index) {
+      <erp-skeleton [width]="width" />
+    }
+  </div>
+} @else if (index().items.length === 0) {
+  <erp-empty-state icon="shield-check" [heading]="text.permissionTreeEmpty" />
+} @else {
+  <erp-permission-toolbar [(filter)]="filter" [name]="name()" [summary]="summary()" [effective]="viewing()" (expandAll)="expandAll()" (collapseAll)="collapseAll()" />
+
+  @if (view().length === 0) {
+    <p class="none" role="status">{{ noMatches() }}</p>
+  } @else {
+    <!-- The box that scrolls, sideways as well as down. The header and the first column stay where they are. The grid is one stop of the
+         keyboard, and the arrows go from cell to cell (the matrix listens for the keys on its own element); so the box needs no stop. -->
+    <div class="scroll">
+      <table class="grid" role="treegrid" [attr.aria-label]="name()" [attr.aria-readonly]="editable() ? null : 'true'">
+        <thead>
+          <tr role="row">
+            <th class="head name" role="columnheader" scope="col">{{ text.permissionTreeWhere }}</th>
+            @for (column of columns(); track column.code) {
+              <th class="head" role="columnheader" scope="col">{{ columnName(column) }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of view(); track row.code; let r = $index) {
+            <tr
+              class="row"
+              role="row"
+              [attr.data-code]="row.code"
+              [attr.data-type]="row.type"
+              [attr.aria-level]="row.level + 1"
+              [attr.aria-posinset]="row.position"
+              [attr.aria-setsize]="row.siblings"
+              [attr.aria-expanded]="row.expandable ? row.expanded : null"
+            >
+              <th class="name" role="rowheader" scope="row" [attr.data-r]="r" data-c="0" [attr.tabindex]="tab(row, 0)">
+                <div class="line" [style.--_level]="row.level">
+                  @if (row.expandable) {
+                    <!-- For the pointer: the keyboard opens and closes the row with Right, Left, Enter and Space. -->
+                    <button class="toggle" type="button" tabindex="-1" aria-hidden="true" (click)="toggleRow(row.code)">
+                      <erp-icon [name]="row.expanded ? 'chevron-down' : 'chevron-right'" size="sm" />
+                    </button>
+                  } @else {
+                    <span class="toggle" aria-hidden="true"></span>
+                  }
+                  <span class="label">{{ row.name }}</span>
+                  @if (!row.active) {
+                    <span class="off">{{ text.permissionTreeSwitchedOff }}</span>
+                  }
+                  @if (row.count) {
+                    <span class="count"><span aria-hidden="true">{{ row.count }}</span><span class="sr">{{ row.countLabel }}</span></span>
+                  }
+                </div>
+              </th>
+              @for (cell of row.cells; track cell.action; let c = $index) {
+                <td class="cell" role="gridcell" [attr.data-r]="r" [attr.data-c]="c + 1" [attr.tabindex]="cell.kind === 'box' ? null : tab(row, c + 1)">
+                  <erp-permission-cell
+                    [kind]="cell.kind"
+                    [state]="cell.state"
+                    [on]="cell.on"
+                    [covered]="cell.covered"
+                    [editable]="editable()"
+                    [label]="cell.label"
+                    [title]="cell.title"
+                    [icon]="cell.icon"
+                    [word]="cell.word"
+                    [stop]="tab(row, c + 1)"
+                    (toggled)="toggle(row, cell, $event)"
+                  />
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

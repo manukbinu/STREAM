@@ -21,6 +21,7 @@
 @use 'forms';
 @use 'navigation';
 @use 'overlays';
+@use 'tree';
 
 /// The tones of one hue for one mode. The brand colour prefers the engine's seed tones, so a user-chosen colour wins and the
 /// built-in colour is the fallback; status colours are fixed.
@@ -163,6 +164,7 @@
   @include forms.theme;
   @include navigation.theme;
   @include overlays.theme;
+  @include tree.theme;
 
   --erp-skeleton-bg: color-mix(in srgb, var(--erp-color-text) 9%, transparent);
 
@@ -237,6 +239,7 @@
   @include forms.theme;
   @include navigation.theme;
   @include overlays.theme;
+  @include tree.theme;
 
   --erp-skeleton-bg: color-mix(in srgb, var(--erp-color-text) 9%, transparent);
 

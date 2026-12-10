@@ -1,0 +1,34 @@
+@switch (kind()) {
+  @case ('box') {
+    <span class="box" [attr.data-state]="state()">
+      <input
+        class="native"
+        type="checkbox"
+        [checked]="on()"
+        [attr.aria-label]="label()"
+        [attr.aria-disabled]="covered() ? 'true' : null"
+        [attr.aria-readonly]="readOnly()"
+        [attr.title]="title()"
+        [attr.tabindex]="stop()"
+        (click)="onClick($event)"
+        (change)="onChange($event)"
+      />
+      @if (on()) {
+        <erp-icon class="tick" name="check" size="sm" />
+      }
+    </span>
+  }
+  @case ('mark') {
+    <!-- A mark and a word, never colour alone. A screen reader is given the whole sentence instead of the pieces. -->
+    <span class="mark" aria-hidden="true" [attr.data-state]="state()" [attr.title]="title()">
+      @if (icon(); as name) {
+        <erp-icon [name]="name" size="sm" />
+      }
+      <span class="word">{{ word() }}</span>
+    </span>
+    <span class="sr">{{ label() }}</span>
+  }
+  @default {
+    <span class="sr">{{ text.permissionTreeNotAvailable }}</span>
+  }
+}

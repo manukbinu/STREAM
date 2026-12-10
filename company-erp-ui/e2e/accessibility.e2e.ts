@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './support/app';
+import { rowAction, rowWith } from './support/administration';
 import { violations } from './support/axe';
 import { USERS } from './support/users';
 
@@ -47,6 +48,26 @@ test.describe('no accessibility violations, with colour contrast', () => {
     await page.goto('/administration/roles');
     await page.getByRole('row').nth(1).getByRole('link').first().click();
     await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await violations(page, { ignore: ['region'] })).toEqual([]);
+  });
+
+  test('the permission matrix of a role, a person\'s own rules and what they may do', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await signIn(page, USERS.administrator);
+
+    await page.goto('/administration/roles?q=system');
+    await rowAction(page, rowWith(page, 'System Administrator'), 'Permissions');
+    await expect(page.getByRole('treegrid')).toBeVisible();
+    expect(await violations(page, { ignore: ['region'] })).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    await page.goto(`/administration/users?q=${USERS.member.username}`);
+    await rowAction(page, rowWith(page, USERS.member.username), 'Roles and access');
+    await expect(page.getByRole('dialog').getByRole('combobox', { name: /^Roles/ })).toBeVisible();
+    expect(await violations(page, { ignore: ['region'] })).toEqual([]);
+    await page.getByRole('dialog').getByRole('tab', { name: 'Permissions' }).click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: /^Add rule/ })).toBeVisible();
     expect(await violations(page, { ignore: ['region'] })).toEqual([]);
   });
 

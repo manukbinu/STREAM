@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { field, signIn, signOut } from './support/app';
-import { addCompanyWithBranch, branchSelect, companySelect, dialog, fill, openList, rowAction, rowWith, save, toast, unique, workIn } from './support/administration';
+import { addCompany, addCompanyWithBranch, branchSelect, companySelect, dialog, fill, openList, rowAction, rowWith, save, toast, unique, workIn } from './support/administration';
 import { USERS, testPassword } from './support/users';
 
 // The company a person works in, the branch, and what the server does with a company or branch they were not given.
@@ -63,6 +63,16 @@ test.describe('The working context', () => {
     await expect(dialog(page)).toContainText('Where are you working?');
     await dialog(page).getByRole('button', { name: 'Not now' }).click();
     await expect(dialog(page)).toBeHidden();
+  });
+
+  test('a person who adds a company of their own is given it, and finds it in the header a moment later', async ({ page }) => {
+    await signIn(page, USERS.creator);
+    const { name } = await addCompany(page, 'CR');
+
+    // Identity hears of the company and gives its creator access to it: the header offers it as soon as that has happened.
+    await workIn(page, name);
+    await page.goto('/administration/branches');
+    await expect(page.getByText(`The branches of ${name}.`)).toBeVisible();
   });
 
   test('a company the person was not given is refused by the server, whatever the browser sends', async ({ page }) => {

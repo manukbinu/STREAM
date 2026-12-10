@@ -1,0 +1,58 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.people {
+  display: grid;
+  gap: var(--erp-space-4);
+  min-width: 0;
+}
+
+.part {
+  display: grid;
+  gap: var(--erp-space-2);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--erp-font-size-base);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// The lookup and the button that adds what it found: the button is as far down as the field's well, under its label.
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--erp-space-3);
+}
+
+.who {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.go {
+  margin-block-start: var(--erp-field-label-offset);
+}
+
+// What a list sits on: the flat card, with the paginator under it.
+.panel {
+  min-width: 0;
+  overflow: hidden;
+  border: var(--erp-card-border-width) solid var(--erp-card-flat-border-color);
+  border-radius: var(--erp-card-radius);
+  background: var(--erp-card-flat-bg);
+}
+
+.footer {
+  padding: var(--erp-list-footer-padding-y) var(--erp-list-footer-padding-x);
+  border-block-start: var(--erp-border-width) solid var(--erp-color-border);
+}

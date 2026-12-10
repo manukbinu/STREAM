@@ -1,0 +1,31 @@
+<!-- Enter in the search box passes the search on (the filter bar does that), and that is all. In a form it would also save it: a form modal does on
+     Enter in a single-line field, and a browser submits a form on Enter in a text field. So the key is cancelled, and goes no further. -->
+<erp-filter-bar
+  (keydown.enter)="$event.preventDefault(); $event.stopPropagation()"
+  [label]="filterLabel()"
+  [searchLabel]="filterLabel()"
+  [searchPlaceholder]="text.permissionTreeFilterPlaceholder"
+  [debounce]="150"
+  [(search)]="filter"
+  [activeCount]="filter() === '' ? 0 : 1"
+  (clear)="filter.set('')"
+>
+  <erp-button size="sm" icon="chevron-down" (action)="expandAll.emit()">{{ text.permissionTreeExpandAll }}</erp-button>
+  <erp-button size="sm" icon="chevron-up" (action)="collapseAll.emit()">{{ text.permissionTreeCollapseAll }}</erp-button>
+</erp-filter-bar>
+
+<div class="meta">
+  <p class="summary" role="status">{{ summary() }}</p>
+  <ul class="key" [attr.aria-label]="text.permissionTreeKey">
+    @for (item of key(); track item.state) {
+      <li class="item">
+        <span class="swatch" [attr.data-state]="item.state" aria-hidden="true">
+          @if (item.icon; as icon) {
+            <erp-icon [name]="icon" size="sm" />
+          }
+        </span>
+        {{ item.label }}
+      </li>
+    }
+  </ul>
+</div>

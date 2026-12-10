@@ -1,0 +1,25 @@
+<erp-form-modal [form]="form" [save]="save" [canEdit]="mayEdit()" (editRequested)="context.requestEdit()">
+  <div class="notices">
+    @if (system) {
+      <erp-alert tone="info" heading="A role the platform relies on">What it grants cannot be changed. This is what it grants.</erp-alert>
+    } @else if (exceedsYours()) {
+      <erp-alert tone="info" heading="This role grants more than you hold">
+        An administrator can give only what they hold, so you can look at what this role grants and not change it.
+      </erp-alert>
+    } @else if (!mayEdit()) {
+      <erp-alert tone="info">You can look at what this role grants. You may not change it.</erp-alert>
+    }
+
+    @if (stale()) {
+      <erp-alert tone="warning" heading="The permissions of this role have changed">
+        Somebody else saved this role while you had it open, so yours were not saved. Load what it grants now, and make your changes again: they are lost when you do.
+        @if (reloadFailure(); as failure) {
+          <span class="failure">{{ failure }}</span>
+        }
+        <erp-button size="sm" icon="refresh-cw" [loading]="reloading()" (action)="reload()">Load the current permissions</erp-button>
+      </erp-alert>
+    }
+  </div>
+
+  <erp-permission-tree [catalog]="catalog" [grants]="grants()" (grantsChange)="changed($event)" [readonly]="readonly()" [label]="label" />
+</erp-form-modal>

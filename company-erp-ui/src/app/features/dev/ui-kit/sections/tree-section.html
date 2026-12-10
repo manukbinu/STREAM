@@ -1,0 +1,140 @@
+<!-- Tree -->
+<erp-card
+  heading="Tree"
+  subheading="Nodes that have nodes under them, opened and closed: the WAI-ARIA tree pattern, flat, because it is a list that scrolls. One stop in the Tab order. Down and Up go from row to row; Right opens a branch (and goes into an open one); Left closes it (and goes to the parent); Home and End; * opens everything beside the row; Enter and Space choose; typing goes to the next row that begins with it."
+>
+  <div class="stack">
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">Open and closed: the first level is open to start, and the two buttons do all of it from outside</p>
+        <div class="row">
+          <erp-button size="sm" icon="chevron-down" (action)="plain.expandAll()">Expand all</erp-button>
+          <erp-button size="sm" icon="chevron-up" (action)="plain.collapseAll()">Collapse all</erp-button>
+        </div>
+        <div class="panel panel--pad">
+          <erp-tree #plain label="Departments" [nodes]="departments" [openLevels]="1" />
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">Choosing one node: Enter or a double click activates it; Treasury is disabled, so it can be read and reached, and not chosen</p>
+        <div class="panel panel--pad">
+          <erp-tree label="Departments, to choose from" [nodes]="departments" [openLevels]="2" selectable [(selected)]="chosen" (activated)="activated.set('Activated: ' + $event.label + '.')" />
+        </div>
+        <p class="note" aria-live="polite">Chosen: {{ chosenName() }}. {{ activated() }}</p>
+      </div>
+
+      <div class="case">
+        <p class="case__title">The words of a node are the screen's: a template draws what is beside the mark that opens it</p>
+        <div class="panel panel--pad">
+          <erp-tree label="Departments, with their people" [nodes]="departments" [openLevels]="1">
+            <ng-template erpTreeNode let-node let-expanded="expanded">
+              <span class="node">
+                <span class="node__name">{{ node.label }}</span>
+                <erp-status-badge tone="neutral" [label]="people(node.id) + (people(node.id) === 1 ? ' person' : ' people')" />
+              </span>
+            </ng-template>
+          </erp-tree>
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">Long labels wrap in the row; a word that cannot break is broken where it has to be</p>
+        <div class="panel panel--pad panel--narrow">
+          <erp-tree label="Long labels" [nodes]="longLabels" [openLevels]="1" />
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">Loading: placeholders where the rows will be, and it says so once</p>
+        <div class="panel panel--pad">
+          <erp-tree label="Departments, loading" [nodes]="[]" [loading]="true" />
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">Nothing in it: the library's words, and the screen's own</p>
+        <div class="panel panel--pad">
+          <erp-tree label="Departments, empty" [nodes]="[]" />
+          <erp-tree label="Departments, empty with its own words" [nodes]="[]" emptyText="No departments yet. Add the first one." />
+        </div>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Permission matrix: grants -->
+<erp-card
+  heading="Permission matrix: what a role grants"
+  subheading="The catalog as a treegrid: a row for every module, section, menu and page, a column for every action. A grant covers the row and everything under it, pages added later too. Tick a box in a row with others under it, and theirs show ticked and quieter and cannot be unticked below. All actions grants every action. The list under it is what would be saved: always the minimal one, with nothing that a grant above already covers."
+>
+  <div class="stack">
+    <div class="row">
+      <erp-button size="sm" icon="rotate-ccw" (action)="reset()">Untick everything</erp-button>
+    </div>
+    <erp-permission-tree [catalog]="catalog" [(grants)]="grants" label="Permissions of the Accountant role" />
+    <div class="group">
+      <p class="group__title">What would be saved ({{ saved().length }})</p>
+      <ul class="codes">
+        @for (code of saved(); track code) {
+          <li class="codes__item">{{ code }}</li>
+        } @empty {
+          <li class="note">Nothing: a role with no grants gives nothing.</li>
+        }
+      </ul>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Permission matrix: read only, effective, narrow, states -->
+<erp-card
+  heading="Permission matrix: reading, and what a person may do"
+  subheading="The same matrix when nothing may be changed (a role the platform relies on, or a person who may only look): the boxes are flat. And the effective view, for one person: a mark and a word for each action, never colour alone, and where the answer comes from in words, to a screen reader and when the pointer rests on it."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">Read only: everything granted on both modules, as the System Administrator role has it</p>
+      <erp-permission-tree [catalog]="catalog" [grants]="systemGrants" [readonly]="true" label="Permissions of the System Administrator role" />
+    </div>
+
+    <div class="group">
+      <p class="group__title">The effective view: an Accountant and an Auditor, who may edit companies directly and may not delete them</p>
+      <erp-permission-tree mode="effective" [catalog]="catalog" [effective]="effective" label="What Ada Lovelace may do" />
+    </div>
+  </div>
+</erp-card>
+
+<erp-card
+  heading="Permission matrix: in a narrow room, and its states"
+  subheading="It measures the room it is given, not the window: in about a phone's width the first column is narrower and the levels are not indented as far, and the matrix scrolls sideways inside its own box, with the header and the first column kept in view. The page never scrolls sideways."
+>
+  <div class="stack">
+    <div class="group">
+      <p class="group__title">About as wide as a phone</p>
+      <div class="frame frame--phone">
+        <erp-permission-tree [catalog]="catalog" [grants]="phoneGrants" label="Permissions, on a phone" />
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group__title">A menu that is switched off, and a page with a name that is far too long</p>
+      <erp-permission-tree [catalog]="awkward" label="Permissions, with awkward rows" />
+    </div>
+
+    <div class="grid">
+      <div class="case">
+        <p class="case__title">Loading: placeholders, and it says so once</p>
+        <div class="panel panel--pad">
+          <erp-permission-tree [catalog]="catalog" [loading]="true" label="Permissions, loading" />
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">A catalog with nothing in it</p>
+        <div class="panel panel--pad">
+          <erp-permission-tree [catalog]="{ actions: [], nodes: [] }" label="Permissions, empty" />
+        </div>
+      </div>
+    </div>
+  </div>
+</erp-card>

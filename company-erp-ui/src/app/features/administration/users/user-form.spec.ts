@@ -6,6 +6,8 @@ import { lastValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
+import { permissionCatalog } from '../../../../testing/permissions';
+import { PermissionsApi } from '../permissions-api';
 import { UserForm } from './user-form';
 import type { UserAccess, UserDetail } from './user-models';
 import { UsersApi } from './users-api';
@@ -56,17 +58,23 @@ describe('UserForm', () => {
   const update = vi.fn();
   const access = vi.fn();
   const saveAccess = vi.fn();
+  const catalog = vi.fn();
+  const userPermissions = vi.fn();
+  const setUserRule = vi.fn();
   let allowed: (code: string) => boolean;
   let tab: string | null;
 
   beforeEach(() => {
-    [create, update, access, saveAccess].forEach((call) => call.mockReset());
+    [create, update, access, saveAccess, catalog, userPermissions, setUserRule].forEach((call) => call.mockReset());
     access.mockReturnValue(of(ACCESS));
+    catalog.mockReturnValue(of(permissionCatalog()));
+    userPermissions.mockReturnValue(of({ version: 41, rules: [] }));
     allowed = () => true;
     tab = null;
     TestBed.configureTestingModule({
       providers: [
         { provide: UsersApi, useValue: { create, update, access, saveAccess } },
+        { provide: PermissionsApi, useValue: { catalog, userPermissions, setUserRule, removeUserRule: vi.fn() } },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(tab === null ? {} : { tab }) } } },
       ],
@@ -144,11 +152,12 @@ describe('UserForm', () => {
   });
 
   describe('changing a person', () => {
-    it('has a Profile tab and a Roles and access tab, shows the username but does not let it change', async () => {
+    it('has a Profile tab, a Roles and access tab and a Permissions tab, shows the username but does not let it change', async () => {
       await open('edit', USER);
 
       expect(tabButton('Profile')).toBeTruthy();
       expect(tabButton('Roles and access')).toBeTruthy();
+      expect(tabButton('Permissions')).toBeTruthy();
       expect(field('Username').value).toBe('ada');
       expect(field('Username').disabled).toBe(true);
       expect(field('Display name').value).toBe('Ada Lovelace');
@@ -177,6 +186,52 @@ describe('UserForm', () => {
 
       expect(textOf(dialog())).toContain('Accountant');
       expect(textOf(dialog())).toContain('Contoso (CON)');
+    });
+
+    it('loads the permissions given directly only when their tab is shown', async () => {
+      await open('edit', USER);
+      expect(userPermissions).not.toHaveBeenCalled();
+
+      tabButton('Permissions').click();
+
+      await vi.waitFor(() => expect(userPermissions).toHaveBeenCalledExactlyOnceWith(7));
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Given to Ada Lovelace directly'));
+      expect(catalog).toHaveBeenCalledOnce();
+    });
+
+    it('opens on the permissions tab when the address asks for it', async () => {
+      await open('edit', USER, 'permissions');
+
+      await vi.waitFor(() => expect(userPermissions).toHaveBeenCalledWith(7));
+      expect(tabButton('Permissions').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('does not make the record dirty, or change what Save does, when a rule is added: a rule is done at once and does not move the version', async () => {
+      setUserRule.mockReturnValue(of({ version: 41, rules: [{ id: 1, node: 'administration.basic.users.user', action: 'view', effect: 'grant', reason: null }] }));
+      update.mockReturnValue(of({ ...USER, displayName: 'Ada L.', version: 42 }));
+      const ref = await open('edit', USER);
+      typeInto(field('Display name'), 'Ada L.');
+      tabButton('Permissions').click();
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Add a rule'));
+
+      // A rule is added from the tab.
+      const options = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="option"]')];
+      const choose = async (label: string, option: string) => {
+        ([...dialog().querySelectorAll<HTMLButtonElement>('erp-select button[role="combobox"]')].find((candidate) => textOf(candidate.closest('erp-select') as HTMLElement).startsWith(label)) as HTMLButtonElement).click();
+        await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
+        (options().find((candidate) => candidate.querySelector('.option-label')?.textContent?.trim() === option) as HTMLElement).click();
+        await vi.waitFor(() => expect(options()).toHaveLength(0));
+      };
+      await choose('Where', 'Administration › Basic › User › User');
+      await choose('Action', 'View');
+      buttonByName(dialog(), 'Add rule').click();
+      await vi.waitFor(() => expect(setUserRule).toHaveBeenCalledOnce());
+
+      // Save does what it always does: the profile, against the version it was loaded with.
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+      expect(update).toHaveBeenCalledExactlyOnceWith(7, { displayName: 'Ada L.', email: 'ada@example.test', version: 41 });
+      expect(saveAccess).not.toHaveBeenCalled();
     });
 
     it('opens on the access tab when the address asks for it', async () => {
@@ -248,11 +303,23 @@ describe('UserForm', () => {
       expect(() => buttonByName(dialog(), 'Save')).toThrow();
     });
 
-    it('hides the access tab from a person who may not see access', async () => {
+    it('hides the access and permissions tabs from a person who may not see access', async () => {
       allowed = (code) => !code.includes('.access.');
       await open('edit', USER);
 
       expect(tabButton('Roles and access')).toBeUndefined();
+      expect(tabButton('Permissions')).toBeUndefined();
+    });
+
+    it('shows the permissions given directly as they are, with no way to change them, in a view', async () => {
+      userPermissions.mockReturnValue(of({ version: 41, rules: [{ id: 1, node: 'administration.basic.users.user', action: 'view', effect: 'grant', reason: 'Support' }] }));
+      await open('view', USER);
+
+      tabButton('Permissions').click();
+
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Administration › Basic › User › User'));
+      expect(textOf(dialog())).not.toContain('Add a rule');
+      expect(buttonByName(dialog(), 'Effective permissions')).toBeTruthy();
     });
 
     it('lets a person who may change access but not people change only the access', async () => {

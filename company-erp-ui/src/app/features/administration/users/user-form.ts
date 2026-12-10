@@ -8,6 +8,7 @@ import { requiredText, trimmed } from '../data/validators';
 import { ADMINISTRATION_PERMISSIONS } from '../permissions';
 import { companiesWithoutBranches, isAccessChanged, toSaveAccess, type AccessValue } from './user-access';
 import { UserAccessTab } from './user-access-tab';
+import { UserPermissionsTab } from './user-permissions-tab';
 import type { UserAccess, UserDetail } from './user-models';
 import { UsersApi } from './users-api';
 
@@ -18,13 +19,15 @@ const partlyDone = (done: string, reason: string): FormSaveResult<UserDetail> =>
 
 /**
  * A person: opened in the record modal to add, change or look at one (docs/adr/0015). Adding asks for who they are and a first password they
- * must replace. Changing and looking have two tabs: **Profile** (who they are, what state the account is in) and **Roles and access** (what they
- * may do and where, which has a permission of its own). One Save does what changed in both: the profile first, then the access, each with the
- * version the last answer gave; if the second fails, the first is already kept and the message says so.
+ * must replace. Changing and looking have three tabs: **Profile** (who they are, what state the account is in), **Roles and access** (what they
+ * may do and where, which has a permission of its own) and **Permissions** (what they have been given or refused directly, apart from their roles, and
+ * what they may do in the end). One Save does what changed in the first two: the profile first, then the access, each with the version the last answer
+ * gave; if the second fails, the first is already kept and the message says so. The third is not part of Save: each rule is added or taken away at once,
+ * and does not move the person's version.
  */
 @Component({
   selector: 'erp-user-form',
-  imports: [ReactiveFormsModule, DatePipe, DescriptionItem, DescriptionList, FormModal, FormSection, PasswordInput, Tab, TabContent, Tabs, TextInput, UserAccessTab],
+  imports: [ReactiveFormsModule, DatePipe, DescriptionItem, DescriptionList, FormModal, FormSection, PasswordInput, Tab, TabContent, Tabs, TextInput, UserAccessTab, UserPermissionsTab],
   templateUrl: './user-form.html',
 })
 export class UserForm {
@@ -44,8 +47,8 @@ export class UserForm {
   /** The view offers Edit to a person who may change either half. */
   protected readonly canEdit = computed(() => this.canEditProfile() || this.permissions.can(ADMINISTRATION_PERMISSIONS.userAccess.edit));
 
-  /** The tab that is shown: `?tab=access` asks for the second. */
-  protected readonly tab = signal<string | null>(this.route.snapshot.queryParamMap.get('tab') === 'access' ? 'access' : 'profile');
+  /** The tab that is shown: `?tab=access` asks for the second, `?tab=permissions` for the third. */
+  protected readonly tab = signal<string | null>(['access', 'permissions'].includes(this.route.snapshot.queryParamMap.get('tab') ?? '') ? this.route.snapshot.queryParamMap.get('tab') : 'profile');
 
   protected readonly profile = new FormGroup({
     username: new FormControl('', { nonNullable: true, validators: [requiredText, Validators.maxLength(100), trimmed(Validators.pattern(USERNAME_PATTERN))] }),

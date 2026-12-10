@@ -1,0 +1,92 @@
+// The strip over the matrix: on the page, not on a panel, so the search is the filter bar's own well. The key shows each mark as it is drawn
+// in the matrix, from the same tokens.
+
+:host {
+  display: grid;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-2) var(--erp-permission-tree-toolbar-gap);
+}
+
+.summary {
+  margin: 0;
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--erp-permission-tree-key-gap);
+  margin: 0;
+  padding: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
+  list-style: none;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+}
+
+// A mark in the key is the box it stands for (a small well, filled or tinted when it is ticked) or the drawing of the effective view.
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--erp-permission-tree-box-size);
+  block-size: var(--erp-permission-tree-box-size);
+  border: var(--erp-input-border-width) solid var(--erp-choice-border-color);
+  border-radius: var(--erp-permission-tree-box-radius);
+  background: var(--erp-choice-bg);
+}
+
+.swatch[data-state='granted'] {
+  border-color: var(--erp-choice-checked-bg);
+  background: var(--erp-choice-checked-bg);
+  color: var(--erp-choice-checked-fg);
+}
+
+.swatch[data-state='covered'] {
+  border-color: var(--erp-permission-tree-covered-border-color);
+  background: var(--erp-permission-tree-covered-bg);
+  color: var(--erp-permission-tree-covered-fg);
+}
+
+// The drawings of the effective view are drawings, not boxes.
+.swatch[data-state='role'],
+.swatch[data-state='direct-grant'],
+.swatch[data-state='direct-deny'],
+.swatch[data-state='none'] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.swatch[data-state='role'],
+.swatch[data-state='direct-grant'] {
+  color: var(--erp-permission-tree-yes-color);
+}
+
+.swatch[data-state='direct-deny'] {
+  color: var(--erp-permission-tree-no-color);
+}
+
+.swatch[data-state='none'] {
+  color: var(--erp-permission-tree-none-color);
+}
+
+@media (forced-colors: active) {
+  .swatch[data-state='granted'] {
+    border-color: highlight;
+    background: highlight;
+    color: highlighttext;
+  }
+}

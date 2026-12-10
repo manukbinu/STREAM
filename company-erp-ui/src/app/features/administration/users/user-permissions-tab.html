@@ -1,0 +1,92 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="loading" aria-busy="true">
+      <span class="visually-hidden">Loading permissions</span>
+      <erp-skeleton height="2.5rem" width="100%" />
+      <erp-skeleton height="2.5rem" width="100%" />
+      <erp-skeleton height="2.5rem" width="60%" />
+    </div>
+  }
+  @case ('error') {
+    <erp-alert tone="danger" heading="Permissions could not be loaded">
+      {{ loadFailure() }}
+      <erp-button size="sm" icon="refresh-cw" (action)="retry()">Try again</erp-button>
+    </erp-alert>
+  }
+  @case ('ready') {
+    <div class="rules">
+      <section class="part" aria-labelledby="user-rules-heading">
+        <div class="head">
+          <h3 class="heading" id="user-rules-heading">Given to {{ userName() }} directly</h3>
+          <erp-button icon="shield-check" (action)="showEffective()">Effective permissions</erp-button>
+        </div>
+        <p class="note">
+          What a person may do comes from their roles. A rule here adds a permission that no role gives (Allowed), or takes one away that a role does (Taken away), and what is
+          taken away beats every role.
+          @if (editable()) {
+            Adding or taking away a rule is done at once and is not part of Save.
+          }
+        </p>
+      </section>
+
+      @if (refusal(); as reason) {
+        <erp-alert tone="danger" heading="That could not be done" dismissible (dismissed)="refusal.set(null)">{{ reason }}</erp-alert>
+      }
+
+      <div class="panel">
+        <erp-data-table
+          label="Permissions given directly"
+          [rows]="rows()"
+          [rowKey]="rowKey"
+          emptyTitle="Nothing is given or taken away directly"
+          [emptyDescription]="editable() ? 'Everything this person may do comes from their roles. Add a rule below to change that.' : 'Everything this person may do comes from their roles.'"
+        >
+          <erp-column id="where" header="Where" primary>
+            <ng-template erpCell let-row>{{ row.where }}</ng-template>
+          </erp-column>
+          <erp-column id="action" header="Action" width="fit">
+            <ng-template erpCell let-row>{{ row.action }}</ng-template>
+          </erp-column>
+          <erp-column id="effect" header="Rule" width="fit">
+            <ng-template erpCell let-row>
+              @let effect = effectOf(row);
+              <erp-status-badge [tone]="effect.tone" [icon]="effect.icon" [label]="effect.label" />
+            </ng-template>
+          </erp-column>
+          <erp-column id="reason" header="Reason" hideBelow="md">
+            <ng-template erpCell let-row>{{ row.rule.reason }}</ng-template>
+          </erp-column>
+          <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+            <ng-template erpCell let-row><erp-row-actions [actions]="row.actions" [context]="byPlace(row)" (action)="act($event, row)" /></ng-template>
+          </erp-column>
+        </erp-data-table>
+      </div>
+
+      @if (editable()) {
+        <section class="part" aria-labelledby="user-rule-add">
+          <h3 class="heading" id="user-rule-add">Add a rule</h3>
+          <p class="note">A rule on a module, a section or a menu covers everything in it, including what is added to it later. A rule for a place and an action that already has one replaces it.</p>
+          <div class="fields" [formGroup]="form">
+            <erp-select label="Where" formControlName="node" [options]="nodeOptions()" [searchable]="true" placeholder="Choose a page, or a menu that holds pages" />
+            <erp-select label="Action" formControlName="action" [options]="actionOptions()" placeholder="Choose an action" emptyText="Choose where first" />
+            <erp-segmented-control label="Rule" formControlName="effect" [options]="effectOptions" />
+            <erp-textarea
+              class="reason"
+              label="Reason"
+              formControlName="reason"
+              [rows]="2"
+              maxlength="500"
+              [required]="denying() === 'deny'"
+              [hint]="denying() === 'deny' ? 'Why it is taken away: it is kept with the rule.' : 'Why it is given, if you want to say.'"
+              (keydown.control.enter)="add(); $event.stopPropagation()"
+              (keydown.meta.enter)="add(); $event.stopPropagation()"
+            />
+          </div>
+          <div class="submit">
+            <erp-button icon="plus" [loading]="adding()" (action)="add()">Add rule</erp-button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+}

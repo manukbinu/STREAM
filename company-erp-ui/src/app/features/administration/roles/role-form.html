@@ -5,19 +5,41 @@
   [canEdit]="canEdit()"
   (editRequested)="context.requestEdit()"
 >
-  <erp-form-section heading="Role">
-    <erp-text-input
-      label="Code"
-      formControlName="code"
-      [required]="creating"
-      maxlength="50"
-      [hint]="creating ? 'Lower-case letters, digits and -. It cannot be changed later.' : 'The code cannot be changed.'"
-    />
-    <erp-text-input label="Name" formControlName="name" required maxlength="100" />
-    <erp-textarea label="Description" erpFormSpan="full" formControlName="description" maxlength="500" hint="What this role is for." />
-  </erp-form-section>
+  <ng-template #details>
+    <erp-form-section heading="Role">
+      <erp-text-input
+        label="Code"
+        formControlName="code"
+        [required]="creating"
+        maxlength="50"
+        [hint]="creating ? 'Lower-case letters, digits and -. It cannot be changed later.' : 'The code cannot be changed.'"
+      />
+      <erp-text-input label="Name" formControlName="name" required maxlength="100" />
+      <erp-textarea label="Description" erpFormSpan="full" formControlName="description" maxlength="500" hint="What this role is for." />
+    </erp-form-section>
 
-  <erp-form-section heading="Status">
-    <erp-checkbox label="Active" formControlName="isActive" hint="A role that is off gives nothing to the people who hold it." />
-  </erp-form-section>
+    <erp-form-section heading="Status">
+      <erp-checkbox label="Active" formControlName="isActive" hint="A role that is off gives nothing to the people who hold it." />
+    </erp-form-section>
+  </ng-template>
+
+  @if (!creating) {
+    <!-- What the role grants is its own screen, over this one: in the footer, beside what this form does. -->
+    <erp-button erpFormModalActions icon="shield-check" [permission]="viewPermissions" (action)="openPermissions()">Permissions</erp-button>
+  }
+
+  @if (creating) {
+    <ng-container [ngTemplateOutlet]="details" />
+  } @else {
+    <erp-tabs label="Role" [(selected)]="tab">
+      <erp-tab id="details" label="Details" icon="sliders-horizontal">
+        <ng-template erpTabContent><ng-container [ngTemplateOutlet]="details" /></ng-template>
+      </erp-tab>
+      <erp-tab id="people" label="People" icon="users">
+        <ng-template erpTabContent>
+          <erp-role-people-tab [roleId]="context.id!" [roleName]="context.record!.name" [editable]="peopleEditable()" />
+        </ng-template>
+      </erp-tab>
+    </erp-tabs>
+  }
 </erp-form-modal>

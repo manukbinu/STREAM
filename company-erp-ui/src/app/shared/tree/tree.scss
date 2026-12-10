@@ -1,0 +1,129 @@
+@use '../styles/mixins';
+
+// Flat: it is a list that scrolls (docs/adr/0014). A tint under the pointer, a tint and a line at the start for the chosen row, no depth and
+// no blur. Each level is one step further in; a long label wraps.
+
+:host {
+  display: block;
+  min-inline-size: 0;
+  color: var(--erp-color-text);
+  font-size: var(--erp-tree-font-size);
+}
+
+.tree {
+  max-block-size: var(--erp-tree-max-height);
+  overflow: auto;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--erp-tree-gap);
+  min-block-size: var(--erp-tree-row-height);
+  padding-block: var(--erp-space-1);
+  padding-inline: calc(var(--erp-tree-row-padding-x) + var(--_level, 0) * var(--erp-tree-indent)) var(--erp-tree-row-padding-x);
+  border-radius: var(--erp-tree-radius);
+  line-height: var(--erp-line-height);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover {
+    background: var(--erp-color-hover);
+  }
+
+  &:active {
+    background: var(--erp-color-pressed);
+  }
+
+  // The ring goes inside, where the box that scrolls cannot cut it off.
+  &:focus-visible {
+    outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+    outline-offset: calc(var(--erp-focus-ring-width) * -1);
+  }
+}
+
+// The chosen row: a tint, the brand colour for its words, and a line at its start, so that it is not told by colour alone.
+.row[data-selected] {
+  background: var(--erp-tree-row-selected-bg);
+  color: var(--erp-tree-row-selected-color);
+  font-weight: var(--erp-font-weight-medium);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--erp-tree-indicator-size);
+    border-radius: var(--erp-radius-full);
+    background: var(--erp-color-primary);
+  }
+}
+
+.row[aria-disabled='true'] {
+  color: var(--erp-color-text-disabled);
+  cursor: default;
+}
+
+// The mark that opens a branch. A node with nothing under it keeps the room, so that its label lines up with its neighbours'.
+.toggle {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--erp-tree-toggle-size);
+  block-size: var(--erp-tree-toggle-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--erp-tree-radius);
+  background: transparent;
+  color: var(--erp-color-text-muted);
+  cursor: pointer;
+}
+
+button.toggle:hover {
+  background: var(--erp-color-hover);
+}
+
+.icon {
+  flex: none;
+  color: var(--erp-color-text-muted);
+}
+
+.label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.busy {
+  display: grid;
+  gap: var(--erp-space-1);
+}
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--erp-tree-row-height);
+  padding-inline: calc(var(--erp-tree-row-padding-x) + var(--erp-tree-toggle-size) + var(--erp-tree-gap) + var(--_level, 0) * var(--erp-tree-indent)) var(--erp-tree-row-padding-x);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--erp-space-4);
+  color: var(--erp-color-text-muted);
+}
+
+.sr {
+  @include mixins.visually-hidden;
+}
+
+@media (forced-colors: active) {
+  .row[data-selected] {
+    outline: var(--erp-border-width-strong) solid highlight;
+    outline-offset: calc(var(--erp-border-width-strong) * -1);
+  }
+
+  .row[aria-disabled='true'] {
+    color: graytext;
+  }
+}

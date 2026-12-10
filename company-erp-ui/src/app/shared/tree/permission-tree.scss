@@ -1,0 +1,200 @@
+@use '../styles/mixins';
+
+// Flat: it is read, and it scrolls (docs/adr/0014). Hairlines between rows, a tint under the pointer, a tint for a module. The only things
+// that are drawn with depth are the boxes, small wells like a checkbox. The matrix measures the room it is given and not the window's, so it
+// is the same matrix in a fullscreen modal and in a narrow one; and it is the box round it that scrolls, never the page.
+
+:host {
+  display: grid;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+  container: erp-permission-tree / inline-size;
+  color: var(--erp-color-text);
+  font-size: var(--erp-permission-tree-font-size);
+}
+
+.scroll {
+  // The box that clips: it is also where the words only a screen reader reads (absolutely placed) are, so that one in a cell far to the
+  // right cannot make the page scroll sideways.
+  position: relative;
+  overflow: auto;
+  max-block-size: var(--erp-permission-tree-max-height);
+  // Its own layer, so that the header and the first column are over the cells of this matrix and over nothing else on the page.
+  isolation: isolate;
+  border: var(--erp-border-width) solid var(--erp-color-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-color-surface);
+  // A cell the focus goes to is not left under the first column or the header, which stay where they are.
+  scroll-padding-inline-start: var(--erp-permission-tree-name-width);
+  scroll-padding-block-start: var(--erp-permission-tree-head-height);
+}
+
+.grid {
+  inline-size: 100%;
+  // Separate, not collapsed: a collapsed table loses the border of a cell that sticks.
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.head,
+.name,
+.cell {
+  padding: 0 var(--erp-permission-tree-cell-padding-x);
+  border-block-end: var(--erp-border-width) solid var(--erp-color-border);
+  background: var(--_bg, var(--erp-color-surface));
+}
+
+// --- the header and the first column, which stay in view ---------------------------------------------------------------------
+
+// Three layers inside the box (it has its own stacking context): the first column is over the cells that scroll under it, the header is over the
+// first column, and the corner is over both.
+.head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--erp-z-dropdown);
+  block-size: var(--erp-permission-tree-head-height);
+  min-inline-size: var(--erp-permission-tree-column-width);
+  background: var(--erp-color-surface);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-permission-tree-head-font-size);
+  font-weight: var(--erp-permission-tree-head-weight);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  line-height: var(--erp-line-height-tight);
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.name {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: var(--erp-z-sticky);
+  inline-size: var(--erp-permission-tree-name-width);
+  min-inline-size: var(--erp-permission-tree-name-width);
+  max-inline-size: var(--erp-permission-tree-name-width);
+  border-inline-end: var(--erp-border-width) solid var(--erp-color-border);
+  font-weight: var(--erp-font-weight-regular);
+  text-align: start;
+}
+
+.head.name {
+  z-index: var(--erp-z-overlay);
+}
+
+// --- the rows ---------------------------------------------------------------------------------------------------------------
+
+.row {
+  --_bg: var(--erp-color-surface);
+}
+
+.row[data-type='module'] {
+  --_bg: var(--erp-permission-tree-group-bg);
+}
+
+.row:hover {
+  --_bg: var(--erp-color-surface-hover);
+}
+
+.row[data-type='module']:hover {
+  --_bg: var(--erp-permission-tree-group-hover-bg);
+}
+
+.cell {
+  block-size: var(--erp-permission-tree-row-height);
+  min-inline-size: var(--erp-permission-tree-column-width);
+  text-align: center;
+}
+
+// In a narrow first column the count goes under the name, rather than the name being broken to make room for it.
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-permission-tree-gap);
+  min-inline-size: 0;
+  padding-inline-start: calc(var(--_level, 0) * var(--erp-permission-tree-indent));
+}
+
+.row[data-type='module'] .label,
+.row[data-type='section'] .label {
+  font-weight: var(--erp-permission-tree-group-weight);
+}
+
+.label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.count,
+.off {
+  flex: none;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-permission-tree-head-font-size);
+}
+
+.count {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+// The mark that opens a row. A row with nothing under it keeps the room, so that its name lines up with its neighbours'.
+.toggle {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--erp-tree-toggle-size);
+  block-size: var(--erp-tree-toggle-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--erp-tree-radius);
+  background: transparent;
+  color: var(--erp-color-text-muted);
+  cursor: pointer;
+}
+
+button.toggle:hover {
+  background: var(--erp-color-hover);
+}
+
+// A cell, or a row's name, that has the focus: the ring goes inside, where the box that scrolls cannot cut it off.
+.cell:focus-visible,
+.name:focus-visible {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: calc(var(--erp-focus-ring-width) * -1);
+}
+
+// --- the rest -------------------------------------------------------------------------------------------------------------------
+
+.busy {
+  display: grid;
+  gap: var(--erp-space-4);
+  padding: var(--erp-space-4);
+}
+
+.none {
+  margin: 0;
+  padding: var(--erp-space-6) var(--erp-space-4);
+  color: var(--erp-color-text-muted);
+  text-align: center;
+}
+
+.sr {
+  @include mixins.visually-hidden;
+}
+
+// A narrow room (a phone, a narrow modal): the first column is narrower and the levels are not indented as far.
+@container erp-permission-tree (width < 40rem) {
+  .scroll {
+    scroll-padding-inline-start: var(--erp-permission-tree-name-width-narrow);
+  }
+
+  .name {
+    inline-size: var(--erp-permission-tree-name-width-narrow);
+    min-inline-size: var(--erp-permission-tree-name-width-narrow);
+    max-inline-size: var(--erp-permission-tree-name-width-narrow);
+  }
+
+  .line {
+    padding-inline-start: calc(var(--_level, 0) * var(--erp-permission-tree-indent-narrow));
+  }
+}

@@ -30,6 +30,7 @@ import { KitFormsSection } from './sections/forms-section';
 import { KitNavigationSection } from './sections/navigation-section';
 import { KitOverlaysSection } from './sections/overlays-section';
 import { KitShellSection } from './sections/shell-section';
+import { KitTreeSection } from './sections/tree-section';
 
 interface Scene {
   readonly name: string;
@@ -82,6 +83,7 @@ const RESTRICTED = 'demo.restricted';
     KitNavigationSection,
     KitOverlaysSection,
     KitShellSection,
+    KitTreeSection,
   ],
   templateUrl: './ui-kit.html',
   styleUrl: './ui-kit.scss',

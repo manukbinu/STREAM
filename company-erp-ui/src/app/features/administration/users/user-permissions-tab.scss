@@ -1,0 +1,79 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.rules,
+.loading {
+  display: grid;
+  gap: var(--erp-space-5);
+  min-width: 0;
+}
+
+.loading {
+  gap: var(--erp-space-3);
+}
+
+.part {
+  display: grid;
+  gap: var(--erp-space-2);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--erp-space-3);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--erp-font-size-base);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// What a list sits on: the flat card.
+.panel {
+  min-width: 0;
+  overflow: hidden;
+  border: var(--erp-card-border-width) solid var(--erp-card-flat-border-color);
+  border-radius: var(--erp-card-radius);
+  background: var(--erp-card-flat-bg);
+}
+
+// Where, what and how are three controls that fit a line when there is room, and a column when there is not; the reason is the width of all.
+.fields {
+  display: grid;
+  gap: var(--erp-space-3) var(--erp-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  min-width: 0;
+}
+
+.reason {
+  grid-column: 1 / -1;
+}
+
+.submit {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

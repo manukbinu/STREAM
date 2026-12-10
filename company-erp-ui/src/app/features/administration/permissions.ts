@@ -30,6 +30,8 @@ export const ADMINISTRATION_PERMISSIONS = {
   /** A person's roles, companies and branches: a permission of its own, apart from editing the person. */
   userAccess: { view: 'administration.basic.users.access.view', edit: 'administration.basic.users.access.edit' },
   role: records('administration.basic.roles.role'),
+  /** What a role grants: a permission of its own, apart from editing the role, so that it can be given to centrally trusted administrators only. */
+  rolePermissions: { view: 'administration.basic.roles.permissions.view', edit: 'administration.basic.roles.permissions.edit' },
   financialYear: lifecycle('administration.basic.financial-management.financial-year'),
   financialPeriod: lifecycle('administration.basic.financial-management.financial-period'),
 } as const;

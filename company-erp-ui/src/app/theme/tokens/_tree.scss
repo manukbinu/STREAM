@@ -1,0 +1,81 @@
+// Tier 3, trees: the tree and the permission matrix (Stage 6).
+//
+//   rule below   plain values
+//   `theme`      colours and shadows, included by both theme mixins
+//   `density`    sizes that follow the density
+//
+// A tree and a matrix scroll and repeat, so they are flat (docs/adr/0014): hairlines between rows, a tint under the pointer, no depth and no
+// blur. The only controls in them that are drawn raised or inset are the boxes of the matrix, which are small wells, as a checkbox is.
+
+:root {
+  // The tree. Its rows are indented one step for each level, and the mark that opens a branch has the room of a small button, so that
+  // a finger can find it.
+  --erp-tree-font-size: var(--erp-font-size-sm);
+  --erp-tree-indent: var(--erp-space-5);
+  --erp-tree-row-padding-x: var(--erp-space-2);
+  --erp-tree-gap: var(--erp-space-2);
+  --erp-tree-radius: var(--erp-radius-sm);
+  --erp-tree-toggle-size: 1.5rem;
+  // The line at the start of the chosen row: the choice is not told by colour alone.
+  --erp-tree-indicator-size: 0.1875rem;
+  // How tall a tree is before it scrolls inside its own box. Not limited unless a screen says so.
+  --erp-tree-max-height: none;
+
+  // The permission matrix. It scrolls inside its own box, sideways as well as down: the first column and the header stay in view.
+  --erp-permission-tree-max-height: 70vh;
+  --erp-permission-tree-font-size: var(--erp-font-size-sm);
+  --erp-permission-tree-head-font-size: var(--erp-font-size-xs);
+  --erp-permission-tree-head-weight: var(--erp-font-weight-semibold);
+  --erp-permission-tree-name-width: 17rem;
+  --erp-permission-tree-name-width-narrow: 10.5rem;
+  --erp-permission-tree-column-width: 5rem;
+  --erp-permission-tree-indent: var(--erp-space-4);
+  --erp-permission-tree-indent-narrow: var(--erp-space-2);
+  --erp-permission-tree-gap: var(--erp-space-1);
+  --erp-permission-tree-cell-padding-x: var(--erp-space-2);
+  --erp-permission-tree-group-weight: var(--erp-font-weight-semibold);
+  --erp-permission-tree-toolbar-gap: var(--erp-space-3);
+  --erp-permission-tree-key-gap: var(--erp-space-2) var(--erp-space-5);
+  // The box of a cell is a small well, the size of a checkbox. The mark in the effective view is a drawing over a word, in a small size of type.
+  --erp-permission-tree-box-size: var(--erp-checkbox-size);
+  --erp-permission-tree-box-radius: var(--erp-checkbox-radius);
+  --erp-permission-tree-mark-font-size: var(--erp-font-size-xs);
+}
+
+@mixin theme {
+  // Only aliases of tier 2 colours, so the WCAG audit of those (text and muted text on every surface, brand text on its tint, status
+  // text on its surface) already covers every pair used here. What is not here is read from tier 2 directly: the hairlines, the tints under
+  // the pointer, the checkbox's own well and fill.
+  --erp-tree-row-selected-bg: var(--erp-color-primary-subtle);
+  --erp-tree-row-selected-color: var(--erp-color-primary-text);
+
+  // The matrix is read on the flat surface. A module is told from the rows under it by a tint and heavier words; the pointer is a stronger
+  // tint. Both are opaque, because the first column and the header stick and the rows scroll under them.
+  --erp-permission-tree-group-bg: var(--erp-color-surface-hover);
+  --erp-permission-tree-group-hover-bg: var(--erp-color-surface-active);
+
+  // A box that something above covers is the checkbox's tick, quieter: the brand text on its own tint, with a border that is not the box's.
+  // When nothing may be changed a box is drawn flat, and the one that is covered keeps a dashed edge.
+  --erp-permission-tree-covered-bg: var(--erp-color-primary-subtle);
+  --erp-permission-tree-covered-border-color: var(--erp-color-primary-border);
+  --erp-permission-tree-covered-fg: var(--erp-color-primary-text);
+  --erp-permission-tree-flat-border-color: var(--erp-color-border-strong);
+
+  // The effective view: a drawing and a word, in the status tones (success text and danger text on the surface are audited pairs).
+  --erp-permission-tree-yes-color: var(--erp-color-success-text);
+  --erp-permission-tree-no-color: var(--erp-color-danger-text);
+  --erp-permission-tree-none-color: var(--erp-color-text-muted);
+}
+
+@mixin density($density) {
+  // A row of the tree is as tall as a small control; a row of the matrix is as tall as a row of a table, which has room for a box, and
+  // in the effective view for a drawing over a word.
+  --erp-tree-row-height: var(--erp-control-height-sm);
+  --erp-permission-tree-row-height: var(--erp-row-height);
+
+  @if $density == compact {
+    --erp-permission-tree-head-height: 2rem;
+  } @else {
+    --erp-permission-tree-head-height: 2.5rem;
+  }
+}

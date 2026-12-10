@@ -1,0 +1,54 @@
+@if (loading()) {
+  <!-- Placeholders are decoration: the tree says it is busy, once. -->
+  <div class="busy" aria-busy="true">
+    <span class="sr">{{ text.loading }}</span>
+    @for (row of placeholders; track $index) {
+      <div class="placeholder" [style.--_level]="row.level">
+        <erp-skeleton [width]="row.width" />
+      </div>
+    }
+  </div>
+} @else if (rows().length === 0) {
+  <p class="empty" role="status">{{ emptyText() ?? text.treeEmpty }}</p>
+} @else {
+  <div class="tree" role="tree" [attr.aria-label]="label()">
+    @for (row of rows(); track row.node.id; let at = $index) {
+      <!-- A row is one stop of the keyboard, and the arrows go from row to row; the mark that opens a branch is for the pointer. -->
+      <div
+        class="row"
+        role="treeitem"
+        [attr.data-id]="row.node.id"
+        [attr.data-selected]="row.selected ? '' : null"
+        [attr.aria-level]="row.level + 1"
+        [attr.aria-posinset]="row.position"
+        [attr.aria-setsize]="row.siblings"
+        [attr.aria-expanded]="row.expandable ? row.expanded : null"
+        [attr.aria-selected]="isChosen(row)"
+        [attr.aria-disabled]="row.node.disabled ? 'true' : null"
+        [attr.tabindex]="row.node.id === stop() ? 0 : -1"
+        [style.--_level]="row.level"
+        (focus)="onFocus(row)"
+        (click)="onClick(row)"
+        (dblclick)="onDoubleClick(row)"
+        (keydown)="onKeydown($event, row, at)"
+      >
+        @if (row.expandable) {
+          <button class="toggle" type="button" tabindex="-1" aria-hidden="true" (click)="onToggle(row, $event)">
+            <erp-icon [name]="row.expanded ? 'chevron-down' : 'chevron-right'" size="sm" />
+          </button>
+        } @else {
+          <span class="toggle" aria-hidden="true"></span>
+        }
+
+        @if (cell(); as custom) {
+          <ng-container [ngTemplateOutlet]="custom.template" [ngTemplateOutletContext]="row.context" />
+        } @else {
+          @if (row.node.icon; as icon) {
+            <erp-icon class="icon" [name]="icon" />
+          }
+          <span class="label">{{ row.node.label }}</span>
+        }
+      </div>
+    }
+  </div>
+}

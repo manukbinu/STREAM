@@ -1,5 +1,6 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { field } from './app';
+import { testPassword } from './users';
 
 /** A code or name that no other run has used, so a test never meets what a previous run left behind. */
 export function unique(prefix: string): string {
@@ -111,4 +112,36 @@ export async function addCompanyWithBranch(page: Page, prefix: string): Promise<
   const branch = `Branch ${code}`;
   await addBranch(page, `${code}-B1`, branch);
   return { company, branch, code };
+}
+
+/** Adds a person through the Users screen with a first password they must replace, and returns who they are. */
+export async function addPerson(page: Page, prefix = 'e2e-person'): Promise<{ username: string; displayName: string; firstPassword: string }> {
+  const username = unique(prefix).toLowerCase();
+  const displayName = `Person ${username.slice(-6)}`;
+  const firstPassword = `${testPassword()}-first`;
+  await page.goto('/administration/users');
+  await page.getByRole('button', { name: 'Add user' }).first().click();
+  await fill(page, { Username: username, 'Display name': displayName });
+  await field(page, 'First password').fill(firstPassword);
+  await save(page);
+  await expect(toast(page, /User added/)).toBeVisible();
+  return { username, displayName, firstPassword };
+}
+
+/** Signs a person in in a browser of their own, as they would at their first visit: they choose their own password, then see the application. */
+export async function signInAsNewPerson(browser: Browser, person: { username: string; firstPassword: string }): Promise<{ page: Page; close: () => Promise<void> }> {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB', timezoneId: 'UTC' });
+  const page = await context.newPage();
+  await page.goto('/login');
+  await field(page, 'Username or email').fill(person.username);
+  await field(page, 'Password').fill(person.firstPassword);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/change-password/);
+  const chosen = `${testPassword()}-chosen`;
+  await field(page, 'Current password').fill(person.firstPassword);
+  await field(page, 'New password').fill(chosen);
+  await field(page, 'Confirm new password').fill(chosen);
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible({ timeout: 30_000 });
+  return { page, close: () => context.close() };
 }
