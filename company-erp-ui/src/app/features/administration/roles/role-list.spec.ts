@@ -6,7 +6,7 @@ import { of } from 'rxjs';
 import { beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { headingText, textOf } from '../../../../testing/dom';
-import type { PagedResult } from '../data/paged-result';
+import type { PagedResult } from '@erp/core/records';
 import { RoleList } from './role-list';
 import type { RoleSummary } from './role-models';
 import { rolePermissionsModal } from './role-permissions-modal';

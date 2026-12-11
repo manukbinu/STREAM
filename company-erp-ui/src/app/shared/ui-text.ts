@@ -326,6 +326,20 @@ export interface UiText {
   readonly imageUploadOnlyOne: string;
   // [personalization-text-end]
 
+  // --- the file upload ---
+  readonly fileUploadChoose: string;
+  readonly fileUploadReplace: string;
+  readonly fileUploadRemove: string;
+  /** What to do and what the control takes, while it has no file: "Drop a file here, up to {size}." */
+  readonly fileUploadAccepts: string;
+  /** Said to a screen reader when a file is taken: "{name} chosen." */
+  readonly fileUploadAdded: string;
+  readonly fileUploadRemoved: string;
+  /** Why a file was not taken. `{name}`, and `{max}` for its weight. */
+  readonly fileUploadWrongType: string;
+  readonly fileUploadTooHeavy: string;
+  readonly fileUploadEmpty: string;
+
   // --- the carousel ---
   /** What a slide is called, with its place: "2 of 3: HR". */
   readonly carouselSlide: string;
@@ -560,6 +574,16 @@ export const DEFAULT_UI_TEXT: UiText = {
   imageUploadUnreadable: '{name} could not be read as an image.',
   imageUploadOnlyOne: 'Only one image can be used, so the first was taken.',
   // [personalization-defaults-end]
+
+  fileUploadChoose: 'Choose a file',
+  fileUploadReplace: 'Replace',
+  fileUploadRemove: 'Remove',
+  fileUploadAccepts: 'Drop a file here, up to {size}.',
+  fileUploadAdded: '{name} chosen.',
+  fileUploadRemoved: 'The file was removed.',
+  fileUploadWrongType: '{name} is not a kind of file that can be attached.',
+  fileUploadTooHeavy: '{name} is larger than {max}.',
+  fileUploadEmpty: '{name} is empty.',
 
   carouselSlide: '{index} of {count}: {name}',
   carouselSlides: 'Choose a slide',

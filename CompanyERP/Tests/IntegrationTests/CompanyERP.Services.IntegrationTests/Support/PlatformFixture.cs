@@ -1,3 +1,4 @@
+using CompanyERP.TestSupport;
 using CompanyERP.Identity.Application.Abstractions;
 using System.Diagnostics;
 using System.Globalization;
@@ -43,6 +44,7 @@ public sealed class PlatformFixture : IAsyncLifetime
             {
                 ["Outbox:Destinations:identity:ApiKey"] = ServiceFactory<IdentityApi>.InternalKey,
                 ["Media:StoragePath"] = MediaFolder,
+                ["Files:StoragePath"] = FilesFolder,
             },
             ConfigureTestHost = services =>
             {
@@ -57,6 +59,9 @@ public sealed class PlatformFixture : IAsyncLifetime
 
     /// <summary>Where the Administration service of this run keeps the images people upload: a folder of its own under the system's temporary folder, gone when the platform is.</summary>
     public string MediaFolder { get; }
+
+    /// <summary>Where the private files of this run are kept: beside the images, and gone with them.</summary>
+    public string FilesFolder => MediaFolder + "-files";
 
     /// <summary>What Identity would have emailed.</summary>
     public CapturedEmail Email { get; } = new();
@@ -83,6 +88,8 @@ public sealed class PlatformFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
+        // What is cleared below may be a table a new migration has just added: the databases are brought up to date first.
+        await TestDatabases.EnsureMigratedAsync();
         await OutboxResidue.ClearParkedAndMalformedAsync();
         await OutboxResidue.ClearFutureDatedAsync();
         await AdministrationResidue.ClearAsync();
@@ -189,9 +196,12 @@ public sealed class PlatformFixture : IAsyncLifetime
         await Administration.DisposeAsync();
         await Audit.DisposeAsync();
 
-        if (Directory.Exists(MediaFolder))
+        foreach (var folder in new[] { MediaFolder, FilesFolder })
         {
-            Directory.Delete(MediaFolder, recursive: true);
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
         }
     }
 }

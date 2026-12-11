@@ -1,0 +1,77 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  <div class="top" [formGroup]="form">
+    <erp-image-upload
+      class="picture"
+      variant="tile"
+      label="Picture"
+      formControlName="picture"
+      [maxBytes]="5242880"
+      [maxWidth]="8192"
+      [maxHeight]="8192"
+      [currentUrl]="pictureUrl()"
+      [currentName]="record?.picture?.fileName"
+      (removed)="removePicture()"
+    />
+    <erp-form-grid>
+      <erp-text-input label="Customer ID" formControlName="code" required maxlength="30" autocomplete="off" [hint]="codeHint()" />
+      <erp-text-input label="Customer name" formControlName="name" required maxlength="200" />
+      <erp-switch label="Status" onText="Active" offText="Inactive" formControlName="isActive" />
+      @if (inactive()) {
+        <erp-textarea label="Reason" formControlName="inactiveReason" required [rows]="2" [maxlength]="500" hint="Why this customer is not active." erpFormSpan="full" />
+      }
+    </erp-form-grid>
+  </div>
+
+  <erp-tabs label="Customer" [(selected)]="tab" eager [formGroup]="form">
+    <erp-tab id="details" label="Customer Details" icon="building" [error]="detailsInvalid()">
+      <ng-template erpTabContent>
+        <ng-container [formGroup]="form">
+          <erp-form-grid>
+            <erp-text-input label="TRN number" formControlName="taxNumber" maxlength="30" autocomplete="off" />
+            <erp-select label="Country" formControlName="countryCode" [options]="countryOptions()" searchable clearable [readonly]="viewing" />
+            @if (inEmirates()) {
+              <erp-select label="Emirate" formControlName="emirateCode" [options]="emirates.options()" clearable [readonly]="viewing" />
+            }
+            <erp-text-input label="Currency" [formControl]="currency" readonly />
+            <erp-text-input label="Current rate" [formControl]="currentRate" readonly />
+            <erp-select label="Payment schedule" formControlName="paymentScheduleId" [options]="scheduleOptions()" clearable [readonly]="viewing" />
+            <erp-multi-select label="Terms and conditions" formControlName="termIds" [options]="termOptions()" [readonly]="viewing" />
+            <erp-text-input label="Account number" formControlName="accountNumber" maxlength="50" autocomplete="off" />
+            <erp-text-input label="Telephone" type="tel" formControlName="phone" maxlength="40" autocomplete="off" />
+            <erp-text-input label="Mobile" type="tel" formControlName="mobile" maxlength="40" autocomplete="off" />
+            <erp-text-input label="Email" type="email" formControlName="email" maxlength="254" autocomplete="off" />
+            <erp-text-input label="Fax" type="tel" formControlName="fax" maxlength="40" autocomplete="off" />
+            <erp-text-input label="Website" formControlName="website" maxlength="200" autocomplete="off" />
+            <erp-text-input label="P.O. Box" formControlName="poBox" maxlength="20" autocomplete="off" />
+            <erp-textarea label="Address" formControlName="address" [rows]="2" [maxlength]="500" erpFormSpan="full" />
+          </erp-form-grid>
+        </ng-container>
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="contacts" label="Point of Contact" icon="users" [badge]="contacts().length || undefined">
+      <ng-template erpTabContent>
+        <erp-customer-contacts [contacts]="contacts()" [editable]="!viewing" (contactsChange)="setContacts($event)" />
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="documents" label="Documents" icon="file-text" [badge]="documents().length || undefined">
+      <ng-template erpTabContent>
+        <erp-customer-documents
+          [documents]="documents()"
+          [customerId]="record?.id ?? null"
+          [saved]="record?.documents ?? []"
+          [types]="documentTypes()"
+          [editable]="!viewing"
+          (documentsChange)="setDocuments($event)"
+        />
+      </ng-template>
+    </erp-tab>
+  </erp-tabs>
+</erp-form-modal>

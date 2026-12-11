@@ -20,7 +20,7 @@ import {
   type SelectOption,
 } from '@erp/ui';
 import { catchError, forkJoin, map, of } from 'rxjs';
-import { injectRecordList } from '../data/record-list';
+import { injectRecordList } from '@erp/core/records';
 import { deletedRecordModal } from './deleted-record-modal';
 import { DeletedRecordsApi } from './deleted-records-api';
 import { deletedTypesFor, type DeletedRow, type DeletedType } from './deleted-types';

@@ -20,10 +20,10 @@ import {
   type RowAction,
   type SelectOption,
 } from '@erp/ui';
-import { injectEmptyText } from '../../data/empty-text';
-import { injectRecordList, type RowCommand } from '../../data/record-list';
-import { rowActionsFor } from '../../data/row-actions';
-import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../../data/status';
+import { injectEmptyText } from '@erp/core/records';
+import { injectRecordList, type RowCommand } from '@erp/core/records';
+import { rowActionsFor } from '@erp/core/records';
+import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '@erp/core/records';
 import { ADMINISTRATION_PERMISSIONS } from '../../permissions';
 import { LIFECYCLE_STATUSES, blockedBecauseOf, lifecycleBadge, lifecycleRowActions, type LifecycleActionId } from '../lifecycle';
 import { injectLifecycleCommands } from '../lifecycle-commands';

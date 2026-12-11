@@ -207,6 +207,113 @@ public static class PermissionCodes
     public static class Operations
     {
         public const string Module = "operations";
+
+        public static class Basic
+        {
+            public const string Section = "operations.basic";
+
+            public static class Customers
+            {
+                public const string Menu = "operations.basic.customers";
+
+                public static class Customer
+                {
+                    public const string Page = "operations.basic.customers.customer";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            public static class Suppliers
+            {
+                public const string Menu = "operations.basic.suppliers";
+
+                public static class Supplier
+                {
+                    public const string Page = "operations.basic.suppliers.supplier";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            public static class PaymentSchedules
+            {
+                public const string Menu = "operations.basic.payment-schedules";
+
+                public static class PaymentSchedule
+                {
+                    public const string Page = "operations.basic.payment-schedules.payment-schedule";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            public static class TermsAndConditions
+            {
+                public const string Menu = "operations.basic.terms-and-conditions";
+
+                public static class Terms
+                {
+                    public const string Page = "operations.basic.terms-and-conditions.terms-and-conditions";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            public static class DocumentTypes
+            {
+                public const string Menu = "operations.basic.document-types";
+
+                public static class DocumentType
+                {
+                    public const string Page = "operations.basic.document-types.document-type";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+        }
+
+        public static class Settings
+        {
+            public const string Section = "operations.settings";
+
+            public static class BranchSettings
+            {
+                public const string Menu = "operations.settings.branch-settings";
+
+                public static class Branches
+                {
+                    public const string Page = "operations.settings.branch-settings.branch-settings";
+                    public const string View = Page + ".view";
+                    public const string Edit = Page + ".edit";
+                }
+            }
+        }
     }
 
     public static class Finance
@@ -279,8 +386,27 @@ public static class PermissionManifests
     /// <summary>HR: a business module the client has named and not yet defined (see <see cref="NotYetDefined"/>).</summary>
     public static PermissionManifest Hr { get; } = NotYetDefined("hr", "HR", "users");
 
-    /// <summary>Operations: a business module the client has named and not yet defined.</summary>
-    public static PermissionManifest Operations { get; } = NotYetDefined("operations", "Operations", "briefcase");
+    /// <summary>
+    /// Operations: Basic holds the customer, the supplier and the three lists their records pick from; Settings holds which of those lists each branch keeps
+    /// to itself (docs/adr/0041). Activity and Report have no menus yet.
+    /// </summary>
+    public static PermissionManifest Operations { get; } = new(Node.Module("operations", "Operations",
+        Node.Section("basic", "Basic",
+            Node.Menu("customers", "Customer",
+                Node.Page("customer", "Customer", PermissionActions.Records).Route("/operations/customers")).Icon("handshake"),
+            Node.Menu("suppliers", "Supplier",
+                Node.Page("supplier", "Supplier", PermissionActions.Records).Route("/operations/suppliers")).Icon("truck"),
+            Node.Menu("payment-schedules", "Payment Schedule",
+                Node.Page("payment-schedule", "Payment Schedule", PermissionActions.Records).Route("/operations/payment-schedules")).Icon("calendar-clock"),
+            Node.Menu("terms-and-conditions", "Terms and Conditions",
+                Node.Page("terms-and-conditions", "Terms and Conditions", PermissionActions.Records).Route("/operations/terms-and-conditions")).Icon("scroll-text"),
+            Node.Menu("document-types", "Document Type",
+                Node.Page("document-type", "Document Type", PermissionActions.Records).Route("/operations/document-types")).Icon("file-text")).Icon("layers"),
+        Node.Section("activity", "Activity").Icon("clock"),
+        Node.Section("report", "Report").Icon("table"),
+        Node.Section("settings", "Settings",
+            Node.Menu("branch-settings", "Branch-wise Settings",
+                Node.Page("branch-settings", "Branch-wise settings", PermissionActions.Settings).Route("/operations/branch-settings")).Icon("sliders-horizontal")).Icon("wrench")).Icon("briefcase"));
 
     /// <summary>Finance: a business module the client has named and not yet defined.</summary>
     public static PermissionManifest Finance { get; } = NotYetDefined("finance", "Finance", "wallet");

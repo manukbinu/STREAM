@@ -1,4 +1,4 @@
-import { ApiError } from '@erp/core';
+import { ApiError } from '../http/api-error';
 import { of, throwError } from 'rxjs';
 import { saveRecord, textOrNull } from './save-result';
 

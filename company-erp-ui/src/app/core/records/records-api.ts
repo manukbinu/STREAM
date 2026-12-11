@@ -1,19 +1,19 @@
 import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { API_PREFIX } from '@erp/core';
+import { API_PREFIX } from '../http/api-paths';
 import type { Observable } from 'rxjs';
 import { toHttpParams, type ListParams, type PagedResult } from './paged-result';
 
 /**
- * The calls every record of the Administration module has: a list, one record, create, change, switch on and off, delete and bring back
- * (docs/plan, Stage 5). Each screen's API extends it with its own types and calls. The paths are `/api/v1/administration/<resource>`.
+ * The calls every record has: a list, one record, create, change, switch on and off, delete and bring back (docs/plan, Stage 5). Each
+ * screen's API extends it with its own types and calls. The paths are `/api/v1/<module>/<resource>`.
  */
 export abstract class RecordsApi<TSummary, TDetail, TCreate, TUpdate = TCreate> {
   protected readonly http = inject(HttpClient);
   protected readonly base: string;
 
-  protected constructor(resource: string) {
-    this.base = `${API_PREFIX}/administration/${resource}`;
+  protected constructor(resource: string, module = 'administration') {
+    this.base = `${API_PREFIX}/${module}/${resource}`;
   }
 
   list(params: ListParams): Observable<PagedResult<TSummary>> {

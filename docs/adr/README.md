@@ -45,5 +45,6 @@ which stage implements it; a decision can be accepted before it is built.
 | [0038](0038-the-sign-in-page-has-a-product-side-and-an-organization-side.md) | The sign-in page: a fixed product side beside the side the organization makes its own; pictures up to 5 MB; light by default | Follow-up |
 | [0039](0039-a-forgotten-password-is-reset-by-an-emailed-link.md) | A forgotten password is reset by a link sent to the person's email: single use, short-lived, sent over any SMTP server | Follow-up |
 | [0040](0040-mail-is-configured-in-the-application.md) | Email is configured in the application: SMTP or Microsoft 365, secrets encrypted, an editable reset message | Follow-up |
+| [0041](0041-operations-lives-in-the-administration-service.md) | Operations lives in the Administration service for now; each of its lists may be shared by all branches or kept branch-wise | Follow-up |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

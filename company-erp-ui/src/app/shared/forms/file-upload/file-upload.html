@@ -1,0 +1,50 @@
+<erp-form-field
+  [label]="label()"
+  [labelId]="labelId"
+  [required]="isRequired()"
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="messages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+>
+  @if (isReadonly()) {
+    <erp-field-value [value]="name()" />
+  } @else {
+    <div
+      class="zone"
+      role="group"
+      [attr.aria-labelledby]="label() ? labelId : null"
+      [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+      [attr.aria-describedby]="messages().length > 0 ? messageId : hint() ? hintId : null"
+      [attr.aria-busy]="busy() ? 'true' : null"
+      [attr.data-dragging]="dragging() ? '' : null"
+      [attr.data-invalid]="messages().length > 0 ? '' : null"
+      (dragenter)="onDragOver($event)"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave($event)"
+      (drop)="onDrop($event)"
+    >
+      <erp-icon class="glyph" name="file-text" size="lg" />
+      <div class="words">
+        @if (name(); as fileName) {
+          <p class="name">{{ fileName }}</p>
+          @if (weight()) {
+            <p class="meta">{{ weight() }}</p>
+          }
+        } @else {
+          <p class="meta">{{ accepts() }}</p>
+        }
+      </div>
+      <div class="actions">
+        <erp-button size="sm" icon="upload" [disabled]="unusable()" (action)="choose()">{{ name() ? text.fileUploadReplace : text.fileUploadChoose }}</erp-button>
+        @if (value()) {
+          <erp-button size="sm" variant="ghost" icon="x" [disabled]="unusable()" (action)="remove()">{{ text.fileUploadRemove }}</erp-button>
+        }
+      </div>
+
+      <input #picker class="file" type="file" hidden tabindex="-1" [accept]="accept()" [disabled]="unusable()" (change)="onPicked($event)" />
+    </div>
+    <p class="status" role="status" aria-live="polite">{{ announcement() }}</p>
+  }
+</erp-form-field>

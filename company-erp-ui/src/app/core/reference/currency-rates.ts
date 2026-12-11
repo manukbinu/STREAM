@@ -1,6 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { Service, computed } from '@angular/core';
-import { API_PREFIX } from '@erp/core';
+import { API_PREFIX } from '../http/api-paths';
 
 /** What `GET /api/v1/administration/countries/rates` sends: what one unit of each currency is worth in AED. */
 interface CurrencyRatesResponse {
@@ -12,7 +12,7 @@ interface CurrencyRatesResponse {
 const LARGE = new Intl.NumberFormat('en', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const SMALL = new Intl.NumberFormat('en', { maximumSignificantDigits: 4 });
 
-/** The current rates, as the countries screen shows them. */
+/** The current rates, as the countries screen and a customer show them. */
 @Service()
 export class CurrencyRates {
   private readonly resource = httpResource<CurrencyRatesResponse>(() => `${API_PREFIX}/administration/countries/rates`);
@@ -25,7 +25,7 @@ export class CurrencyRates {
     return rate === undefined ? '' : `${(rate >= 1 ? LARGE : SMALL).format(rate)} AED`;
   }
 
-  /** Asks the server again: the screen is opening. */
+  /** Asks the server again: a screen that shows rates is opening. */
   reload(): void {
     this.resource.reload();
   }

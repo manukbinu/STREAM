@@ -30,8 +30,29 @@ public sealed class MediaOptions
 /// Everything a disk can do wrong is a failed result, and is logged here with the cause (never the path, which the person does not need and the log of the service does).
 /// </para>
 /// </summary>
-internal sealed partial class FileMediaStore(IOptions<MediaOptions> options, IHostEnvironment environment, IConfiguration configuration, ILogger<FileMediaStore> logger) : IMediaStore
+internal partial class FileMediaStore : IMediaStore
 {
+    private readonly Func<string?> configuredPath;
+    private readonly string setting;
+    private readonly IHostEnvironment environment;
+    private readonly IConfiguration configuration;
+    private readonly ILogger logger;
+
+    public FileMediaStore(IOptions<MediaOptions> options, IHostEnvironment environment, IConfiguration configuration, ILogger<FileMediaStore> logger)
+        : this(() => options.Value.StoragePath, "Media:StoragePath", environment, configuration, logger)
+    {
+    }
+
+    /// <summary>The same store over another folder, named by another setting.</summary>
+    protected FileMediaStore(Func<string?> configuredPath, string setting, IHostEnvironment environment, IConfiguration configuration, ILogger logger)
+    {
+        this.configuredPath = configuredPath;
+        this.setting = setting;
+        this.environment = environment;
+        this.configuration = configuration;
+        this.logger = logger;
+    }
+
     private const int NameBytes = 16;
 
     private const string TemporarySuffix = ".part";
@@ -168,10 +189,10 @@ internal sealed partial class FileMediaStore(IOptions<MediaOptions> options, IHo
     /// </summary>
     private Result<string> ResolveRoot()
     {
-        var configured = options.Value.StoragePath;
+        var configured = configuredPath();
         if (string.IsNullOrWhiteSpace(configured))
         {
-            LogNotConfigured(logger);
+            LogNotConfigured(logger, setting);
             return MediaStoreErrors.StorageUnavailable;
         }
 
@@ -182,7 +203,7 @@ internal sealed partial class FileMediaStore(IOptions<MediaOptions> options, IHo
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            LogPathInvalid(logger, exception);
+            LogPathInvalid(logger, exception, setting);
             return MediaStoreErrors.StorageUnavailable;
         }
 
@@ -192,7 +213,7 @@ internal sealed partial class FileMediaStore(IOptions<MediaOptions> options, IHo
         {
             if (!string.IsNullOrWhiteSpace(webRoot) && IsInside(folder, Path.GetFullPath(webRoot, environment.ContentRootPath)))
             {
-                LogInsideWebRoot(logger);
+                LogInsideWebRoot(logger, setting);
                 return MediaStoreErrors.StorageUnavailable;
             }
         }
@@ -248,12 +269,12 @@ internal sealed partial class FileMediaStore(IOptions<MediaOptions> options, IHo
     [LoggerMessage(Level = LogLevel.Warning, Message = "The image file {StorageName} is not in the media folder, though a row says it is")]
     private static partial void LogFileMissing(ILogger logger, string storageName);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Media:StoragePath is not set, so uploaded images cannot be kept")]
-    private static partial void LogNotConfigured(ILogger logger);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Setting} is not set, so uploads cannot be kept")]
+    private static partial void LogNotConfigured(ILogger logger, string setting);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Media:StoragePath is not a usable path")]
-    private static partial void LogPathInvalid(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Setting} is not a usable path")]
+    private static partial void LogPathInvalid(ILogger logger, Exception exception, string setting);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Media:StoragePath is inside the web root, which is refused: images must not be where a web server could hand them out")]
-    private static partial void LogInsideWebRoot(ILogger logger);
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Setting} is inside the web root, which is refused: uploads must not be where a web server could hand them out")]
+    private static partial void LogInsideWebRoot(ILogger logger, string setting);
 }

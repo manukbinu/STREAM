@@ -39,6 +39,8 @@ export interface DeletedType {
   readonly entity: string;
   /** Where its API is under `/api/v1`, when it is not one of Administration's records: such an API keeps its deleted ones under `deleted`. */
   readonly path?: string;
+  /** The module its API is under when that is not Administration, for an API that answers the way Administration's do. */
+  readonly module?: 'operations';
   /** What seeing and restoring take. None means anybody on this screen, and the server lists to each person only what is theirs to restore. */
   readonly permissions: { readonly view?: string; readonly restore?: string };
   /** It belongs to a company: there is nothing to list until one is chosen. */
@@ -100,6 +102,129 @@ const THEME_SETTINGS: Readonly<Record<string, string>> = {
 
 const themeSettings = (values: Readonly<Record<string, string>>): readonly DetailField[] =>
   Object.entries(values).map(([key, value]) => [THEME_SETTINGS[key] ?? key, value.startsWith('#') ? value : humanize(value)]);
+
+// The records of Operations. This screen may not import their feature, so it states the little of each that it shows.
+
+const operationsRecords = (page: string) => ({ view: `operations.basic.${page}.view`, restore: `operations.basic.${page}.restore` });
+
+interface DeletedListEntry extends DeletedRow {
+  readonly branchName: string;
+  readonly isActive: boolean;
+}
+
+interface DeletedPaymentSchedule extends DeletedListEntry {
+  readonly name: string;
+  readonly shortName: string;
+  readonly days: number;
+}
+
+interface DeletedTerms extends DeletedListEntry {
+  readonly title: string;
+  readonly body: string;
+  readonly appliesTo: string;
+}
+
+interface DeletedDocumentType extends DeletedListEntry {
+  readonly name: string;
+}
+
+const inBranch = { first: 'Name', second: 'Branch', secondOf: (row: DeletedListEntry) => row.branchName };
+
+interface DeletedCustomer extends DeletedListEntry {
+  readonly code: string;
+  readonly name: string;
+  readonly taxNumber: string | null;
+  readonly countryCode: string | null;
+  readonly phone: string | null;
+  readonly mobile: string | null;
+  readonly email?: string | null;
+  readonly address?: string | null;
+}
+
+const OPERATIONS_TYPES: readonly DeletedType[] = [
+  define<DeletedCustomer>({
+    key: 'customers',
+    module: 'operations',
+    plural: 'Customers',
+    noun: 'customer',
+    entity: 'Customer',
+    permissions: operationsRecords('customers.customer'),
+    needsCompany: true,
+    changesContext: false,
+    codeOf: (customer) => customer.code,
+    nameOf: (customer) => customer.name,
+    fieldsOf: (customer, { countryName }) => [
+      ['Customer ID', customer.code],
+      ['Name', customer.name],
+      ['TRN number', customer.taxNumber],
+      ['Country', countryName(customer.countryCode)],
+      ['Telephone', customer.phone],
+      ['Mobile', customer.mobile],
+      ['Email', customer.email],
+      ['Address', customer.address],
+      ['Branch', customer.branchName],
+      ['Was active', yesNo(customer.isActive)],
+    ],
+  }),
+  define<DeletedPaymentSchedule>({
+    key: 'payment-schedules',
+    module: 'operations',
+    plural: 'Payment schedules',
+    noun: 'payment schedule',
+    entity: 'PaymentSchedule',
+    permissions: operationsRecords('payment-schedules.payment-schedule'),
+    needsCompany: true,
+    changesContext: false,
+    columns: inBranch,
+    codeOf: (schedule) => schedule.name,
+    nameOf: (schedule) => schedule.name,
+    fieldsOf: (schedule) => [
+      ['Name', schedule.name],
+      ['Short name', schedule.shortName],
+      ['Days', schedule.days],
+      ['Branch', schedule.branchName],
+      ['Was active', yesNo(schedule.isActive)],
+    ],
+  }),
+  define<DeletedTerms>({
+    key: 'terms-and-conditions',
+    module: 'operations',
+    plural: 'Terms and conditions',
+    noun: 'set of terms',
+    entity: 'TermsAndConditions',
+    permissions: operationsRecords('terms-and-conditions.terms-and-conditions'),
+    needsCompany: true,
+    changesContext: false,
+    columns: inBranch,
+    codeOf: (terms) => terms.title,
+    nameOf: (terms) => terms.title,
+    fieldsOf: (terms) => [
+      ['Title', terms.title],
+      ['Applicable to', humanize(terms.appliesTo)],
+      ['Terms', terms.body],
+      ['Branch', terms.branchName],
+      ['Was active', yesNo(terms.isActive)],
+    ],
+  }),
+  define<DeletedDocumentType>({
+    key: 'document-types',
+    module: 'operations',
+    plural: 'Document types',
+    noun: 'document type',
+    entity: 'DocumentType',
+    permissions: operationsRecords('document-types.document-type'),
+    needsCompany: true,
+    changesContext: false,
+    columns: inBranch,
+    codeOf: (type) => type.name,
+    nameOf: (type) => type.name,
+    fieldsOf: (type) => [
+      ['Name', type.name],
+      ['Branch', type.branchName],
+      ['Was active', yesNo(type.isActive)],
+    ],
+  }),
+];
 
 export const DELETED_TYPES: readonly DeletedType[] = [
   define<CompanyDetail>({
@@ -256,6 +381,7 @@ export const DELETED_TYPES: readonly DeletedType[] = [
       ...history(period),
     ],
   }),
+  ...OPERATIONS_TYPES,
   define<DeletedTheme>({
     key: 'themes',
     plural: 'Themes',

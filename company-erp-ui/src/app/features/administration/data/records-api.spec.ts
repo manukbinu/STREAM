@@ -5,7 +5,7 @@ import { afterEach, beforeEach } from 'vitest';
 import { BranchesApi } from '../branches/branches-api';
 import { CompaniesApi } from '../companies/companies-api';
 import { RolesApi } from '../roles/roles-api';
-import type { RecordsApi } from './records-api';
+import type { RecordsApi } from '@erp/core/records';
 import { UsersApi } from '../users/users-api';
 
 describe('the Administration APIs', () => {

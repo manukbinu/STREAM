@@ -28,6 +28,8 @@ public static class DependencyInjection
 
         services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));
         services.AddSingleton<IMediaStore, FileMediaStore>();
+        services.Configure<FilesOptions>(configuration.GetSection(FilesOptions.SectionName));
+        services.AddSingleton<IPrivateFileStore, PrivateFileStore>();
 
         services.Configure<ExchangeRateOptions>(configuration.GetSection(ExchangeRateOptions.SectionName));
         services.AddHttpClient(OnlineExchangeRates.ClientName, client => client.Timeout = TimeSpan.FromSeconds(5));

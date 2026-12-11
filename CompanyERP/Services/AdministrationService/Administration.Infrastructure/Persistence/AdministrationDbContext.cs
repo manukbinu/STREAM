@@ -7,6 +7,7 @@ using CompanyERP.Administration.Domain.Countries;
 using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.LoginPage;
 using CompanyERP.Administration.Domain.Media;
+using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Preferences;
 using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Administration.Domain.WorkingContexts;
@@ -15,6 +16,7 @@ using CompanyERP.Common.Infrastructure.Persistence;
 using CompanyERP.Common.Infrastructure.Persistence.Interceptors;
 using CompanyERP.Contracts.Activity;
 using CompanyERP.Contracts.Organization;
+using CompanyERP.SharedKernel.Entities;
 using CompanyERP.SharedKernel.Identity;
 using CompanyERP.SharedKernel.Organization;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +72,32 @@ public sealed class AdministrationDbContext(
     public DbSet<Country> Countries => Set<Country>();
 
     public IQueryable<Country> CountriesIncludingDeleted() => Countries.IncludeDeleted();
+
+    public DbSet<Emirate> Emirates => Set<Emirate>();
+
+    public DbSet<PaymentSchedule> PaymentSchedules => Set<PaymentSchedule>();
+
+    public DbSet<TermsAndConditions> TermsAndConditions => Set<TermsAndConditions>();
+
+    public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();
+
+    public DbSet<OperationsSettings> OperationsSettings => Set<OperationsSettings>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<CustomerContact> CustomerContacts => Set<CustomerContact>();
+
+    public DbSet<CustomerTerm> CustomerTerms => Set<CustomerTerm>();
+
+    public DbSet<CustomerDocument> CustomerDocuments => Set<CustomerDocument>();
+
+    public DbSet<CustomerFile> CustomerFiles => Set<CustomerFile>();
+
+    public IQueryable<T> AcrossBranches<T>(bool includeDeleted = false)
+        where T : BranchEntity =>
+        includeDeleted
+            ? Set<T>().IgnoreQueryFilters([ErpFilters.Branch, ErpFilters.SoftDelete])
+            : Set<T>().IgnoreQueryFilters([ErpFilters.Branch]);
 
     public DbSet<UserWorkingContext> UserWorkingContexts => Set<UserWorkingContext>();
 

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import { API_PREFIX } from '@erp/core';
 import type { Observable } from 'rxjs';
-import { toHttpParams, type ListParams, type PagedResult } from '../data/paged-result';
+import { toHttpParams, type ListParams, type PagedResult } from '@erp/core/records';
 import type { DeletedRow, DeletedType } from './deleted-types';
 
 /**
@@ -31,6 +31,6 @@ export class DeletedRecordsApi {
   }
 
   private url(type: DeletedType): string {
-    return `${API_PREFIX}/${type.path ?? `administration/${type.key}`}`;
+    return `${API_PREFIX}/${type.path ?? `${type.module ?? 'administration'}/${type.key}`}`;
   }
 }

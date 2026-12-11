@@ -1,0 +1,41 @@
+<erp-form-field
+  [hint]="hint()"
+  [hintId]="hintId"
+  [messages]="errorMessages()"
+  [messageId]="messageId"
+  [readonly]="isReadonly()"
+  [invalid]="showErrors()"
+  [reserve]="isRequired() || !!hint() || showErrors()"
+>
+  <label
+    class="choice"
+    [attr.data-size]="size()"
+    [attr.data-disabled]="isDisabled() ? '' : null"
+    [attr.data-readonly]="isReadonly() ? '' : null"
+  >
+    <span class="track">
+      <input
+        class="native"
+        type="checkbox"
+        role="switch"
+        data-erp-focus
+        [id]="id"
+        [checked]="checked()"
+        [disabled]="isDisabled()"
+        [attr.name]="ngControl?.name ?? null"
+        [attr.aria-label]="label() ?? ariaLabel() ?? null"
+        [attr.aria-invalid]="showErrors() ? 'true' : null"
+        [attr.aria-readonly]="isReadonly() ? 'true' : null"
+        [attr.aria-describedby]="describedBy()"
+        (click)="onClick($event)"
+        (change)="onToggle($event)"
+        (blur)="touch()"
+      />
+      <span class="knob" aria-hidden="true"></span>
+    </span>
+    <span class="text">{{ label() }}</span>
+    @if (stateText(); as state) {
+      <span class="state" aria-hidden="true">{{ state }}</span>
+    }
+  </label>
+</erp-form-field>

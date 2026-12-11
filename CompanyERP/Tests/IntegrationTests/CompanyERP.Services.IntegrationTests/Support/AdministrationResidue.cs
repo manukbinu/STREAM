@@ -23,6 +23,12 @@ internal static class AdministrationResidue
         var limit = ("first", (object)FirstTestPersonId);
 
         await AdminDb.ExecuteAsync($"DELETE FROM administration.user_working_contexts WHERE user_id >= @first AND {OldEnough}", limit);
+        // What was added in a branch of the tests refers to that branch, so it goes before the branches.
+        foreach (var table in new[] { "customer_documents", "customer_terms", "customer_contacts", "customer_files", "customers", "payment_schedules", "terms_and_conditions", "document_types", "operations_settings" })
+        {
+            await AdminDb.ExecuteAsync($"DELETE FROM administration.{table} WHERE created_by >= @first AND {OldEnough}", limit);
+        }
+
         await AdminDb.ExecuteAsync($"DELETE FROM administration.branches WHERE created_by >= @first AND {OldEnough}", limit);
 
         // The sample table of the posting tests (PostingKit) has a row for every posting made to a period of those tests, held by a foreign key. It is made the first time

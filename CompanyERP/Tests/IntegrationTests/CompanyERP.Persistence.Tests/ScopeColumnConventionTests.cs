@@ -10,8 +10,8 @@ namespace CompanyERP.Persistence.Tests;
 /// The table standard for company, branch and financial period columns, checked against the real PostgreSQL schemas: wherever a table has
 /// <c>branch_id</c> or <c>financial_period_id</c> it is <c>BIGINT NOT NULL</c>, sits beside a <c>company_id</c>, is covered by a composite foreign
 /// key to the referenced table's <c>(id, company_id)</c> (so the branch and the period belong to the row's own company), has an index and is not
-/// deleted away from under a record. The services' own schemas hold no such table yet; the test model's schema, <c>infra_test</c>, proves the
-/// mechanism, and the exceptions below are the whole list.
+/// deleted away from under a record. In the services' own schemas the branch tables are the lists and records of Operations; the test model's
+/// schema, <c>infra_test</c>, proves the whole mechanism, and the exceptions below are the whole list.
 /// </summary>
 [Collection(PersistenceGroup.Name)]
 public sealed class ScopeColumnConventionTests(PersistenceFixture fixture) : IAsyncLifetime
@@ -74,7 +74,10 @@ public sealed class ScopeColumnConventionTests(PersistenceFixture fixture) : IAs
         var period = (await ScopeColumnsAsync("financial_period_id")).Select(c => c.Table).ToList();
 
         // A rule that finds nothing passes for the wrong reason.
-        branch.ShouldBe(["infra_test.receipt_lines", "infra_test.receipts", "infra_test.tickets"]);
+        branch.ShouldBe([
+            "administration.customers", "administration.document_types", "administration.payment_schedules", "administration.terms_and_conditions",
+            "infra_test.receipt_lines", "infra_test.receipts", "infra_test.tickets",
+        ]);
         period.ShouldBe(["infra_test.receipt_lines", "infra_test.receipts", "infra_test.vouchers"]);
     }
 

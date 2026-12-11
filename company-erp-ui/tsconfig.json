@@ -18,6 +18,7 @@
       "@erp/ui": ["./src/app/shared/public-api.ts"],
       "@erp/ui/tokens": ["./src/app/shared/tokens.ts"],
       "@erp/core": ["./src/app/core/public-api.ts"],
+      "@erp/core/records": ["./src/app/core/records/public-api.ts"],
       "@erp/layout": ["./src/app/layout/public-api.ts"],
       "@erp/theme": ["./src/app/theme/public-api.ts"]
     }

@@ -21,6 +21,7 @@
     <div
       class="zone"
       role="group"
+      [attr.data-variant]="variant()"
       [attr.aria-labelledby]="label() ? labelId : null"
       [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
       [attr.aria-describedby]="describedByIds()"
@@ -50,13 +51,15 @@
       </div>
 
       <div class="side">
-        @if (name(); as fileName) {
-          <p class="name">{{ fileName }}</p>
-          @if (details()) {
-            <p class="meta">{{ details() }}</p>
+        @if (variant() === 'zone') {
+          @if (name(); as fileName) {
+            <p class="name">{{ fileName }}</p>
+            @if (details()) {
+              <p class="meta">{{ details() }}</p>
+            }
+          } @else if (!hasPicture()) {
+            <p class="prompt">{{ dragging() ? text.imageUploadDropping : text.imageUploadDrop }}</p>
           }
-        } @else if (!hasPicture()) {
-          <p class="prompt">{{ dragging() ? text.imageUploadDropping : text.imageUploadDrop }}</p>
         }
         <p class="meta">{{ accepts() }}</p>
         <div class="actions">

@@ -74,8 +74,8 @@ public sealed class CountriesTests(PlatformFixture platform)
         rates.GetProperty("USD").GetDecimal().ShouldBe(4m);
         rates.GetProperty("AED").GetDecimal().ShouldBe(1m);
 
-        using var refused = await stranger.GetAsync($"{Url}/rates");
-        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        using var anybody = await stranger.GetAsync($"{Url}/rates");
+        anybody.StatusCode.ShouldBe(HttpStatusCode.OK, "a form that shows a country's currency shows its rate, whoever fills it in");
     }
 
     [Fact]

@@ -9,6 +9,7 @@
     <EmbeddedResource Include="Persistence/Seed/organization-look.json" LogicalName="organization-look.json" />
     <!-- The countries of ISO 3166-1, with their English names. -->
     <EmbeddedResource Include="Persistence/Seed/countries.json" LogicalName="countries.json" />
+    <EmbeddedResource Include="Persistence/Seed/emirates.json" LogicalName="emirates.json" />
   </ItemGroup>
 
   <ItemGroup>

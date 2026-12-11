@@ -1,9 +1,9 @@
 import { Component, inject } from '@angular/core';
 import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, PERMISSION_CHECKER, Paginator, RecordLink, RecordModals, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type RowAction, type SelectOption } from '@erp/ui';
-import { injectEmptyText } from '../data/empty-text';
-import { injectRecordList, type RowCommand } from '../data/record-list';
-import { rowActionsFor } from '../data/row-actions';
-import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../data/status';
+import { injectEmptyText } from '@erp/core/records';
+import { injectRecordList, type RowCommand } from '@erp/core/records';
+import { rowActionsFor } from '@erp/core/records';
+import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '@erp/core/records';
 import { ADMINISTRATION_PERMISSIONS } from '../permissions';
 import { roleModal } from './role-modal';
 import type { RoleSummary } from './role-models';

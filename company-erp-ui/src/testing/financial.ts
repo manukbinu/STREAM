@@ -1,6 +1,6 @@
 import type { FinancialPeriodDetail, FinancialPeriodSummary } from '../app/features/administration/financial/financial-periods/financial-period-models';
 import type { FinancialYearDetail, FinancialYearSummary } from '../app/features/administration/financial/financial-years/financial-year-models';
-import type { PagedResult } from '../app/features/administration/data/paged-result';
+import type { PagedResult } from '@erp/core/records';
 import { textOf } from './dom';
 
 /** A financial period as the API sends it, December 2026 of FY2026 unless the test says otherwise. */

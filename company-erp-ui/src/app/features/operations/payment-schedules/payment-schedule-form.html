@@ -1,0 +1,14 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  <erp-form-section heading="Payment schedule">
+    <erp-text-input label="Name" formControlName="name" required maxlength="100" hint="Such as 30 Days." />
+    <erp-text-input label="Short name" formControlName="shortName" required maxlength="20" hint="Such as 30D." />
+    <erp-text-input label="Days" formControlName="days" required maxlength="3" inputmode="numeric" hint="Days until payment is due. 0 is payment in advance." />
+    <erp-switch label="Status" onText="Active" offText="Inactive" formControlName="isActive" />
+  </erp-form-section>
+</erp-form-modal>

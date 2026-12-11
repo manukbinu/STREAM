@@ -10,6 +10,7 @@ public sealed class ActivityNamesTests
     {
         // A domain project may not reference Contracts, so it repeats the string; this is what keeps the two from drifting apart.
         ActivityNames.ChangeStatus.ShouldBe(ActivityTypes.ChangeStatus);
+        ActivityNames.Update.ShouldBe(ActivityTypes.Update);
         ActivityNames.OpenFinancialYear.ShouldBe(ActivityTypes.OpenFinancialYear);
         ActivityNames.CloseFinancialYear.ShouldBe(ActivityTypes.CloseFinancialYear);
         ActivityNames.LockFinancialYear.ShouldBe(ActivityTypes.LockFinancialYear);

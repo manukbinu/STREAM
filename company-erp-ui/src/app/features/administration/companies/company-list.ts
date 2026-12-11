@@ -1,10 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { CountryDirectory, WorkingContextStore } from '@erp/core';
 import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type SelectOption } from '@erp/ui';
-import { injectEmptyText } from '../data/empty-text';
-import { injectRecordList, type RowCommand } from '../data/record-list';
-import { rowActionsFor } from '../data/row-actions';
-import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../data/status';
+import { injectEmptyText } from '@erp/core/records';
+import { injectRecordList, type RowCommand } from '@erp/core/records';
+import { rowActionsFor } from '@erp/core/records';
+import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '@erp/core/records';
 import { ADMINISTRATION_PERMISSIONS } from '../permissions';
 import { CompaniesApi } from './companies-api';
 import { companyModal } from './company-modal';

@@ -1,4 +1,4 @@
-import { RecordsApi } from '../data/records-api';
+import { RecordsApi } from '@erp/core/records';
 import type { Observable } from 'rxjs';
 import type { LifecycleActionId } from './lifecycle';
 

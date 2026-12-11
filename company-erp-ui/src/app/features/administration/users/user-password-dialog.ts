@@ -1,8 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FormModal, FormSection, PasswordInput, injectModal, type FormSaveResult } from '@erp/ui';
-import { saveRecord } from '../data/save-result';
-import { requiredText } from '../data/validators';
+import { saveRecord } from '@erp/core/records';
+import { requiredText } from '@erp/core/records';
 import { UsersApi } from './users-api';
 
 /** What the dialog is opened with. */

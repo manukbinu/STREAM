@@ -73,6 +73,9 @@
   --erp-image-upload-checker: repeating-conic-gradient(var(--erp-color-surface-sunken) 0% 25%, var(--erp-color-surface) 0% 50%) 0 0 /
     calc(var(--erp-image-upload-checker-size) * 2) calc(var(--erp-image-upload-checker-size) * 2);
   --erp-image-upload-preview-border-color: var(--erp-color-border-strong);
+  // The tile: the picture of a record, beside its form.
+  --erp-image-upload-tile-width: 12rem;
+  --erp-image-upload-tile-height: 7rem;
 }
 
 @mixin density($density) {

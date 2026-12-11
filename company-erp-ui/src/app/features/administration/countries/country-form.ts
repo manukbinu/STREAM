@@ -2,12 +2,12 @@ import { Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Checkbox, FormModal, FormSection, PERMISSION_CHECKER, TextInput, injectRecordModal, type FormSaveResult } from '@erp/ui';
-import { saveRecord, textOrNull } from '../data/save-result';
-import { requiredText, trimmed } from '../data/validators';
+import { saveRecord, textOrNull } from '@erp/core/records';
+import { requiredText, trimmed } from '@erp/core/records';
 import { ADMINISTRATION_PERMISSIONS } from '../permissions';
 import { CountriesApi } from './countries-api';
 import type { Country, CountryInput } from './country-models';
-import { CurrencyRates } from './currency-rates';
+import { CurrencyRates } from '@erp/core';
 
 const TWO_LETTERS = /^[A-Za-z]{2}$/;
 const THREE_LETTERS = /^[A-Za-z]{3}$/;

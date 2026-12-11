@@ -73,6 +73,29 @@
   background: var(--erp-glass-bg-solid);
 }
 
+// A small upright box: the picture on top, what it takes and its buttons under it.
+.zone[data-variant='tile'] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  width: var(--erp-image-upload-tile-width);
+  max-width: 100%;
+  text-align: center;
+
+  .picture {
+    width: 100%;
+    height: var(--erp-image-upload-tile-height);
+  }
+
+  .side {
+    flex: none;
+    align-items: center;
+  }
+
+  .actions {
+    justify-content: center;
+  }
+}
+
 .side {
   display: flex;
   flex: 1 1 12rem;

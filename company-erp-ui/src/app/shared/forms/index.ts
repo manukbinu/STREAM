@@ -17,12 +17,14 @@ export { FormField } from './field/form-field';
 export { TextInput, type TextInputMode, type TextInputType } from './text-input/text-input';
 export { PasswordInput } from './password-input/password-input';
 export { Checkbox } from './checkbox/checkbox';
+export { Switch } from './switch/switch';
 export { SegmentedControl, type SegmentedOption } from './segmented-control/segmented-control';
 export { RadioGroup, type RadioGroupVariant, type RadioOption } from './radio-group/radio-group';
 export { Textarea } from './textarea/textarea';
 export { ColorPicker, COLOR_PRESETS, type ColorPreset } from './color-picker';
 export { Slider } from './slider';
 export * from './image-upload';
+export { FileUpload } from './file-upload/file-upload';
 export { DatePicker } from './date-picker/date-picker';
 export {
   addDays,

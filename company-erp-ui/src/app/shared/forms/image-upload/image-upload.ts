@@ -22,7 +22,11 @@ const asLimit = (value: unknown): number | null => {
  * ```html
  * <erp-image-upload label="Logo" [maxBytes]="1048576" [maxWidth]="1024" [maxHeight]="1024" [busy]="uploading()" [error]="serverMessage()" formControlName="logo" />
  * <erp-image-upload ariaLabel="Background" [maxBytes]="4194304" [currentUrl]="url()" (removed)="clear()" [(value)]="file" />
+ * <erp-image-upload variant="tile" ariaLabel="Picture" [maxBytes]="5242880" formControlName="picture" />
  * ```
+ *
+ * `variant="tile"` is a small upright box with the buttons under the picture, for the picture of one record beside its form. It does not
+ * show the file's name.
  *
  * It is a form control on `ErpControl`, and what it holds is **a `File`, or `null`**. It does no HTTP: the screen that has the file sends it, and says what
  * it is doing (`busy`) and what the server said (`error`).
@@ -47,6 +51,8 @@ const asLimit = (value: unknown): number | null => {
 export class ImageUpload extends ErpControl<File> {
   private readonly validationMessages = inject(VALIDATION_MESSAGES);
 
+  /** `zone` is the wide place to drop a picture; `tile` is a small box for the picture of a record. */
+  readonly variant = input<'zone' | 'tile'>('zone');
   /** The most a file may weigh, in bytes (default 1 MB). */
   readonly maxBytes = input(1_048_576, { transform: (value: unknown) => asLimit(value) ?? 1_048_576 });
   /** The most pixels wide and high a picture may be; no limit unless given. */

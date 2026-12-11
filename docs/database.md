@@ -106,6 +106,11 @@ A company's own entries carry its id as their company and a branch's its own as 
 | `administration.themes` | Named looks: the colours, mode, depth and effects of a person's own theme (twenty at most, a name unique per owner) or of an organization theme everybody may apply. Applying one copies its values into the person's own settings |
 | `administration.login_page_settings` | The sign-in page's headline, message, colours and the two pictures (one row for the organization) |
 | `administration.media_assets` | The pictures that were uploaded: the name it had (display only), the type found by reading the bytes, size, checksum, width and height, purpose, and where the file is. The file itself is in `Media:StoragePath` under a random name, outside any web root, exactly as uploaded |
+| `administration.customers` | The customers of Operations, branch-scoped: ID (unique in the company), name, status and why it is off, TRN, country and emirate, payment schedule, contact details and address, and which file is the picture |
+| `administration.customer_contacts`, `customer_terms`, `customer_documents`, `customer_files` | What belongs to a customer: its points of contact, the terms that apply to it, its documents (type, expiry, remarks) and the uploaded files (name, type found by reading the bytes, size, checksum, random name on disk) |
+| `administration.payment_schedules`, `terms_and_conditions`, `document_types` | The lists a customer picks from, branch-scoped |
+| `administration.operations_settings` | Which Operations lists a company keeps branch-wise (one row per company) ([`adr/0041`](adr/0041-operations-lives-in-the-administration-service.md)) |
+| `administration.emirates` | The seven emirates (seeded) |
 
 The effective value of a setting is worked out by one pure function from the person's own value (`user_preferences`), the organization's default and the lock ([`adr/0034`](adr/0034-personalization-as-built.md)).
 

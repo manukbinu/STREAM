@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ApiError } from '@erp/core';
+import { ApiError } from '../http/api-error';
 import { ConfirmService, NotificationService } from '@erp/ui';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, vi } from 'vitest';

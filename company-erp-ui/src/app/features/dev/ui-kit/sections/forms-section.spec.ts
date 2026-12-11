@@ -55,6 +55,8 @@ describe('KitFormsSection', () => {
       'Text input',
       'Password input',
       'Checkbox',
+      'Switch',
+      'File upload',
       'Segmented control',
       'Radio group',
       'Text area',

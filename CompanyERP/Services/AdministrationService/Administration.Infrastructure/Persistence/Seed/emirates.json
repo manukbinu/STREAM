@@ -1,0 +1,9 @@
+[
+  { "code": "AUH", "name": "Abu Dhabi" },
+  { "code": "DXB", "name": "Dubai" },
+  { "code": "SHJ", "name": "Sharjah" },
+  { "code": "AJM", "name": "Ajman" },
+  { "code": "UAQ", "name": "Umm Al Quwain" },
+  { "code": "RAK", "name": "Ras Al Khaimah" },
+  { "code": "FUJ", "name": "Fujairah" }
+]

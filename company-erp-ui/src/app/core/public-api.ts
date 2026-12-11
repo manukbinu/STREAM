@@ -32,6 +32,8 @@ export {
   type PeriodStatus,
 } from './context/context-models';
 export { CountryDirectory, type CountryOption } from './reference/country-directory';
+export { CurrencyRates } from './reference/currency-rates';
+export { EmirateDirectory } from './reference/emirate-directory';
 export { PERIOD_STATUSES, periodStatusPresentation, readPeriodStatus, type StatusPresentation } from './context/period-status';
 export { isSelectable, proposePeriod, todayOf } from './context/period-proposal';
 export {
@@ -48,6 +50,7 @@ export { CONTEXT_STORAGE, WorkingContextStore, type ContextChangeResult, type Co
 
 export { ApiError, type FieldErrors } from './http/api-error';
 export { API_PREFIX, ErpHeaders } from './http/api-paths';
+export { FileDownloads } from './http/file-downloads';
 
 export { NavigationService, type NavigationKind, type NavigationNode, type NavigationResponse, type NavigationStatus } from './navigation/navigation-service';
 

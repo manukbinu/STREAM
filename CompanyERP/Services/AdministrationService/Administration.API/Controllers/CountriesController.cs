@@ -37,9 +37,12 @@ public sealed class CountriesController(
     public async Task<IActionResult> Options(CancellationToken cancellationToken) =>
         FromResult(await options.HandleAsync(new ListCountryOptionsQuery(), cancellationToken));
 
-    /// <summary>What one unit of each currency is worth in AED now. Empty when the rate source cannot be reached.</summary>
+    /// <summary>
+    /// What one unit of each currency is worth in AED now. Empty when the rate source cannot be reached. Any signed-in person may read it: a
+    /// form that shows a country's currency shows its rate beside it.
+    /// </summary>
     [HttpGet("rates")]
-    [HasPermission(PermissionCodes.Administration.Basic.Countries.Country.View)]
+    [Authorize]
     public async Task<IActionResult> Rates(CancellationToken cancellationToken) =>
         FromResult(await rates.HandleAsync(new GetCurrencyRatesQuery(), cancellationToken));
 

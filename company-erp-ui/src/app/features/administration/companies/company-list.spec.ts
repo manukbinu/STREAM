@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import { beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, headingText, textOf } from '../../../../testing/dom';
-import type { PagedResult } from '../data/paged-result';
+import type { PagedResult } from '@erp/core/records';
 import { CompaniesApi } from './companies-api';
 import { CompanyList } from './company-list';
 import type { CompanySummary } from './company-models';

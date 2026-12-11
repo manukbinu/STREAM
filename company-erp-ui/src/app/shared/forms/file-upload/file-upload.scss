@@ -1,0 +1,64 @@
+@use '../../styles/mixins';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// A well that takes a file dropped on it, drawn like the place a picture is dropped (docs/adr/0014: inset means "put something here").
+.zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-image-upload-gap);
+  padding: var(--erp-image-upload-padding);
+  border: var(--erp-image-upload-border-width) dashed var(--erp-image-upload-border-color);
+  border-radius: var(--erp-image-upload-radius);
+  background: var(--erp-image-upload-bg);
+  box-shadow: var(--erp-image-upload-shadow);
+  transition: var(--erp-input-transition);
+}
+
+.zone[data-dragging] {
+  border-color: var(--erp-image-upload-active-border-color);
+  background: var(--erp-image-upload-active-bg);
+}
+
+.zone[data-invalid] {
+  border-color: var(--erp-image-upload-invalid-border-color);
+}
+
+.glyph {
+  flex: none;
+  color: var(--erp-color-text-muted);
+}
+
+.words {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.name,
+.meta {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: var(--erp-font-weight-medium);
+}
+
+.meta {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--erp-space-2);
+}
+
+.status {
+  @include mixins.visually-hidden;
+}

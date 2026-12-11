@@ -1,0 +1,14 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  <erp-form-section heading="Terms and conditions">
+    <erp-text-input label="Title" formControlName="title" required maxlength="200" erpFormSpan="full" />
+    <erp-radio-group label="Applicable to" [options]="audiences" formControlName="appliesTo" />
+    <erp-switch label="Status" onText="Active" offText="Inactive" formControlName="isActive" />
+    <erp-textarea label="Terms" formControlName="body" required [rows]="8" [maxlength]="10000" counter erpFormSpan="full" />
+  </erp-form-section>
+</erp-form-modal>

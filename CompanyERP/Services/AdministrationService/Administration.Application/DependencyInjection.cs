@@ -1,3 +1,4 @@
+using CompanyERP.Administration.Application.Operations;
 using CompanyERP.Common.Application.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -7,5 +8,7 @@ public static class DependencyInjection
 {
     /// <summary>Registers every handler and validator of the Administration service, wrapped in the standard decorators.</summary>
     public static IServiceCollection AddAdministrationApplication(this IServiceCollection services) =>
-        services.AddHandlersFromAssembly(AssemblyReference.Assembly);
+        services.AddHandlersFromAssembly(AssemblyReference.Assembly)
+            .AddScoped<BranchReach>()
+            .AddScoped<CustomerRows>();
 }

@@ -19,8 +19,8 @@ public sealed record CountryDetail(
     bool IsDeleted,
     uint Version);
 
-/// <summary>A country as a dropdown needs it. One that is inactive or deleted is not offered, but still names the records that have it.</summary>
-public sealed record CountryOption(string Code, string Name, bool IsActive);
+/// <summary>A country as a dropdown needs it, with its currency. One that is inactive or deleted is not offered, but still names the records that have it.</summary>
+public sealed record CountryOption(string Code, string Name, bool IsActive, string? CurrencyCode);
 
 /// <summary>What the form of a country sends.</summary>
 public record CountryInput

@@ -1,6 +1,6 @@
 import { Service } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { RecordsApi } from '../data/records-api';
+import { RecordsApi } from '@erp/core/records';
 import type { CreateUser, SaveUserAccess, UpdateUser, UserAccess, UserDetail, UserSummary } from './user-models';
 
 @Service()

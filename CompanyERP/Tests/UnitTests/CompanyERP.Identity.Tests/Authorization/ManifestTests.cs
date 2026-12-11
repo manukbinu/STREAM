@@ -86,7 +86,6 @@ public sealed class ManifestTests
 
     [Theory]
     [InlineData("hr", "HR")]
-    [InlineData("operations", "Operations")]
     [InlineData("finance", "Finance")]
     public void A_module_that_is_not_defined_yet_is_the_four_standard_sections_and_nothing_else(string module, string name)
     {
@@ -95,6 +94,17 @@ public sealed class ManifestTests
         nodes[0].Name.ShouldBe(name);
         nodes.Skip(1).Select(node => (node.Code, node.Type)).ShouldBe(BusinessSections.Select(section => ($"{module}.{section}", ManifestNodeType.Section)));
         Manifest(module).PermissionCodes().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Operations_has_the_menus_the_client_asked_for_in_its_basic_and_settings_sections()
+    {
+        var nodes = Manifest("operations").Nodes();
+
+        nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
+        nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type"]);
+        nodes.Where(node => node.ParentCode == "operations.settings").Select(node => node.Name).ShouldBe(["Branch-wise Settings"]);
+        nodes.ShouldNotContain(node => node.ParentCode == "operations.activity" || node.ParentCode == "operations.report");
     }
 
     [Fact]
@@ -204,6 +214,12 @@ public sealed class ManifestTests
         ["operations.activity"] = "clock",
         ["operations.report"] = "table",
         ["operations.settings"] = "wrench",
+        ["operations.basic.customers"] = "handshake",
+        ["operations.basic.suppliers"] = "truck",
+        ["operations.basic.payment-schedules"] = "calendar-clock",
+        ["operations.basic.terms-and-conditions"] = "scroll-text",
+        ["operations.basic.document-types"] = "file-text",
+        ["operations.settings.branch-settings"] = "sliders-horizontal",
         ["finance"] = "wallet",
         ["finance.basic"] = "layers",
         ["finance.activity"] = "clock",
@@ -244,6 +260,12 @@ public sealed class ManifestTests
         ["administration.activity.activity-logs.activity-log"] = "/administration/activity-log",
         ["administration.activity.deleted-records.deleted-record"] = "/administration/deleted-records",
         ["administration.settings.mail-configuration.mail-configuration"] = "/administration/mail-configuration",
+        ["operations.basic.customers.customer"] = "/operations/customers",
+        ["operations.basic.suppliers.supplier"] = "/operations/suppliers",
+        ["operations.basic.payment-schedules.payment-schedule"] = "/operations/payment-schedules",
+        ["operations.basic.terms-and-conditions.terms-and-conditions"] = "/operations/terms-and-conditions",
+        ["operations.basic.document-types.document-type"] = "/operations/document-types",
+        ["operations.settings.branch-settings.branch-settings"] = "/operations/branch-settings",
         ["settings.typography.typography"] = "/settings/typography",
         ["settings.theme.theme"] = "/settings/theme",
         ["settings.navbar.navbar"] = "/settings/navbar",
@@ -393,6 +415,14 @@ public sealed class ManifestTests
         var constants = ConstantsIn(typeof(PermissionCodes)).ToHashSet();
 
         Manifest("administration").PermissionCodes().Where(code => !constants.Contains(code)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Every_permission_of_the_operations_module_has_a_constant()
+    {
+        var constants = ConstantsIn(typeof(PermissionCodes)).ToHashSet();
+
+        Manifest("operations").PermissionCodes().Where(code => !constants.Contains(code)).ShouldBeEmpty();
     }
 
     [Fact]

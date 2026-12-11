@@ -84,6 +84,7 @@ with a message naming the setting, rather than failing on the first request.
 | Key | Process | Meaning |
 |---|---|---|
 | `Media:StoragePath` | Administration | The folder uploaded pictures are kept in, one file each under a random 32-character name (mode 0600, folder 0700 on Unix), created if absent, never inside a web root. Relative to the service's folder when it is not absolute; `.run/media` in Development. With none, or one that cannot be used, an upload is refused (422 `media.storage_unavailable`) and everything else works. Back it up with the database |
+| `Files:StoragePath` | Administration | The folder the private files are kept in (the pictures and documents of customers), stored the same careful way as the images but never served without a permission check. `.run/files` in Development. With none, an upload is refused (422 `customer_file.storage_unavailable`) and everything else works. Back it up with the database |
 
 ## Exchange rates (Administration)
 

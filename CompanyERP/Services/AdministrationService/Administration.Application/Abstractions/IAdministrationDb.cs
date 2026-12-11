@@ -4,11 +4,13 @@ using CompanyERP.Administration.Domain.Countries;
 using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.LoginPage;
 using CompanyERP.Administration.Domain.Media;
+using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Preferences;
 using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Administration.Domain.WorkingContexts;
 using CompanyERP.Common.Application.Persistence;
 using CompanyERP.Contracts.Organization;
+using CompanyERP.SharedKernel.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -48,6 +50,43 @@ public interface IAdministrationDb : IUnitOfWork
 
     /// <summary>Every country, deleted ones included.</summary>
     IQueryable<Country> CountriesIncludingDeleted();
+
+    /// <summary>The seven emirates. Global reference data.</summary>
+    DbSet<Emirate> Emirates { get; }
+
+    /// <summary>The payment schedules of the working company that the selected branch added. To read what a person may see, use <c>BranchReach</c>.</summary>
+    DbSet<PaymentSchedule> PaymentSchedules { get; }
+
+    /// <summary>The terms and conditions, as <see cref="PaymentSchedules"/>.</summary>
+    DbSet<TermsAndConditions> TermsAndConditions { get; }
+
+    /// <summary>The document types, as <see cref="PaymentSchedules"/>.</summary>
+    DbSet<DocumentType> DocumentTypes { get; }
+
+    /// <summary>What the working company keeps branch-wise: at most one live row.</summary>
+    DbSet<OperationsSettings> OperationsSettings { get; }
+
+    /// <summary>The customers of the working company that the selected branch added. To read what a person may see, use <c>BranchReach</c>.</summary>
+    DbSet<Customer> Customers { get; }
+
+    /// <summary>The points of contact of the working company's customers.</summary>
+    DbSet<CustomerContact> CustomerContacts { get; }
+
+    /// <summary>Which terms apply to which customer.</summary>
+    DbSet<CustomerTerm> CustomerTerms { get; }
+
+    /// <summary>The documents kept with customers.</summary>
+    DbSet<CustomerDocument> CustomerDocuments { get; }
+
+    /// <summary>The uploaded files of customers, attached or not yet.</summary>
+    DbSet<CustomerFile> CustomerFiles { get; }
+
+    /// <summary>
+    /// The rows of a branch-scoped table that every branch of the working company added. Only the branch filter is lifted, by name (and the
+    /// soft-delete one when asked): another company's rows stay out of reach. Which of them a person may see is <c>BranchReach</c>'s to say.
+    /// </summary>
+    IQueryable<T> AcrossBranches<T>(bool includeDeleted = false)
+        where T : BranchEntity;
 
     /// <summary>The branches of the working company, not deleted. Reading it with no working company is refused by the platform.</summary>
     DbSet<Branch> Branches { get; }

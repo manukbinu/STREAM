@@ -40,7 +40,7 @@ import {
 } from '@erp/ui';
 import { firstValueFrom } from 'rxjs';
 import { canOpenHistory, openRecordHistory } from '../../activity-log/record-history';
-import { requiredText, trimmed } from '../../data/validators';
+import { requiredText, trimmed } from '@erp/core/records';
 import { ADMINISTRATION_PERMISSIONS } from '../../permissions';
 import { financialPeriodModal } from '../financial-periods/financial-period-modal';
 import type { FinancialPeriodSummary } from '../financial-periods/financial-period-models';

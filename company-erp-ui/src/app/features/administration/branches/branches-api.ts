@@ -1,5 +1,5 @@
 import { Service } from '@angular/core';
-import { RecordsApi } from '../data/records-api';
+import { RecordsApi } from '@erp/core/records';
 import type { BranchDetail, BranchInput, BranchSummary } from './branch-models';
 
 /** The branches of the company the person is working in: the company comes from the working-context header, never from here. */

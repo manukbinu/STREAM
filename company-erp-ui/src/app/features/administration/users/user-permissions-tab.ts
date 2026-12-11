@@ -26,7 +26,7 @@ import {
   type SelectOption,
 } from '@erp/ui';
 import { firstValueFrom, forkJoin } from 'rxjs';
-import { textOrNull } from '../data/save-result';
+import { textOrNull } from '@erp/core/records';
 import type { RuleEffect, UserPermissionRule } from '../permission-models';
 import { ADMINISTRATION_PERMISSIONS } from '../permissions';
 import { PermissionsApi } from '../permissions-api';

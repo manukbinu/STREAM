@@ -32,3 +32,9 @@ public static class MediaStoreErrors
         "media.storage_unavailable",
         "The image could not be saved on the server right now. Try again later, or ask an administrator to check where images are stored.");
 }
+
+/// <summary>
+/// The folder the private files are kept in (the documents and pictures of customers): the same careful store as the images of the sign-in
+/// page, in a folder of its own (<c>Files:StoragePath</c>). Nothing in it is ever served without a permission check.
+/// </summary>
+public interface IPrivateFileStore : IMediaStore;

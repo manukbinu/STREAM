@@ -1,6 +1,6 @@
 import { DestroyRef, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { ApiError } from '@erp/core';
+import { ApiError } from '../http/api-error';
 import { ConfirmService, NotificationService } from '@erp/ui';
 import { firstValueFrom, type Observable } from 'rxjs';
 import type { PagedResult } from './paged-result';

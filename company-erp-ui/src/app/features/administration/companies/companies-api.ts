@@ -1,5 +1,5 @@
 import { Service } from '@angular/core';
-import { RecordsApi } from '../data/records-api';
+import { RecordsApi } from '@erp/core/records';
 import type { CompanyDetail, CompanyInput, CompanySummary } from './company-models';
 
 @Service()

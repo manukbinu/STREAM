@@ -31,7 +31,7 @@ import {
 } from '@erp/ui';
 import { firstValueFrom } from 'rxjs';
 import { canOpenHistory, openRecordHistory } from '../../activity-log/record-history';
-import { requiredText, trimmed } from '../../data/validators';
+import { requiredText, trimmed } from '@erp/core/records';
 import { saveFinancial } from '../financial-save';
 import { editableFields, lifecycleActions, lifecycleBadge, type LifecycleAction } from '../lifecycle';
 import { injectLifecycleCommands } from '../lifecycle-commands';

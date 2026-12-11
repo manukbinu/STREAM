@@ -7,7 +7,7 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { headingText, textOf } from '../../../../testing/dom';
-import type { PagedResult } from '../data/paged-result';
+import type { PagedResult } from '@erp/core/records';
 import { RolesApi } from '../roles/roles-api';
 import { UserList } from './user-list';
 import type { UserSummary } from './user-models';

@@ -66,6 +66,28 @@
 </erp-card>
 
 <erp-card
+  heading="Switch"
+  subheading="A state that is on or off: an inset track with a knob that slides across and fills with the brand colour. Its words say which way it stands."
+>
+  <div class="options">
+    <erp-switch label="Status" onText="Active" offText="Inactive" [formControl]="switches.on" />
+    <erp-switch label="Show customers branch-wise" onText="On" offText="Off" [formControl]="switches.off" />
+    <erp-switch label="Read only" [readonly]="true" [formControl]="switches.readonly" />
+    <erp-switch label="Disabled" [formControl]="switches.disabled" />
+  </div>
+</erp-card>
+
+<erp-card
+  heading="File upload"
+  subheading="A file to attach: choose it or drop it on the well. It refuses at once what is empty, too large or of the wrong kind. For the picture of a record there is a small tile."
+>
+  <div class="options">
+    <erp-file-upload label="Attachment" accept=".pdf,.docx,.xlsx" [formControl]="uploads.document" />
+    <erp-image-upload variant="tile" ariaLabel="Picture" [maxBytes]="5242880" [formControl]="uploads.picture" />
+  </div>
+</erp-card>
+
+<erp-card
   heading="Segmented control"
   subheading="One choice among two to five: an inset track with the chosen one raised. Tab goes to the chosen option; the arrows (both axes, wrapping), Home and End move and choose."
 >

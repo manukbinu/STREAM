@@ -8,6 +8,7 @@ export interface CountryOption {
   readonly code: string;
   readonly name: string;
   readonly isActive: boolean;
+  readonly currencyCode?: string | null;
 }
 
 /**
@@ -31,6 +32,11 @@ export class CountryDirectory {
   /** The name of a country for a list or a view; the code itself while the name is not known. */
   nameOf(code: string | null | undefined): string {
     return code ? (this.names().get(code) ?? code) : '';
+  }
+
+  /** The currency of a country (ISO 4217), or an empty string when it has none or the country is not known. */
+  currencyOf(code: string | null | undefined): string {
+    return this.countries().find((country) => country.code === code)?.currencyCode ?? '';
   }
 
   /** Asks the server again: a screen that shows countries is opening, or one was just changed. */

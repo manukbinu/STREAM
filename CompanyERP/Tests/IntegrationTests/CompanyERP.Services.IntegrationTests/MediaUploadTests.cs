@@ -822,7 +822,10 @@ public sealed class MediaUploadTests(PlatformFixture platform)
         routes["administration-media-upload"].MaxRequestBodySize.ShouldBe(6L * 1024 * 1024);
         routes["administration-media-upload"].ClusterId.ShouldBe("administration");
         routes["administration-settings"].MaxRequestBodySize.ShouldBeNull("every other settings route keeps the server's own limit");
-        routes.Where(route => route.Key != "administration-media-upload").ShouldAllBe(route => route.Value.MaxRequestBodySize == null);
+        // The one other route with a limit of its own takes the documents of customers.
+        routes["administration-customer-file-upload"].Match.Path.ShouldBe("/api/v1/operations/customer-files");
+        routes["administration-customer-file-upload"].MaxRequestBodySize.ShouldBe(Administration.API.Controllers.CustomerFilesController.MaxRequestBytes);
+        routes.Where(route => route.Key is not ("administration-media-upload" or "administration-customer-file-upload")).ShouldAllBe(route => route.Value.MaxRequestBodySize == null);
         await Task.CompletedTask;
     }
 

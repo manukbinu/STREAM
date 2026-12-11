@@ -379,9 +379,9 @@ public sealed class NavigationBuilderTests
     }
 
     [Fact]
-    public void HR_operations_and_finance_are_the_modules_not_yet_defined()
+    public void HR_and_finance_are_the_modules_not_yet_defined()
     {
-        NavigationBuilder.ModulesNotYetDefined(RealCatalog()).Select(module => module.Code).ShouldBe(["hr", "operations", "finance"]);
+        NavigationBuilder.ModulesNotYetDefined(RealCatalog()).Select(module => module.Code).ShouldBe(["hr", "finance"]);
     }
 
     // --- order -----------------------------------------------------------------------------------------------------------------------
@@ -559,6 +559,17 @@ public sealed class NavigationBuilderTests
             "  administration.report [section] icon=table route=-",
             "  administration.settings [section] icon=wrench route=-",
             "    administration.settings.mail-configuration [menu] icon=mail route=/administration/mail-configuration",
+            "operations [module] icon=briefcase route=-",
+            "  operations.basic [section] icon=layers route=-",
+            "    operations.basic.customers [menu] icon=handshake route=/operations/customers",
+            "    operations.basic.suppliers [menu] icon=truck route=/operations/suppliers",
+            "    operations.basic.payment-schedules [menu] icon=calendar-clock route=/operations/payment-schedules",
+            "    operations.basic.terms-and-conditions [menu] icon=scroll-text route=/operations/terms-and-conditions",
+            "    operations.basic.document-types [menu] icon=file-text route=/operations/document-types",
+            "  operations.activity [section] icon=clock route=-",
+            "  operations.report [section] icon=table route=-",
+            "  operations.settings [section] icon=wrench route=-",
+            "    operations.settings.branch-settings [menu] icon=sliders-horizontal route=/operations/branch-settings",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
             "  settings.login-page [menu] icon=log-in route=/settings/login-page",

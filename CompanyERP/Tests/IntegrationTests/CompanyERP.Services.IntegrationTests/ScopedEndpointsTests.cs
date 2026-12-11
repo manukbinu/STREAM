@@ -11,7 +11,7 @@ namespace CompanyERP.Services.IntegrationTests;
 /// <summary>
 /// The one generic test of Stage 5's gate: every endpoint of the Administration service that works inside a company is found from the routing table (so a new
 /// one cannot be forgotten), and each is called with a company or branch the person was not given, with none at all, and refused every time, whatever the
-/// route or the body: the person holds every permission of the module, so it is the working context, and nothing else, that says no.
+/// route or the body: the person holds every permission of the modules the service answers for, so it is the working context, and nothing else, that says no.
 /// </summary>
 [Collection(SharedPlatform.Name)]
 public sealed partial class ScopedEndpointsTests(PlatformFixture platform)
@@ -30,10 +30,10 @@ public sealed partial class ScopedEndpointsTests(PlatformFixture platform)
 
     private static string? BodyFor(string method) => method is "POST" or "PUT" ? "{}" : null;
 
-    /// <summary>Somebody with every permission the module has, and one company of their own with every branch of it.</summary>
+    /// <summary>Somebody with every permission of Administration and Operations, and one company of their own with every branch of it.</summary>
     private async Task<(AdminPerson Person, long OwnCompany, long OwnBranch)> PersonWithACompanyAsync()
     {
-        var person = await AdminPerson.CreateAsync(platform, [.. PermissionManifests.Administration.PermissionCodes()]);
+        var person = await AdminPerson.CreateAsync(platform, [.. PermissionManifests.Administration.PermissionCodes(), .. PermissionManifests.Operations.PermissionCodes()]);
         var own = await person.MakeCompanyAsync();
         person.UseCompany(own.Id());
         var branch = await person.MakeBranchAsync(own.Id());

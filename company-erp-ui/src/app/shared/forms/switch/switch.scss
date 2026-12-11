@@ -1,0 +1,151 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// The whole line is the target: the track and its words, at least as tall as a control.
+.choice {
+  --_height: var(--erp-control-height-md);
+  --_font-size: var(--erp-control-font-size-md);
+
+  display: flex;
+  align-items: center;
+  gap: var(--erp-choice-gap);
+  min-height: var(--_height);
+  color: var(--erp-color-text);
+  font-size: var(--_font-size);
+  line-height: var(--erp-line-height);
+  cursor: pointer;
+}
+
+.choice[data-size='sm'] {
+  --_height: var(--erp-control-height-sm);
+  --_font-size: var(--erp-control-font-size-sm);
+}
+
+.choice[data-size='lg'] {
+  --_height: var(--erp-control-height-lg);
+  --_font-size: var(--erp-control-font-size-lg);
+}
+
+.track {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: var(--erp-switch-width);
+  height: var(--erp-switch-height);
+}
+
+// An inset well at rest. The native input is the track: it keeps the keyboard and the semantics, and is drawn by the library.
+.native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: var(--erp-input-border-width) solid var(--erp-choice-border-color);
+  border-radius: var(--erp-switch-radius);
+  background: var(--erp-choice-bg);
+  box-shadow: var(--erp-choice-shadow);
+  cursor: inherit;
+  appearance: none;
+  transition: var(--erp-input-transition);
+}
+
+.native:hover {
+  border-color: var(--erp-input-border-color-hover);
+}
+
+.native:checked {
+  border-color: var(--erp-choice-checked-bg);
+  background: var(--erp-choice-checked-bg);
+  box-shadow: var(--erp-choice-checked-shadow);
+}
+
+.native[aria-invalid='true'] {
+  border-color: var(--erp-input-invalid-color);
+}
+
+// The knob slides from the start of the track to its end.
+.knob {
+  position: absolute;
+  inset-block-start: var(--erp-switch-inset);
+  inset-inline-start: var(--erp-switch-inset);
+  width: var(--erp-switch-knob-size);
+  height: var(--erp-switch-knob-size);
+  border-radius: var(--erp-switch-radius);
+  background: var(--erp-switch-knob-bg);
+  box-shadow: var(--erp-shadow-raised-sm);
+  pointer-events: none;
+  transition: var(--erp-input-transition);
+}
+
+.native:checked ~ .knob {
+  inset-inline-start: calc(var(--erp-switch-width) - var(--erp-switch-knob-size) - var(--erp-switch-inset));
+  background: var(--erp-choice-checked-fg);
+}
+
+.state {
+  color: var(--erp-color-text-muted);
+}
+
+.choice[data-disabled] {
+  color: var(--erp-color-text-disabled);
+  cursor: not-allowed;
+
+  .native {
+    border-color: var(--erp-input-disabled-border-color);
+    background: var(--erp-input-disabled-bg);
+    box-shadow: var(--erp-shadow-flat);
+  }
+
+  .native:checked {
+    background: var(--erp-input-disabled-border-color);
+  }
+
+  .knob {
+    background: var(--erp-color-text-disabled);
+    box-shadow: var(--erp-shadow-flat);
+  }
+
+  .state {
+    color: var(--erp-color-text-disabled);
+  }
+}
+
+// Read-only: flat, "read me". Where the knob stands says what it holds.
+.choice[data-readonly] {
+  cursor: default;
+
+  .native,
+  .native:checked {
+    border-color: var(--erp-color-border);
+    background: transparent;
+    box-shadow: var(--erp-shadow-flat);
+  }
+
+  .knob,
+  .native:checked ~ .knob {
+    background: var(--erp-color-primary-text);
+    box-shadow: var(--erp-shadow-flat);
+  }
+}
+
+@media (forced-colors: active) {
+  .knob {
+    background: canvastext;
+  }
+
+  .native:checked {
+    border-color: highlight;
+    background: highlight;
+  }
+
+  .native:checked ~ .knob {
+    background: highlighttext;
+  }
+
+  .choice[data-disabled] {
+    color: graytext;
+  }
+}

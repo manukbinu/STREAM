@@ -6,8 +6,11 @@ namespace CompanyERP.Administration.Domain.Organization;
 /// </summary>
 public static class ActivityNames
 {
-    /// <summary>A company, branch, financial year or financial period was switched on or off.</summary>
+    /// <summary>A company, branch, financial year or financial period, or a record of Operations, was switched on or off.</summary>
     public const string ChangeStatus = "ChangeStatus";
+
+    /// <summary>Something that belongs to a record changed, such as a customer's contacts: the record says so itself.</summary>
+    public const string Update = "Update";
 
     // The life cycle of a financial year and of a financial period: the entity raises the entry itself, in the same save as the change.
     public const string OpenFinancialYear = "OpenFinancialYear";

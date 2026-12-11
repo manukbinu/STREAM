@@ -1,4 +1,4 @@
-import { ApiError } from '@erp/core';
+import { ApiError } from '../http/api-error';
 import type { FormSaveResult } from '@erp/ui';
 import { firstValueFrom, type Observable } from 'rxjs';
 

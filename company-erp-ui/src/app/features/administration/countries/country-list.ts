@@ -1,15 +1,15 @@
 import { Component, inject } from '@angular/core';
 import { CountryDirectory } from '@erp/core';
 import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type SelectOption } from '@erp/ui';
-import { injectEmptyText } from '../data/empty-text';
-import { injectRecordList, type RowCommand } from '../data/record-list';
-import { rowActionsFor } from '../data/row-actions';
-import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../data/status';
+import { injectEmptyText } from '@erp/core/records';
+import { injectRecordList, type RowCommand } from '@erp/core/records';
+import { rowActionsFor } from '@erp/core/records';
+import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '@erp/core/records';
 import { ADMINISTRATION_PERMISSIONS } from '../permissions';
 import { CountriesApi } from './countries-api';
 import { countryModal } from './country-modal';
 import type { Country } from './country-models';
-import { CurrencyRates } from './currency-rates';
+import { CurrencyRates } from '@erp/core';
 
 /** Countries: the list every country dropdown in the application reads, and the record modal over it (docs/adr/0028). */
 @Component({

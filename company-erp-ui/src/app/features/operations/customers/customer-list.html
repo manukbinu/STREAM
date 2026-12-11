@@ -1,0 +1,82 @@
+@if (hasCompany()) {
+  <erp-list-page heading="Customers" description="The customers of your company.">
+    <erp-add-button erpListActions label="Add customer" [permission]="permissions.create" [disabled]="!hasBranch()" (action)="records.create()" />
+
+    <erp-filter-bar
+      erpListFilters
+      label="Filter customers"
+      searchLabel="Search customers"
+      searchPlaceholder="ID, name, TRN, telephone or contact"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+      <erp-select label="Country" size="sm" searchable [options]="countryOptions()" [value]="query.filters.countryCode()" (valueChange)="query.setFilter('countryCode', $event)" />
+    </erp-filter-bar>
+
+    <erp-data-table
+      label="Customers"
+      [rows]="list.rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="list.loading()"
+      [error]="list.error()?.message"
+      [sort]="query.sort()"
+      (sortChange)="query.setSort($event)"
+      (retry)="list.reload()"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No customer matches' : 'No customers yet'"
+      [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : emptyText('Add the first customer.')"
+    >
+      <erp-column id="code" header="Customer ID" sortable primary>
+        <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.code }}</erp-record-link></ng-template>
+      </erp-column>
+      <erp-column id="name" header="Name" sortable>
+        <ng-template erpCell let-row>{{ row.name }}</ng-template>
+      </erp-column>
+      <erp-column id="countryCode" header="Country" sortable hideBelow="lg">
+        <ng-template erpCell let-row>{{ country(row) }}</ng-template>
+      </erp-column>
+      <erp-column id="phone" header="Telephone" hideBelow="lg">
+        <ng-template erpCell let-row>{{ row.phone ?? row.mobile }}</ng-template>
+      </erp-column>
+      <erp-column id="taxNumber" header="TRN" sortable hideBelow="md">
+        <ng-template erpCell let-row>{{ row.taxNumber }}</ng-template>
+      </erp-column>
+      <erp-column id="paymentSchedule" header="Payment schedule" hideBelow="xl">
+        <ng-template erpCell let-row>{{ row.paymentSchedule }}</ng-template>
+      </erp-column>
+      <erp-column id="branchName" header="Branch" hideBelow="xl">
+        <ng-template erpCell let-row>{{ row.branchName }}</ng-template>
+      </erp-column>
+      <erp-column id="isActive" header="Status" sortable width="fit">
+        <ng-template erpCell let-row><erp-status-badge [tone]="status(row).tone" [label]="status(row).label" /></ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row>
+          <erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="act($event, row)" />
+        </ng-template>
+      </erp-column>
+
+      <erp-add-button erpTableEmpty label="Add customer" [permission]="permissions.create" [disabled]="!hasBranch()" (action)="records.create()" />
+    </erp-data-table>
+
+    <erp-paginator
+      erpListFooter
+      label="Customers"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  </erp-list-page>
+} @else {
+  <erp-list-page heading="Customers" description="The customers of your company.">
+    <erp-empty-state icon="handshake" heading="Choose a company first" description="Customers belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  </erp-list-page>
+}

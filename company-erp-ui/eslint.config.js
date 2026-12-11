@@ -36,7 +36,7 @@ const insideTheLibrary = [
       'The shared library must not depend on application code (core, layout, features). Receive what you need through an injection token.',
   },
   {
-    group: ['@erp/core', '@erp/layout', '@erp/theme', '@erp/ui', '@erp/ui/*'],
+    group: ['@erp/core', '@erp/core/*', '@erp/layout', '@erp/theme', '@erp/ui', '@erp/ui/*'],
     message:
       'The shared library must not depend on application code or the theme engine, nor import itself through @erp/ui. Components read design tokens (CSS) and receive anything else through an injection token.',
   },

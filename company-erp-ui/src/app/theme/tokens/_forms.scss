@@ -34,6 +34,13 @@
   --erp-radio-dot-size: 0.5rem;
   --erp-choice-gap: var(--erp-space-3);
 
+  // Toggle switch: a pill track with a knob that slides from one end to the other.
+  --erp-switch-width: 2.75rem;
+  --erp-switch-height: 1.5rem;
+  --erp-switch-knob-size: 1rem;
+  --erp-switch-inset: 0.25rem;
+  --erp-switch-radius: var(--erp-radius-pill);
+
   // Segmented control: a pill track with the chosen option raised in it.
   --erp-seg-padding: 0.1875rem;
   --erp-seg-radius: var(--erp-radius-pill);
@@ -93,6 +100,7 @@
   --erp-choice-checked-bg: var(--erp-color-primary);
   --erp-choice-checked-fg: var(--erp-color-on-primary);
   --erp-choice-checked-shadow: var(--erp-shadow-flat);
+  --erp-switch-knob-bg: var(--erp-color-text-muted);
 
   // The segmented control: an inset track, and the chosen option raised in it. The option is read by its words, so its edge is the lit one.
   --erp-seg-track-bg: var(--erp-input-bg);

@@ -5,6 +5,9 @@ import {
   Button,
   Card,
   Checkbox,
+  Switch,
+  FileUpload,
+  ImageUpload,
   FormGrid,
   FormSection,
   FormSpan,
@@ -215,7 +218,7 @@ interface LookupCase {
  */
 @Component({
   selector: 'erp-kit-forms',
-  imports: [ReactiveFormsModule, Button, Card, Checkbox, FormGrid, FormSection, FormSpan, Lookup, MultiSelect, PasswordInput, RadioGroup, SegmentedControl, TextInput, Textarea],
+  imports: [ReactiveFormsModule, Button, Card, Checkbox, Switch, FileUpload, ImageUpload, FormGrid, FormSection, FormSpan, Lookup, MultiSelect, PasswordInput, RadioGroup, SegmentedControl, TextInput, Textarea],
   templateUrl: './forms-section.html',
   styleUrl: './forms-section.scss',
 })
@@ -272,6 +275,18 @@ export class KitFormsSection {
   ];
 
   // --- checkbox ---
+  protected readonly uploads = {
+    document: new FormControl<File | null>(null),
+    picture: new FormControl<File | null>(null),
+  };
+
+  protected readonly switches = {
+    on: new FormControl(true, { nonNullable: true }),
+    off: new FormControl(false, { nonNullable: true }),
+    readonly: new FormControl(true, { nonNullable: true }),
+    disabled: new FormControl({ value: false, disabled: true }, { nonNullable: true }),
+  };
+
   protected readonly checkboxStates: readonly CheckboxCase[] = [
     { label: 'Remember me on this computer', control: control(false) },
     { label: 'Active', control: control(true), hint: 'An inactive company cannot be chosen at sign-in.' },

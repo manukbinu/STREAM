@@ -75,12 +75,12 @@ internal sealed class ListCountryOptionsHandler(IAdministrationDb db) : IHandler
     {
         var rows = await db.CountriesIncludingDeleted().AsNoTracking()
             .OrderBy(country => country.IsDeleted).ThenByDescending(country => country.Id)
-            .Select(country => new { country.Code, country.Name, country.IsActive, country.IsDeleted })
+            .Select(country => new { country.Code, country.Name, country.IsActive, country.IsDeleted, country.CurrencyCode })
             .ToListAsync(cancellationToken);
 
         return rows
             .DistinctBy(row => row.Code)
-            .Select(row => new CountryOption(row.Code, row.Name, row.IsActive && !row.IsDeleted))
+            .Select(row => new CountryOption(row.Code, row.Name, row.IsActive && !row.IsDeleted, row.CurrencyCode))
             .OrderBy(option => option.Name, StringComparer.InvariantCultureIgnoreCase)
             .ToList();
     }

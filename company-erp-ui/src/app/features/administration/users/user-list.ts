@@ -21,10 +21,10 @@ import {
   type SelectOption,
 } from '@erp/ui';
 import { catchError, map, of } from 'rxjs';
-import { injectEmptyText } from '../data/empty-text';
-import { injectRecordList, type RowCommand } from '../data/record-list';
-import { rowActionsFor } from '../data/row-actions';
-import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '../data/status';
+import { injectEmptyText } from '@erp/core/records';
+import { injectRecordList, type RowCommand } from '@erp/core/records';
+import { rowActionsFor } from '@erp/core/records';
+import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, recordStatus } from '@erp/core/records';
 import { ADMINISTRATION_PERMISSIONS } from '../permissions';
 import { RolesApi } from '../roles/roles-api';
 import { UserPasswordDialog, type UserPasswordData } from './user-password-dialog';

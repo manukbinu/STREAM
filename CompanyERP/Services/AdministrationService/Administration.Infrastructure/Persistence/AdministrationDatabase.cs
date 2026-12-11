@@ -2,6 +2,7 @@ using System.Text.Json;
 using CompanyERP.Administration.Application.Financial;
 using CompanyERP.Administration.Application.Settings;
 using CompanyERP.Administration.Domain.Countries;
+using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Common.Infrastructure.Persistence;
@@ -31,6 +32,7 @@ public static partial class AdministrationDatabase
         {
             await SeedOrganizationLookAsync(services, logger, cancellationToken);
             await SeedCountriesAsync(services, logger, cancellationToken);
+            await SeedEmiratesAsync(services, logger, cancellationToken);
             await SeedFirstFinancialYearsAsync(services, logger, cancellationToken: cancellationToken);
         }
     }
@@ -128,6 +130,37 @@ public static partial class AdministrationDatabase
     }
 
     private sealed record SeedCountry(string Code, string Name, string? CurrencyCode = null);
+
+    /// <summary>Adds the emirates of <c>Persistence/Seed/emirates.json</c> that the table does not have yet. Safe to run again.</summary>
+    /// <returns>How many emirates were added.</returns>
+    public static async Task<int> SeedEmiratesAsync(IServiceProvider services, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        using var stream = typeof(AdministrationDatabase).Assembly.GetManifestResourceStream("emirates.json")
+            ?? throw new InvalidOperationException("The seed file of the emirates is not in the assembly.");
+        var seed = await JsonSerializer.DeserializeAsync<List<SeedEmirate>>(stream, JsonSerializerOptions.Web, cancellationToken) ?? [];
+
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.Migrator);
+        var db = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+
+        var codes = (await db.Emirates.IgnoreQueryFilters([ErpFilters.SoftDelete]).Select(emirate => emirate.Code).ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        var added = seed.Where(emirate => !codes.Contains(emirate.Code)).Select(emirate => Emirate.Create(emirate.Code, emirate.Name)).ToList();
+
+        if (added.Count > 0)
+        {
+            db.Emirates.AddRange(added);
+            await db.SaveChangesAsync(cancellationToken);
+            LogEmiratesGiven(logger, added.Count);
+        }
+
+        return added.Count;
+    }
+
+    private sealed record SeedEmirate(string Code, string Name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Added {Count} emirates.")]
+    private static partial void LogEmiratesGiven(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Added {Count} countries and gave {Filled} their currency.")]
     private static partial void LogCountriesGiven(ILogger logger, int count, int filled);

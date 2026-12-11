@@ -1,0 +1,40 @@
+import { Routes } from '@angular/router';
+import { permissionGuard } from '@erp/core';
+import { OPERATIONS_PERMISSIONS as permissions } from './permissions';
+
+/**
+ * The Operations screens, loaded together and only when one of them is opened. Each list opens its records in the modal over it
+ * (docs/adr/0015, 0028). A menu entry that has no screen yet is not here: it lands on the placeholder like every other entry.
+ */
+export const OPERATIONS_ROUTES: Routes = [
+  {
+    path: 'customers',
+    title: 'Customers',
+    canActivate: [permissionGuard(permissions.customer.view)],
+    loadComponent: () => import('./customers/customer-list').then((module) => module.CustomerList),
+  },
+  {
+    path: 'payment-schedules',
+    title: 'Payment schedules',
+    canActivate: [permissionGuard(permissions.paymentSchedule.view)],
+    loadComponent: () => import('./payment-schedules/payment-schedule-list').then((module) => module.PaymentScheduleList),
+  },
+  {
+    path: 'terms-and-conditions',
+    title: 'Terms and conditions',
+    canActivate: [permissionGuard(permissions.terms.view)],
+    loadComponent: () => import('./terms-and-conditions/terms-list').then((module) => module.TermsList),
+  },
+  {
+    path: 'document-types',
+    title: 'Document types',
+    canActivate: [permissionGuard(permissions.documentType.view)],
+    loadComponent: () => import('./document-types/document-type-list').then((module) => module.DocumentTypeList),
+  },
+  {
+    path: 'branch-settings',
+    title: 'Branch-wise settings',
+    canActivate: [permissionGuard(permissions.branchSettings.view)],
+    loadComponent: () => import('./branch-settings/branch-settings-page').then((module) => module.BranchSettingsPage),
+  },
+];

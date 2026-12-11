@@ -1,0 +1,37 @@
+<erp-page>
+  <erp-page-header heading="Branch-wise settings" description="Choose what each branch keeps to itself." />
+
+  @if (!hasCompany()) {
+    <erp-empty-state icon="sliders-horizontal" heading="Choose a company first" description="These settings belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  } @else {
+    @switch (status()) {
+      @case ('loading') {
+        <div aria-busy="true" aria-label="Loading the settings">
+          <erp-skeleton height="14rem" shape="block" />
+        </div>
+      }
+      @case ('error') {
+        <erp-alert tone="danger" heading="The settings could not be loaded">
+          {{ failure() }}
+          <erp-button size="sm" icon="refresh-cw" (action)="load()">Try again</erp-button>
+        </erp-alert>
+      }
+      @default {
+        @if (!canEdit()) {
+          <erp-alert tone="info">You can look at these settings. You may not change them.</erp-alert>
+        }
+
+        <erp-card heading="Show branch-wise" subheading="On: each branch sees only what it added. Off: every branch sees everything.">
+          <form class="choices" [formGroup]="form">
+            <erp-switch label="Customer" onText="Branch-wise" offText="All branches" formControlName="customers" [readonly]="!canEdit()" />
+            <erp-switch label="Payment Schedule" onText="Branch-wise" offText="All branches" formControlName="paymentSchedules" [readonly]="!canEdit()" />
+            <erp-switch label="Terms and Conditions" onText="Branch-wise" offText="All branches" formControlName="termsAndConditions" [readonly]="!canEdit()" />
+            <erp-switch label="Document Type" onText="Branch-wise" offText="All branches" formControlName="documentTypes" [readonly]="!canEdit()" />
+          </form>
+        </erp-card>
+      }
+    }
+  }
+</erp-page>

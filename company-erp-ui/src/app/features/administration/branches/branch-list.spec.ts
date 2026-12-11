@@ -8,7 +8,7 @@ import { of } from 'rxjs';
 import { beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, headingText, textOf } from '../../../../testing/dom';
-import type { PagedResult } from '../data/paged-result';
+import type { PagedResult } from '@erp/core/records';
 import { BranchesApi } from './branches-api';
 import { BranchList } from './branch-list';
 import type { BranchSummary } from './branch-models';
