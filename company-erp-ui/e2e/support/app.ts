@@ -52,11 +52,11 @@ export const menuSection = (page: Page, module: string, name: string): Locator =
 /**
  * Opens a section or a menu of the main menu that holds other entries ("Basic", "Financial Management"), when it is closed. They open and
  * close like an accordion: the one that holds the page a person is on is open, and the others are closed until they press them, so a link inside
- * one is not there to be found (and a check that it is missing says nothing) until it is opened. `module` names the module it is in, for a name
- * that more than one entry has ("Settings").
+ * one is not there to be found (and a check that it is missing says nothing) until it is opened. `module` names the module it is in: HR,
+ * Operations and Finance have sections of the same names as Administration's.
  */
-export async function openMenuGroup(page: Page, name: string, module?: string): Promise<void> {
-  const group = module === undefined ? mainMenu(page).getByRole('button', { name, exact: true }) : menuSection(page, module, name);
+export async function openMenuGroup(page: Page, name: string, module = 'Administration'): Promise<void> {
+  const group = menuSection(page, module, name);
   await expect(group).toBeVisible();
   if ((await group.getAttribute('aria-expanded')) === 'false') {
     await group.click();

@@ -340,6 +340,50 @@ public sealed class NavigationBuilderTests
         Build(Catalog(), "biz.one.alpha.page.view").ShouldNotContain(line => line.Contains("biz.two", StringComparison.Ordinal));
     }
 
+    // --- a module the client has not defined yet -------------------------------------------------------------------------------------
+
+    private static List<NavigationNodeInfo> CatalogWithEmptyModule(bool active = true)
+    {
+        var catalog = Catalog();
+        catalog.Add(Info(70, null, NodeType.Module, "new", order: 2, icon: "box", active: active));
+        catalog.Add(Info(71, 70, NodeType.Section, "new.one", order: 0));
+        catalog.Add(Info(72, 70, NodeType.Section, "new.two", order: 1));
+        return catalog;
+    }
+
+    [Fact]
+    public void A_module_with_no_menu_yet_is_shown_with_its_empty_sections_to_someone_who_may_view_the_module()
+    {
+        Build(CatalogWithEmptyModule(), "new.view").ShouldBe(
+        [
+            "new [module] icon=box route=-",
+            "  new.one [section] icon=- route=-",
+            "  new.two [section] icon=- route=-",
+            "sys [module] icon=cog route=-",
+            "  sys.theme [menu] icon=palette route=/sys/theme",
+        ]);
+    }
+
+    [Fact]
+    public void A_module_with_no_menu_yet_is_hidden_from_someone_who_may_not_view_it_and_when_it_is_switched_off()
+    {
+        Build(CatalogWithEmptyModule(), "biz.one.alpha.page.view").ShouldNotContain(line => line.Contains("new", StringComparison.Ordinal));
+        Build(CatalogWithEmptyModule(active: false), "new.view").ShouldNotContain(line => line.Contains("new", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_module_that_has_a_menu_is_not_shown_by_the_right_to_view_the_module_alone()
+    {
+        Build(CatalogWithEmptyModule(), "biz.view").ShouldNotContain(line => line.StartsWith("biz", StringComparison.Ordinal));
+        NavigationBuilder.ModulesNotYetDefined(CatalogWithEmptyModule()).Select(module => module.Code).ShouldBe(["new"]);
+    }
+
+    [Fact]
+    public void HR_operations_and_finance_are_the_modules_not_yet_defined()
+    {
+        NavigationBuilder.ModulesNotYetDefined(RealCatalog()).Select(module => module.Code).ShouldBe(["hr", "operations", "finance"]);
+    }
+
     // --- order -----------------------------------------------------------------------------------------------------------------------
 
     [Fact]

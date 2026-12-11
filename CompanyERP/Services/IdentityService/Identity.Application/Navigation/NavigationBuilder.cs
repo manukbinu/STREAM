@@ -12,6 +12,8 @@ namespace CompanyERP.Identity.Application.Navigation;
 /// person may view it (their permissions include <c>&lt;page code&gt;.view</c>). Nothing else is ever shown.</item>
 /// <item>A menu, a section and a module are shown only if they hold at least one page that is shown. A page with no route (a tab of a record, such as a
 /// user's access) is a permission, not a place to go, and is never a menu entry.</item>
+/// <item>The one exception: a module the client has not defined yet (<see cref="ModulesNotYetDefined"/>) has no page that could show it, so it is shown,
+/// with its sections, to a person who may view the module itself (their permissions include <c>&lt;module code&gt;.view</c>).</item>
 /// <item>A menu with exactly one page to show collapses into that page: a <c>menu</c> item carrying the page's route and no items. With several, the
 /// menu has no route and the pages are its items.</item>
 /// <item>A section the client has not defined yet (it has no menu at all in the catalog) is shown with no items, so the structure is visible and reads
@@ -32,17 +34,32 @@ public static class NavigationBuilder
         return [.. walk.Modules().Select(walk.Module).OfType<NavigationItem>()];
     }
 
+    /// <summary>The modules that are made of sections and have nothing in any of them: named, but with no menu yet.</summary>
+    public static IReadOnlyList<NavigationNodeInfo> ModulesNotYetDefined(IReadOnlyCollection<NavigationNodeInfo> nodes)
+    {
+        var children = nodes.Where(node => node.ParentId is not null).ToLookup(node => node.ParentId!.Value);
+
+        return
+        [
+            .. nodes.Where(module => module.ParentId is null && module.Type == NodeType.Module
+                && children[module.Id].Any()
+                && children[module.Id].All(child => child.Type == NodeType.Section && !children[child.Id].Any())),
+        ];
+    }
+
     private sealed class Walk
     {
         private readonly List<NavigationNodeInfo> _nodes;
         private readonly ILookup<long, NavigationNodeInfo> _children;
         private readonly HashSet<string> _allowed;
+        private readonly HashSet<long> _notYetDefined;
 
         public Walk(List<NavigationNodeInfo> nodes, HashSet<string> allowed)
         {
             _nodes = nodes;
             _allowed = allowed;
             _children = nodes.Where(node => node.ParentId is not null).ToLookup(node => node.ParentId!.Value);
+            _notYetDefined = [.. ModulesNotYetDefined(nodes).Select(module => module.Id)];
         }
 
         /// <summary>The modules in the order they are shown: business modules, then system modules.</summary>
@@ -72,18 +89,19 @@ public static class NavigationBuilder
                 })
                 .ToList();
 
-            if (shown.All(item => item is null))
+            var viewableWhileEmpty = _notYetDefined.Contains(node.Id) && _allowed.Contains($"{node.Code}.{PermissionActions.View}");
+            if (shown.All(item => item is null) && !viewableWhileEmpty)
             {
                 return null;
             }
 
-            // The module shows something, so a section the client has not defined yet is shown beside it, in its place, with nothing in it.
+            // The module is shown, so a section the client has not defined yet is shown in its place, with nothing in it.
             var items = children
                 .Select((child, index) => shown[index] ?? Undefined(node, child))
                 .OfType<NavigationItem>()
                 .ToList();
 
-            return new NavigationItem(node.Code, node.Name, kind, node.Icon, Route: null, items);
+            return items.Count == 0 ? null : new NavigationItem(node.Code, node.Name, kind, node.Icon, Route: null, items);
         }
 
         /// <summary>A switched-on section of a module that has no menu at all in the catalog: defined by the structure, not yet by the client.</summary>

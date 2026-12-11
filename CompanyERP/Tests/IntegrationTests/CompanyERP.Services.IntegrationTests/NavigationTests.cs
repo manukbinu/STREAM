@@ -31,6 +31,16 @@ public sealed class NavigationTests(PlatformFixture platform)
         "  settings.layout [menu] icon=layout-dashboard route=/settings/layout",
     ];
 
+    /// <summary>A module that has no menu yet, as the menu shows it: its four standard sections with nothing in them.</summary>
+    private static string[] EmptyModule(string code, string icon) =>
+    [
+        $"{code} [module] icon={icon} route=-",
+        $"  {code}.basic [section] icon=layers route=-",
+        $"  {code}.activity [section] icon=clock route=-",
+        $"  {code}.report [section] icon=table route=-",
+        $"  {code}.settings [section] icon=wrench route=-",
+    ];
+
     /// <summary>One line per item, indented by depth: code, kind, icon and route.</summary>
     private static List<string> Outline(JsonElement items, int depth = 0)
     {
@@ -81,6 +91,9 @@ public sealed class NavigationTests(PlatformFixture platform)
             "  administration.report [section] icon=table route=-",
             "  administration.settings [section] icon=wrench route=-",
             "    administration.settings.mail-configuration [menu] icon=mail route=/administration/mail-configuration",
+            .. EmptyModule("hr", "users"),
+            .. EmptyModule("operations", "briefcase"),
+            .. EmptyModule("finance", "wallet"),
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
             "  settings.login-page [menu] icon=log-in route=/settings/login-page",
@@ -153,6 +166,21 @@ public sealed class NavigationTests(PlatformFixture platform)
         await TestAccounts.RuleAsync(Identity, visitor.User.Id, PermissionCodes.Administration.Basic.Branches.Branch.Page, "view", PermissionEffect.Grant);
 
         (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldContain("    administration.basic.branches [menu] icon=map-pin route=/administration/branches");
+    }
+
+    [Fact]
+    public async Task A_module_with_no_page_yet_is_shown_to_whoever_is_granted_it_and_a_direct_denial_takes_it_away()
+    {
+        var role = await TestAccounts.CreateRoleAsync(Identity, (PermissionCodes.Hr.Module, ActionCodes.All));
+        var visitor = await Visitor.SignInAsync(platform, roleCodes: role);
+
+        var (lines, _, _) = await MenuAsync(await visitor.AtIdentityAsync(Url));
+
+        lines.ShouldBe([DashboardLine, .. EmptyModule("hr", "users"), "settings [module] icon=settings route=-", .. PersonalMenus]);
+
+        await TestAccounts.RuleAsync(Identity, visitor.User.Id, PermissionCodes.Hr.Module, ActionCodes.All, PermissionEffect.Deny);
+
+        (await MenuAsync(await visitor.AtIdentityAsync(Url))).Lines.ShouldBe([DashboardLine, "settings [module] icon=settings route=-", .. PersonalMenus]);
     }
 
     // --- it follows the permissions ------------------------------------------------------------------------------------------------
@@ -259,7 +287,7 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         Collect(body.GetProperty("modules"));
 
-        items.Count.ShouldBe(25, "the dashboard, 2 modules, 4 sections (Report has no menus yet and shows as to be defined), 16 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
+        items.Count.ShouldBe(40, "the dashboard, 5 modules, 16 sections (Administration's Report and all those of HR, Operations and Finance have no menus yet and show as to be defined), 16 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
         items.ShouldAllBe(item => item.PropertyNames().SequenceEqual(new[] { "code", "name", "kind", "icon", "route", "items" }));
         items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "page", "section"]);
         items.Where(item => item.StringProperty("kind") == "page").Select(item => item.StringProperty("route")).ShouldBe(["/administration/financial-years", "/administration/financial-periods"], "a menu with several pages shows them as its children");
@@ -282,8 +310,7 @@ public sealed class NavigationTests(PlatformFixture platform)
         users.StringProperty("name").ShouldBe("User");
         users.StringProperty("route").ShouldBe("/administration/users");
         users.GetProperty("items").GetArrayLength().ShouldBe(0, "a menu with one page to open is that page");
-        body.GetProperty("modules")[0].StringProperty("name").ShouldBe("Dashboard");
-        body.GetProperty("modules")[2].StringProperty("name").ShouldBe("Settings");
+        body.GetProperty("modules").EnumerateArray().Select(module => module.StringProperty("name")).ShouldBe(["Dashboard", "Administration", "HR", "Operations", "Finance", "Settings"]);
     }
 
     // --- who may ask ---------------------------------------------------------------------------------------------------------------

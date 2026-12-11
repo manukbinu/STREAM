@@ -199,6 +199,21 @@ public static class PermissionCodes
         }
     }
 
+    public static class Hr
+    {
+        public const string Module = "hr";
+    }
+
+    public static class Operations
+    {
+        public const string Module = "operations";
+    }
+
+    public static class Finance
+    {
+        public const string Module = "finance";
+    }
+
     public static class Settings
     {
         public const string Module = "settings";
@@ -261,6 +276,25 @@ public static class PermissionManifests
             Node.Menu("mail-configuration", "Mail Configuration",
                 Node.Page("mail-configuration", "Mail configuration", PermissionActions.Settings).Route("/administration/mail-configuration")).Icon("mail")).Icon("wrench")).Icon("building-2"));
 
+    /// <summary>HR: a business module the client has named and not yet defined (see <see cref="NotYetDefined"/>).</summary>
+    public static PermissionManifest Hr { get; } = NotYetDefined("hr", "HR", "users");
+
+    /// <summary>Operations: a business module the client has named and not yet defined.</summary>
+    public static PermissionManifest Operations { get; } = NotYetDefined("operations", "Operations", "briefcase");
+
+    /// <summary>Finance: a business module the client has named and not yet defined.</summary>
+    public static PermissionManifest Finance { get; } = NotYetDefined("finance", "Finance", "wallet");
+
+    /// <summary>
+    /// A business module with the four standard sections and nothing in them. The navigation shows it, each section reading "to be defined", to whoever
+    /// is granted the module itself. Its pages are added to its sections when the client defines them.
+    /// </summary>
+    private static PermissionManifest NotYetDefined(string key, string name, string icon) => new(Node.Module(key, name,
+        Node.Section("basic", "Basic").Icon("layers"),
+        Node.Section("activity", "Activity").Icon("clock"),
+        Node.Section("report", "Report").Icon("table"),
+        Node.Section("settings", "Settings").Icon("wrench")).Icon(icon));
+
     /// <summary>
     /// Settings: a system module, not a business area, so its menus are listed directly. The personal menus (typography, theme, navbar,
     /// sidebar, layout) are open to every signed-in user and need no permission to use; they are catalogued so they can appear in navigation.
@@ -286,5 +320,5 @@ public static class PermissionManifests
     /// Every module, in the order the navigation shows them: the business modules in this order, then the system modules. The position here is
     /// written into the catalog as the module's sort order, so a module is placed by where it is listed, not by an order stored apart from it.
     /// </summary>
-    public static IReadOnlyList<PermissionManifest> All { get; } = [Administration, Settings];
+    public static IReadOnlyList<PermissionManifest> All { get; } = [Administration, Hr, Operations, Finance, Settings];
 }

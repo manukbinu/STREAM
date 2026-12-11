@@ -31,6 +31,11 @@ internal sealed class GetMyNavigationHandler(SecuritySnapshotBuilder snapshots, 
             .Select(node => new NavigationNodeInfo(node.Id, node.ParentId, node.Type, node.Code, node.Name, node.Icon, node.Route, node.SortOrder, node.IsActive, node.IsPersonal))
             .ToListAsync(cancellationToken);
 
-        return new MyNavigation(snapshot.Version, [NavigationBuilder.Dashboard, .. NavigationBuilder.Build(nodes, snapshot.Permissions)]);
+        // A module with no page yet has no permission in the snapshot, so who may see it is asked about the module itself.
+        var emptyModules = snapshot.IsActive
+            ? await snapshots.ViewableAsync(userId, [.. NavigationBuilder.ModulesNotYetDefined(nodes).Select(module => module.Id)], cancellationToken)
+            : [];
+
+        return new MyNavigation(snapshot.Version, [NavigationBuilder.Dashboard, .. NavigationBuilder.Build(nodes, [.. snapshot.Permissions, .. emptyModules])]);
     }
 }

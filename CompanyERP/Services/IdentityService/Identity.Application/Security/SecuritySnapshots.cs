@@ -1,4 +1,5 @@
 using CompanyERP.Common.Application.Messaging;
+using CompanyERP.Contracts.Authorization;
 using CompanyERP.Contracts.Security;
 using CompanyERP.Identity.Application.Abstractions;
 using CompanyERP.Identity.Application.Authentication;
@@ -50,27 +51,15 @@ internal sealed class SecuritySnapshotBuilder(IIdentityDb db, IAuthzChangeFeed f
 
         if (mayAct)
         {
-            var nodes = await db.PermissionNodes.AsNoTracking()
-                .Select(node => new CatalogNodeInfo(node.Id, node.ParentId, node.Type, node.Code, node.IsActive))
-                .ToListAsync(cancellationToken);
+            var nodes = await LoadNodesAsync(cancellationToken);
 
             var catalog = await (
                 from entry in db.PermissionEntries
                 join action in db.PermissionActions on entry.ActionId equals action.Id
                 select new CatalogPermissionInfo(entry.PageNodeId, action.Code, entry.Code, entry.IsActive)).ToListAsync(cancellationToken);
 
-            var roleGrants = await (
-                from grant in db.RoleGrants
-                join role in db.Roles on grant.RoleId equals role.Id
-                join action in db.PermissionActions on grant.ActionId equals action.Id
-                where roleIds.Contains(grant.RoleId)
-                select new RoleGrantInfo(role.Code, grant.NodeId, action.Code)).ToListAsync(cancellationToken);
-
-            var userRules = await (
-                from rule in db.UserPermissionRules
-                join action in db.PermissionActions on rule.ActionId equals action.Id
-                where rule.UserId == userId
-                select new UserRuleInfo(rule.NodeId, action.Code, rule.Effect)).ToListAsync(cancellationToken);
+            var roleGrants = await LoadRoleGrantsAsync(roleIds, cancellationToken);
+            var userRules = await LoadUserRulesAsync(userId, cancellationToken);
 
             permissions = PermissionEvaluator.Evaluate(new PermissionCatalogView(nodes, catalog), roleGrants, userRules).AllowedCodes;
         }
@@ -80,6 +69,52 @@ internal sealed class SecuritySnapshotBuilder(IIdentityDb db, IAuthzChangeFeed f
 
         return new SecuritySnapshot(user.Id, user.Username, user.DisplayName, mayAct, user.MustChangePassword, version, permissions, revoked) { Scope = scope };
     }
+
+    /// <summary>
+    /// Which of these nodes the person may view, as <c>&lt;node code&gt;.view</c>, decided by the same evaluator as if each were a page. For the menu only: a module
+    /// that has no page yet has no permission of its own in the snapshot. The caller has already found that the account may act.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ViewableAsync(long userId, IReadOnlyCollection<long> nodeIds, CancellationToken cancellationToken)
+    {
+        if (nodeIds.Count == 0)
+        {
+            return [];
+        }
+
+        var roleIds = await (
+            from assignment in db.UserRoles
+            join role in db.Roles on assignment.RoleId equals role.Id
+            where assignment.UserId == userId && role.IsActive
+            select role.Id).ToListAsync(cancellationToken);
+
+        var nodes = await LoadNodesAsync(cancellationToken);
+        var asked = nodes
+            .Where(node => nodeIds.Contains(node.Id))
+            .Select(node => new CatalogPermissionInfo(node.Id, PermissionActions.View, $"{node.Code}.{PermissionActions.View}", IsActive: true));
+
+        var roleGrants = await LoadRoleGrantsAsync(roleIds, cancellationToken);
+        var userRules = await LoadUserRulesAsync(userId, cancellationToken);
+
+        return PermissionEvaluator.Evaluate(new PermissionCatalogView(nodes, asked), roleGrants, userRules).AllowedCodes;
+    }
+
+    private Task<List<CatalogNodeInfo>> LoadNodesAsync(CancellationToken cancellationToken) =>
+        db.PermissionNodes.AsNoTracking()
+            .Select(node => new CatalogNodeInfo(node.Id, node.ParentId, node.Type, node.Code, node.IsActive))
+            .ToListAsync(cancellationToken);
+
+    private Task<List<RoleGrantInfo>> LoadRoleGrantsAsync(List<long> roleIds, CancellationToken cancellationToken) =>
+        (from grant in db.RoleGrants
+         join role in db.Roles on grant.RoleId equals role.Id
+         join action in db.PermissionActions on grant.ActionId equals action.Id
+         where roleIds.Contains(grant.RoleId)
+         select new RoleGrantInfo(role.Code, grant.NodeId, action.Code)).ToListAsync(cancellationToken);
+
+    private Task<List<UserRuleInfo>> LoadUserRulesAsync(long userId, CancellationToken cancellationToken) =>
+        (from rule in db.UserPermissionRules
+         join action in db.PermissionActions on rule.ActionId equals action.Id
+         where rule.UserId == userId
+         select new UserRuleInfo(rule.NodeId, action.Code, rule.Effect)).ToListAsync(cancellationToken);
 
     /// <summary>The companies and branches the person may use: their access rows (or every company, for someone who has all of them) against Identity's copies.</summary>
     private async Task<OrgScope> LoadScopeAsync(User user, CancellationToken cancellationToken)

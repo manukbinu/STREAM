@@ -51,7 +51,7 @@ export async function rememberBaseCompany(password: string): Promise<void> {
       const context = await api.get('/api/v1/me/working-context', { headers });
       return context.ok() && ((await context.json()).companies as Company[]).some((candidate) => candidate.id === chosen);
     });
-    let remembered = await api.put('/api/v1/me/working-context', { headers, data: { companyId: chosen } });
+    const remembered = await api.put('/api/v1/me/working-context', { headers, data: { companyId: chosen } });
     if (!remembered.ok()) {
       throw new Error(`The setup could not choose the base company (${remembered.status()}): ${await remembered.text()}`);
     }

@@ -112,7 +112,7 @@ public sealed class CatalogSyncTests(PlatformFixture platform)
 
         ShouldMatchTheManifests(catalog);
         catalog["administration"].SortOrder.ShouldBe(0);
-        catalog["settings"].SortOrder.ShouldBe(1, "a module is placed by its position in the list of manifests");
+        catalog["settings"].SortOrder.ShouldBe(4, "a module is placed by its position in the list of manifests");
         catalog.Values.Count(node => node.IsPersonal).ShouldBe(10, "five personal menus and their five pages");
     }
 
@@ -176,7 +176,7 @@ public sealed class CatalogSyncTests(PlatformFixture platform)
 
         var restored = await NodesAsync();
         restored["administration"].SortOrder.ShouldBe(0);
-        restored["settings"].SortOrder.ShouldBe(1);
+        restored["settings"].SortOrder.ShouldBe(4);
         ShouldMatchTheManifests(restored);
     }
 

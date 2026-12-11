@@ -84,6 +84,19 @@ public sealed class ManifestTests
         sections.ShouldBe(BusinessSections.Select(section => section));
     }
 
+    [Theory]
+    [InlineData("hr", "HR")]
+    [InlineData("operations", "Operations")]
+    [InlineData("finance", "Finance")]
+    public void A_module_that_is_not_defined_yet_is_the_four_standard_sections_and_nothing_else(string module, string name)
+    {
+        var nodes = Manifest(module).Nodes();
+
+        nodes[0].Name.ShouldBe(name);
+        nodes.Skip(1).Select(node => (node.Code, node.Type)).ShouldBe(BusinessSections.Select(section => ($"{module}.{section}", ManifestNodeType.Section)));
+        Manifest(module).PermissionCodes().ShouldBeEmpty();
+    }
+
     [Fact]
     public void Settings_is_a_system_module_whose_menus_hang_directly_from_the_module()
     {
@@ -181,6 +194,21 @@ public sealed class ManifestTests
     private static readonly Dictionary<string, string> Icons = new()
     {
         ["administration"] = "building-2",
+        ["hr"] = "users",
+        ["hr.basic"] = "layers",
+        ["hr.activity"] = "clock",
+        ["hr.report"] = "table",
+        ["hr.settings"] = "wrench",
+        ["operations"] = "briefcase",
+        ["operations.basic"] = "layers",
+        ["operations.activity"] = "clock",
+        ["operations.report"] = "table",
+        ["operations.settings"] = "wrench",
+        ["finance"] = "wallet",
+        ["finance.basic"] = "layers",
+        ["finance.activity"] = "clock",
+        ["finance.report"] = "table",
+        ["finance.settings"] = "wrench",
         ["settings"] = "settings",
         ["administration.basic"] = "layers",
         ["administration.activity"] = "clock",
@@ -290,7 +318,7 @@ public sealed class ManifestTests
     [Fact]
     public void The_modules_are_listed_business_first_and_that_list_is_the_order_they_are_given()
     {
-        PermissionManifests.All.Select(manifest => manifest.ModuleCode).ShouldBe(["administration", "settings"]);
+        PermissionManifests.All.Select(manifest => manifest.ModuleCode).ShouldBe(["administration", "hr", "operations", "finance", "settings"]);
     }
 
     [Fact]

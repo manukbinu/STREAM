@@ -77,8 +77,8 @@ test.describe('the modules and sections of the main menu open and close', () => 
 
   test('a section the client has not defined yet opens onto "To be defined"', async ({ page }) => {
     await signIn(page, USERS.administrator);
-    // Report is the one section with nothing in it: Settings has had Mail Configuration since it was added.
-    const note = mainMenu(page).getByText('To be defined');
+    // Report is the one section of Administration with nothing in it: Settings has had Mail Configuration since it was added.
+    const note = mainMenu(page).getByRole('list', { name: 'Administration', exact: true }).getByText('To be defined');
 
     await expect(group(page, 'Report')).toBeVisible();
     await expect(note).toBeHidden();
