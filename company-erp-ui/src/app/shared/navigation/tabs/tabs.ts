@@ -1,6 +1,7 @@
 import { Directionality } from '@angular/cdk/bidi';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   ElementRef,
   afterRenderEffect,
@@ -53,6 +54,8 @@ let nextId = 0;
  *   as its tallest panel (of those that exist) and switching tabs does not move what is below it, which a record modal, whose size is
  *   worked out from its content, depends on. With `eager` the height is known from the start; without it, it can grow the first time a
  *   taller tab is shown.
+ * - **A field that is wrong** in a tab that is not shown gets its tab selected when Save moves the focus to it (`focusFirstInvalid`).
+ *   The panel has to exist to be found, so a form with required fields in its tabs uses `eager`.
  * - **In a modal** it asks for an extra large one (docs/adr/0015: a tab group is `xl`), unless the modal was opened with a size of its own.
  *   It works the same outside one.
  */
@@ -61,9 +64,11 @@ let nextId = 0;
   imports: [NgTemplateOutlet, Icon],
   templateUrl: './tabs.html',
   styleUrl: './tabs.scss',
+  host: { '(erp-reveal)': 'onReveal($event)' },
 })
 export class Tabs {
   private readonly direction = inject(Directionality);
+  private readonly changes = inject(ChangeDetectorRef);
   protected readonly text = inject(UI_TEXT);
   private readonly uid = `erp-tabs-${nextId++}`;
 
@@ -79,6 +84,7 @@ export class Tabs {
 
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('item');
+  private readonly panels = viewChildren<ElementRef<HTMLElement>>('panel');
 
   /** The tab that is shown: the one asked for, if it is there and can be shown, else the first that can be. */
   protected readonly current = computed(() => {
@@ -167,6 +173,16 @@ export class Tabs {
   protected select(tab: Tab): void {
     if (!tab.disabled()) {
       this.selected.set(tab.id());
+    }
+  }
+
+  /** Something in a panel is about to be given the focus (see `focusFirstInvalid`): its tab is selected first. */
+  protected onReveal(event: Event): void {
+    const tab = this.tabs()[this.panels().findIndex((panel) => panel.nativeElement.contains(event.target as Node))];
+    if (tab !== undefined && tab !== this.current() && !tab.disabled()) {
+      this.selected.set(tab.id());
+      // Now, not at the next turn: the focus moves as soon as this returns, and a panel that is still inert refuses it.
+      this.changes.detectChanges();
     }
   }
 

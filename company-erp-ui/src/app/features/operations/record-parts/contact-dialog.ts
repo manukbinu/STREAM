@@ -2,14 +2,14 @@ import { Component } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { requiredText, textOrNull, trimmed } from '@erp/core/records';
 import { FormGrid, FormModal, TextInput, injectModal, type FormSaveResult } from '@erp/ui';
-import type { CustomerContact } from './customer-models';
+import type { ContactRow } from './record-rows';
 
 /** What the dialog is opened with: the contact to change, or null for a new one. */
 export interface ContactDialogData {
-  readonly contact: CustomerContact | null;
+  readonly contact: ContactRow | null;
 }
 
-/** One row of the point-of-contact table. Its Save puts the row in the table; the customer's own Save keeps it. */
+/** One row of the point-of-contact table. Its Save puts the row in the table; the record's own Save keeps it. */
 @Component({
   selector: 'erp-contact-dialog',
   imports: [ReactiveFormsModule, FormGrid, FormModal, TextInput],
@@ -34,7 +34,7 @@ export class ContactDialog {
     email: new FormControl(this.data.contact?.email ?? '', { nonNullable: true, validators: [trimmed(Validators.email), Validators.maxLength(254)] }),
   });
 
-  protected readonly save = (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<CustomerContact>> =>
+  protected readonly save = (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<ContactRow>> =>
     Promise.resolve({
       ok: true,
       value: {

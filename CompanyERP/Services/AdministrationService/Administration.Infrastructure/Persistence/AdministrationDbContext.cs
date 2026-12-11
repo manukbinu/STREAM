@@ -93,6 +93,18 @@ public sealed class AdministrationDbContext(
 
     public DbSet<CustomerFile> CustomerFiles => Set<CustomerFile>();
 
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+
+    public DbSet<SupplierBankAccount> SupplierBankAccounts => Set<SupplierBankAccount>();
+
+    public DbSet<SupplierContact> SupplierContacts => Set<SupplierContact>();
+
+    public DbSet<SupplierTerm> SupplierTerms => Set<SupplierTerm>();
+
+    public DbSet<SupplierDocument> SupplierDocuments => Set<SupplierDocument>();
+
+    public DbSet<SupplierFile> SupplierFiles => Set<SupplierFile>();
+
     public IQueryable<T> AcrossBranches<T>(bool includeDeleted = false)
         where T : BranchEntity =>
         includeDeleted

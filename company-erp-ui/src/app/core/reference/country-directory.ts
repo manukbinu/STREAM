@@ -39,6 +39,14 @@ export class CountryDirectory {
     return this.countries().find((country) => country.code === code)?.currencyCode ?? '';
   }
 
+  /** The currencies of the active countries, each once, for a dropdown; the one already chosen stays offered. */
+  currencies(current: string | null = null): readonly SelectOption<string>[] {
+    const codes = new Set(this.countries().filter((country) => country.isActive).map((country) => country.currencyCode ?? ''));
+    codes.add(current ?? '');
+    codes.delete('');
+    return [...codes].sort().map((code) => ({ value: code, label: code }));
+  }
+
   /** Asks the server again: a screen that shows countries is opening, or one was just changed. */
   reload(): void {
     this.resource.reload();

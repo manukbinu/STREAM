@@ -2,21 +2,12 @@ import { Service } from '@angular/core';
 import { API_PREFIX } from '@erp/core';
 import { RecordsApi } from '@erp/core/records';
 import { map, type Observable } from 'rxjs';
-import type { CustomerDetail, CustomerFile, CustomerInput, CustomerSummary } from './customer-models';
+import type { DocumentTypeChoice, StoredFile, TermsText } from '../record-parts/record-rows';
+import type { CustomerDetail, CustomerInput, CustomerSummary } from './customer-models';
 
 export interface ScheduleChoice {
   readonly id: number;
   readonly name: string;
-}
-
-export interface DocumentTypeChoice {
-  readonly id: number;
-  readonly name: string;
-}
-
-export interface TermsChoice {
-  readonly id: number;
-  readonly title: string;
 }
 
 /** The customers of the company the person is working in, and the choices their form offers. */
@@ -37,11 +28,11 @@ export class CustomersApi extends RecordsApi<CustomerSummary, CustomerDetail, Cu
   }
 
   /** Sends a file ahead of the customer's own Save, which then names it by the id this answers with. */
-  upload(purpose: 'picture' | 'document', file: File): Observable<CustomerFile> {
+  upload(purpose: 'picture' | 'document', file: File): Observable<StoredFile> {
     const form = new FormData();
     form.append('purpose', purpose);
     form.append('file', file);
-    return this.http.post<CustomerFile>(`${API_PREFIX}/operations/customer-files`, form);
+    return this.http.post<StoredFile>(`${API_PREFIX}/operations/customer-files`, form);
   }
 
   pictureUrl(customerId: number): string {
@@ -60,8 +51,8 @@ export class CustomersApi extends RecordsApi<CustomerSummary, CustomerDetail, Cu
     return this.http.get<readonly ScheduleChoice[]>(`${API_PREFIX}/operations/payment-schedules/options`);
   }
 
-  /** The terms that can apply to a customer. */
-  terms(): Observable<readonly TermsChoice[]> {
-    return this.http.get<readonly TermsChoice[]>(`${API_PREFIX}/operations/terms-and-conditions/options`, { params: { for: 'customer' } });
+  /** The terms that can apply to a customer, with their wording. */
+  terms(): Observable<readonly TermsText[]> {
+    return this.http.get<readonly TermsText[]>(`${API_PREFIX}/operations/terms-and-conditions/options`, { params: { for: 'customer' } });
   }
 }

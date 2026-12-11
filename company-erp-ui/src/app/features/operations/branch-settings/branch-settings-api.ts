@@ -6,6 +6,7 @@ import type { Observable } from 'rxjs';
 /** Which Operations lists the working company keeps branch-wise. */
 export interface BranchSettings {
   readonly customers: boolean;
+  readonly suppliers: boolean;
   readonly paymentSchedules: boolean;
   readonly termsAndConditions: boolean;
   readonly documentTypes: boolean;

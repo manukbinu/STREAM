@@ -86,7 +86,7 @@ internal static class PaymentScheduleSupport
     public static Error ShortNameTaken() =>
         CommonErrors.ConflictOnField("payment_schedule.short_name_taken", "shortName", "Another payment schedule already has this short name.");
 
-    public static readonly Error InUse = Error.Conflict("payment_schedule.in_use", "Customers use this payment schedule. Make it inactive instead of deleting it.");
+    public static readonly Error InUse = Error.Conflict("payment_schedule.in_use", "Customers or suppliers use this payment schedule. Make it inactive instead of deleting it.");
 
     /// <summary>A row without the name of its branch, which is filled in afterwards.</summary>
     public static readonly Expression<Func<PaymentSchedule, PaymentScheduleDetail>> RowOf = schedule => new PaymentScheduleDetail(
@@ -303,7 +303,8 @@ internal sealed class DeletePaymentScheduleHandler(IAdministrationDb db, BranchR
             if (!schedule.IsDeleted)
             {
                 var id = schedule.Id;
-                if (await db.AcrossBranches<Customer>().AnyAsync(customer => customer.PaymentScheduleId == id, cancellationToken))
+                if (await db.AcrossBranches<Customer>().AnyAsync(customer => customer.PaymentScheduleId == id, cancellationToken)
+                    || await db.AcrossBranches<Supplier>().AnyAsync(supplier => supplier.PaymentScheduleId == id, cancellationToken))
                 {
                     return PaymentScheduleSupport.InUse;
                 }

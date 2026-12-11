@@ -87,12 +87,12 @@ internal sealed class CustomerRows(IAdministrationDb db, BranchReach reach, ICur
             return CustomerErrors.OnField("customer.file_unavailable", "documents", "Each document needs a file of its own.");
         }
 
-        if (!await MayUseAsync(fileIds, CustomerFilePurposes.Document, current, cancellationToken))
+        if (!await MayUseAsync(fileIds, RecordFilePurposes.Document, current, cancellationToken))
         {
             return CustomerErrors.OnField("customer.file_unavailable", "documents", "One of the files is no longer there. Attach it again.");
         }
 
-        if (input.PictureFileId is { } picture && !await MayUseAsync([picture], CustomerFilePurposes.Picture, current, cancellationToken))
+        if (input.PictureFileId is { } picture && !await MayUseAsync([picture], RecordFilePurposes.Picture, current, cancellationToken))
         {
             return CustomerErrors.OnField("customer.file_unavailable", "pictureFileId", "The picture is no longer there. Choose it again.");
         }

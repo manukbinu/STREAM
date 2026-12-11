@@ -1,0 +1,336 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { CountryDirectory, CurrencyRates, EmirateDirectory, FileDownloads } from '@erp/core';
+import { ModalService, PERMISSION_CHECKER, localDate, type RecordModalData } from '@erp/ui';
+import { lastValueFrom, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { expectNoAxeViolations } from '../../../../testing/axe';
+import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
+import { chooseOption } from '../../../../testing/financial';
+import { chooseFile, pngFile } from '../../../../testing/images';
+import { SupplierForm } from './supplier-form';
+import type { SupplierDetail } from './supplier-models';
+import { SuppliersApi } from './suppliers-api';
+
+const SUPPLIER: SupplierDetail = {
+  id: 7,
+  code: 'SED-S001',
+  name: 'Example Supplies LLC',
+  isActive: true,
+  inactiveReason: null,
+  activeFrom: '2026-01-15',
+  taxNumber: '100000000000003',
+  tradeLicenceNumber: 'CN-100200',
+  countryCode: 'AE',
+  emirateCode: 'AUH',
+  paymentScheduleId: 3,
+  paymentSchedule: '30 Days',
+  location: 'Mussafah',
+  poBox: '1234',
+  mobile: null,
+  phone: '02 555 0100',
+  email: 'sales@example-supplies.test',
+  website: null,
+  fax: null,
+  address: 'Street 4',
+  picture: null,
+  bankAccounts: [
+    {
+      id: 21,
+      accountName: 'Main account',
+      accountNumber: null,
+      iban: 'AE070331234567890123456',
+      bankName: 'Example Bank',
+      bankBranch: null,
+      swiftCode: 'EXAMAEAA',
+      currencyCode: 'AED',
+      countryCode: 'AE',
+      emirateCode: 'AUH',
+      bankAddress: null,
+      isDefault: true,
+    },
+  ],
+  terms: [{ id: 8, title: 'Supply terms', body: 'Deliver to our yard.' }],
+  contacts: [{ id: 11, name: 'Aisha', number: '050 1', designation: 'Sales', email: null }],
+  documents: [],
+  branchId: 2,
+  branchName: 'Stream Energy',
+  isDeleted: false,
+  createdAt: '2026-12-01T09:00:00Z',
+  modifiedAt: null,
+  version: 41,
+};
+
+const refusal = (status: number, error: unknown) => throwError(() => new HttpErrorResponse({ status, error }));
+
+describe('SupplierForm', () => {
+  const create = vi.fn();
+  const update = vi.fn();
+  const upload = vi.fn();
+  const nextCode = vi.fn();
+  const duplicates = vi.fn();
+
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+    upload.mockReset().mockReturnValue(of({ id: 77, fileName: 'logo.png', contentType: 'image/png', size: 10 }));
+    nextCode.mockReset().mockReturnValue(of('SED-S002'));
+    duplicates.mockReset().mockReturnValue(of([]));
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: SuppliersApi,
+          useValue: {
+            create,
+            update,
+            upload,
+            nextCode,
+            duplicates,
+            documentTypes: () => of([{ id: 4, name: 'Trade licence' }]),
+            pictureUrl: () => '/picture',
+            documentFileUrl: () => '/file',
+            paymentSchedules: () => of([{ id: 3, name: '30 Days' }]),
+            terms: () => of([{ id: 8, title: 'Supply terms', body: 'Deliver to our yard.' }]),
+          },
+        },
+        {
+          provide: CountryDirectory,
+          useValue: {
+            options: () => [
+              { value: 'AE', label: 'United Arab Emirates' },
+              { value: 'GB', label: 'United Kingdom' },
+            ],
+            nameOf: (code: string | null) => code ?? '',
+            currencyOf: (code: string | null) => (code === 'AE' ? 'AED' : code === 'GB' ? 'GBP' : ''),
+            currencies: () => [{ value: 'AED', label: 'AED' }],
+            reload: () => undefined,
+          },
+        },
+        { provide: CurrencyRates, useValue: { inAed: (code: string) => (code === 'AED' ? '1.0000 AED' : code === 'GBP' ? '4.6000 AED' : ''), reload: () => undefined } },
+        { provide: EmirateDirectory, useValue: { options: () => [{ value: 'AUH', label: 'Abu Dhabi' }], nameOf: () => 'Abu Dhabi' } },
+        { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
+        { provide: FileDownloads, useValue: { read: () => Promise.resolve(new Blob()), save: vi.fn() } },
+      ],
+    });
+  });
+
+  afterEach(() => TestBed.inject(ModalService).closeAll());
+
+  const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
+  const field = (label: string) => fieldByLabel(dialog(), label);
+  const toggle = () => dialog().querySelector<HTMLInputElement>('input[role="switch"]') as HTMLInputElement;
+  const hasSelect = (label: string) => [...dialog().querySelectorAll('erp-select')].some((select) => textOf(select).startsWith(label));
+  /** What a field that can only be read says: it is text, not an input. */
+  const readOnly = (label: string) => textOf([...dialog().querySelectorAll('erp-text-input')].find((input) => textOf(input).startsWith(label)) as Element);
+
+  async function open(mode: 'create' | 'edit' | 'view', record: SupplierDetail | null = null, saveAndNew = false) {
+    const ref = TestBed.inject(ModalService).open<SupplierForm, SupplierDetail, RecordModalData<SupplierDetail>>(SupplierForm, {
+      title: 'Supplier',
+      mode,
+      size: 'xl',
+      saveAndNew,
+      data: { id: record?.id ?? null, record },
+    });
+    await vi.waitFor(() => expect(dialog().querySelector('form')).not.toBeNull());
+    return ref;
+  }
+
+  it('starts active, in the United Arab Emirates, with the next ID filled in and the currency and rate shown', async () => {
+    await open('create');
+
+    expect(toggle().checked).toBe(true);
+    await vi.waitFor(() => expect(field('Supplier ID').value).toBe('SED-S002'));
+    expect(textOf(dialog())).toContain('The next free number. You can change it.');
+    await vi.waitFor(() => expect(readOnly('Current rate')).toContain('1.0000 AED'));
+    expect(readOnly('Currency')).toContain('AED');
+    expect(hasSelect('Emirate')).toBe(true);
+    for (const tab of ['Supplier Details', 'Contact', 'Bank', 'Terms and Conditions', 'Point of Contact', 'Documents']) {
+      expect(textOf(dialog())).toContain(tab);
+    }
+  });
+
+  it('leaves the ID to be typed when there is none to follow yet', async () => {
+    nextCode.mockReturnValue(of(null));
+    await open('create');
+
+    expect(field('Supplier ID').value).toBe('');
+    expect(textOf(dialog())).toContain('Such as SED-S001.');
+  });
+
+  it('sends a new supplier as active from today', async () => {
+    create.mockReturnValue(of(SUPPLIER));
+    const ref = await open('create');
+    await vi.waitFor(() => expect(field('Supplier ID').value).toBe('SED-S002'));
+
+    typeInto(field('Supplier name'), '  New Supplier  ');
+    buttonByName(dialog(), 'Save').click();
+    await lastValueFrom(ref.closed);
+
+    expect(create.mock.calls[0][0]).toMatchObject({
+      code: 'SED-S002',
+      name: 'New Supplier',
+      isActive: true,
+      activeFrom: localDate(new Date()),
+      countryCode: 'AE',
+      bankAccounts: [],
+      termIds: [],
+      contacts: [],
+      documents: [],
+    });
+  });
+
+  it('fills in the next ID again after Save and New', async () => {
+    create.mockReturnValue(of(SUPPLIER));
+    nextCode.mockReturnValueOnce(of('SED-S002')).mockReturnValue(of('SED-S003'));
+    await open('create', null, true);
+    await vi.waitFor(() => expect(field('Supplier ID').value).toBe('SED-S002'));
+
+    typeInto(field('Supplier name'), 'New Supplier');
+    // A person's typing is on the screen before they can press anything.
+    TestBed.tick();
+    buttonByName(dialog(), 'Save and New').click();
+
+    await vi.waitFor(() => expect(field('Supplier ID').value).toBe('SED-S003'));
+    expect(field('Supplier name').value).toBe('');
+  });
+
+  it('asks for an ID and a name', async () => {
+    nextCode.mockReturnValue(of(null));
+    await open('create');
+
+    buttonByName(dialog(), 'Save').click();
+
+    await vi.waitFor(() => expect(textOf(dialog())).toContain('Supplier ID is required.'));
+    expect(textOf(dialog())).toContain('Supplier name is required.');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('asks why when the status is switched off, and will not save without an answer', async () => {
+    await open('edit', SUPPLIER);
+    expect(textOf(dialog())).not.toContain('Why this supplier is not active.');
+
+    toggle().click();
+    await vi.waitFor(() => expect(textOf(dialog())).toContain('Why this supplier is not active.'));
+    buttonByName(dialog(), 'Save').click();
+
+    await vi.waitFor(() => expect(textOf(dialog())).toContain('Reason is required.'));
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('sends the whole supplier with its version', async () => {
+    update.mockReturnValue(of(SUPPLIER));
+    const ref = await open('edit', SUPPLIER);
+
+    typeInto(field('Supplier name'), 'Example Supplies');
+    buttonByName(dialog(), 'Save').click();
+    await lastValueFrom(ref.closed);
+
+    expect(update).toHaveBeenCalledWith(7, {
+      code: 'SED-S001',
+      name: 'Example Supplies',
+      isActive: true,
+      inactiveReason: null,
+      activeFrom: '2026-01-15',
+      taxNumber: '100000000000003',
+      tradeLicenceNumber: 'CN-100200',
+      countryCode: 'AE',
+      emirateCode: 'AUH',
+      paymentScheduleId: 3,
+      location: 'Mussafah',
+      poBox: '1234',
+      mobile: null,
+      phone: '02 555 0100',
+      email: 'sales@example-supplies.test',
+      website: null,
+      fax: null,
+      address: 'Street 4',
+      pictureFileId: null,
+      bankAccounts: SUPPLIER.bankAccounts,
+      termIds: [8],
+      contacts: SUPPLIER.contacts,
+      documents: [],
+      version: 41,
+    });
+    expect(nextCode).not.toHaveBeenCalled();
+  });
+
+  it('asks for an emirate only in the United Arab Emirates, and sends none elsewhere', async () => {
+    update.mockReturnValue(of(SUPPLIER));
+    const ref = await open('edit', SUPPLIER);
+    expect(hasSelect('Emirate')).toBe(true);
+
+    await chooseOption(dialog(), 'Country', 'United Kingdom');
+    await vi.waitFor(() => expect(readOnly('Currency')).toContain('GBP'));
+    expect(readOnly('Current rate')).toContain('4.6000 AED');
+    expect(hasSelect('Emirate')).toBe(false);
+
+    buttonByName(dialog(), 'Save').click();
+    await lastValueFrom(ref.closed);
+    expect(update.mock.calls[0][1]).toMatchObject({ countryCode: 'GB', emirateCode: null });
+  });
+
+  it('warns when another supplier has the same TRN, and still saves', async () => {
+    duplicates.mockReturnValue(of([{ id: 3, code: 'SED-S009', name: 'Other Trading', sameTaxNumber: true, sameTradeLicenceNumber: false }]));
+    update.mockReturnValue(of(SUPPLIER));
+    const ref = await open('edit', SUPPLIER);
+
+    await vi.waitFor(() => expect(textOf(dialog())).toContain('SED-S009 Other Trading has the same TRN number.'), { timeout: 2000 });
+    expect(duplicates).toHaveBeenCalledWith('100000000000003', 'CN-100200', 7);
+
+    buttonByName(dialog(), 'Save').click();
+    await lastValueFrom(ref.closed);
+    expect(update).toHaveBeenCalled();
+  });
+
+  it('puts a taken ID beside its box', async () => {
+    update.mockReturnValue(refusal(409, { code: 'supplier.code_taken', detail: 'Another supplier already has this ID.' }));
+    await open('edit', SUPPLIER);
+
+    typeInto(field('Supplier ID'), 'SED-S009');
+    buttonByName(dialog(), 'Save').click();
+
+    await vi.waitFor(() => expect(textOf(dialog())).toContain('Another supplier already has this ID.'));
+    expect(field('Supplier ID').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('says above the form what the server says about one of the tables', async () => {
+    update.mockReturnValue(refusal(400, { code: 'supplier.iban_invalid', errors: { bankAccounts: ["The IBAN of the account 'Main account' is not right."] } }));
+    await open('edit', SUPPLIER);
+
+    typeInto(field('Supplier name'), 'Example Supplies');
+    buttonByName(dialog(), 'Save').click();
+
+    await vi.waitFor(() => expect(textOf(dialog().querySelector('[role="alert"]') as Element)).toContain("The IBAN of the account 'Main account' is not right."));
+  });
+
+  it('shows its bank account, terms and contact, and a view of them offers nothing to change', async () => {
+    await open('view', SUPPLIER);
+
+    for (const text of ['Main account', 'Example Bank', 'AE07 0331 2345 6789 0123 456', 'Default', 'Supply terms', 'Deliver to our yard.', 'Aisha']) {
+      expect(textOf(dialog())).toContain(text);
+    }
+    expect(textOf(dialog())).not.toContain('Add bank account');
+    expect(textOf(dialog())).not.toContain('Add contact');
+    expect(textOf(dialog())).not.toContain('Add document');
+    expect(duplicates).not.toHaveBeenCalled();
+  });
+
+  it('sends the chosen picture when the supplier is saved', async () => {
+    update.mockReturnValue(of(SUPPLIER));
+    const ref = await open('edit', SUPPLIER);
+
+    chooseFile(dialog(), pngFile(64, 64));
+    await vi.waitFor(() => expect(textOf(dialog())).toContain('Replace'));
+    buttonByName(dialog(), 'Save').click();
+    await lastValueFrom(ref.closed);
+
+    expect(upload).toHaveBeenCalledWith('picture', expect.any(File));
+    expect(update.mock.calls[0][1].pictureFileId).toBe(77);
+  });
+
+  it('has no accessibility violations', async () => {
+    await open('edit', SUPPLIER);
+
+    await expectNoAxeViolations(dialog());
+  });
+});

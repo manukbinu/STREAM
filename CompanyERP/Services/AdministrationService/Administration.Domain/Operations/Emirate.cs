@@ -9,6 +9,9 @@ public sealed class Emirate : AuditableEntity, IHasAuditLabel
     public const int MaxCode = 3;
     public const int MaxName = 50;
 
+    /// <summary>The one country whose records name an emirate.</summary>
+    public const string Country = "AE";
+
     private Emirate()
     {
     }
@@ -21,4 +24,8 @@ public sealed class Emirate : AuditableEntity, IHasAuditLabel
     public string AuditLabel => Name;
 
     public static Emirate Create(string code, string name) => new() { Code = code.Trim().ToUpperInvariant(), Name = name.Trim() };
+
+    /// <summary>What a record keeps as its emirate: what was chosen, tidied, when its country is the Emirates, and nothing otherwise.</summary>
+    public static string? CodeFor(string? countryCode, string? chosen) =>
+        countryCode == Country && !string.IsNullOrWhiteSpace(chosen) ? chosen.Trim().ToUpperInvariant() : null;
 }

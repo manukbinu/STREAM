@@ -32,6 +32,7 @@ export class BranchSettingsPage {
 
   protected readonly form = new FormGroup({
     customers: new FormControl(false, { nonNullable: true }),
+    suppliers: new FormControl(false, { nonNullable: true }),
     paymentSchedules: new FormControl(false, { nonNullable: true }),
     termsAndConditions: new FormControl(false, { nonNullable: true }),
     documentTypes: new FormControl(false, { nonNullable: true }),

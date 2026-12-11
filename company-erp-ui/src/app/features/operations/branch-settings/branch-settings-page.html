@@ -26,6 +26,7 @@
         <erp-card heading="Show branch-wise" subheading="On: each branch sees only what it added. Off: every branch sees everything.">
           <form class="choices" [formGroup]="form">
             <erp-switch label="Customer" onText="Branch-wise" offText="All branches" formControlName="customers" [readonly]="!canEdit()" />
+            <erp-switch label="Supplier" onText="Branch-wise" offText="All branches" formControlName="suppliers" [readonly]="!canEdit()" />
             <erp-switch label="Payment Schedule" onText="Branch-wise" offText="All branches" formControlName="paymentSchedules" [readonly]="!canEdit()" />
             <erp-switch label="Terms and Conditions" onText="Branch-wise" offText="All branches" formControlName="termsAndConditions" [readonly]="!canEdit()" />
             <erp-switch label="Document Type" onText="Branch-wise" offText="All branches" formControlName="documentTypes" [readonly]="!canEdit()" />

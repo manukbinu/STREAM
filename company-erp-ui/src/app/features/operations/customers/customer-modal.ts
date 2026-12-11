@@ -14,4 +14,5 @@ export const customerModal = defineRecordModal<CustomerDetail, CustomerDetail>({
     status: customer === null ? undefined : customer.isDeleted ? { label: 'Deleted', tone: 'neutral' } : customer.isActive ? undefined : { label: 'Inactive', tone: 'warning' },
   }),
   size: 'xl',
+  saveAndNew: true,
 });

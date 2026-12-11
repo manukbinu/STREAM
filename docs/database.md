@@ -108,7 +108,10 @@ A company's own entries carry its id as their company and a branch's its own as 
 | `administration.media_assets` | The pictures that were uploaded: the name it had (display only), the type found by reading the bytes, size, checksum, width and height, purpose, and where the file is. The file itself is in `Media:StoragePath` under a random name, outside any web root, exactly as uploaded |
 | `administration.customers` | The customers of Operations, branch-scoped: ID (unique in the company), name, status and why it is off, TRN, country and emirate, payment schedule, contact details and address, and which file is the picture |
 | `administration.customer_contacts`, `customer_terms`, `customer_documents`, `customer_files` | What belongs to a customer: its points of contact, the terms that apply to it, its documents (type, expiry, remarks) and the uploaded files (name, type found by reading the bytes, size, checksum, random name on disk) |
-| `administration.payment_schedules`, `terms_and_conditions`, `document_types` | The lists a customer picks from, branch-scoped |
+| `administration.suppliers` | The suppliers of Operations, branch-scoped: ID (unique in the company), name, status and why it is off, the date it is active from, TRN, trade licence number, country and emirate, payment schedule, contact details and address, and which file is the picture ([`adr/0042`](adr/0042-suppliers-and-their-bank-accounts.md)) |
+| `administration.supplier_bank_accounts` | The accounts a supplier is paid on: account name and number, IBAN (without spaces), bank and its branch, SWIFT code, currency, country and emirate, bank address, and which one is the default. An account has a number or an IBAN, which a check constraint insists on |
+| `administration.supplier_contacts`, `supplier_terms`, `supplier_documents`, `supplier_files` | The same four things for a supplier as for a customer |
+| `administration.payment_schedules`, `terms_and_conditions`, `document_types` | The lists a customer or a supplier picks from, branch-scoped |
 | `administration.operations_settings` | Which Operations lists a company keeps branch-wise (one row per company) ([`adr/0041`](adr/0041-operations-lives-in-the-administration-service.md)) |
 | `administration.emirates` | The seven emirates (seeded) |
 

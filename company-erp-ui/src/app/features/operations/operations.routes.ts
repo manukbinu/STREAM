@@ -14,6 +14,12 @@ export const OPERATIONS_ROUTES: Routes = [
     loadComponent: () => import('./customers/customer-list').then((module) => module.CustomerList),
   },
   {
+    path: 'suppliers',
+    title: 'Suppliers',
+    canActivate: [permissionGuard(permissions.supplier.view)],
+    loadComponent: () => import('./suppliers/supplier-list').then((module) => module.SupplierList),
+  },
+  {
     path: 'payment-schedules',
     title: 'Payment schedules',
     canActivate: [permissionGuard(permissions.paymentSchedule.view)],

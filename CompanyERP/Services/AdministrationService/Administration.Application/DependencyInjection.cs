@@ -10,5 +10,6 @@ public static class DependencyInjection
     public static IServiceCollection AddAdministrationApplication(this IServiceCollection services) =>
         services.AddHandlersFromAssembly(AssemblyReference.Assembly)
             .AddScoped<BranchReach>()
-            .AddScoped<CustomerRows>();
+            .AddScoped<CustomerRows>()
+            .AddScoped<SupplierRows>();
 }

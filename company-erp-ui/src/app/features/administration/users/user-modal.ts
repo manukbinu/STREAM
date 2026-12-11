@@ -24,4 +24,5 @@ export const userModal = defineRecordModal<UserDetail, UserDetail>({
   }),
   // Two tabs, the second of them tall: one size for both, so that switching does not make the modal jump.
   size: 'lg',
+  saveAndNew: true,
 });

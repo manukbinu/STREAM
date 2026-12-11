@@ -1,0 +1,31 @@
+// The ID, name, status and date stay above the tabs. The picture is above them on a narrow window, and at the top right where there is room.
+.top {
+  display: grid;
+  gap: var(--erp-space-4);
+  align-items: start;
+  margin-block-end: var(--erp-space-4);
+}
+
+.picture {
+  justify-self: end;
+}
+
+.duplicates {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+.duplicate {
+  display: block;
+}
+
+@container erp-modal-body (min-width: 40rem) {
+  .top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .picture {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

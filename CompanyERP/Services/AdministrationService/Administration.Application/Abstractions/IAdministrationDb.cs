@@ -81,6 +81,24 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>The uploaded files of customers, attached or not yet.</summary>
     DbSet<CustomerFile> CustomerFiles { get; }
 
+    /// <summary>The suppliers of the working company that the selected branch added. To read what a person may see, use <c>BranchReach</c>.</summary>
+    DbSet<Supplier> Suppliers { get; }
+
+    /// <summary>The bank accounts of the working company's suppliers.</summary>
+    DbSet<SupplierBankAccount> SupplierBankAccounts { get; }
+
+    /// <summary>The points of contact of the working company's suppliers.</summary>
+    DbSet<SupplierContact> SupplierContacts { get; }
+
+    /// <summary>Which terms apply to which supplier.</summary>
+    DbSet<SupplierTerm> SupplierTerms { get; }
+
+    /// <summary>The documents kept with suppliers.</summary>
+    DbSet<SupplierDocument> SupplierDocuments { get; }
+
+    /// <summary>The uploaded files of suppliers, attached or not yet.</summary>
+    DbSet<SupplierFile> SupplierFiles { get; }
+
     /// <summary>
     /// The rows of a branch-scoped table that every branch of the working company added. Only the branch filter is lifted, by name (and the
     /// soft-delete one when asked): another company's rows stay out of reach. Which of them a person may see is <c>BranchReach</c>'s to say.

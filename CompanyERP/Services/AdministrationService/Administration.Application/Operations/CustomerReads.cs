@@ -72,7 +72,7 @@ internal sealed class ListCustomersHandler(IAdministrationDb db, BranchReach rea
             cancellationToken);
 
         var branches = await db.BranchNamesAsync(page.Items.Select(item => item.BranchId), cancellationToken);
-        var schedules = await CustomerReads.ScheduleNamesAsync(db, page.Items.Select(item => item.PaymentScheduleId), cancellationToken);
+        var schedules = await db.PaymentScheduleNamesAsync(page.Items.Select(item => item.PaymentScheduleId), cancellationToken);
         var items = page.Items
             .Select(item => item with
             {
@@ -105,15 +105,6 @@ internal sealed class GetCustomerHandler(IAdministrationDb db, BranchReach reach
 
 internal static class CustomerReads
 {
-    /// <summary>The names of these payment schedules, whichever branch added them: a customer shows the one it has.</summary>
-    public static async Task<IReadOnlyDictionary<long, string>> ScheduleNamesAsync(IAdministrationDb db, IEnumerable<long?> ids, CancellationToken cancellationToken)
-    {
-        var wanted = ids.OfType<long>().Distinct().ToList();
-        return await db.AcrossBranches<PaymentSchedule>(includeDeleted: true).AsNoTracking()
-            .Where(schedule => wanted.Contains(schedule.Id))
-            .ToDictionaryAsync(schedule => schedule.Id, schedule => schedule.Name, cancellationToken);
-    }
-
     public static async Task<CustomerDetail> DetailAsync(IAdministrationDb db, Customer customer, uint version, CancellationToken cancellationToken)
     {
         var id = customer.Id;
@@ -128,7 +119,7 @@ internal static class CustomerReads
         var terms = await db.AcrossBranches<TermsAndConditions>(includeDeleted: true).AsNoTracking()
             .Where(candidate => termIds.Contains(candidate.Id))
             .OrderBy(candidate => candidate.Title)
-            .Select(candidate => new CustomerTermsDetail(candidate.Id, candidate.Title))
+            .Select(candidate => new CustomerTermsDetail(candidate.Id, candidate.Title, candidate.Body))
             .ToListAsync(cancellationToken);
 
         var documents = await db.CustomerDocuments.AsNoTracking()
@@ -146,7 +137,7 @@ internal static class CustomerReads
             .ToDictionaryAsync(file => file.Id, file => new CustomerFileDetail(file.Id, file.FileName, file.ContentType, file.SizeBytes), cancellationToken);
 
         var branches = await db.BranchNamesAsync([customer.BranchId], cancellationToken);
-        var schedules = await ScheduleNamesAsync(db, [customer.PaymentScheduleId], cancellationToken);
+        var schedules = await db.PaymentScheduleNamesAsync([customer.PaymentScheduleId], cancellationToken);
 
         return new CustomerDetail(
             customer.Id,

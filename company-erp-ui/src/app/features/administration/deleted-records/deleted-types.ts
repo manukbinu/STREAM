@@ -141,6 +141,18 @@ interface DeletedCustomer extends DeletedListEntry {
   readonly address?: string | null;
 }
 
+interface DeletedSupplier extends DeletedListEntry {
+  readonly code: string;
+  readonly name: string;
+  readonly taxNumber: string | null;
+  readonly countryCode: string | null;
+  readonly mobile: string | null;
+  readonly tradeLicenceNumber?: string | null;
+  readonly phone?: string | null;
+  readonly email?: string | null;
+  readonly address?: string | null;
+}
+
 const OPERATIONS_TYPES: readonly DeletedType[] = [
   define<DeletedCustomer>({
     key: 'customers',
@@ -164,6 +176,31 @@ const OPERATIONS_TYPES: readonly DeletedType[] = [
       ['Address', customer.address],
       ['Branch', customer.branchName],
       ['Was active', yesNo(customer.isActive)],
+    ],
+  }),
+  define<DeletedSupplier>({
+    key: 'suppliers',
+    module: 'operations',
+    plural: 'Suppliers',
+    noun: 'supplier',
+    entity: 'Supplier',
+    permissions: operationsRecords('suppliers.supplier'),
+    needsCompany: true,
+    changesContext: false,
+    codeOf: (supplier) => supplier.code,
+    nameOf: (supplier) => supplier.name,
+    fieldsOf: (supplier, { countryName }) => [
+      ['Supplier ID', supplier.code],
+      ['Name', supplier.name],
+      ['TRN number', supplier.taxNumber],
+      ['Trade licence number', supplier.tradeLicenceNumber ?? null],
+      ['Country', countryName(supplier.countryCode)],
+      ['Mobile', supplier.mobile],
+      ['Phone', supplier.phone ?? null],
+      ['Email', supplier.email ?? null],
+      ['Address', supplier.address ?? null],
+      ['Branch', supplier.branchName],
+      ['Was active', yesNo(supplier.isActive)],
     ],
   }),
   define<DeletedPaymentSchedule>({

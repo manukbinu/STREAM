@@ -84,6 +84,9 @@ public static class DocumentInspector
 /// <summary>Makes the name a browser gave a file safe to keep and to offer back: no folders, no hidden characters, no more than the column takes.</summary>
 public static class DocumentFileNames
 {
+    /// <summary>The longest name that is kept: what the column takes.</summary>
+    public const int MaxLength = 150;
+
     private const int MaxExtension = 20;
 
     public static string Clean(string? name, string fallback)
@@ -108,14 +111,14 @@ public static class DocumentFileNames
             return fallback;
         }
 
-        if (clean.Length <= CustomerFile.MaxFileName)
+        if (clean.Length <= MaxLength)
         {
             return clean;
         }
 
         var extension = Path.GetExtension(clean);
         extension = extension.Length > MaxExtension ? string.Empty : extension;
-        var length = CustomerFile.MaxFileName - extension.Length;
+        var length = MaxLength - extension.Length;
         length = char.IsHighSurrogate(clean[length - 1]) ? length - 1 : length;
         return clean[..length] + extension;
     }

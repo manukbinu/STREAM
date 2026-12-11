@@ -1,0 +1,255 @@
+using CompanyERP.Administration.Application.Abstractions;
+using CompanyERP.Administration.Application.Common;
+using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Administration.Domain.Organization;
+using CompanyERP.Common.Application.Messaging;
+using CompanyERP.SharedKernel.Paging;
+using CompanyERP.SharedKernel.Results;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+
+namespace CompanyERP.Administration.Application.Operations;
+
+internal sealed class ListSuppliersHandler(IAdministrationDb db, BranchReach reach) : IHandler<ListSuppliersQuery, PagedResult<SupplierSummary>>
+{
+    public async Task<Result<PagedResult<SupplierSummary>>> HandleAsync(ListSuppliersQuery query, CancellationToken cancellationToken)
+    {
+        var status = StatusFilters.Of(query.Status);
+        var rows = (await reach.VisibleAsync<Supplier>(status == StatusFilter.Deleted, cancellationToken)).AsNoTracking();
+        rows = status switch
+        {
+            StatusFilter.Active => rows.Where(row => row.IsActive),
+            StatusFilter.Inactive => rows.Where(row => !row.IsActive),
+            StatusFilter.Deleted => rows.Where(row => row.IsDeleted),
+            _ => rows,
+        };
+
+        if (OrgText.CleanCountryCode(query.CountryCode) is { } country)
+        {
+            rows = rows.Where(row => row.CountryCode == country);
+        }
+
+        if (ListSupport.SearchTerm(query.Page.Search) is { } term)
+        {
+            var pattern = ListSupport.ContainsPattern(term);
+            var contacts = db.SupplierContacts.Where(contact => !contact.IsDeleted);
+            rows = rows.Where(row =>
+                EF.Functions.Like(SqlText.Lower(row.Code), pattern, ListSupport.LikeEscape)
+                || EF.Functions.Like(SqlText.Lower(row.Name), pattern, ListSupport.LikeEscape)
+                || (row.TaxNumber != null && EF.Functions.Like(SqlText.Lower(row.TaxNumber), pattern, ListSupport.LikeEscape))
+                || (row.TradeLicenceNumber != null && EF.Functions.Like(SqlText.Lower(row.TradeLicenceNumber), pattern, ListSupport.LikeEscape))
+                || (row.Mobile != null && EF.Functions.Like(SqlText.Lower(row.Mobile), pattern, ListSupport.LikeEscape))
+                || (row.Phone != null && EF.Functions.Like(SqlText.Lower(row.Phone), pattern, ListSupport.LikeEscape))
+                || contacts.Any(contact => contact.SupplierId == row.Id && EF.Functions.Like(SqlText.Lower(contact.Name), pattern, ListSupport.LikeEscape)));
+        }
+
+        var descending = query.Page.SortDirection == SortDirection.Desc;
+        var ordered = ListSupport.SortKey(query.Page.SortBy) switch
+        {
+            "name" => rows.OrderedBy(row => SqlText.Lower(row.Name), descending),
+            "countrycode" => rows.OrderedBy(row => row.CountryCode ?? string.Empty, descending),
+            "taxnumber" => rows.OrderedBy(row => row.TaxNumber ?? string.Empty, descending),
+            "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            _ => rows.OrderedBy(row => row.NormalizedCode, descending),
+        };
+
+        var page = await ListSupport.PageAsync(
+            ordered.Select(row => new SupplierSummary(
+                row.Id,
+                row.Code,
+                row.Name,
+                row.CountryCode,
+                row.Mobile,
+                row.TaxNumber,
+                row.PaymentScheduleId,
+                null,
+                row.BranchId,
+                string.Empty,
+                row.IsActive,
+                row.IsDeleted,
+                EF.Property<uint>(row, OperationsReads.VersionColumn))),
+            query.Page,
+            cancellationToken);
+
+        var branches = await db.BranchNamesAsync(page.Items.Select(item => item.BranchId), cancellationToken);
+        var schedules = await db.PaymentScheduleNamesAsync(page.Items.Select(item => item.PaymentScheduleId), cancellationToken);
+        var items = page.Items
+            .Select(item => item with
+            {
+                BranchName = branches.GetValueOrDefault(item.BranchId, string.Empty),
+                PaymentSchedule = item.PaymentScheduleId is { } id ? schedules.GetValueOrDefault(id) : null,
+            })
+            .ToList();
+        return PagedResult.Create(items, query.Page, page.TotalCount);
+    }
+}
+
+internal sealed class GetSupplierHandler(IAdministrationDb db, BranchReach reach) : IHandler<GetSupplierQuery, SupplierDetail>
+{
+    public async Task<Result<SupplierDetail>> HandleAsync(GetSupplierQuery query, CancellationToken cancellationToken)
+    {
+        var supplier = await (await reach.VisibleAsync<Supplier>(query.IncludeDeleted, cancellationToken)).AsNoTracking()
+            .FirstOrDefaultAsync(candidate => candidate.Id == query.Id, cancellationToken);
+        if (supplier is null)
+        {
+            return SupplierErrors.NotFound;
+        }
+
+        var version = await (await reach.VisibleAsync<Supplier>(query.IncludeDeleted, cancellationToken))
+            .Where(candidate => candidate.Id == query.Id)
+            .Select(candidate => EF.Property<uint>(candidate, OperationsReads.VersionColumn))
+            .FirstAsync(cancellationToken);
+        return await SupplierReads.DetailAsync(db, supplier, version, cancellationToken);
+    }
+}
+
+/// <summary>
+/// The ID to propose for a new supplier. It looks at every ID the company has used, in every branch and deleted ones included, so that the
+/// proposal does not collide with a supplier the person cannot see.
+/// </summary>
+internal sealed class GetNextSupplierCodeHandler(IAdministrationDb db) : IHandler<GetNextSupplierCodeQuery, NextSupplierCode>
+{
+    public async Task<Result<NextSupplierCode>> HandleAsync(GetNextSupplierCodeQuery query, CancellationToken cancellationToken)
+    {
+        var used = await db.AcrossBranches<Supplier>(includeDeleted: true).AsNoTracking()
+            .OrderBy(supplier => supplier.CreatedAt).ThenBy(supplier => supplier.Id)
+            .Select(supplier => supplier.Code)
+            .ToListAsync(cancellationToken);
+        return new NextSupplierCode(SupplierCodes.Next(used));
+    }
+}
+
+/// <summary>The suppliers the person may see that have the same TRN or trade licence number as the one being typed.</summary>
+internal sealed class FindSupplierDuplicatesHandler(BranchReach reach) : IHandler<FindSupplierDuplicatesQuery, IReadOnlyList<SupplierDuplicate>>
+{
+    private const int Most = 5;
+
+    public async Task<Result<IReadOnlyList<SupplierDuplicate>>> HandleAsync(FindSupplierDuplicatesQuery query, CancellationToken cancellationToken)
+    {
+        var tax = OrgText.Clean(query.TaxNumber)?.ToLowerInvariant();
+        var licence = OrgText.Clean(query.TradeLicenceNumber)?.ToLowerInvariant();
+        if (tax is null && licence is null)
+        {
+            return Array.Empty<SupplierDuplicate>();
+        }
+
+        var except = query.ExceptId ?? 0;
+        var found = await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking()
+            .Where(supplier => supplier.Id != except
+                && ((tax != null && supplier.TaxNumber != null && SqlText.Lower(supplier.TaxNumber) == tax)
+                    || (licence != null && supplier.TradeLicenceNumber != null && SqlText.Lower(supplier.TradeLicenceNumber) == licence)))
+            .OrderBy(supplier => supplier.NormalizedCode)
+            .Take(Most)
+            .Select(supplier => new { supplier.Id, supplier.Code, supplier.Name, supplier.TaxNumber, supplier.TradeLicenceNumber })
+            .ToListAsync(cancellationToken);
+
+        return found
+            .Select(supplier => new SupplierDuplicate(
+                supplier.Id,
+                supplier.Code,
+                supplier.Name,
+                tax is not null && string.Equals(supplier.TaxNumber, tax, StringComparison.OrdinalIgnoreCase),
+                licence is not null && string.Equals(supplier.TradeLicenceNumber, licence, StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+    }
+}
+
+internal static class SupplierReads
+{
+    public static async Task<SupplierDetail> DetailAsync(IAdministrationDb db, Supplier supplier, uint version, CancellationToken cancellationToken)
+    {
+        var id = supplier.Id;
+
+        var accounts = await db.SupplierBankAccounts.AsNoTracking()
+            .Where(account => account.SupplierId == id)
+            .OrderBy(account => account.SortOrder).ThenBy(account => account.Id)
+            .Select(account => new SupplierBankAccountDetail(
+                account.Id,
+                account.AccountName,
+                account.AccountNumber,
+                account.Iban,
+                account.BankName,
+                account.BankBranch,
+                account.SwiftCode,
+                account.CurrencyCode,
+                account.CountryCode,
+                account.EmirateCode,
+                account.BankAddress,
+                account.IsDefault))
+            .ToListAsync(cancellationToken);
+
+        var contacts = await db.SupplierContacts.AsNoTracking()
+            .Where(contact => contact.SupplierId == id)
+            .OrderBy(contact => contact.SortOrder).ThenBy(contact => contact.Id)
+            .Select(contact => new SupplierContactDetail(contact.Id, contact.Name, contact.Number, contact.Designation, contact.Email))
+            .ToListAsync(cancellationToken);
+
+        var termIds = await db.SupplierTerms.AsNoTracking().Where(link => link.SupplierId == id).Select(link => link.TermsId).ToListAsync(cancellationToken);
+        var terms = await db.AcrossBranches<TermsAndConditions>(includeDeleted: true).AsNoTracking()
+            .Where(candidate => termIds.Contains(candidate.Id))
+            .OrderBy(candidate => candidate.Title)
+            .Select(candidate => new SupplierTermsDetail(candidate.Id, candidate.Title, candidate.Body))
+            .ToListAsync(cancellationToken);
+
+        var documents = await db.SupplierDocuments.AsNoTracking()
+            .Where(document => document.SupplierId == id)
+            .OrderBy(document => document.Id)
+            .ToListAsync(cancellationToken);
+        var typeIds = documents.Select(document => document.DocumentTypeId).Distinct().ToList();
+        var types = await db.AcrossBranches<DocumentType>(includeDeleted: true).AsNoTracking()
+            .Where(type => typeIds.Contains(type.Id))
+            .ToDictionaryAsync(type => type.Id, type => type.Name, cancellationToken);
+
+        var fileIds = documents.Select(document => document.FileId).Concat(supplier.PictureFileId is { } picture ? [picture] : []).Distinct().ToList();
+        var files = await db.SupplierFiles.AsNoTracking()
+            .Where(file => fileIds.Contains(file.Id))
+            .ToDictionaryAsync(file => file.Id, file => new SupplierFileDetail(file.Id, file.FileName, file.ContentType, file.SizeBytes), cancellationToken);
+
+        var branches = await db.BranchNamesAsync([supplier.BranchId], cancellationToken);
+        var schedules = await db.PaymentScheduleNamesAsync([supplier.PaymentScheduleId], cancellationToken);
+
+        return new SupplierDetail(
+            supplier.Id,
+            supplier.Code,
+            supplier.Name,
+            supplier.IsActive,
+            supplier.InactiveReason,
+            supplier.ActiveFrom,
+            supplier.TaxNumber,
+            supplier.TradeLicenceNumber,
+            supplier.CountryCode,
+            supplier.EmirateCode,
+            supplier.PaymentScheduleId,
+            supplier.PaymentScheduleId is { } schedule ? schedules.GetValueOrDefault(schedule) : null,
+            supplier.Location,
+            supplier.PoBox,
+            supplier.Mobile,
+            supplier.Phone,
+            supplier.Email,
+            supplier.Website,
+            supplier.Fax,
+            supplier.Address,
+            supplier.PictureFileId is { } pictureId ? files.GetValueOrDefault(pictureId) : null,
+            accounts,
+            terms,
+            contacts,
+            [.. documents.Select(document => new SupplierDocumentDetail(
+                document.Id,
+                document.DocumentTypeId,
+                types.GetValueOrDefault(document.DocumentTypeId, string.Empty),
+                document.ExpiryDate,
+                files[document.FileId],
+                document.Remarks))],
+            supplier.BranchId,
+            branches.GetValueOrDefault(supplier.BranchId, string.Empty),
+            supplier.IsDeleted,
+            supplier.CreatedAt,
+            supplier.ModifiedAt,
+            version);
+    }
+}
+
+internal sealed class ListSuppliersQueryValidator : AbstractValidator<ListSuppliersQuery>
+{
+    public ListSuppliersQueryValidator() => RuleFor(query => query.Status).MustBeAStatus();
+}

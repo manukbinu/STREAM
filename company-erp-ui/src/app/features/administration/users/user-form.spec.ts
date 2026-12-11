@@ -10,6 +10,7 @@ import { permissionCatalog } from '../../../../testing/permissions';
 import { ActivityLogApi } from '../activity-log/activity-log-api';
 import { PermissionsApi } from '../permissions-api';
 import { UserForm } from './user-form';
+import { userModal } from './user-modal';
 import type { UserAccess, UserDetail } from './user-models';
 import { UsersApi } from './users-api';
 
@@ -90,12 +91,13 @@ describe('UserForm', () => {
   const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
   const field = (label: string) => fieldByLabel(dialog(), label);
 
-  async function open(mode: 'create' | 'edit' | 'view', record: UserDetail | null = null, tabParam: string | null = null) {
+  async function open(mode: 'create' | 'edit' | 'view', record: UserDetail | null = null, tabParam: string | null = null, saveAndNew = false) {
     TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { queryParamMap: convertToParamMap(tabParam === null ? {} : { tab: tabParam }) } } });
     const ref = TestBed.inject(ModalService).open<UserForm, UserDetail, RecordModalData<UserDetail>>(UserForm, {
       title: 'User',
       mode,
       size: 'lg',
+      saveAndNew,
       data: { id: record?.id ?? null, record },
     });
     await vi.waitFor(() => expect(dialog().querySelector('form')).not.toBeNull());
@@ -139,6 +141,24 @@ describe('UserForm', () => {
       expect((await lastValueFrom(ref.closed))?.id).toBe(9);
       expect(create).toHaveBeenCalledExactlyOnceWith({ username: 'grace', displayName: 'Grace Hopper', email: null, password: 'a first password 1' });
       expect(TestBed.inject(NotificationService).toasts().map((toast) => toast.message)[0]).toContain('User added.');
+    });
+
+    it('offers Save and New from the list, which saves and leaves an empty form for the next person', async () => {
+      expect(userModal.saveAndNew).toBe(true);
+      create.mockReturnValue(of({ ...USER, id: 9, username: 'grace' }));
+      await open('create', null, null, true);
+
+      typeInto(field('Username'), 'grace');
+      typeInto(field('Display name'), 'Grace Hopper');
+      typeInto(field('First password'), 'a first password 1');
+      // A person's typing is on the screen before they can press anything.
+      TestBed.tick();
+      buttonByName(dialog(), 'Save and New').click();
+
+      await vi.waitFor(() => expect(field('Username').value).toBe(''));
+      expect(field('Display name').value).toBe('');
+      expect(field('First password').value).toBe('');
+      expect(create).toHaveBeenCalledOnce();
     });
 
     it('puts a refused username beside the username and a refused password beside the password', async () => {

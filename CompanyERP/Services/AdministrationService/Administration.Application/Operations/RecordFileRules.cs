@@ -34,6 +34,8 @@ public sealed class RecordFileRules
 
     public static RecordFileRules Customers { get; } = new("customer_file", "customers");
 
+    public static RecordFileRules Suppliers { get; } = new("supplier_file", "suppliers");
+
     public Error NotAllowed { get; }
 
     public Error NotFound => Error.NotFound($"{prefix}.not_found", "The file was not found.");

@@ -16,6 +16,8 @@ public sealed class OperationsSettings : CompanyEntity
 
     public bool CustomersBranchWise { get; private set; }
 
+    public bool SuppliersBranchWise { get; private set; }
+
     public bool PaymentSchedulesBranchWise { get; private set; }
 
     public bool TermsBranchWise { get; private set; }
@@ -24,9 +26,10 @@ public sealed class OperationsSettings : CompanyEntity
 
     public static OperationsSettings Create() => new();
 
-    public void Choose(bool customers, bool paymentSchedules, bool terms, bool documentTypes)
+    public void Choose(bool customers, bool suppliers, bool paymentSchedules, bool terms, bool documentTypes)
     {
         CustomersBranchWise = customers;
+        SuppliersBranchWise = suppliers;
         PaymentSchedulesBranchWise = paymentSchedules;
         TermsBranchWise = terms;
         DocumentTypesBranchWise = documentTypes;

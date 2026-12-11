@@ -3,6 +3,7 @@
   [save]="save"
   [successMessage]="successMessage"
   [canEdit]="canEdit()"
+  (saved)="onSaved()"
   (editRequested)="context.requestEdit()"
 >
   <div class="top" [formGroup]="form">
@@ -14,7 +15,7 @@
       [maxBytes]="5242880"
       [maxWidth]="8192"
       [maxHeight]="8192"
-      [currentUrl]="pictureUrl()"
+      [currentUrl]="pictureBox.url()"
       [currentName]="record?.picture?.fileName"
       (removed)="removePicture()"
     />
@@ -41,8 +42,16 @@
             <erp-text-input label="Currency" [formControl]="currency" readonly />
             <erp-text-input label="Current rate" [formControl]="currentRate" readonly />
             <erp-select label="Payment schedule" formControlName="paymentScheduleId" [options]="scheduleOptions()" clearable [readonly]="viewing" />
-            <erp-multi-select label="Terms and conditions" formControlName="termIds" [options]="termOptions()" [readonly]="viewing" />
             <erp-text-input label="Account number" formControlName="accountNumber" maxlength="50" autocomplete="off" />
+          </erp-form-grid>
+        </ng-container>
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="contact" label="Contact" icon="mail" [error]="contactInvalid()">
+      <ng-template erpTabContent>
+        <ng-container [formGroup]="form">
+          <erp-form-grid>
             <erp-text-input label="Telephone" type="tel" formControlName="phone" maxlength="40" autocomplete="off" />
             <erp-text-input label="Mobile" type="tel" formControlName="mobile" maxlength="40" autocomplete="off" />
             <erp-text-input label="Email" type="email" formControlName="email" maxlength="254" autocomplete="off" />
@@ -57,17 +66,37 @@
 
     <erp-tab id="contacts" label="Point of Contact" icon="users" [badge]="contacts().length || undefined">
       <ng-template erpTabContent>
-        <erp-customer-contacts [contacts]="contacts()" [editable]="!viewing" (contactsChange)="setContacts($event)" />
+        <erp-record-contacts
+          [contacts]="contacts()"
+          [editable]="!viewing"
+          emptyDescription="The people you talk to at this customer."
+          (contactsChange)="setContacts($event)"
+        />
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="terms" label="Terms and Conditions" icon="scroll-text" [badge]="termIds().length || undefined">
+      <ng-template erpTabContent>
+        <erp-record-terms
+          emptyTitle="No terms for customers yet"
+          emptyDescription="Add them under Terms and Conditions, for the customer or for both."
+          [offered]="offeredTerms()"
+          [held]="record?.terms ?? []"
+          [chosen]="termIds()"
+          [editable]="!viewing"
+          (chosenChange)="setTerms($event)"
+        />
       </ng-template>
     </erp-tab>
 
     <erp-tab id="documents" label="Documents" icon="file-text" [badge]="documents().length || undefined">
       <ng-template erpTabContent>
-        <erp-customer-documents
+        <erp-record-documents
           [documents]="documents()"
-          [customerId]="record?.id ?? null"
           [saved]="record?.documents ?? []"
+          [fileUrl]="record ? documentFileUrl : null"
           [types]="documentTypes()"
+          [upload]="uploadDocument"
           [editable]="!viewing"
           (documentsChange)="setDocuments($event)"
         />

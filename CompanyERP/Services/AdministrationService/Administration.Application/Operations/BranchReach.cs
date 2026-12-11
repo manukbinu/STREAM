@@ -41,6 +41,7 @@ internal sealed class BranchReach(IAdministrationDb db, OrgContext org)
 
     private static bool ChoiceFor(Type list, OperationsSettings settings) =>
         list == typeof(Customer) ? settings.CustomersBranchWise
+        : list == typeof(Supplier) ? settings.SuppliersBranchWise
         : list == typeof(PaymentSchedule) ? settings.PaymentSchedulesBranchWise
         : list == typeof(TermsAndConditions) ? settings.TermsBranchWise
         : list == typeof(DocumentType) ? settings.DocumentTypesBranchWise

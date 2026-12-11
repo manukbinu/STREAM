@@ -1,3 +1,5 @@
+import type { ContactRow, DocumentRow, StoredFile, TermsText } from '../record-parts/record-rows';
+
 /** A customer as a row of the list. */
 export interface CustomerSummary {
   readonly id: number;
@@ -16,33 +18,6 @@ export interface CustomerSummary {
   readonly version: number;
 }
 
-/** A point of contact. A row without an id has not been saved yet. */
-export interface CustomerContact {
-  readonly id: number | null;
-  readonly name: string;
-  readonly number: string | null;
-  readonly designation: string | null;
-  readonly email: string | null;
-}
-
-export interface CustomerFile {
-  readonly id: number;
-  readonly fileName: string;
-  readonly contentType: string;
-  readonly size: number;
-}
-
-/** A document kept with a customer. A row without an id has not been saved yet. */
-export interface CustomerDocument {
-  readonly id: number | null;
-  readonly documentTypeId: number;
-  readonly documentType: string;
-  /** `yyyy-MM-dd`, or null when it does not expire. */
-  readonly expiryDate: string | null;
-  readonly file: CustomerFile;
-  readonly remarks: string | null;
-}
-
 /** A customer with everything that belongs to it. */
 export interface CustomerDetail {
   readonly id: number;
@@ -55,7 +30,7 @@ export interface CustomerDetail {
   readonly emirateCode: string | null;
   readonly paymentScheduleId: number | null;
   readonly paymentSchedule: string | null;
-  readonly terms: readonly { readonly id: number; readonly title: string }[];
+  readonly terms: readonly TermsText[];
   readonly accountNumber: string | null;
   readonly phone: string | null;
   readonly mobile: string | null;
@@ -64,9 +39,9 @@ export interface CustomerDetail {
   readonly website: string | null;
   readonly poBox: string | null;
   readonly address: string | null;
-  readonly picture: CustomerFile | null;
-  readonly contacts: readonly CustomerContact[];
-  readonly documents: readonly CustomerDocument[];
+  readonly picture: StoredFile | null;
+  readonly contacts: readonly ContactRow[];
+  readonly documents: readonly DocumentRow[];
   readonly branchId: number;
   readonly branchName: string;
   readonly isDeleted: boolean;
@@ -95,7 +70,7 @@ export interface CustomerInput {
   readonly poBox: string | null;
   readonly address: string | null;
   readonly pictureFileId: number | null;
-  readonly contacts: readonly CustomerContact[];
+  readonly contacts: readonly ContactRow[];
   readonly documents: readonly {
     readonly id: number | null;
     readonly documentTypeId: number;

@@ -9,7 +9,7 @@ import { textOf } from '../../../../testing/dom';
 import { BranchSettingsApi, type BranchSettings } from './branch-settings-api';
 import { BranchSettingsPage } from './branch-settings-page';
 
-const SETTINGS: BranchSettings = { customers: false, paymentSchedules: true, termsAndConditions: false, documentTypes: false, version: 7 };
+const SETTINGS: BranchSettings = { customers: false, suppliers: false, paymentSchedules: true, termsAndConditions: false, documentTypes: false, version: 7 };
 
 describe('BranchSettingsPage', () => {
   const get = vi.fn<BranchSettingsApi['get']>();
@@ -48,6 +48,7 @@ describe('BranchSettingsPage', () => {
     const { element, toggle } = await open();
 
     expect(toggle('Customer').checked).toBe(false);
+    expect(toggle('Supplier').checked).toBe(false);
     expect(toggle('Payment Schedule').checked).toBe(true);
     expect(toggle('Terms and Conditions').checked).toBe(false);
     expect(toggle('Document Type').checked).toBe(false);

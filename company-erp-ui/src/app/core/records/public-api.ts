@@ -1,6 +1,7 @@
 // What every list-and-record screen is built from, imported as '@erp/core/records'. It is an entry of its own, apart from '@erp/core',
 // because it uses the component library: start-up code imports '@erp/core', and must not bring the library into the first load (docs/adr/0025).
 
+export { compactBankNumber, groupedIban, iban, isIban, isSwiftCode, swiftCode } from './bank-validators';
 export { injectEmptyText } from './empty-text';
 export { toHttpParams, type ListParams, type PagedResult } from './paged-result';
 export { RecordList, injectRecordList, type RecordListApi, type RecordListOptions, type RecordListQuery, type RowCommand } from './record-list';

@@ -2,9 +2,9 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { AddButton, DataCell, DataColumn, DataTable, ModalService, RowActions, type RowAction } from '@erp/ui';
 import { lastValueFrom } from 'rxjs';
 import { ContactDialog, type ContactDialogData } from './contact-dialog';
-import type { CustomerContact } from './customer-models';
+import type { ContactRow } from './record-rows';
 
-interface Row extends CustomerContact {
+interface Row extends ContactRow {
   /** Where the row is in the list, which is how a row that has no id yet is told apart. */
   readonly index: number;
 }
@@ -14,9 +14,9 @@ const ACTIONS: readonly RowAction[] = [
   { id: 'remove', label: 'Remove', icon: 'trash-2', tone: 'danger' },
 ];
 
-/** The points of contact of a customer: a table with a row for each, added and changed in a small dialog. */
+/** The points of contact of a record: a table with a row for each, added and changed in a small dialog. */
 @Component({
-  selector: 'erp-customer-contacts',
+  selector: 'erp-record-contacts',
   imports: [AddButton, DataCell, DataColumn, DataTable, RowActions],
   template: `
     @if (editable()) {
@@ -25,7 +25,7 @@ const ACTIONS: readonly RowAction[] = [
       </div>
     }
 
-    <erp-data-table label="Points of contact" [rows]="rows()" [rowKey]="rowKey" emptyTitle="No contacts yet" emptyDescription="The people you talk to at this customer.">
+    <erp-data-table label="Points of contact" [rows]="rows()" [rowKey]="rowKey" emptyTitle="No contacts yet" [emptyDescription]="emptyDescription()">
       <erp-column id="name" header="Name" primary>
         <ng-template erpCell let-row>{{ row.name }}</ng-template>
       </erp-column>
@@ -59,12 +59,14 @@ const ACTIONS: readonly RowAction[] = [
     }
   `,
 })
-export class CustomerContacts {
+export class RecordContacts {
   private readonly modals = inject(ModalService);
 
-  readonly contacts = input.required<readonly CustomerContact[]>();
+  readonly contacts = input.required<readonly ContactRow[]>();
+  /** What the empty table says: who these people are. */
+  readonly emptyDescription = input.required<string>();
   readonly editable = input(false);
-  readonly contactsChange = output<readonly CustomerContact[]>();
+  readonly contactsChange = output<readonly ContactRow[]>();
 
   protected readonly actions = ACTIONS;
   protected readonly rows = computed<readonly Row[]>(() => this.contacts().map((contact, index) => ({ ...contact, index })));
@@ -80,7 +82,7 @@ export class CustomerContacts {
 
   protected async edit(index: number | null): Promise<void> {
     const contact = index === null ? null : this.contacts()[index];
-    const dialog = this.modals.open<ContactDialog, CustomerContact, ContactDialogData>(ContactDialog, {
+    const dialog = this.modals.open<ContactDialog, ContactRow, ContactDialogData>(ContactDialog, {
       title: contact === null ? 'Add contact' : 'Edit contact',
       mode: contact === null ? 'create' : 'edit',
       size: 'md',

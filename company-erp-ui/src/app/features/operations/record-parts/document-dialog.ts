@@ -1,23 +1,23 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ApiError } from '@erp/core';
 import { textOrNull } from '@erp/core/records';
 import { DatePicker, FileUpload, FormGrid, FormModal, FormSpan, Select, Textarea, injectModal, type FormSaveResult, type SelectOption } from '@erp/ui';
 import { firstValueFrom } from 'rxjs';
-import type { CustomerDocument } from './customer-models';
-import { CustomersApi, type DocumentTypeChoice } from './customers-api';
+import { fileRefusal } from './file-refusal';
+import type { DocumentRow, DocumentTypeChoice, SendFile } from './record-rows';
 
-/** What the dialog is opened with: the document to change, or null for a new one, and the types that can be chosen. */
+/** What the dialog is opened with: the document to change, or null for a new one, the types that can be chosen, and how a file is sent. */
 export interface DocumentDialogData {
-  readonly document: CustomerDocument | null;
+  readonly document: DocumentRow | null;
   readonly types: readonly DocumentTypeChoice[];
+  readonly upload: SendFile;
 }
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
 
 /**
- * One row of the documents table. Its Save sends the file and puts the row in the table; the customer's own Save keeps it, and a file whose
- * customer is never saved is thrown away by the server.
+ * One row of the documents table. Its Save sends the file and puts the row in the table; the record's own Save keeps it, and a file whose
+ * record is never saved is thrown away by the server.
  */
 @Component({
   selector: 'erp-document-dialog',
@@ -42,7 +42,6 @@ const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
   `,
 })
 export class DocumentDialog {
-  private readonly api = inject(CustomersApi);
   protected readonly data = injectModal<DocumentDialogData>().data;
   protected readonly accept = ACCEPT;
 
@@ -60,14 +59,13 @@ export class DocumentDialog {
     remarks: new FormControl(this.data.document?.remarks ?? '', { nonNullable: true, validators: [Validators.maxLength(500)] }),
   });
 
-  protected readonly save = async (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<CustomerDocument>> => {
+  protected readonly save = async (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<DocumentRow>> => {
     let file = this.data.document?.file ?? null;
     if (value.file !== null) {
       try {
-        file = await firstValueFrom(this.api.upload('document', value.file));
+        file = await firstValueFrom(this.data.upload(value.file));
       } catch (error) {
-        const failure = ApiError.from(error);
-        return { ok: false, fieldErrors: { file: [failure.fieldErrors['file']?.[0] ?? failure.message] } };
+        return { ok: false, fieldErrors: { file: [fileRefusal(error)] } };
       }
     }
 

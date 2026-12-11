@@ -46,5 +46,6 @@ which stage implements it; a decision can be accepted before it is built.
 | [0039](0039-a-forgotten-password-is-reset-by-an-emailed-link.md) | A forgotten password is reset by a link sent to the person's email: single use, short-lived, sent over any SMTP server | Follow-up |
 | [0040](0040-mail-is-configured-in-the-application.md) | Email is configured in the application: SMTP or Microsoft 365, secrets encrypted, an editable reset message | Follow-up |
 | [0041](0041-operations-lives-in-the-administration-service.md) | Operations lives in the Administration service for now; each of its lists may be shared by all branches or kept branch-wise | Follow-up |
+| [0042](0042-suppliers-and-their-bank-accounts.md) | Suppliers have their own tables and several bank accounts, one the default; every bank change is in the log; parts of the window are shared with customers | Follow-up |
 
 New decisions get the next number. Do not edit an accepted record to change its decision; write a new one that supersedes it.

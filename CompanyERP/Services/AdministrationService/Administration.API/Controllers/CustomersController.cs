@@ -27,8 +27,8 @@ public sealed class CustomersController(
     IHandler<DeactivateCustomerCommand, CustomerDetail> deactivate,
     IHandler<DeleteCustomerCommand, Unit> delete,
     IHandler<RestoreCustomerCommand, CustomerDetail> restore,
-    IHandler<GetCustomerPictureQuery, CustomerFileContent> picture,
-    IHandler<GetCustomerDocumentFileQuery, CustomerFileContent> documentFile) : ErpControllerBase
+    IHandler<GetCustomerPictureQuery, RecordFileContent> picture,
+    IHandler<GetCustomerDocumentFileQuery, RecordFileContent> documentFile) : ErpControllerBase
 {
     [HttpGet]
     [HasPermission(PermissionCodes.Operations.Basic.Customers.Customer.View)]
@@ -44,22 +44,13 @@ public sealed class CustomersController(
     [HttpGet("{id:long}/picture")]
     [HasPermission(PermissionCodes.Operations.Basic.Customers.Customer.View)]
     public async Task<IActionResult> Picture(long id, CancellationToken cancellationToken) =>
-        FromResult(await picture.HandleAsync(new GetCustomerPictureQuery(id), cancellationToken), file => Send(file, download: false));
+        FromResult(await picture.HandleAsync(new GetCustomerPictureQuery(id), cancellationToken), file => this.RecordFile(file, download: false));
 
     /// <summary>The file of one of the customer's documents, always as a download.</summary>
     [HttpGet("{id:long}/documents/{documentId:long}/file")]
     [HasPermission(PermissionCodes.Operations.Basic.Customers.Customer.View)]
     public async Task<IActionResult> DocumentFile(long id, long documentId, CancellationToken cancellationToken) =>
-        FromResult(await documentFile.HandleAsync(new GetCustomerDocumentFileQuery(id, documentId), cancellationToken), file => Send(file, download: true));
-
-    /// <summary>A file that somebody uploaded: the browser is told not to guess what it is, to run nothing in it and to keep no copy.</summary>
-    private FileStreamResult Send(CustomerFileContent file, bool download)
-    {
-        Response.Headers.XContentTypeOptions = "nosniff";
-        Response.Headers.ContentSecurityPolicy = "default-src 'none'";
-        Response.Headers.CacheControl = "no-store";
-        return download ? File(file.Content, file.ContentType, file.FileName) : File(file.Content, file.ContentType);
-    }
+        FromResult(await documentFile.HandleAsync(new GetCustomerDocumentFileQuery(id, documentId), cancellationToken), file => this.RecordFile(file, download: true));
 
     [HttpPost]
     [RequireBranch]

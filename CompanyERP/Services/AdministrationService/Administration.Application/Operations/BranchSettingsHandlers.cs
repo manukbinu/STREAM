@@ -15,11 +15,13 @@ namespace CompanyERP.Administration.Application.Operations;
 
 /// <summary>Which Operations lists the working company keeps branch-wise.</summary>
 /// <param name="Version">0 while the company has never saved a choice.</param>
-public sealed record BranchSettings(bool Customers, bool PaymentSchedules, bool TermsAndConditions, bool DocumentTypes, uint Version);
+public sealed record BranchSettings(bool Customers, bool Suppliers, bool PaymentSchedules, bool TermsAndConditions, bool DocumentTypes, uint Version);
 
 public sealed record SaveBranchSettingsInput
 {
     public bool Customers { get; init; }
+
+    public bool Suppliers { get; init; }
 
     public bool PaymentSchedules { get; init; }
 
@@ -41,8 +43,8 @@ internal sealed class GetBranchSettingsHandler(IAdministrationDb db) : IHandler<
     {
         var row = await db.OperationsSettings.FirstOrDefaultAsync(cancellationToken);
         return row is null
-            ? new BranchSettings(false, false, false, false, 0)
-            : new BranchSettings(row.CustomersBranchWise, row.PaymentSchedulesBranchWise, row.TermsBranchWise, row.DocumentTypesBranchWise, db.VersionOf(row));
+            ? new BranchSettings(false, false, false, false, false, 0)
+            : new BranchSettings(row.CustomersBranchWise, row.SuppliersBranchWise, row.PaymentSchedulesBranchWise, row.TermsBranchWise, row.DocumentTypesBranchWise, db.VersionOf(row));
     }
 }
 
@@ -62,11 +64,11 @@ internal sealed class SaveBranchSettingsHandler(IAdministrationDb db, IActivityR
             return CommonErrors.StaleRecord;
         }
 
-        var before = new Choice(row?.CustomersBranchWise ?? false, row?.PaymentSchedulesBranchWise ?? false, row?.TermsBranchWise ?? false, row?.DocumentTypesBranchWise ?? false);
-        var after = new Choice(input.Customers, input.PaymentSchedules, input.TermsAndConditions, input.DocumentTypes);
+        var before = new Choice(row?.CustomersBranchWise ?? false, row?.SuppliersBranchWise ?? false, row?.PaymentSchedulesBranchWise ?? false, row?.TermsBranchWise ?? false, row?.DocumentTypesBranchWise ?? false);
+        var after = new Choice(input.Customers, input.Suppliers, input.PaymentSchedules, input.TermsAndConditions, input.DocumentTypes);
         if (before == after)
         {
-            return new BranchSettings(after.Customers, after.PaymentSchedules, after.TermsAndConditions, after.DocumentTypes, version);
+            return new BranchSettings(after.Customers, after.Suppliers, after.PaymentSchedules, after.TermsAndConditions, after.DocumentTypes, version);
         }
 
         if (row is null)
@@ -79,7 +81,7 @@ internal sealed class SaveBranchSettingsHandler(IAdministrationDb db, IActivityR
             db.ExpectVersion(row, version);
         }
 
-        row.Choose(after.Customers, after.PaymentSchedules, after.TermsAndConditions, after.DocumentTypes);
+        row.Choose(after.Customers, after.Suppliers, after.PaymentSchedules, after.TermsAndConditions, after.DocumentTypes);
         activity.Stage(new ActivityRecord(
             ActivityTypes.ModifySettings,
             "Changed which Operations lists are branch-wise",
@@ -100,10 +102,10 @@ internal sealed class SaveBranchSettingsHandler(IAdministrationDb db, IActivityR
             return CommonErrors.StaleRecord;
         }
 
-        return new BranchSettings(after.Customers, after.PaymentSchedules, after.TermsAndConditions, after.DocumentTypes, db.VersionOf(row));
+        return new BranchSettings(after.Customers, after.Suppliers, after.PaymentSchedules, after.TermsAndConditions, after.DocumentTypes, db.VersionOf(row));
     }
 
-    private sealed record Choice(bool Customers, bool PaymentSchedules, bool TermsAndConditions, bool DocumentTypes);
+    private sealed record Choice(bool Customers, bool Suppliers, bool PaymentSchedules, bool TermsAndConditions, bool DocumentTypes);
 }
 
 internal sealed class SaveBranchSettingsCommandValidator : AbstractValidator<SaveBranchSettingsCommand>

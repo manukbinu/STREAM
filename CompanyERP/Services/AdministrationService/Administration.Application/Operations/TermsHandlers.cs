@@ -23,8 +23,8 @@ public sealed record TermsDetail(
     string BranchName,
     uint Version);
 
-/// <summary>A set of terms as a dropdown needs it.</summary>
-public sealed record TermsOption(long Id, string Title, string AppliesTo);
+/// <summary>A set of terms as a form offers it: the title for a dropdown, the wording for a table.</summary>
+public sealed record TermsOption(long Id, string Title, string AppliesTo, string Body);
 
 public record TermsInput
 {
@@ -84,7 +84,7 @@ internal static class TermsSupport
     public static Error TitleTaken() =>
         CommonErrors.ConflictOnField("terms.title_taken", "title", "Other terms already have this title.");
 
-    public static readonly Error InUse = Error.Conflict("terms.in_use", "Customers use these terms. Make them inactive instead of deleting them.");
+    public static readonly Error InUse = Error.Conflict("terms.in_use", "Customers or suppliers use these terms. Make them inactive instead of deleting them.");
 
     /// <summary>A row without the name of its branch, which is filled in afterwards.</summary>
     public static readonly Expression<Func<TermsAndConditions, TermsDetail>> RowOf = terms => new TermsDetail(
@@ -175,7 +175,7 @@ internal sealed class ListTermsOptionsHandler(BranchReach reach)
         }
 
         return await rows.OrderBy(row => row.Title)
-            .Select(row => new TermsOption(row.Id, row.Title, row.AppliesTo))
+            .Select(row => new TermsOption(row.Id, row.Title, row.AppliesTo, row.Body))
             .ToListAsync(cancellationToken);
     }
 }
@@ -303,7 +303,9 @@ internal sealed class DeleteTermsHandler(IAdministrationDb db, BranchReach reach
             {
                 var id = terms.Id;
                 var customers = db.AcrossBranches<Customer>();
-                if (await db.CustomerTerms.AnyAsync(link => link.TermsId == id && customers.Any(customer => customer.Id == link.CustomerId), cancellationToken))
+                var suppliers = db.AcrossBranches<Supplier>();
+                if (await db.CustomerTerms.AnyAsync(link => link.TermsId == id && customers.Any(customer => customer.Id == link.CustomerId), cancellationToken)
+                    || await db.SupplierTerms.AnyAsync(link => link.TermsId == id && suppliers.Any(supplier => supplier.Id == link.SupplierId), cancellationToken))
                 {
                     return TermsSupport.InUse;
                 }

@@ -25,7 +25,7 @@ public sealed record CustomerSummary(
 
 public sealed record CustomerContactDetail(long Id, string Name, string? Number, string? Designation, string? Email);
 
-public sealed record CustomerTermsDetail(long Id, string Title);
+public sealed record CustomerTermsDetail(long Id, string Title, string Body);
 
 public sealed record CustomerFileDetail(long Id, string FileName, string ContentType, long Size);
 

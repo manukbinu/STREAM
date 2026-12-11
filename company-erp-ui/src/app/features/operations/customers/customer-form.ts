@@ -1,14 +1,13 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ApiError, CountryDirectory, CurrencyRates, EmirateDirectory, FileDownloads } from '@erp/core';
+import { CountryDirectory, CurrencyRates, EmirateDirectory } from '@erp/core';
 import { requiredText, saveRecord, textOrNull, trimmed } from '@erp/core/records';
 import {
   FormGrid,
   FormModal,
   FormSpan,
   ImageUpload,
-  MultiSelect,
   PERMISSION_CHECKER,
   Select,
   Switch,
@@ -21,36 +20,44 @@ import {
   type FormSaveResult,
   type SelectOption,
 } from '@erp/ui';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
-import { CustomerContacts } from './customer-contacts';
-import { CustomerDocuments } from './customer-documents';
-import type { CustomerContact, CustomerDetail, CustomerDocument, CustomerInput } from './customer-models';
+import { sayAboveTheForm } from '../record-parts/above-the-form';
+import { fileRefusal } from '../record-parts/file-refusal';
+import { RecordContacts } from '../record-parts/record-contacts';
+import { RecordDocuments } from '../record-parts/record-documents';
+import { injectRecordPicture } from '../record-parts/record-picture';
+import { RecordTerms } from '../record-parts/record-terms';
+import type { ContactRow, DocumentRow } from '../record-parts/record-rows';
+import type { CustomerDetail, CustomerInput } from './customer-models';
 import { CustomersApi } from './customers-api';
 
 /** Letters, digits, hyphens and underscores: what a customer ID may be, as the server judges it. */
 const CUSTOMER_ID = /^[A-Za-z0-9_-]+$/;
 const EMIRATES = 'AE';
+/** The parts of the form that are tables: what the server says about one of them is said above the form. */
+const TABLES = ['termIds', 'contacts', 'documents', 'pictureFileId'] as const;
 
-/** The fields of the Customer Details tab, for marking the tab when one of them is wrong. */
-const DETAIL_FIELDS = ['taxNumber', 'accountNumber', 'phone', 'mobile', 'email', 'fax', 'website', 'poBox', 'address'] as const;
+/** The fields of the first two tabs, for marking a tab when one of them is wrong. */
+const DETAIL_FIELDS = ['taxNumber', 'accountNumber'] as const;
+const CONTACT_FIELDS = ['phone', 'mobile', 'email', 'fax', 'website', 'poBox', 'address'] as const;
 
 /**
- * A customer: its ID, name and status above three tabs, which are its details, its points of contact and its documents. The currency and
+ * A customer: its ID, name and status above five tabs, which are its details, how to reach it, its points of contact, its terms and conditions and its documents. The currency and
  * its rate are shown from the country and are not saved with the customer.
  */
 @Component({
   selector: 'erp-customer-form',
   imports: [
     ReactiveFormsModule,
-    CustomerContacts,
-    CustomerDocuments,
+    RecordContacts,
+    RecordDocuments,
+    RecordTerms,
     FormGrid,
     FormModal,
     FormSpan,
     ImageUpload,
-    MultiSelect,
-    Select,
+      Select,
     Switch,
     Tab,
     TabContent,
@@ -66,7 +73,7 @@ export class CustomerForm {
   private readonly permissions = inject(PERMISSION_CHECKER);
   private readonly countries = inject(CountryDirectory);
   private readonly rates = inject(CurrencyRates);
-  private readonly downloads = inject(FileDownloads);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly emirates = inject(EmirateDirectory);
   protected readonly context = injectRecordModal<CustomerDetail, CustomerDetail>();
 
@@ -97,14 +104,15 @@ export class CustomerForm {
     pictureFileId: new FormControl<number | null>(null),
     /** A picture that has been chosen and not sent yet. */
     picture: new FormControl<File | null>(null),
-    contacts: new FormControl<readonly CustomerContact[]>([], { nonNullable: true }),
-    documents: new FormControl<readonly CustomerDocument[]>([], { nonNullable: true }),
+    contacts: new FormControl<readonly ContactRow[]>([], { nonNullable: true }),
+    documents: new FormControl<readonly DocumentRow[]>([], { nonNullable: true }),
   });
 
   private readonly isActive = toSignal(this.form.controls.isActive.valueChanges);
   private readonly countryCode = toSignal(this.form.controls.countryCode.valueChanges);
   private readonly contactsChanged = toSignal(this.form.controls.contacts.valueChanges);
   private readonly documentsChanged = toSignal(this.form.controls.documents.valueChanges);
+  private readonly termsChanged = toSignal(this.form.controls.termIds.valueChanges);
   private readonly formEvents = toSignal(this.form.events);
 
   protected readonly inactive = computed(() => !(this.isActive() ?? this.form.controls.isActive.value));
@@ -115,26 +123,28 @@ export class CustomerForm {
   protected readonly inEmirates = computed(() => this.country() === EMIRATES);
   protected readonly contacts = computed(() => this.contactsChanged() ?? this.form.controls.contacts.value);
   protected readonly documents = computed(() => this.documentsChanged() ?? this.form.controls.documents.value);
+  protected readonly termIds = computed(() => this.termsChanged() ?? this.form.controls.termIds.value);
   protected readonly documentTypes = toSignal(this.api.documentTypes().pipe(catchError(() => of([]))), { initialValue: [] });
 
-  /** The saved picture, fetched with the person's token and shown from memory. */
-  protected readonly pictureUrl = signal<string | null>(null);
-  /** The id each chosen picture was given, so that a Save that is tried again does not send it again. */
-  private readonly sent = new WeakMap<File, number>();
+  protected readonly pictureBox = injectRecordPicture(
+    this.record?.picture && !this.record.isDeleted ? this.api.pictureUrl(this.record.id) : null,
+    (file) => this.api.upload('picture', file),
+  );
+  protected readonly uploadDocument = (file: File) => this.api.upload('document', file);
+  /** Where the file of a saved document is read from. Only a saved customer is given it. */
+  protected readonly documentFileUrl = (documentId: number): string => this.api.documentFileUrl(this.record?.id ?? 0, documentId);
 
   /** Shown, never saved: they follow the country. */
   protected readonly currency = new FormControl('', { nonNullable: true });
   protected readonly currentRate = new FormControl('', { nonNullable: true });
 
-  protected readonly detailsInvalid = computed(() => {
-    this.formEvents();
-    return DETAIL_FIELDS.some((name) => this.form.controls[name].touched && this.form.controls[name].invalid);
-  });
+  protected readonly detailsInvalid = computed(() => this.anyWrong(DETAIL_FIELDS));
+  protected readonly contactInvalid = computed(() => this.anyWrong(CONTACT_FIELDS));
 
   protected readonly countryOptions = computed(() => this.countries.options(this.record?.countryCode ?? null));
 
   private readonly schedules = toSignal(this.api.paymentSchedules().pipe(catchError(() => of([]))), { initialValue: [] });
-  private readonly terms = toSignal(this.api.terms().pipe(catchError(() => of([]))), { initialValue: [] });
+  protected readonly offeredTerms = toSignal(this.api.terms().pipe(catchError(() => of([]))), { initialValue: [] });
 
   /** What is offered, and the one the customer already has even if it is no longer offered. */
   protected readonly scheduleOptions = computed<readonly SelectOption<number>[]>(() => {
@@ -144,23 +154,13 @@ export class CustomerForm {
       ? [...options, { value: held.paymentScheduleId, label: held.paymentSchedule ?? '' }]
       : options;
   });
-  protected readonly termOptions = computed<readonly SelectOption<number>[]>(() => {
-    const options = this.terms().map((terms) => ({ value: terms.id, label: terms.title }));
-    const missing = (this.record?.terms ?? []).filter((held) => !options.some((option) => option.value === held.id));
-    return [...options, ...missing.map((held) => ({ value: held.id, label: held.title }))];
-  });
 
-  protected readonly lastCode = toSignal(
-    this.context.mode === 'create' ? this.api.lastCode().pipe(catchError(() => of(null))) : of(null),
-    { initialValue: null },
-  );
+  private readonly lastCode = signal<string | null>(null);
   protected readonly codeHint = computed(() => (this.lastCode() ? `The last one used is ${this.lastCode()}.` : 'Such as SED-C001.'));
 
   constructor() {
     this.countries.reload();
     this.rates.reload();
-    void this.showSavedPicture();
-    inject(DestroyRef).onDestroy(() => this.forgetPicture());
 
     effect(() => {
       const code = this.countries.currencyOf(this.country());
@@ -199,67 +199,63 @@ export class CustomerForm {
         contacts: record.contacts,
         documents: record.documents,
       });
+    } else {
+      this.showLastCode();
     }
   }
 
-  protected setContacts(contacts: readonly CustomerContact[]): void {
+  /** After Save and New the form starts over, on its first tab, and says the ID that has just been used. */
+  protected onSaved(): void {
+    if (this.context.mode === 'create') {
+      this.tab.set('details');
+      this.showLastCode();
+    }
+  }
+
+  /** The last ID used, which helps in choosing the next one. */
+  private showLastCode(): void {
+    this.api
+      .lastCode()
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((code) => this.lastCode.set(code));
+  }
+
+  private anyWrong(fields: readonly (typeof DETAIL_FIELDS | typeof CONTACT_FIELDS)[number][]): boolean {
+    this.formEvents();
+    return fields.some((name) => this.form.controls[name].touched && this.form.controls[name].invalid);
+  }
+
+  protected setContacts(contacts: readonly ContactRow[]): void {
     this.form.controls.contacts.setValue(contacts);
     this.form.controls.contacts.markAsDirty();
   }
 
-  protected setDocuments(documents: readonly CustomerDocument[]): void {
+  protected setDocuments(documents: readonly DocumentRow[]): void {
     this.form.controls.documents.setValue(documents);
     this.form.controls.documents.markAsDirty();
   }
 
+  protected setTerms(termIds: readonly number[]): void {
+    this.form.controls.termIds.setValue(termIds);
+    this.form.controls.termIds.markAsDirty();
+  }
+
   protected removePicture(): void {
-    this.forgetPicture();
+    this.pictureBox.forget();
     this.form.controls.pictureFileId.setValue(null);
     this.form.controls.pictureFileId.markAsDirty();
-  }
-
-  private async showSavedPicture(): Promise<void> {
-    const record = this.record;
-    if (record?.picture == null || record.isDeleted) {
-      return;
-    }
-
-    try {
-      const picture = await this.downloads.read(this.api.pictureUrl(record.id));
-      this.pictureUrl.set(URL.createObjectURL(picture));
-    } catch {
-      // The rest of the customer is still there to work with.
-      this.pictureUrl.set(null);
-    }
-  }
-
-  private forgetPicture(): void {
-    const url = this.pictureUrl();
-    if (url !== null) {
-      URL.revokeObjectURL(url);
-      this.pictureUrl.set(null);
-    }
-  }
-
-  private async send(picture: File): Promise<number> {
-    const known = this.sent.get(picture);
-    if (known !== undefined) {
-      return known;
-    }
-
-    const stored = await firstValueFrom(this.api.upload('picture', picture));
-    this.sent.set(picture, stored.id);
-    return stored.id;
   }
 
   protected readonly save = async (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<CustomerDetail>> => {
     let pictureFileId = value.pictureFileId;
     if (value.picture !== null) {
       try {
-        pictureFileId = await this.send(value.picture);
+        pictureFileId = await this.pictureBox.send(value.picture);
       } catch (error) {
-        const failure = ApiError.from(error);
-        return { ok: false, fieldErrors: { picture: [failure.fieldErrors['file']?.[0] ?? failure.message] } };
+        return { ok: false, fieldErrors: { picture: [fileRefusal(error)] } };
       }
     }
 
@@ -293,8 +289,9 @@ export class CustomerForm {
     };
 
     const record = this.record;
-    return saveRecord(record === null ? this.api.create(input) : this.api.update(record.id, { ...input, version: record.version }), {
+    const result = await saveRecord(record === null ? this.api.create(input) : this.api.update(record.id, { ...input, version: record.version }), {
       'customer.code_taken': 'code',
     });
+    return sayAboveTheForm(result, TABLES);
   };
 }

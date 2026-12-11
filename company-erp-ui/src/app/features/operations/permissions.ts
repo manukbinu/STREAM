@@ -12,6 +12,7 @@ const records = (page: string) => ({
 
 export const OPERATIONS_PERMISSIONS = {
   customer: records('operations.basic.customers.customer'),
+  supplier: records('operations.basic.suppliers.supplier'),
   paymentSchedule: records('operations.basic.payment-schedules.payment-schedule'),
   terms: records('operations.basic.terms-and-conditions.terms-and-conditions'),
   documentType: records('operations.basic.document-types.document-type'),
