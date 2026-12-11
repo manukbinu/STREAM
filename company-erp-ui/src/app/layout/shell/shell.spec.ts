@@ -54,6 +54,7 @@ describe('Shell', () => {
   const contextView = signal<ContextView>(EMPTY_CONTEXT);
   const selectContext = vi.fn<(level: string, id: number | null) => Promise<{ ok: boolean }>>(() => Promise.resolve({ ok: true }));
   const retryContext = vi.fn();
+  const logoUrl = signal<string | null>(null);
 
   function mediaQuery(compact: boolean) {
     const listeners = new Set<(event: MediaQueryListEvent) => void>();
@@ -72,6 +73,7 @@ describe('Shell', () => {
   }
 
   beforeEach(() => {
+    logoUrl.set(null);
     modules.set(MENU);
     status.set('ready');
     signOut.mockClear();
@@ -113,7 +115,7 @@ describe('Shell', () => {
             retry: retryContext,
           },
         },
-        { provide: BrandingService, useValue: { displayName: () => 'Northwind Traders' } },
+        { provide: BrandingService, useValue: { displayName: () => 'Northwind Traders', loginPage: () => ({ logoUrl: logoUrl() }) } },
         { provide: AuthService, useValue: { user: () => ({ displayName: 'Ada Lovelace', email: 'ada@example.test', username: 'ada' }), signOut, signingOut: () => false } },
         {
           provide: NavigationService,
@@ -155,6 +157,19 @@ describe('Shell', () => {
     expect(element.querySelector('main#main-content')).not.toBeNull();
     expect(element.querySelector('header')).not.toBeNull();
     expect(element.querySelector('h1')?.textContent).toBe('A page');
+  });
+
+  it('shows the logo of the sign-in page beside the name, and a mark of its own while there is none', async () => {
+    const { harness, element } = await open();
+    const brand = element.querySelector('.brand') as HTMLElement;
+    expect(brand.querySelector('img')).toBeNull();
+    expect(brand.querySelector('.mark')).not.toBeNull();
+
+    logoUrl.set('/api/v1/public/media/7');
+    harness.detectChanges();
+
+    expect(brand.querySelector('img')?.getAttribute('src')).toBe('/api/v1/public/media/7');
+    expect(brand.querySelector('.mark')).toBeNull();
   });
 
   it('shows the menu the server built, with Logout as the last entry', async () => {

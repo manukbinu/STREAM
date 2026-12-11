@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -58,7 +58,7 @@ const pathOf = (url: string): string => url.split(/[?#]/, 1)[0];
  */
 @Component({
   selector: 'erp-shell',
-  imports: [FormsModule, RouterOutlet, Alert, Avatar, Breadcrumb, Button, ContextBar, Icon, IconButton, MenuButton, NavMenu, SegmentedControl, Skeleton],
+  imports: [FormsModule, NgOptimizedImage, RouterOutlet, Alert, Avatar, Breadcrumb, Button, ContextBar, Icon, IconButton, MenuButton, NavMenu, SegmentedControl, Skeleton],
   templateUrl: './shell.html',
   styleUrls: ['./shell.scss', './shell-sidebar.scss'],
   host: { '(keydown.escape)': 'closeDrawer()' },

@@ -11,7 +11,11 @@
 
   <aside #sidebar class="sidebar" aria-label="Application">
     <div class="brand">
-      <span class="mark"><erp-icon name="building-2" size="lg" /></span>
+      @if (branding.loginPage().logoUrl; as logo) {
+        <span class="logo"><img alt="" fill priority sizes="3rem" [ngSrc]="logo" /></span>
+      } @else {
+        <span class="mark"><erp-icon name="building-2" size="lg" /></span>
+      }
       <span class="name" [class.visually-hidden]="layout() === 'rail'">{{ branding.displayName() }}</span>
       <erp-icon-button class="close-drawer" icon="x" size="sm" label="Close menu" (action)="closeDrawer()" />
     </div>

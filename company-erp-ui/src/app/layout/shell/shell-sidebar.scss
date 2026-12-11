@@ -32,6 +32,19 @@
   box-shadow: var(--erp-shadow-primary);
 }
 
+// The organization's own logo (Settings, Login page), shown whole whatever its shape.
+.logo {
+  position: relative;
+  flex: none;
+  width: var(--erp-space-10);
+  height: var(--erp-space-10);
+
+  img {
+    border-radius: var(--erp-radius-md);
+    object-fit: contain;
+  }
+}
+
 .name {
   flex: 1;
   min-width: 0;
