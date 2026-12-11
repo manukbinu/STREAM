@@ -77,17 +77,14 @@ test.describe('the modules and sections of the main menu open and close', () => 
 
   test('a section the client has not defined yet opens onto "To be defined"', async ({ page }) => {
     await signIn(page, USERS.administrator);
-    const notes = mainMenu(page).getByText('To be defined');
+    // Report is the one section with nothing in it: Settings has had Mail Configuration since it was added.
+    const note = mainMenu(page).getByText('To be defined');
 
     await expect(group(page, 'Report')).toBeVisible();
-    await expect(notes.first()).toBeHidden();
+    await expect(note).toBeHidden();
 
     await group(page, 'Report').click();
-    await expect(notes.first()).toBeVisible();
-    await expect(notes.last()).toBeHidden(); // Settings, the next one, is still closed
-
-    await group(page, 'Settings').click();
-    await expect(notes.last()).toBeVisible();
+    await expect(note).toBeVisible();
   });
 
   test('the section a page is in is open when the page is reached, and says where they are when it is closed', async ({ page }) => {

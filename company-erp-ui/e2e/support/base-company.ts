@@ -56,14 +56,25 @@ export async function rememberBaseCompany(password: string): Promise<void> {
       throw new Error(`The setup could not choose the base company (${remembered.status()}): ${await remembered.text()}`);
     }
 
-    // With several branches and none chosen the application asks for one as well, so the setup chooses the first.
+    // With a branch still to choose the application asks for it as well, so the setup chooses the first, adding one to a company that has none.
     if (((await remembered.json()).missing as string[]).includes('branch')) {
-      const options = await api.get('/api/v1/me/working-context/options', { headers, params: { companyId: chosen } });
-      const branch = ((await options.json()).branches as Company[])[0];
-      remembered = await api.put('/api/v1/me/working-context', { headers, data: { companyId: chosen, branchId: branch.id } });
-      if (!remembered.ok()) {
-        throw new Error(`The setup could not choose a branch of the base company (${remembered.status()}): ${await remembered.text()}`);
+      const branches = async (): Promise<Company[]> => {
+        const options = await api.get('/api/v1/me/working-context/options', { headers, params: { companyId: chosen } });
+        return options.ok() ? ((await options.json()).branches as Company[]) : [];
+      };
+
+      if ((await branches()).length === 0) {
+        const created = await api.post('/api/v1/administration/branches', { headers: { ...headers, 'X-Company-Id': String(chosen) }, data: { code: BASE_CODE, name: 'E2E Base Branch', isActive: true } });
+        if (!created.ok()) {
+          throw new Error(`The setup could not add a branch to the base company (${created.status()}): ${await created.text()}`);
+        }
       }
+
+      // Like a company, a new branch takes a few seconds to reach the working context.
+      await until('a branch of the base company to be chosen', async () => {
+        const branch = (await branches())[0];
+        return branch !== undefined && (await api.put('/api/v1/me/working-context', { headers, data: { companyId: chosen, branchId: branch.id } })).ok();
+      });
     }
   } finally {
     await api.dispose();
