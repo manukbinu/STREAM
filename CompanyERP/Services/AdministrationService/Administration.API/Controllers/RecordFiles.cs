@@ -64,6 +64,24 @@ public abstract class RecordFileUploadController : ErpControllerBase
 
 internal static class RecordFileResponses
 {
+    /// <summary>
+    /// A document the service wrote itself (a printed list, an enquiry sheet): to download, or, to print, shown in the browser. It is nobody's upload, so it holds no script; but the policy every API
+    /// answer gets (<c>default-src 'none'</c>) would shut out the browser's own PDF viewer, so a document that is to be shown says only that nobody may frame it. The browser is still told not to
+    /// guess its type and to keep no copy.
+    /// </summary>
+    public static FileStreamResult GeneratedDocument(this ControllerBase controller, RecordFileContent file, bool inline)
+    {
+        var headers = controller.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers.CacheControl = "no-store";
+        if (inline)
+        {
+            headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+        }
+
+        return inline ? controller.File(file.Content, file.ContentType) : controller.File(file.Content, file.ContentType, file.FileName);
+    }
+
     /// <summary>A file that somebody uploaded: the browser is told not to guess what it is, to run nothing in it and to keep no copy.</summary>
     public static FileStreamResult RecordFile(this ControllerBase controller, RecordFileContent file, bool download)
     {

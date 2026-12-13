@@ -38,6 +38,8 @@ export interface DemoFormData {
   readonly keep?: readonly string[];
   /** Fewer fields, for the small modal. */
   readonly compact?: boolean;
+  /** What the filled button says when it is not "Save". */
+  readonly saveLabel?: string;
   /** What the opener is told: the demonstration says what happened. */
   readonly report: (what: string) => void;
 }

@@ -534,6 +534,7 @@ public sealed class NavigationBuilderTests
         "  settings.navbar [menu] icon=panel-top route=/settings/navbar",
         "  settings.sidebar [menu] icon=panel-left route=/settings/sidebar",
         "  settings.layout [menu] icon=layout-dashboard route=/settings/layout",
+        "  settings.mail [menu] icon=mail route=/settings/mail",
     ];
 
     [Fact]
@@ -567,9 +568,20 @@ public sealed class NavigationBuilderTests
             "    operations.basic.terms-and-conditions [menu] icon=scroll-text route=/operations/terms-and-conditions",
             "    operations.basic.document-types [menu] icon=file-text route=/operations/document-types",
             "  operations.activity [section] icon=clock route=-",
+            "    operations.activity.rfqs [menu] icon=file-question route=/operations/rfqs",
             "  operations.report [section] icon=table route=-",
             "  operations.settings [section] icon=wrench route=-",
             "    operations.settings.branch-settings [menu] icon=sliders-horizontal route=/operations/branch-settings",
+            "    operations.settings.rfq-settings [menu] icon=sliders-horizontal route=/operations/rfq-settings",
+            "procurement [module] icon=shopping-cart route=-",
+            "  procurement.basic [section] icon=layers route=-",
+            "    procurement.basic.items [menu] icon=package route=/procurement/items",
+            "    procurement.basic.item-categories [menu] icon=tags route=/procurement/item-categories",
+            "    procurement.basic.manufacturers [menu] icon=factory route=/procurement/manufacturers",
+            "    procurement.basic.units-of-measure [menu] icon=ruler route=/procurement/units-of-measure",
+            "  procurement.activity [section] icon=clock route=-",
+            "  procurement.report [section] icon=table route=-",
+            "  procurement.settings [section] icon=wrench route=-",
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
             "  settings.login-page [menu] icon=log-in route=/settings/login-page",

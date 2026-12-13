@@ -53,9 +53,7 @@ internal sealed partial class EmailTransport(
         if (!string.IsNullOrWhiteSpace(settings.PickupDirectory) && !environment.IsProduction())
         {
             var folder = Path.GetFullPath(settings.PickupDirectory, environment.ContentRootPath);
-            Directory.CreateDirectory(folder);
-            var file = Path.Combine(folder, $"{time.GetUtcNow():yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.txt");
-            await File.WriteAllTextAsync(file, $"To: {message.To}\nSubject: {message.Subject}\n\n{message.Body}\n", cancellationToken);
+            var file = await PickupMailbox.WriteAsync(folder, time, fromAddress: null, fromName: null, message, cancellationToken);
             LogWritten(logger, file);
             return;
         }

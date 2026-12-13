@@ -20,21 +20,37 @@ public static class RecordFileLimits
 /// <summary>
 /// The rules every file uploaded for a record of Operations passes, whichever kind of record it is for: what it is for, how large it may be
 /// and what its bytes show it to be, never what the browser called it. Each kind of record answers with error codes of its own
-/// (<c>customer_file.too_large</c>).
+/// (<c>customer_file.too_large</c>). A kind of record that keeps only certain documents (an RFQ keeps its customer's PDF and Excel sheets) says which.
 /// </summary>
 public sealed class RecordFileRules
 {
     private readonly string prefix;
+    private readonly bool picturesAllowed;
+    private readonly IReadOnlySet<string>? documentTypes;
 
-    private RecordFileRules(string prefix, string owners)
+    private RecordFileRules(string prefix, string owners, bool picturesAllowed = true, IReadOnlySet<string>? documentTypes = null)
     {
         this.prefix = prefix;
+        this.picturesAllowed = picturesAllowed;
+        this.documentTypes = documentTypes;
         NotAllowed = Error.Forbidden("auth.permission_denied", $"You may not add files to {owners}.");
     }
 
     public static RecordFileRules Customers { get; } = new("customer_file", "customers");
 
     public static RecordFileRules Suppliers { get; } = new("supplier_file", "suppliers");
+
+    /// <summary>What a customer sends an RFQ in: a PDF, or an Excel sheet in either format. There is no picture of an RFQ.</summary>
+    public static RecordFileRules Rfqs { get; } = new(
+        "rfq_file",
+        "RFQs",
+        picturesAllowed: false,
+        documentTypes: new HashSet<string>(StringComparer.Ordinal)
+        {
+            "application/pdf",
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
 
     public Error NotAllowed { get; }
 
@@ -56,9 +72,15 @@ public sealed class RecordFileRules
         ArgumentNullException.ThrowIfNull(content);
 
         var wanted = purpose?.Trim().ToLowerInvariant();
-        if (wanted is not (RecordFilePurposes.Picture or RecordFilePurposes.Document))
+        if (!picturesAllowed && string.IsNullOrEmpty(wanted))
         {
-            return Refused("unknown_purpose", "Say whether the file is a picture or a document.");
+            // A kind of record that has no pictures needs no word to tell its files from them.
+            wanted = RecordFilePurposes.Document;
+        }
+
+        if (wanted is not (RecordFilePurposes.Picture or RecordFilePurposes.Document) || (wanted == RecordFilePurposes.Picture && !picturesAllowed))
+        {
+            return Refused("unknown_purpose", picturesAllowed ? "Say whether the file is a picture or a document." : "Send the file as a document.");
         }
 
         var picture = wanted == RecordFilePurposes.Picture;
@@ -74,11 +96,18 @@ public sealed class RecordFileRules
 
         var name = DocumentFileNames.Clean(fileName, picture ? "picture" : "document");
         var contentType = picture ? PictureTypeOf(content) : DocumentInspector.ContentTypeOf(content, name);
+        if (!picture && contentType is not null && documentTypes is not null && !documentTypes.Contains(contentType))
+        {
+            contentType = null;
+        }
+
         if (contentType is null)
         {
             return Refused(
                 "unsupported_type",
-                picture ? "Choose a PNG, JPG or WebP picture." : "Attach a PDF, an image, or a Word, Excel or PowerPoint file without macros.");
+                picture ? "Choose a PNG, JPG or WebP picture."
+                : documentTypes is not null ? "Attach a PDF or an Excel file (.pdf, .xls or .xlsx)."
+                : "Attach a PDF, an image, or a Word, Excel or PowerPoint file without macros.");
         }
 
         return new AcceptedFile(wanted, name, contentType);

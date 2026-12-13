@@ -97,14 +97,33 @@ public sealed class ManifestTests
     }
 
     [Fact]
-    public void Operations_has_the_menus_the_client_asked_for_in_its_basic_and_settings_sections()
+    public void Operations_has_the_menus_the_client_asked_for_in_its_basic_activity_and_settings_sections()
     {
         var nodes = Manifest("operations").Nodes();
 
         nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
         nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type"]);
-        nodes.Where(node => node.ParentCode == "operations.settings").Select(node => node.Name).ShouldBe(["Branch-wise Settings"]);
-        nodes.ShouldNotContain(node => node.ParentCode == "operations.activity" || node.ParentCode == "operations.report");
+        nodes.Where(node => node.ParentCode == "operations.activity").Select(node => node.Name).ShouldBe(["RFQ"]);
+        nodes.Where(node => node.ParentCode == "operations.settings").Select(node => node.Name).ShouldBe(["Branch-wise Settings", "RFQ Settings"]);
+        nodes.ShouldNotContain(node => node.ParentCode == "operations.report");
+
+        // The RFQ is the one page that can also be sent: it has the usual actions of a page of records and the one to send it on (docs/adr/0044).
+        Manifest("operations").Nodes().Single(node => node.Code == "operations.activity.rfqs.rfq").Actions
+            .ShouldBe(["view", "create", "edit", "delete", "restore", "send", "export", "print"]);
+    }
+
+    [Fact]
+    public void Procurement_has_the_item_and_the_lists_it_picks_from_in_its_basic_section_and_nothing_else_yet()
+    {
+        var nodes = Manifest("procurement").Nodes();
+
+        nodes[0].Name.ShouldBe("Procurement");
+        nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
+        nodes.Where(node => node.ParentCode == "procurement.basic").Select(node => node.Name).ShouldBe(["Item", "Item Category", "Manufacturer", "Unit of Measure"]);
+        nodes.ShouldNotContain(node => node.ParentCode == "procurement.activity" || node.ParentCode == "procurement.report" || node.ParentCode == "procurement.settings");
+
+        // Four pages, each with the usual actions of a page of records.
+        Manifest("procurement").PermissionCodes().Count.ShouldBe(4 * PermissionActions.Records.Count);
     }
 
     [Fact]
@@ -114,7 +133,7 @@ public sealed class ManifestTests
 
         nodes.ShouldNotContain(node => node.Type == ManifestNodeType.Section);
         nodes.Where(node => node.Type == ManifestNodeType.Menu).Select(node => node.Name).ShouldBe(
-            ["Typography", "Theme", "Navbar", "Sidebar", "Layout", "Login Page", "Organization Defaults"]);
+            ["Typography", "Theme", "Navbar", "Sidebar", "Layout", "Mail", "Login Page", "Organization Defaults"]);
         nodes.Where(node => node.Type == ManifestNodeType.Menu).ShouldAllBe(menu => menu.ParentCode == "settings");
     }
 
@@ -219,7 +238,18 @@ public sealed class ManifestTests
         ["operations.basic.payment-schedules"] = "calendar-clock",
         ["operations.basic.terms-and-conditions"] = "scroll-text",
         ["operations.basic.document-types"] = "file-text",
+        ["operations.activity.rfqs"] = "file-question",
         ["operations.settings.branch-settings"] = "sliders-horizontal",
+        ["operations.settings.rfq-settings"] = "sliders-horizontal",
+        ["procurement"] = "shopping-cart",
+        ["procurement.basic"] = "layers",
+        ["procurement.activity"] = "clock",
+        ["procurement.report"] = "table",
+        ["procurement.settings"] = "wrench",
+        ["procurement.basic.items"] = "package",
+        ["procurement.basic.item-categories"] = "tags",
+        ["procurement.basic.manufacturers"] = "factory",
+        ["procurement.basic.units-of-measure"] = "ruler",
         ["finance"] = "wallet",
         ["finance.basic"] = "layers",
         ["finance.activity"] = "clock",
@@ -244,6 +274,7 @@ public sealed class ManifestTests
         ["settings.navbar"] = "panel-top",
         ["settings.sidebar"] = "panel-left",
         ["settings.layout"] = "layout-dashboard",
+        ["settings.mail"] = "mail",
         ["settings.login-page"] = "log-in",
         ["settings.organization-defaults"] = "sliders-horizontal",
     };
@@ -265,12 +296,19 @@ public sealed class ManifestTests
         ["operations.basic.payment-schedules.payment-schedule"] = "/operations/payment-schedules",
         ["operations.basic.terms-and-conditions.terms-and-conditions"] = "/operations/terms-and-conditions",
         ["operations.basic.document-types.document-type"] = "/operations/document-types",
+        ["operations.activity.rfqs.rfq"] = "/operations/rfqs",
         ["operations.settings.branch-settings.branch-settings"] = "/operations/branch-settings",
+        ["operations.settings.rfq-settings.rfq-settings"] = "/operations/rfq-settings",
+        ["procurement.basic.items.item"] = "/procurement/items",
+        ["procurement.basic.item-categories.item-category"] = "/procurement/item-categories",
+        ["procurement.basic.manufacturers.manufacturer"] = "/procurement/manufacturers",
+        ["procurement.basic.units-of-measure.unit-of-measure"] = "/procurement/units-of-measure",
         ["settings.typography.typography"] = "/settings/typography",
         ["settings.theme.theme"] = "/settings/theme",
         ["settings.navbar.navbar"] = "/settings/navbar",
         ["settings.sidebar.sidebar"] = "/settings/sidebar",
         ["settings.layout.layout"] = "/settings/layout",
+        ["settings.mail.mail"] = "/settings/mail",
         ["settings.login-page.login-page"] = "/settings/login-page",
         ["settings.organization-defaults.organization-defaults"] = "/settings/organization-defaults",
     };
@@ -315,7 +353,7 @@ public sealed class ManifestTests
     [Fact]
     public void Only_the_personal_settings_pages_and_their_menus_are_personal()
     {
-        string[] personal = ["typography", "theme", "navbar", "sidebar", "layout"];
+        string[] personal = ["typography", "theme", "navbar", "sidebar", "layout", "mail"];
         var expected = personal.SelectMany(name => new[] { $"settings.{name}", $"settings.{name}.{name}" }).Order().ToList();
 
         AllNodes().Where(node => node.IsPersonal).Select(node => node.Code).Order().ToList().ShouldBe(expected);
@@ -340,7 +378,7 @@ public sealed class ManifestTests
     [Fact]
     public void The_modules_are_listed_business_first_and_that_list_is_the_order_they_are_given()
     {
-        PermissionManifests.All.Select(manifest => manifest.ModuleCode).ShouldBe(["administration", "hr", "operations", "finance", "settings"]);
+        PermissionManifests.All.Select(manifest => manifest.ModuleCode).ShouldBe(["administration", "hr", "operations", "procurement", "finance", "settings"]);
     }
 
     [Fact]
@@ -423,6 +461,14 @@ public sealed class ManifestTests
         var constants = ConstantsIn(typeof(PermissionCodes)).ToHashSet();
 
         Manifest("operations").PermissionCodes().Where(code => !constants.Contains(code)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Every_permission_of_the_procurement_module_has_a_constant()
+    {
+        var constants = ConstantsIn(typeof(PermissionCodes)).ToHashSet();
+
+        Manifest("procurement").PermissionCodes().Where(code => !constants.Contains(code)).ShouldBeEmpty();
     }
 
     [Fact]

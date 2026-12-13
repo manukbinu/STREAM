@@ -79,6 +79,8 @@ public static class AuthzChangeRecorder
         typeof(PasswordResetToken), // a reset link changes no permission; using one ends sessions (UserSession)
         typeof(AuthzChange), // the feed itself
         typeof(MailConfiguration), // how email is sent changes nobody's permissions
+        typeof(UserMailAccount), // the address a person sends mail from changes nobody's permissions
+        typeof(MailDispatch), // the memory of which sends were made changes nobody's permissions
         typeof(OutboxMessage), // activity events
     ];
 

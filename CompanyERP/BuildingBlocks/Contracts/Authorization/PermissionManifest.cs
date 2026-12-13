@@ -17,6 +17,9 @@ public static class PermissionActions
     public const string Print = "print";
     public const string Import = "import";
 
+    /// <summary>Sending something out of the application to somebody outside it: an RFQ's enquiries to its suppliers.</summary>
+    public const string Send = "send";
+
     // The life cycle of a financial year or period (Stage 5B). Each is a permission of its own, so reopening what is locked can be given to fewer people
     // than reopening what is only closed.
     public const string Open = "open";
@@ -43,6 +46,7 @@ public static class PermissionActions
         (Lock, "Lock"),
         (Reopen, "Reopen"),
         (ReopenLocked, "Reopen locked"),
+        (Send, "Send"),
         (All, "All actions"),
     ];
 
@@ -57,6 +61,9 @@ public static class PermissionActions
 
     /// <summary>For a page of records that have a life cycle (financial years and periods): the usual record actions without export and print, and the five of the life cycle.</summary>
     public static readonly IReadOnlyList<string> Financial = [View, Create, Edit, Delete, Restore, Open, Close, Lock, Reopen, ReopenLocked];
+
+    /// <summary>For a page of records that are sent out as well as kept (the RFQ): the usual record actions, and who may send them.</summary>
+    public static readonly IReadOnlyList<string> Sendable = [View, Create, Edit, Delete, Restore, Send, Export, Print];
 }
 
 public enum ManifestNodeType

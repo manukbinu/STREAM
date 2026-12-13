@@ -3,6 +3,7 @@ import { Router, provideRouter, type ActivatedRouteSnapshot, type CanActivateFn,
 import { PermissionStore } from '@erp/core';
 import { LayoutPage } from './layout/layout';
 import { LoginPageSettingsPage } from './login-page/login-page';
+import { MailAccountPage } from './mail-account/mail-account-page';
 import { NavbarPage } from './navbar/navbar';
 import { OrganizationDefaultsPage } from './organization-defaults/organization-defaults';
 import { SETTINGS_ROUTES } from './settings.routes';
@@ -17,12 +18,21 @@ describe('the Settings routes', () => {
   const routeOf = (path: string): Route => SETTINGS_ROUTES.find((candidate) => candidate.path === path) as Route;
   const loaded = (path: string) => (routeOf(path).loadComponent as () => Promise<unknown>)();
 
-  it('are the seven menus of the module, each a screen of its own, and nothing else', () => {
-    expect(SETTINGS_ROUTES.map((route) => route.path)).toEqual(['typography', 'theme', 'navbar', 'sidebar', 'layout', 'login-page', 'organization-defaults']);
+  it('are the eight menus of the module, each a screen of its own, and nothing else', () => {
+    expect(SETTINGS_ROUTES.map((route) => route.path)).toEqual(['typography', 'theme', 'navbar', 'sidebar', 'layout', 'mail', 'login-page', 'organization-defaults']);
   });
 
   it('are loaded when they are opened, each with a title', async () => {
-    const screens = { typography: TypographyPage, theme: ThemePage, navbar: NavbarPage, sidebar: SidebarPage, layout: LayoutPage, 'login-page': LoginPageSettingsPage, 'organization-defaults': OrganizationDefaultsPage };
+    const screens = {
+      typography: TypographyPage,
+      theme: ThemePage,
+      navbar: NavbarPage,
+      sidebar: SidebarPage,
+      layout: LayoutPage,
+      mail: MailAccountPage,
+      'login-page': LoginPageSettingsPage,
+      'organization-defaults': OrganizationDefaultsPage,
+    };
 
     for (const [path, screen] of Object.entries(screens)) {
       expect(typeof routeOf(path).loadComponent).toBe('function');
@@ -35,6 +45,14 @@ describe('the Settings routes', () => {
     it('is open to everybody who is signed in, and asks before a preview that was not kept is thrown away', () => {
       expect(routeOf(path).canActivate).toBeUndefined();
       expect(routeOf(path).canDeactivate).toEqual([unsavedAppearanceGuard]);
+    });
+  });
+
+  describe('the personal screen mail', () => {
+    it('is open to everybody who is signed in, with no permission asked for, and asks before changes that were not saved are lost', () => {
+      expect(routeOf('mail').canActivate).toBeUndefined();
+      expect(routeOf('mail').canDeactivate).toEqual([unsavedChangesGuard]);
+      expect(routeOf('mail').title).toBe('Mail');
     });
   });
 

@@ -1,0 +1,192 @@
+using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Administration.Domain.Organization;
+using CompanyERP.SharedKernel.Entities;
+using CompanyERP.SharedKernel.Results;
+
+namespace CompanyERP.Administration.Domain.Procurement;
+
+/// <summary>What a person types about an item, as typed. The entity tidies it.</summary>
+public sealed record ItemProfile(
+    string Code,
+    string Name,
+    string? Specification = null,
+    long? CategoryId = null,
+    long? UnitId = null,
+    long? ManufacturerId = null,
+    string? ManufacturerPartNumber = null);
+
+/// <summary>
+/// A thing the company buys and sells, as it is known in the company: the item ID people say, a name, its specification as a manufacturer would read it, and what kind of thing
+/// it is, how it is counted and who makes it. It belongs to the company, so a customer's RFQ read in any branch finds it. What belongs to it (the material numbers customers call
+/// it by, and the suppliers named for it) are rows of their own that name it; a change to them is written in the log as a change of the item, and moves its version.
+/// </summary>
+[ActivityScope("Procurement", "Basic")]
+public sealed class Item : ProcurementEntry
+{
+    public const int MaxName = 200;
+    public const int MaxSpecification = 4000;
+    public const int MaxPartNumber = 100;
+
+    private Item()
+    {
+    }
+
+    /// <summary>The item ID as the company writes it, such as ITM-00012. Unique in the company among live items.</summary>
+    public string Code { get; private set; } = string.Empty;
+
+    [OperationalData]
+    public string NormalizedCode { get; private set; } = string.Empty;
+
+    public string Name { get; private set; } = string.Empty;
+
+    /// <summary>The description a manufacturer would quote from: sizes, materials, ratings. It goes to suppliers as it is written.</summary>
+    public string? Specification { get; private set; }
+
+    public long? CategoryId { get; private set; }
+
+    public long? UnitId { get; private set; }
+
+    public long? ManufacturerId { get; private set; }
+
+    /// <summary>The number the manufacturer gives the item (EC2DA).</summary>
+    public string? ManufacturerPartNumber { get; private set; }
+
+    /// <summary>Goes up when only the customers' material numbers or the suppliers change, so that the row's version moves with them.</summary>
+    [OperationalData]
+    public int Revision { get; private set; }
+
+    public override string AuditLabel => Name;
+
+    protected override string Noun => "Item";
+
+    /// <exception cref="DomainException">A part is not acceptable. The validators judge them first.</exception>
+    public static Item Create(ItemProfile profile, bool isActive = true)
+    {
+        var item = new Item { IsActive = isActive };
+        item.Update(profile);
+        return item;
+    }
+
+    /// <exception cref="DomainException">A part is not acceptable.</exception>
+    public void Update(ItemProfile profile)
+    {
+        var code = OrgText.CleanRequired(profile.Code);
+        var name = ProcurementText.TidyRequired(profile.Name);
+        var specification = OrgText.Clean(profile.Specification);
+        var partNumber = ProcurementText.Tidy(profile.ManufacturerPartNumber);
+
+        if (!OrgText.IsCode(code))
+        {
+            throw new DomainException("item.invalid_code", "An item ID is 1 to 30 letters, digits, hyphens or underscores.");
+        }
+
+        if (name.Length is 0 or > MaxName)
+        {
+            throw new DomainException("item.invalid_name", $"An item needs a name of at most {MaxName} characters.");
+        }
+
+        if (specification is { Length: > MaxSpecification })
+        {
+            throw new DomainException("item.invalid_specification", $"The specification can have at most {MaxSpecification} characters.");
+        }
+
+        if (partNumber is { Length: > MaxPartNumber })
+        {
+            throw new DomainException("item.invalid_part_number", $"The manufacturer part number can have at most {MaxPartNumber} characters.");
+        }
+
+        Code = code;
+        NormalizedCode = OrgText.NormalizeCode(code);
+        Name = name;
+        Specification = specification;
+        CategoryId = profile.CategoryId;
+        UnitId = profile.UnitId;
+        ManufacturerId = profile.ManufacturerId;
+        ManufacturerPartNumber = partNumber;
+    }
+
+    /// <summary>Says in the log what changed among the rows that belong to the item, and moves its version.</summary>
+    public void RecordRelatedChange(string description, object? oldValues, object? newValues)
+    {
+        Revision++;
+        Raise(ActivityNames.Update, description, oldValues, newValues);
+    }
+}
+
+/// <summary>The number a customer calls an item by (ADNOC's material number 120013162014). Changes are logged as changes of the item.</summary>
+[NotAudited]
+public sealed class ItemCustomerCode : CompanyEntity
+{
+    public const int MaxMaterialNumber = 100;
+
+    private ItemCustomerCode()
+    {
+    }
+
+    public long ItemId { get; private set; }
+
+    public long CustomerId { get; private set; }
+
+    public string MaterialNumber { get; private set; } = string.Empty;
+
+    public string NormalizedMaterialNumber { get; private set; } = string.Empty;
+
+    public static ItemCustomerCode Create(Item item, long customerId, string materialNumber) => new()
+    {
+        ItemId = item.Id,
+        CompanyId = item.CompanyId,
+        CustomerId = customerId,
+        MaterialNumber = ProcurementText.TidyRequired(materialNumber),
+        NormalizedMaterialNumber = ProcurementText.Normalize(materialNumber),
+    };
+
+    /// <summary>The form a material number is judged and looked up by.</summary>
+    public static string Normalized(string? materialNumber) => ProcurementText.Normalize(materialNumber);
+}
+
+/// <summary>That a supplier is named for an item: the first place an enquiry for the item looks. Changes are logged as changes of the item.</summary>
+[NotAudited]
+public sealed class ItemSupplier : CompanyEntity
+{
+    private ItemSupplier()
+    {
+    }
+
+    public long ItemId { get; private set; }
+
+    public long SupplierId { get; private set; }
+
+    public static ItemSupplier Create(Item item, long supplierId) => new() { ItemId = item.Id, CompanyId = item.CompanyId, SupplierId = supplierId };
+}
+
+/// <summary>That a supplier deals in a manufacturer's goods. Changes are logged as changes of the supplier.</summary>
+[NotAudited]
+public sealed class SupplierManufacturer : CompanyEntity
+{
+    private SupplierManufacturer()
+    {
+    }
+
+    public long SupplierId { get; private set; }
+
+    public long ManufacturerId { get; private set; }
+
+    public static SupplierManufacturer Create(Supplier supplier, long manufacturerId) =>
+        new() { SupplierId = supplier.Id, CompanyId = supplier.CompanyId, ManufacturerId = manufacturerId };
+}
+
+/// <summary>That a supplier deals in a category of items. Changes are logged as changes of the supplier.</summary>
+[NotAudited]
+public sealed class SupplierItemCategory : CompanyEntity
+{
+    private SupplierItemCategory()
+    {
+    }
+
+    public long SupplierId { get; private set; }
+
+    public long ItemCategoryId { get; private set; }
+
+    public static SupplierItemCategory Create(Supplier supplier, long itemCategoryId) =>
+        new() { SupplierId = supplier.Id, CompanyId = supplier.CompanyId, ItemCategoryId = itemCategoryId };
+}

@@ -7,8 +7,11 @@ using CompanyERP.Administration.Domain.Countries;
 using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.LoginPage;
 using CompanyERP.Administration.Domain.Media;
+using CompanyERP.Administration.Domain.Notifications;
 using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Administration.Domain.Preferences;
+using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Administration.Domain.WorkingContexts;
 using CompanyERP.Common.Infrastructure.Outbox;
@@ -105,6 +108,58 @@ public sealed class AdministrationDbContext(
 
     public DbSet<SupplierFile> SupplierFiles => Set<SupplierFile>();
 
+    public DbSet<SupplierManufacturer> SupplierManufacturers => Set<SupplierManufacturer>();
+
+    public DbSet<SupplierItemCategory> SupplierItemCategories => Set<SupplierItemCategory>();
+
+    public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
+
+    public IQueryable<UnitOfMeasure> UnitsOfMeasureIncludingDeleted() => UnitsOfMeasure.IncludeDeleted();
+
+    public DbSet<UnitAlias> UnitAliases => Set<UnitAlias>();
+
+    public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
+
+    public IQueryable<ItemCategory> ItemCategoriesIncludingDeleted() => ItemCategories.IncludeDeleted();
+
+    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
+
+    public IQueryable<Manufacturer> ManufacturersIncludingDeleted() => Manufacturers.IncludeDeleted();
+
+    public DbSet<ManufacturerAlias> ManufacturerAliases => Set<ManufacturerAlias>();
+
+    public DbSet<Item> Items => Set<Item>();
+
+    public IQueryable<Item> ItemsIncludingDeleted() => Items.IncludeDeleted();
+
+    public DbSet<ItemCustomerCode> ItemCustomerCodes => Set<ItemCustomerCode>();
+
+    public DbSet<ItemSupplier> ItemSuppliers => Set<ItemSupplier>();
+
+    public DbSet<Rfq> Rfqs => Set<Rfq>();
+
+    public IQueryable<Rfq> RfqsIncludingDeleted() => Rfqs.IncludeDeleted();
+
+    public DbSet<RfqLine> RfqLines => Set<RfqLine>();
+
+    public DbSet<RfqFile> RfqFiles => Set<RfqFile>();
+
+    public DbSet<RfqEnquiry> RfqEnquiries => Set<RfqEnquiry>();
+
+    public DbSet<RfqEnquiryLine> RfqEnquiryLines => Set<RfqEnquiryLine>();
+
+    public DbSet<RfqEnquiryFile> RfqEnquiryFiles => Set<RfqEnquiryFile>();
+
+    public DbSet<RfqImport> RfqImports => Set<RfqImport>();
+
+    public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
+
+    public DbSet<RfqSettings> RfqSettings => Set<RfqSettings>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<NotificationRead> NotificationReads => Set<NotificationRead>();
+
     public IQueryable<T> AcrossBranches<T>(bool includeDeleted = false)
         where T : BranchEntity =>
         includeDeleted
@@ -153,6 +208,16 @@ public sealed class AdministrationDbContext(
 
     public async Task LockOrganizationDefaultsAsync(CancellationToken cancellationToken) =>
         _ = await Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({OrganizationDefaultsLockKey})", cancellationToken);
+
+    public async Task LockDocumentNumberAsync(string kind, int year, CancellationToken cancellationToken)
+    {
+        var company = _org.CompanyId ?? throw new OrgContextNotSetException("A document number is taken in a company.");
+
+        // One lock for each company, kind and year, so only the saves that would give the same number wait for each other. The key is hashed by the database into the lock's number: two keys that
+        // happen to share one only wait for each other when they need not, which does no harm. The key is data, never part of the statement.
+        var key = $"document-number:{company}:{kind}:{year}";
+        _ = await Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+    }
 
     public async Task<bool> LockFinancialYearAsync(long companyId, long yearId, bool exclusive, CancellationToken cancellationToken)
     {

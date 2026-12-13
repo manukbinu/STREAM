@@ -45,6 +45,11 @@ interface Start {
  */
 const serverErrors: [FormControl, string][] = [];
 
+/** A file that is chosen already, for the demonstrations: its name and its weight are what the control shows. */
+function sampleFile(name: string, bytes: number): File {
+  return new File([new ArrayBuffer(bytes)], name);
+}
+
 function control<T>(value: T, { required, touched, disabled, server }: Start = {}): FormControl<T> {
   const created = new FormControl<T>(value, { nonNullable: true, validators: required ? [Validators.required] : [] });
   if (server) {
@@ -278,6 +283,10 @@ export class KitFormsSection {
   protected readonly uploads = {
     document: new FormControl<File | null>(null),
     picture: new FormControl<File | null>(null),
+    several: new FormControl<readonly File[] | null>(null),
+    full: new FormControl<readonly File[] | null>([sampleFile('Enquiry 2026-0012.pdf', 482_000), sampleFile('Quantities.xlsx', 21_500)]),
+    required: control<readonly File[] | null>(null, { required: true, touched: true }),
+    readonly: new FormControl<readonly File[] | null>([sampleFile('Enquiry 2026-0012.pdf', 482_000)]),
   };
 
   protected readonly switches = {
@@ -478,6 +487,11 @@ export class KitFormsSection {
       name: 'Save and New',
       note: 'Create mode: saves, starts over, and keeps the country.',
       open: () => this.openCompany('Save and New', { title: 'Add company', saveAndNew: true }, { outcome: 'works', keep: ['country'], initial: { country: 'IN' } }),
+    },
+    {
+      name: 'Another verb',
+      note: 'The one filled button says what it does ("Read files"), not "Save": everything else is the same, from the check of the fields to the answer of the server.',
+      open: () => this.openCompany('Another verb', { title: 'Import company from a file' }, { outcome: 'works', compact: true, saveLabel: 'Read files' }),
     },
     {
       name: 'A small one',

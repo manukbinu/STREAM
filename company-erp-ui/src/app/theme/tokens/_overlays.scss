@@ -52,6 +52,14 @@
   --erp-drawer-margin: var(--erp-space-2);
   --erp-drawer-radius: var(--erp-radius-xl);
   --erp-drawer-title-size: var(--erp-font-size-lg);
+
+  // The inbox bell: a count on the bell, and the panel that lists what the person was told. The panel is as wide as this unless the window is narrower.
+  --erp-inbox-width: 24rem;
+  --erp-inbox-count-size: 1.125rem;
+  --erp-inbox-count-padding-x: var(--erp-space-1);
+  --erp-inbox-count-font-size: var(--erp-font-size-xs);
+  --erp-inbox-dot-size: 0.5rem;
+  --erp-inbox-body-lines: 2;
 }
 
 @mixin theme {
@@ -60,6 +68,14 @@
   --erp-menu-item-pressed-bg: var(--erp-color-pressed);
   --erp-menu-item-selected-bg: var(--erp-color-primary-subtle);
   --erp-menu-item-danger-hover-bg: var(--erp-color-danger-subtle);
+
+  // The inbox bell. Only aliases of tier 2 colours, so the audit of those covers the pairs: the count is the danger button's fill and its words, the
+  // unread dot is the brand colour that marks the chosen tab (3:1 on every surface), and a row is a menu row.
+  --erp-inbox-count-bg: var(--erp-color-danger);
+  --erp-inbox-count-color: var(--erp-color-on-danger);
+  --erp-inbox-dot-color: var(--erp-color-primary);
+  --erp-inbox-item-hover-bg: var(--erp-color-hover);
+  --erp-inbox-muted-color: var(--erp-color-text-muted);
 
   // A toast is glass in the colour of what it says: green when something worked, red when it failed, orange for anything else. The tint is the colour over
   // the surface, as see-through as the other glass (opaque with the effects off). The title and icon are a shade of the same hue mixed towards the text

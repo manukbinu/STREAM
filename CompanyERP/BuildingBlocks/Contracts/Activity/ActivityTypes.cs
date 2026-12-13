@@ -50,6 +50,14 @@ public static class ActivityTypes
     public const string LockFinancialPeriod = "LockFinancialPeriod";
     public const string ReopenFinancialPeriod = "ReopenFinancialPeriod";
 
+    // The life cycle of an RFQ after it is written: handed to the people who approve RFQs, accepted by one of them, or sent back with a reason. The entity raises the entry itself.
+    public const string SubmitRfq = "SubmitRfq";
+    public const string ApproveRfq = "ApproveRfq";
+    public const string ReturnRfq = "ReturnRfq";
+
+    /// <summary>An enquiry of an approved RFQ was sent to one supplier, named by its code only. The first one makes the RFQ Sent.</summary>
+    public const string SendRfq = "SendRfq";
+
     /// <summary>A company, branch, financial year or period, user or role was switched on or off.</summary>
     public const string ChangeStatus = "ChangeStatus";
 
@@ -112,4 +120,17 @@ public static class InternalRoutes
 
     /// <summary>The change feed: <c>GET {SecurityChanges}?after={cursor}</c>. Without a cursor it only returns the current one.</summary>
     public const string SecurityChanges = "/internal/v1/security/changes";
+
+    /// <summary>The roles that are switched on, by id, code and name (<see cref="Security.RoleOption"/>): what a service that addresses work to a role offers to choose from.</summary>
+    public const string Roles = "/internal/v1/roles";
+
+    /// <summary>Identity's endpoint that sends one email as a person, with the mail account that person set up (<see cref="Mail.SendMailRequest"/>).</summary>
+    public const string MailSend = "/internal/v1/mail/send";
+}
+
+/// <summary>The names of the HTTP clients a service asks the factory for, so that the one that registers a client and the one that uses it cannot disagree.</summary>
+public static class InternalClients
+{
+    /// <summary>Identity's internal port, with the key the services share.</summary>
+    public const string Identity = "identity-internal";
 }

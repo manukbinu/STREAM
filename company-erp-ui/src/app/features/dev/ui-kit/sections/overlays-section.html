@@ -210,6 +210,77 @@
 </erp-card>
 
 <erp-card
+  heading="Inbox bell"
+  subheading="The bell in the top bar: the number of things the person has not read, and a glass panel that lists them. The screen gives it the list and the count and hears what the person did; it owns nothing. Unread is a dot and a word, never colour alone."
+>
+  <div class="row">
+    <div class="demo">
+      <erp-inbox-bell
+        [items]="told()"
+        [unreadCount]="unread()"
+        (opened)="bellOpened()"
+        (itemSelected)="bellSelected($event)"
+        (markAllRead)="bellMarkedAll()"
+      />
+      <p class="caption">Two unread: choosing one reads it and closes the panel; "Mark all as read" keeps it open.</p>
+    </div>
+    <div class="demo">
+      <erp-inbox-bell [items]="lines" [unreadCount]="250" />
+      <p class="caption">More than 99 unread: the count stops at 99+, and the name keeps the true number.</p>
+    </div>
+    <div class="demo">
+      <erp-inbox-bell [items]="nothing" [unreadCount]="0" />
+      <p class="caption">Nothing: "You are all caught up."</p>
+    </div>
+    <div class="demo">
+      <erp-inbox-bell [items]="nothing" [unreadCount]="0" [loading]="true" />
+      <p class="caption">Loading, with nothing to show yet.</p>
+    </div>
+    <div class="demo">
+      <erp-inbox-bell [items]="nothing" [unreadCount]="0" error="The notifications could not be loaded." (retry)="bellRetried()" />
+      <p class="caption">It failed, and says why, with a button that asks again.</p>
+    </div>
+  </div>
+  <div class="row">
+    <erp-button size="sm" variant="ghost" icon="refresh-cw" (action)="bellReset()">Make them unread again</erp-button>
+  </div>
+  <p class="caption" aria-live="polite">{{ bellResult() }}</p>
+</erp-card>
+
+<erp-card
+  heading="Print and export menu"
+  subheading="One menu in the actions of a list, or of a record's window: Print opens the PDF in a tab of its own, and the two downloads save it as a PDF or an Excel file. What it makes is what the list shows when the person chooses, without its paging. What is in the menu follows what the person may do."
+>
+  <div class="row">
+    <div class="demo">
+      <erp-export-menu url="/demo/items" subject="items" fileName="Items" [params]="demoQuery" printPermission="demo.print" exportPermission="demo.export" />
+      <p class="caption">May print and export.</p>
+    </div>
+    <div class="demo">
+      <erp-export-menu url="/demo/items" subject="the suppliers" fileName="Suppliers" [params]="demoQuery" printPermission="demo.print" exportPermission="demo.nothing" />
+      <p class="caption">May print, and not export.</p>
+    </div>
+    <div class="demo">
+      <erp-export-menu url="/demo/items" subject="the units" fileName="Units" [params]="demoQuery" printPermission="demo.nothing" exportPermission="demo.export" />
+      <p class="caption">May export, and not print.</p>
+    </div>
+    <div class="demo">
+      <erp-export-menu url="/demo/items" subject="nothing" fileName="Nothing" [params]="demoQuery" printPermission="demo.nothing" exportPermission="demo.nothing" />
+      <p class="caption">May do neither: the menu is not there.</p>
+    </div>
+    <div class="demo">
+      <erp-export-menu url="/demo/too-long" subject="a long list" fileName="Long" [params]="demoQuery" printPermission="demo.print" exportPermission="demo.export" />
+      <p class="caption">A list that is too long: the server's words say how long, and nothing is cut.</p>
+    </div>
+    <div class="demo">
+      <erp-export-menu url="/demo/blocked" subject="a blocked tab" fileName="Blocked" [params]="demoQuery" printPermission="demo.print" exportPermission="demo.export" />
+      <p class="caption">A browser that blocks the new tab: Print saves the PDF instead, and says so.</p>
+    </div>
+  </div>
+  <p class="caption" aria-live="polite">{{ exported.said() }}</p>
+</erp-card>
+
+<erp-card
   heading="Drawer"
   subheading="A glass sheet that comes in from an edge of the window over the page, for a secondary task that does not need a record's modal: the filters of a list on a phone, the working-context sheet. The page behind is inert, focus is trapped in the sheet and goes back to what opened it, and Escape, the close button and a press on the dimmed page close it."
 >

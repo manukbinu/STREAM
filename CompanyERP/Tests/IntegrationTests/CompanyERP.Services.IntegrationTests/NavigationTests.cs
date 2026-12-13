@@ -29,6 +29,7 @@ public sealed class NavigationTests(PlatformFixture platform)
         "  settings.navbar [menu] icon=panel-top route=/settings/navbar",
         "  settings.sidebar [menu] icon=panel-left route=/settings/sidebar",
         "  settings.layout [menu] icon=layout-dashboard route=/settings/layout",
+        "  settings.mail [menu] icon=mail route=/settings/mail",
     ];
 
     /// <summary>A module that has no menu yet, as the menu shows it: its four standard sections with nothing in them.</summary>
@@ -100,9 +101,20 @@ public sealed class NavigationTests(PlatformFixture platform)
             "    operations.basic.terms-and-conditions [menu] icon=scroll-text route=/operations/terms-and-conditions",
             "    operations.basic.document-types [menu] icon=file-text route=/operations/document-types",
             "  operations.activity [section] icon=clock route=-",
+            "    operations.activity.rfqs [menu] icon=file-question route=/operations/rfqs",
             "  operations.report [section] icon=table route=-",
             "  operations.settings [section] icon=wrench route=-",
             "    operations.settings.branch-settings [menu] icon=sliders-horizontal route=/operations/branch-settings",
+            "    operations.settings.rfq-settings [menu] icon=sliders-horizontal route=/operations/rfq-settings",
+            "procurement [module] icon=shopping-cart route=-",
+            "  procurement.basic [section] icon=layers route=-",
+            "    procurement.basic.items [menu] icon=package route=/procurement/items",
+            "    procurement.basic.item-categories [menu] icon=tags route=/procurement/item-categories",
+            "    procurement.basic.manufacturers [menu] icon=factory route=/procurement/manufacturers",
+            "    procurement.basic.units-of-measure [menu] icon=ruler route=/procurement/units-of-measure",
+            "  procurement.activity [section] icon=clock route=-",
+            "  procurement.report [section] icon=table route=-",
+            "  procurement.settings [section] icon=wrench route=-",
             .. EmptyModule("finance", "wallet"),
             "settings [module] icon=settings route=-",
             .. PersonalMenus,
@@ -297,7 +309,7 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         Collect(body.GetProperty("modules"));
 
-        items.Count.ShouldBe(46, "the dashboard, 5 modules, 16 sections (Administration's Report, Operations' Activity and Report, and all those of HR and Finance have no menus yet and show as to be defined), 22 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
+        items.Count.ShouldBe(58, "the dashboard, 6 modules, 20 sections (Administration's Report, Operations' Report, Procurement's Activity, Report and Settings, and all those of HR and Finance have no menus yet and show as to be defined), 29 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
         items.ShouldAllBe(item => item.PropertyNames().SequenceEqual(new[] { "code", "name", "kind", "icon", "route", "items" }));
         items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "page", "section"]);
         items.Where(item => item.StringProperty("kind") == "page").Select(item => item.StringProperty("route")).ShouldBe(["/administration/financial-years", "/administration/financial-periods"], "a menu with several pages shows them as its children");
@@ -320,7 +332,7 @@ public sealed class NavigationTests(PlatformFixture platform)
         users.StringProperty("name").ShouldBe("User");
         users.StringProperty("route").ShouldBe("/administration/users");
         users.GetProperty("items").GetArrayLength().ShouldBe(0, "a menu with one page to open is that page");
-        body.GetProperty("modules").EnumerateArray().Select(module => module.StringProperty("name")).ShouldBe(["Dashboard", "Administration", "HR", "Operations", "Finance", "Settings"]);
+        body.GetProperty("modules").EnumerateArray().Select(module => module.StringProperty("name")).ShouldBe(["Dashboard", "Administration", "HR", "Operations", "Procurement", "Finance", "Settings"]);
     }
 
     // --- who may ask ---------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,156 @@
+@use '../../styles/mixins';
+
+:host {
+  display: inline-flex;
+}
+
+// The count sits on the corner of the bell: it is a pill that is never narrower than it is tall.
+.bell {
+  position: relative;
+  display: inline-flex;
+}
+
+.count {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--erp-inbox-count-size);
+  min-block-size: var(--erp-inbox-count-size);
+  padding-inline: var(--erp-inbox-count-padding-x);
+  border-radius: var(--erp-radius-pill);
+  background: var(--erp-inbox-count-bg);
+  color: var(--erp-inbox-count-color);
+  font-size: var(--erp-inbox-count-font-size);
+  font-weight: var(--erp-font-weight-semibold);
+  line-height: var(--erp-line-height-none);
+  pointer-events: none;
+}
+
+// The panel is in the overlay, drawn from this template.
+.panel {
+  inline-size: var(--erp-inbox-width);
+  max-inline-size: 100%;
+}
+
+// What the person is told is the panel's whole job, and "mark all as read" its one action: both stay in view while the rows scroll under them.
+.header {
+  position: sticky;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--erp-space-2);
+  padding: var(--erp-space-2) var(--erp-space-3);
+  border-block-end: var(--erp-border-width) solid var(--erp-color-border);
+  background: var(--erp-glass-bg-solid);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--erp-font-size-base);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.body {
+  padding: var(--erp-space-1);
+}
+
+.list {
+  display: grid;
+  gap: calc(var(--erp-space-1) / 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// A row is flat: it repeats, and it sits on a layer that is already glass. It says it is unread with a dot and a heavier title; the word is for a screen reader.
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--erp-space-2);
+  inline-size: 100%;
+  padding: var(--erp-space-2) var(--erp-space-3);
+  border: 0;
+  border-radius: var(--erp-menu-item-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--erp-inbox-item-hover-bg);
+}
+
+.item:focus-visible {
+  outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+  outline-offset: calc(var(--erp-focus-ring-width) * -1);
+}
+
+.dot {
+  flex: none;
+  inline-size: var(--erp-inbox-dot-size);
+  block-size: var(--erp-inbox-dot-size);
+  margin-block-start: var(--erp-space-2);
+  border-radius: var(--erp-radius-full);
+  background: transparent;
+}
+
+.item[data-unread] .dot {
+  background: var(--erp-inbox-dot-color);
+}
+
+.words {
+  display: grid;
+  gap: calc(var(--erp-space-1) / 2);
+  min-inline-size: 0;
+}
+
+.title {
+  overflow-wrap: anywhere;
+}
+
+.item[data-unread] .title {
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+// What it says is a line or two: the rest is in the record it leads to.
+.text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--erp-inbox-muted-color);
+  font-size: var(--erp-font-size-sm);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--erp-inbox-body-lines);
+  line-clamp: var(--erp-inbox-body-lines);
+}
+
+.when {
+  color: var(--erp-inbox-muted-color);
+  font-size: var(--erp-font-size-xs);
+}
+
+.placeholders {
+  display: grid;
+  gap: var(--erp-space-2);
+  padding: var(--erp-space-2) var(--erp-space-3);
+}
+
+.placeholder {
+  display: grid;
+  gap: var(--erp-space-1);
+}
+
+.failure {
+  display: block;
+  margin-block-end: var(--erp-space-2);
+}
+
+.visually-hidden {
+  @include mixins.visually-hidden;
+}

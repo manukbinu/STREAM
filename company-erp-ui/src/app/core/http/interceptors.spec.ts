@@ -208,6 +208,30 @@ describe('HTTP interceptors', () => {
       expect(error.correlationId).toBe(sent.request.headers.get('X-Correlation-Id'));
     });
 
+    it('arrive as an ApiError with the problem the server described even when a file was asked for, and its body came as bytes', async () => {
+      const call = firstValueFrom(client().get('/api/v1/procurement/items/export', { responseType: 'blob', params: { format: 'pdf' } }));
+      const sent = await request('/api/v1/procurement/items/export');
+      sent.flush(new Blob([JSON.stringify(problem(422, 'export.too_many_rows', 'The list has 12,000 rows, and at most 5,000 can be put in a file. Narrow it by search or by the filters.'))], { type: 'application/problem+json' }), {
+        status: 422,
+        statusText: 'Unprocessable Entity',
+      });
+
+      const failure = await call.catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(ApiError);
+      expect(failure).toMatchObject({ status: 422, code: 'export.too_many_rows' });
+      expect((failure as ApiError).message).toContain('Narrow it by search or by the filters.');
+    });
+
+    it('arrive as what their status says when a file was asked for and what came back is not JSON', async () => {
+      const call = firstValueFrom(client().get('/api/v1/procurement/items/export', { responseType: 'blob' }));
+      const sent = await request('/api/v1/procurement/items/export');
+      sent.flush(new Blob(['<html>Bad gateway</html>'], { type: 'text/html' }), { status: 502, statusText: 'Bad Gateway' });
+
+      const failure = await call.catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(ApiError);
+      expect(failure).toMatchObject({ status: 502, code: 'internal_error' });
+    });
+
     it('arrive as a network failure when the server does not answer', async () => {
       const call = firstValueFrom(client().get('/api/v1/public/branding'));
       const outcome = call.catch((error: unknown) => error);

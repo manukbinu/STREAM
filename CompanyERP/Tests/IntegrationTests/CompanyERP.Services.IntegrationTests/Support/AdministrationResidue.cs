@@ -23,8 +23,16 @@ internal static class AdministrationResidue
         var limit = ("first", (object)FirstTestPersonId);
 
         await AdminDb.ExecuteAsync($"DELETE FROM administration.user_working_contexts WHERE user_id >= @first AND {OldEnough}", limit);
+
+        // An enquiry to a supplier is made by whoever sends it, and in the tests that is a person who really exists in Identity (the mail goes out as them), so the id in its "created by" is
+        // not one of the tests' ids and the rule below would leave it behind, holding the lines of its RFQ and its supplier in place. It is found through its RFQ, which is the tests' own.
+        const string OldTestRfqs = $"SELECT r.id FROM administration.rfqs r WHERE r.created_by >= @first AND r.{OldEnough}";
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.rfq_enquiry_files WHERE enquiry_id IN (SELECT e.id FROM administration.rfq_enquiries e WHERE e.rfq_id IN ({OldTestRfqs}))", limit);
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.rfq_enquiry_lines WHERE enquiry_id IN (SELECT e.id FROM administration.rfq_enquiries e WHERE e.rfq_id IN ({OldTestRfqs}))", limit);
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.rfq_enquiries WHERE rfq_id IN ({OldTestRfqs})", limit);
+
         // What was added in a branch of the tests refers to that branch, so it goes before the branches.
-        foreach (var table in new[] { "supplier_documents", "supplier_terms", "supplier_contacts", "supplier_bank_accounts", "supplier_files", "suppliers", "customer_documents", "customer_terms", "customer_contacts", "customer_files", "customers", "payment_schedules", "terms_and_conditions", "document_types", "operations_settings" })
+        foreach (var table in new[] { "notification_reads", "notifications", "rfq_imports", "rfq_settings", "rfq_lines", "rfq_files", "rfqs", "document_sequences", "item_customer_codes", "item_suppliers", "supplier_manufacturers", "supplier_item_categories", "items", "unit_aliases", "units_of_measure", "manufacturer_aliases", "manufacturers", "item_categories", "supplier_documents", "supplier_terms", "supplier_contacts", "supplier_bank_accounts", "supplier_files", "suppliers", "customer_documents", "customer_terms", "customer_contacts", "customer_files", "customers", "payment_schedules", "terms_and_conditions", "document_types", "operations_settings" })
         {
             await AdminDb.ExecuteAsync($"DELETE FROM administration.{table} WHERE created_by >= @first AND {OldEnough}", limit);
         }

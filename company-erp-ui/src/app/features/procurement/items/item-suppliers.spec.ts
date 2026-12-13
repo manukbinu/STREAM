@@ -1,0 +1,123 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { beforeEach, vi } from 'vitest';
+import { expectNoAxeViolations } from '../../../../testing/axe';
+import { textOf } from '../../../../testing/dom';
+import type { ItemSupplierResolution } from './item-models';
+import { ItemSuppliers } from './item-suppliers';
+import { ItemsApi } from './items-api';
+
+const SUPPLIERS = [
+  { id: 3, code: 'SED-S003' },
+  { id: 8, code: 'SED-S008' },
+];
+
+describe('ItemSuppliers', () => {
+  const suppliersOf = vi.fn<ItemsApi['suppliersOf']>();
+
+  beforeEach(() => {
+    suppliersOf.mockReset().mockReturnValue(of({ basis: 'item', suppliers: SUPPLIERS }));
+    TestBed.configureTestingModule({ providers: [{ provide: ItemsApi, useValue: { suppliersOf } }] });
+  });
+
+  async function render(inputs: { reload?: number; unsaved?: boolean } = {}) {
+    const fixture = TestBed.createComponent(ItemSuppliers);
+    fixture.componentRef.setInput('itemId', 7);
+    if (inputs.reload !== undefined) {
+      fixture.componentRef.setInput('reload', inputs.reload);
+    }
+    if (inputs.unsaved !== undefined) {
+      fixture.componentRef.setInput('unsaved', inputs.unsaved);
+    }
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    return { fixture, element };
+  }
+
+  const answer = (resolution: ItemSupplierResolution) => suppliersOf.mockReturnValue(of(resolution));
+
+  it('asks who is asked about the saved item, and shows its suppliers by their IDs, named on the item', async () => {
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
+    expect(suppliersOf).toHaveBeenCalledWith(7);
+    expect(textOf(element)).toContain('Who is asked about this item');
+    expect(textOf(element)).toContain('SED-S008');
+    expect(textOf(element)).toContain('These are the suppliers named on this item.');
+    expect([...element.querySelectorAll('li')].map((entry) => textOf(entry))).toEqual(['SED-S003', 'SED-S008']);
+  });
+
+  it('says that the suppliers of the manufacturer are asked when none is named on the item', async () => {
+    answer({ basis: 'manufacturer', suppliers: SUPPLIERS });
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
+    expect(textOf(element)).toContain('No supplier is named on this item, so these are the suppliers that deal in its manufacturer.');
+  });
+
+  it('says that the suppliers of the category are asked when neither the item nor its manufacturer has any', async () => {
+    answer({ basis: 'category', suppliers: SUPPLIERS });
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
+    expect(textOf(element)).toContain('No supplier is named on this item or its manufacturer, so these are the suppliers that deal in its category.');
+  });
+
+  it('says what to do when nobody is found, and lists nobody', async () => {
+    answer({ basis: null, suppliers: [] });
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('No supplier is found for this item yet.'));
+    expect(textOf(element)).toContain('Name a supplier here, or link suppliers to the manufacturer or category on the Supplier window.');
+    expect(element.querySelectorAll('li').length).toBe(0);
+  });
+
+  it('shows nothing of a supplier but its ID, whatever else the answer carries', async () => {
+    suppliersOf.mockReturnValue(of({ basis: 'item', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] } as unknown as ItemSupplierResolution));
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
+    expect(textOf(element)).not.toContain('Example Supplies');
+  });
+
+  it('says why when it cannot be worked out, and shows no suppliers', async () => {
+    suppliersOf.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500, error: { code: 'server.error', detail: 'Something went wrong on our side.' } })));
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('Something went wrong on our side.'));
+    expect(textOf(element)).toContain('Who is asked could not be worked out');
+    expect(element.querySelectorAll('li').length).toBe(0);
+  });
+
+  it('asks again when the item has been saved', async () => {
+    const { fixture, element } = await render({ reload: 0 });
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
+    expect(suppliersOf).toHaveBeenCalledTimes(1);
+
+    answer({ basis: 'item', suppliers: [{ id: 9, code: 'SED-S009' }] });
+    fixture.componentRef.setInput('reload', 1);
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S009'));
+    expect(suppliersOf).toHaveBeenCalledTimes(2);
+  });
+
+  it('says that what it shows is as the item was last saved, while the suppliers named above have been changed', async () => {
+    const { fixture, element } = await render({ unsaved: false });
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
+    expect(textOf(element)).not.toContain('as the item was last saved');
+
+    fixture.componentRef.setInput('unsaved', true);
+    fixture.detectChanges();
+
+    expect(textOf(element)).toContain('This is as the item was last saved. It changes when you save.');
+  });
+
+  it('has no accessibility violations', async () => {
+    const { element } = await render();
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
+
+    await expectNoAxeViolations(element);
+  });
+});

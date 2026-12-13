@@ -1,6 +1,7 @@
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Branding;
 using CompanyERP.Administration.Infrastructure.ExchangeRates;
+using CompanyERP.Administration.Infrastructure.Documents;
 using CompanyERP.Administration.Infrastructure.Media;
 using CompanyERP.Administration.Infrastructure.Persistence;
 using CompanyERP.Common.Infrastructure.DependencyInjection;
@@ -30,6 +31,17 @@ public static class DependencyInjection
         services.AddSingleton<IMediaStore, FileMediaStore>();
         services.Configure<FilesOptions>(configuration.GetSection(FilesOptions.SectionName));
         services.AddSingleton<IPrivateFileStore, PrivateFileStore>();
+        services.AddSingleton<ISourceDocumentLoader, SourceDocumentLoader>();
+        services.AddScoped<IRoleDirectory, IdentityRoleDirectory>();
+        services.AddScoped<IMailGateway, IdentityMailGateway>();
+        services.AddSingleton<IEnquirySheetWriter, EnquirySheetWriter>();
+        services.AddSingleton<ITableDocumentWriter, TableDocumentWriter>();
+
+        // The AI reader of a layout nobody built a reader for (docs/adr/0051): it exists only where a key is configured, and the worker does nothing without one.
+        services.Configure<RfqAiOptions>(configuration.GetSection(RfqAiOptions.SectionName));
+        services.AddSingleton<IAiRfqReader, AnthropicRfqReader>();
+        services.AddHostedService<RfqAiReadingWorker>();
+        services.AddSingleton<IExportLimits, ExportLimits>();
 
         services.Configure<ExchangeRateOptions>(configuration.GetSection(ExchangeRateOptions.SectionName));
         services.AddHttpClient(OnlineExchangeRates.ClientName, client => client.Timeout = TimeSpan.FromSeconds(5));

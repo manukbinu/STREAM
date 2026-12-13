@@ -1,0 +1,63 @@
+<span class="bell">
+  <erp-icon-button
+    icon="bell"
+    [label]="name()"
+    [erpPopover]="panel"
+    erpPopoverRole="dialog"
+    [erpPopoverLabel]="text.inboxBell"
+    erpPopoverPlacement="bottom-end"
+    (opened)="onOpened()"
+  />
+  @if (unreadCount() > 0) {
+    <!-- For the eye: the name of the button already says how many, so a screen reader is not told twice. -->
+    <span class="count" aria-hidden="true">{{ count() }}</span>
+  }
+</span>
+
+<ng-template #panel>
+  <div class="panel">
+    <div class="header">
+      <h2 class="heading">{{ text.inboxBell }}</h2>
+      <erp-button size="sm" variant="ghost" [disabled]="unreadCount() === 0" (action)="markAllRead.emit()">{{ text.inboxMarkAllRead }}</erp-button>
+    </div>
+
+    <div class="body" [attr.aria-busy]="loading() ? 'true' : null">
+      @if (error(); as message) {
+        <erp-alert tone="danger">
+          <span class="failure">{{ message }}</span>
+          <erp-button size="sm" icon="refresh-cw" [loading]="loading()" (action)="retry.emit()">{{ text.inboxRetry }}</erp-button>
+        </erp-alert>
+      }
+      @if (items().length > 0) {
+        <ul class="list">
+          @for (item of items(); track item.id) {
+            <li>
+              <button type="button" class="item" [attr.data-unread]="item.isRead ? null : ''" (click)="select(item)">
+                <span class="dot" aria-hidden="true"></span>
+                <span class="words">
+                  <span class="title">{{ item.title }}@if (!item.isRead) {<span class="visually-hidden">, {{ text.inboxUnread }}</span>}</span>
+                  @if (item.body) {
+                    <span class="text">{{ item.body }}</span>
+                  }
+                  <time class="when" [attr.datetime]="item.createdAt">{{ when(item) }}</time>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else if (waiting()) {
+        <div class="placeholders">
+          @for (row of placeholders; track row) {
+            <div class="placeholder">
+              <erp-skeleton width="70%" />
+              <erp-skeleton width="45%" />
+            </div>
+          }
+        </div>
+        <span class="visually-hidden">{{ text.loading }}</span>
+      } @else if (!error()) {
+        <erp-empty-state icon="bell" [headingLevel]="3" [heading]="text.inboxEmpty" />
+      }
+    </div>
+  </div>
+</ng-template>

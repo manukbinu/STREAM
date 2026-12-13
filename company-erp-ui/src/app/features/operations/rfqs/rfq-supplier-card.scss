@@ -1,0 +1,58 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+}
+
+.fact,
+.note {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// A sentence under what an alert says.
+erp-alert .note {
+  display: block;
+  margin-block-start: var(--erp-space-1);
+}
+
+.warnings {
+  margin: 0;
+  padding-inline-start: var(--erp-space-4);
+}
+
+.own {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.muted {
+  color: var(--erp-color-text-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

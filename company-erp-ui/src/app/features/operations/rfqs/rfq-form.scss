@@ -1,0 +1,32 @@
+// Why the RFQ cannot be changed, and, before it has a number, that it will get one: said above the tabs, quietly.
+.notice {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+.number-note {
+  margin: 0 0 var(--erp-space-4);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// Where the RFQ stands, who made it and when: read, not typed, so it sits above the fields as plain facts.
+.facts {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+// An RFQ that was asked for editing and cannot be changed has no form modal around it: the window is the same, and block, as the form modal's is.
+.reading {
+  display: block;
+}
+
+// What was refused, one sentence to a line; and what is missing before a submit, as a plain list in the alert that says so.
+.message {
+  display: block;
+}
+
+.problems {
+  margin: 0;
+  padding-inline-start: var(--erp-space-5);
+}

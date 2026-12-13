@@ -28,7 +28,11 @@ public sealed class PlatformFixture : IAsyncLifetime
             // No allowance for a duplicate refresh request here, so replaying a used token is theft at once and a test need not wait ten
             // seconds to see it. The allowance itself is tested with a controllable clock, in AuthenticationLifecycleTests.
             Settings = new Dictionary<string, string> { ["Auth:RefreshReuseLeeway"] = "00:00:00" },
-            ConfigureTestHost = services => services.AddSingleton<IEmailTransport>(Email),
+            ConfigureTestHost = services =>
+            {
+                services.AddSingleton<IEmailTransport>(Email);
+                services.AddSingleton<IMailDelivery>(Delivery);
+            },
         };
 
         OrgEvents = new OrgEventsDestination(() => Identity.Server.CreateHandler());
@@ -45,11 +49,18 @@ public sealed class PlatformFixture : IAsyncLifetime
                 ["Outbox:Destinations:identity:ApiKey"] = ServiceFactory<IdentityApi>.InternalKey,
                 ["Media:StoragePath"] = MediaFolder,
                 ["Files:StoragePath"] = FilesFolder,
+
+                // A small limit, so that a list that is too long to print can be made in a test without making thousands of rows.
+                ["Exports:MaxRows"] = "100",
+
+                // The worker that has the AI reader read a file looks for one a second, so that a test need not wait.
+                ["RfqAi:PollSeconds"] = "1",
             },
             ConfigureTestHost = services =>
             {
                 services.AddControllers().AddApplicationPart(typeof(AuthorizationProbeController).Assembly);
                 People.Install(services);
+                services.AddSingleton<CompanyERP.Administration.Application.Abstractions.IAiRfqReader>(AiReader);
             },
         };
 
@@ -65,6 +76,12 @@ public sealed class PlatformFixture : IAsyncLifetime
 
     /// <summary>What Identity would have emailed.</summary>
     public CapturedEmail Email { get; } = new();
+
+    /// <summary>The AI service of the RFQ import, which is nowhere and not set up until a test says so.</summary>
+    public FakeAiReader AiReader { get; } = new();
+
+    /// <summary>What Identity would have handed to a mail service when sending as a person (an enquiry to a supplier, a test email from their own settings).</summary>
+    public CapturedDelivery Delivery { get; } = new();
 
     /// <summary>The people who exist only in the tests of the Administration service, with the permissions and scope a test gives them.</summary>
     public AdministrationPeople People { get; } = new();

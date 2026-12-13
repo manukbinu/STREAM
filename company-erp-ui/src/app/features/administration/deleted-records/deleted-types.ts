@@ -40,7 +40,7 @@ export interface DeletedType {
   /** Where its API is under `/api/v1`, when it is not one of Administration's records: such an API keeps its deleted ones under `deleted`. */
   readonly path?: string;
   /** The module its API is under when that is not Administration, for an API that answers the way Administration's do. */
-  readonly module?: 'operations';
+  readonly module?: 'operations' | 'procurement';
   /** What seeing and restoring take. None means anybody on this screen, and the server lists to each person only what is theirs to restore. */
   readonly permissions: { readonly view?: string; readonly restore?: string };
   /** It belongs to a company: there is nothing to list until one is chosen. */
@@ -106,6 +106,8 @@ const themeSettings = (values: Readonly<Record<string, string>>): readonly Detai
 // The records of Operations. This screen may not import their feature, so it states the little of each that it shows.
 
 const operationsRecords = (page: string) => ({ view: `operations.basic.${page}.view`, restore: `operations.basic.${page}.restore` });
+// The pages of Operations' Activity menu (the RFQs) have their own part of the catalog, beside the Basic one.
+const activityRecords = (page: string) => ({ view: `operations.activity.${page}.view`, restore: `operations.activity.${page}.restore` });
 
 interface DeletedListEntry extends DeletedRow {
   readonly branchName: string;
@@ -151,6 +153,40 @@ interface DeletedSupplier extends DeletedListEntry {
   readonly phone?: string | null;
   readonly email?: string | null;
   readonly address?: string | null;
+}
+
+/** What an RFQ was when it was deleted: only a draft or a returned one can be. The words are the ones its own screen uses. */
+const RFQ_STATUS_WORDS: Readonly<Record<string, string>> = {
+  draft: 'Draft',
+  submitted: 'Waiting for approval',
+  returned: 'Returned',
+  approved: 'Approved',
+  sent: 'Sent to suppliers',
+};
+
+/** A deleted RFQ: a row of the list, or the whole of it (`GET .../rfqs/{id}?includeDeleted=true`), which also has its lines and files. A supplier is never named here. */
+interface DeletedRfq extends DeletedRow {
+  readonly number: string;
+  readonly status: string;
+  readonly customerCode: string;
+  readonly customerName: string;
+  readonly customerRfqNumber: string | null;
+  readonly rfqDate: string | null;
+  readonly title: string | null;
+  readonly buyerName?: string | null;
+  readonly buyerEmail?: string | null;
+  readonly currency?: string | null;
+  readonly incoterm?: string | null;
+  readonly incotermPlace?: string | null;
+  readonly shipTo?: string | null;
+  readonly remarks?: string | null;
+  readonly lineCount?: number;
+  readonly lines?: readonly unknown[];
+  readonly files?: readonly { readonly fileName: string }[];
+  readonly createdByName: string;
+  readonly branchName: string;
+  readonly createdAt: string;
+  readonly modifiedAt?: string | null;
 }
 
 const OPERATIONS_TYPES: readonly DeletedType[] = [
@@ -259,6 +295,166 @@ const OPERATIONS_TYPES: readonly DeletedType[] = [
       ['Name', type.name],
       ['Branch', type.branchName],
       ['Was active', yesNo(type.isActive)],
+    ],
+  }),
+  define<DeletedRfq>({
+    key: 'rfqs',
+    module: 'operations',
+    plural: 'RFQs',
+    noun: 'RFQ',
+    entity: 'Rfq',
+    permissions: activityRecords('rfqs.rfq'),
+    needsCompany: true,
+    changesContext: false,
+    columns: { first: 'RFQ number', second: 'Customer', secondOf: (rfq) => `${rfq.customerCode} — ${rfq.customerName}` },
+    codeOf: (rfq) => rfq.number,
+    nameOf: (rfq) => rfq.number,
+    fieldsOf: (rfq) => [
+      ['RFQ number', rfq.number],
+      ['Status', RFQ_STATUS_WORDS[rfq.status] ?? humanize(rfq.status)],
+      ['Customer', `${rfq.customerCode} — ${rfq.customerName}`],
+      ["Customer's RFQ number", rfq.customerRfqNumber],
+      ['RFQ date', rfq.rfqDate === null ? null : formatDate(rfq.rfqDate)],
+      ['Title', rfq.title],
+      ['Buyer name', rfq.buyerName],
+      ['Buyer email', rfq.buyerEmail],
+      ['Currency', rfq.currency],
+      ['Incoterm', rfq.incoterm],
+      ['Incoterm place', rfq.incotermPlace],
+      ['Ship to', rfq.shipTo],
+      ['Remarks', rfq.remarks],
+      ['Lines', rfq.lines?.length ?? rfq.lineCount],
+      ['Files', rfq.files?.map((file) => file.fileName).join(', ')],
+      ['Created by', rfq.createdByName],
+      ['Branch', rfq.branchName],
+      ...history({ createdAt: rfq.createdAt, modifiedAt: rfq.modifiedAt ?? null }),
+    ],
+  }),
+];
+
+// The records of Procurement. This screen may not import their feature either, so it states the little of each that it shows. They belong to the
+// company and to no branch. A supplier is never shown by its name, so an item names the suppliers it has by their IDs.
+
+const procurementRecords = (page: string) => ({ view: `procurement.basic.${page}.view`, restore: `procurement.basic.${page}.restore` });
+
+/** The other names of a unit or a manufacturer on one line; nothing when there are none. */
+const otherNames = (names: readonly string[] | undefined): string | null => (names !== undefined && names.length > 0 ? names.join(', ') : null);
+
+interface DeletedUnit extends DeletedRow {
+  readonly code: string;
+  readonly name: string;
+  readonly aliases?: readonly string[];
+  readonly isActive: boolean;
+}
+
+interface DeletedItemCategory extends DeletedRow {
+  readonly name: string;
+  readonly isActive: boolean;
+}
+
+interface DeletedManufacturer extends DeletedRow {
+  readonly name: string;
+  readonly countryCode: string | null;
+  readonly aliases?: readonly string[];
+  readonly isActive: boolean;
+}
+
+interface DeletedItem extends DeletedRow {
+  readonly code: string;
+  readonly name: string;
+  readonly specification?: string | null;
+  readonly category: string | null;
+  readonly unit: string | null;
+  readonly manufacturer: string | null;
+  readonly manufacturerPartNumber: string | null;
+  readonly customerCodes?: readonly { readonly customerCode: string; readonly materialNumber: string }[];
+  readonly suppliers?: readonly { readonly code: string }[];
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly modifiedAt: string | null;
+}
+
+/** For the lists of records that have a name and nothing like a code or a branch to put beside it: whether they were in use when they were deleted. */
+const wasActive = { first: 'Name', second: 'Was active', secondOf: (row: { readonly isActive: boolean }) => yesNo(row.isActive) };
+
+const PROCUREMENT_TYPES: readonly DeletedType[] = [
+  define<DeletedItem>({
+    key: 'items',
+    module: 'procurement',
+    plural: 'Items',
+    noun: 'item',
+    entity: 'Item',
+    permissions: procurementRecords('items.item'),
+    needsCompany: true,
+    changesContext: false,
+    codeOf: (item) => item.code,
+    nameOf: (item) => item.name,
+    fieldsOf: (item) => [
+      ['Item ID', item.code],
+      ['Name', item.name],
+      ['Specification', item.specification],
+      ['Category', item.category],
+      ['Unit of measure', item.unit],
+      ['Manufacturer', item.manufacturer],
+      ['Manufacturer part number', item.manufacturerPartNumber],
+      ['Customer part numbers', item.customerCodes?.map((row) => `${row.customerCode}: ${row.materialNumber}`).join(', ')],
+      ['Suppliers', item.suppliers?.map((supplier) => supplier.code).join(', ')],
+      ['Was active', yesNo(item.isActive)],
+      ...history(item),
+    ],
+  }),
+  define<DeletedItemCategory>({
+    key: 'item-categories',
+    module: 'procurement',
+    plural: 'Item categories',
+    noun: 'item category',
+    entity: 'ItemCategory',
+    permissions: procurementRecords('item-categories.item-category'),
+    needsCompany: true,
+    changesContext: false,
+    columns: wasActive,
+    codeOf: (category) => category.name,
+    nameOf: (category) => category.name,
+    fieldsOf: (category) => [
+      ['Name', category.name],
+      ['Was active', yesNo(category.isActive)],
+    ],
+  }),
+  define<DeletedManufacturer>({
+    key: 'manufacturers',
+    module: 'procurement',
+    plural: 'Manufacturers',
+    noun: 'manufacturer',
+    entity: 'Manufacturer',
+    permissions: procurementRecords('manufacturers.manufacturer'),
+    needsCompany: true,
+    changesContext: false,
+    columns: wasActive,
+    codeOf: (manufacturer) => manufacturer.name,
+    nameOf: (manufacturer) => manufacturer.name,
+    fieldsOf: (manufacturer, { countryName }) => [
+      ['Name', manufacturer.name],
+      ['Country', countryName(manufacturer.countryCode)],
+      ['Other names', otherNames(manufacturer.aliases)],
+      ['Was active', yesNo(manufacturer.isActive)],
+    ],
+  }),
+  define<DeletedUnit>({
+    key: 'units-of-measure',
+    module: 'procurement',
+    plural: 'Units of measure',
+    noun: 'unit of measure',
+    entity: 'UnitOfMeasure',
+    permissions: procurementRecords('units-of-measure.unit-of-measure'),
+    needsCompany: true,
+    changesContext: false,
+    codeOf: (unit) => unit.code,
+    nameOf: (unit) => unit.name,
+    fieldsOf: (unit) => [
+      ['Code', unit.code],
+      ['Name', unit.name],
+      ['Other names', otherNames(unit.aliases)],
+      ['Was active', yesNo(unit.isActive)],
     ],
   }),
 ];
@@ -419,6 +615,7 @@ export const DELETED_TYPES: readonly DeletedType[] = [
     ],
   }),
   ...OPERATIONS_TYPES,
+  ...PROCUREMENT_TYPES,
   define<DeletedTheme>({
     key: 'themes',
     plural: 'Themes',

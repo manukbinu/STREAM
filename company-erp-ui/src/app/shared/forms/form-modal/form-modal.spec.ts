@@ -25,6 +25,7 @@ interface RecordData {
   canEdit?: boolean;
   successMessage?: string;
   keep?: string[];
+  saveLabel?: string;
   saved: unknown[];
   edits: { count: number };
   groupCheck?: boolean;
@@ -38,6 +39,7 @@ interface RecordData {
       [form]="form"
       [save]="save"
       [successMessage]="data.successMessage"
+      [saveLabel]="data.saveLabel"
       [keepOnSaveAndNew]="data.keep ?? []"
       [canEdit]="data.canEdit ?? false"
       (saved)="data.saved.push($event)"
@@ -266,6 +268,27 @@ describe('FormModal', () => {
       await press('Save');
 
       expect(data.save).toHaveBeenCalledWith({ name: 'Northwind', code: 'NWT', country: 'AE', active: false, notes: '' });
+    });
+
+    it('says what it does in the words it is given, when it is not saving: the button keeps its place and its way', async () => {
+      data.saveLabel = 'Read files';
+      open();
+      await settle();
+      await type('Name', 'Northwind');
+      await type('Code', 'NWT');
+
+      expect(footerButton('Save')).toBeUndefined();
+      expect(footerButton('Cancel')).toBeTruthy();
+      await press('Read files');
+
+      expect(data.save).toHaveBeenCalledOnce();
+    });
+
+    it('says Save when it is given no other words', async () => {
+      open();
+      await settle();
+
+      expect(footerButton('Save')).toBeTruthy();
     });
 
     it('is also done by Enter in a single-line field', async () => {

@@ -1,0 +1,91 @@
+@if (hasCompany()) {
+  <erp-list-page heading="RFQs" description="The requests for quotation your customers sent, and what you make of them.">
+    <!-- Making an RFQ takes a branch, whichever way it is made. Add is the one filled action; Import is raised beside it, and printing or exporting what the list shows comes first. -->
+    <erp-export-menu
+      erpListActions
+      [url]="address"
+      subject="RFQs"
+      fileName="RFQs"
+      [params]="query.params"
+      [printPermission]="permissions.print"
+      [exportPermission]="permissions.export"
+    />
+    <erp-import-button erpListActions [permission]="permissions.create" [disabled]="!hasBranch()" (action)="importFiles()" />
+    <erp-add-button erpListActions label="Add RFQ" [permission]="permissions.create" [disabled]="!hasBranch()" (action)="records.create()" />
+
+    <erp-filter-bar
+      erpListFilters
+      label="Filter RFQs"
+      searchLabel="Search RFQs"
+      searchPlaceholder="RFQ number, customer, title or customer's RFQ number"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+      <erp-select label="Customer" size="sm" searchable [options]="customerOptions()" [value]="query.filters.customerId()" (valueChange)="query.setFilter('customerId', $event)" />
+    </erp-filter-bar>
+
+    <erp-data-table
+      label="RFQs"
+      [rows]="list.rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="list.loading()"
+      [error]="list.error()?.message"
+      [sort]="query.sort()"
+      (sortChange)="query.setSort($event)"
+      (retry)="list.reload()"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No RFQ matches' : 'No RFQs yet'"
+      [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : emptyText('Add the first RFQ.')"
+    >
+      <erp-column id="number" header="RFQ number" sortable primary>
+        <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.number }}</erp-record-link></ng-template>
+      </erp-column>
+      <!-- Not sortable: the server sorts by the number, the title, the status and who made it, and not by the customer or the lines. -->
+      <erp-column id="customer" header="Customer">
+        <ng-template erpCell let-row>{{ row.customerCode }} — {{ row.customerName }}</ng-template>
+      </erp-column>
+      <erp-column id="customerRfqNumber" header="Customer's RFQ no." hideBelow="lg">
+        <ng-template erpCell let-row>{{ row.customerRfqNumber }}</ng-template>
+      </erp-column>
+      <erp-column id="title" header="Title" sortable hideBelow="md">
+        <ng-template erpCell let-row>{{ row.title }}</ng-template>
+      </erp-column>
+      <erp-column id="lines" header="Lines" align="end" hideBelow="md">
+        <ng-template erpCell let-row>{{ row.lineCount }}</ng-template>
+      </erp-column>
+      <erp-column id="status" header="Status" sortable width="fit">
+        <ng-template erpCell let-row><erp-status-badge [tone]="status(row).tone" [label]="status(row).label" /></ng-template>
+      </erp-column>
+      <erp-column id="createdBy" sortKey="createdby" header="Created by" sortable hideBelow="lg">
+        <ng-template erpCell let-row>{{ row.createdByName }}</ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row>
+          <erp-row-actions [actions]="actionsOf(row)" [context]="row.number" (action)="act($event, row)" />
+        </ng-template>
+      </erp-column>
+
+      <erp-add-button erpTableEmpty label="Add RFQ" [permission]="permissions.create" [disabled]="!hasBranch()" (action)="records.create()" />
+    </erp-data-table>
+
+    <erp-paginator
+      erpListFooter
+      label="RFQs"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  </erp-list-page>
+} @else {
+  <erp-list-page heading="RFQs" description="The requests for quotation your customers sent.">
+    <erp-empty-state icon="file-text" heading="Choose a company first" description="RFQs belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  </erp-list-page>
+}

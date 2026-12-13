@@ -1,4 +1,5 @@
 using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.SharedKernel.Results;
 
 namespace CompanyERP.Administration.Tests.Operations;
@@ -79,7 +80,7 @@ public sealed class SupplierTests
     [InlineData(new[] { "sed-s002", "SED-S001" }, "SED-S003")]
     [InlineData(new[] { "SED-S004", "ACME" }, "SED-S005")]
     [InlineData(new[] { "1001" }, "1002")]
-    public void The_next_supplier_id_follows_the_pattern_in_use(string[] used, string? next) => SupplierCodes.Next(used).ShouldBe(next);
+    public void The_next_supplier_id_follows_the_pattern_in_use(string[] used, string? next) => RecordCodes.Next(used).ShouldBe(next);
 
     [Theory]
     [InlineData(new bool[0], 0)]

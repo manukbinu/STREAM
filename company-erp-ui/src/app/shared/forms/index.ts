@@ -2,6 +2,7 @@
 // shared/public-api.ts re-exports this file as '@erp/ui'. Components are added by the group's owner, one export line each.
 
 export { ErpControl, type ControlSize } from './control/erp-control';
+export { LIVE_CONTROLS, provideLiveControls } from './control/live-controls';
 export { focusFirstInvalid } from './control/focus-first-invalid';
 
 export {

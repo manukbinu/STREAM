@@ -6,6 +6,7 @@ using CompanyERP.Common.Web.Security;
 using CompanyERP.Contracts.Authorization;
 using CompanyERP.SharedKernel.Paging;
 using CompanyERP.SharedKernel.Results;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CompanyERP.Administration.API.Controllers;
@@ -20,6 +21,7 @@ namespace CompanyERP.Administration.API.Controllers;
 [Route("api/v{version:apiVersion}/operations/customers")]
 public sealed class CustomersController(
     IHandler<ListCustomersQuery, PagedResult<CustomerSummary>> list,
+    IHandler<ListCustomerOptionsQuery, IReadOnlyList<CustomerOption>> options,
     IHandler<GetCustomerQuery, CustomerDetail> get,
     IHandler<CreateCustomerCommand, CustomerDetail> create,
     IHandler<UpdateCustomerCommand, CustomerDetail> update,
@@ -34,6 +36,12 @@ public sealed class CustomersController(
     [HasPermission(PermissionCodes.Operations.Basic.Customers.Customer.View)]
     public async Task<IActionResult> List([FromQuery] ListRequest request, [FromQuery] string? countryCode, CancellationToken cancellationToken) =>
         FromResult(await list.HandleAsync(new ListCustomersQuery(request.ToPage(), request.Status, countryCode), cancellationToken));
+
+    /// <summary>The active customers the person may see, by ID and name, for a dropdown. Whoever fills in a form that names a customer needs them, whatever they may do with the list.</summary>
+    [HttpGet("options")]
+    [Authorize]
+    public async Task<IActionResult> Options(CancellationToken cancellationToken) =>
+        FromResult(await options.HandleAsync(new ListCustomerOptionsQuery(), cancellationToken));
 
     [HttpGet("{id:long}")]
     [HasPermission(PermissionCodes.Operations.Basic.Customers.Customer.View)]

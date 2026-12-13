@@ -2,11 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { CountryDirectory, CurrencyRates, EmirateDirectory, FileDownloads } from '@erp/core';
 import { ModalService, PERMISSION_CHECKER, localDate, type RecordModalData } from '@erp/ui';
-import { lastValueFrom, of, throwError } from 'rxjs';
+import { Subject, lastValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
 import { chooseOption } from '../../../../testing/financial';
+import { chipsOf, chooseMany, optionsOf } from '../../../../testing/multi-select';
 import { chooseFile, pngFile } from '../../../../testing/images';
 import { SupplierForm } from './supplier-form';
 import type { SupplierDetail } from './supplier-models';
@@ -53,6 +54,10 @@ const SUPPLIER: SupplierDetail = {
   terms: [{ id: 8, title: 'Supply terms', body: 'Deliver to our yard.' }],
   contacts: [{ id: 11, name: 'Aisha', number: '050 1', designation: 'Sales', email: null }],
   documents: [],
+  manufacturerIds: [6],
+  itemCategoryIds: [4],
+  manufacturers: [{ id: 6, name: 'Acme Fasteners' }],
+  itemCategories: [{ id: 4, name: 'Fasteners' }],
   branchId: 2,
   branchName: 'Stream Energy',
   isDeleted: false,
@@ -69,6 +74,8 @@ describe('SupplierForm', () => {
   const upload = vi.fn();
   const nextCode = vi.fn();
   const duplicates = vi.fn();
+  const manufacturers = vi.fn();
+  const itemCategories = vi.fn();
 
   beforeEach(() => {
     create.mockReset();
@@ -76,6 +83,18 @@ describe('SupplierForm', () => {
     upload.mockReset().mockReturnValue(of({ id: 77, fileName: 'logo.png', contentType: 'image/png', size: 10 }));
     nextCode.mockReset().mockReturnValue(of('SED-S002'));
     duplicates.mockReset().mockReturnValue(of([]));
+    manufacturers.mockReset().mockReturnValue(
+      of([
+        { id: 6, name: 'Acme Fasteners' },
+        { id: 7, name: 'Bolt & Co' },
+      ]),
+    );
+    itemCategories.mockReset().mockReturnValue(
+      of([
+        { id: 4, name: 'Fasteners' },
+        { id: 5, name: 'Pipes' },
+      ]),
+    );
     TestBed.configureTestingModule({
       providers: [
         {
@@ -91,6 +110,8 @@ describe('SupplierForm', () => {
             documentFileUrl: () => '/file',
             paymentSchedules: () => of([{ id: 3, name: '30 Days' }]),
             terms: () => of([{ id: 8, title: 'Supply terms', body: 'Deliver to our yard.' }]),
+            manufacturers,
+            itemCategories,
           },
         },
         {
@@ -144,7 +165,7 @@ describe('SupplierForm', () => {
     await vi.waitFor(() => expect(readOnly('Current rate')).toContain('1.0000 AED'));
     expect(readOnly('Currency')).toContain('AED');
     expect(hasSelect('Emirate')).toBe(true);
-    for (const tab of ['Supplier Details', 'Contact', 'Bank', 'Terms and Conditions', 'Point of Contact', 'Documents']) {
+    for (const tab of ['Supplier Details', 'Contact', 'Bank', 'Terms and Conditions', 'Point of Contact', 'Documents', 'Supplies']) {
       expect(textOf(dialog())).toContain(tab);
     }
   });
@@ -176,6 +197,9 @@ describe('SupplierForm', () => {
       termIds: [],
       contacts: [],
       documents: [],
+      // Both lists are sent even when the supplier deals in nothing, so that the server never has to guess.
+      manufacturerIds: [],
+      itemCategoryIds: [],
     });
   });
 
@@ -249,6 +273,8 @@ describe('SupplierForm', () => {
       termIds: [8],
       contacts: SUPPLIER.contacts,
       documents: [],
+      manufacturerIds: [6],
+      itemCategoryIds: [4],
       version: 41,
     });
     expect(nextCode).not.toHaveBeenCalled();
@@ -326,6 +352,90 @@ describe('SupplierForm', () => {
 
     expect(upload).toHaveBeenCalledWith('picture', expect.any(File));
     expect(update.mock.calls[0][1].pictureFileId).toBe(77);
+  });
+
+  describe('the Supplies tab', () => {
+    const tab = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((each) => textOf(each).startsWith(name)) as HTMLButtonElement;
+    const selectedTab = () => textOf(dialog().querySelector('[role="tab"][aria-selected="true"]') as Element);
+
+    it('says how an enquiry finds its suppliers, and shows the manufacturers and item categories the supplier deals in by name', async () => {
+      await open('edit', SUPPLIER);
+
+      expect(textOf(dialog())).toContain(
+        'An enquiry for an item goes to the suppliers named on the item; if none, to the ones that deal in its manufacturer; if none, to the ones that deal in its category.',
+      );
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
+      expect(chipsOf(dialog(), 'Item categories it deals in')).toEqual(['Fasteners']);
+      expect(textOf(tab('Supplies'))).toBe('Supplies 2');
+    });
+
+    it('offers the manufacturers and the item categories that are active, and nothing else', async () => {
+      await open('edit', SUPPLIER);
+
+      expect(await optionsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners', 'Bolt & Co']);
+      expect(await optionsOf(dialog(), 'Item categories it deals in')).toEqual(['Fasteners', 'Pipes']);
+    });
+
+    it('sends the ones that were chosen and the ones that were taken away, both lists whole', async () => {
+      update.mockReturnValue(of(SUPPLIER));
+      const ref = await open('edit', SUPPLIER);
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
+
+      await chooseMany(dialog(), 'Manufacturers it deals in', 'Bolt & Co');
+      await chooseMany(dialog(), 'Item categories it deals in', 'Fasteners');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1]).toMatchObject({ manufacturerIds: [6, 7], itemCategoryIds: [] });
+    });
+
+    it('keeps a manufacturer it deals in that is no longer offered, by its name, so that it can be seen and taken away', async () => {
+      update.mockReturnValue(of(SUPPLIER));
+      const ref = await open('edit', {
+        ...SUPPLIER,
+        manufacturerIds: [6, 99],
+        manufacturers: [
+          { id: 6, name: 'Acme Fasteners' },
+          { id: 99, name: 'Old Maker' },
+        ],
+      });
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners', 'Old Maker']));
+
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1].manufacturerIds).toEqual([6, 99]);
+    });
+
+    it('names what the supplier deals in at once, from its own record, before the list on offer has come', async () => {
+      const answer = new Subject<readonly { id: number; name: string }[]>();
+      manufacturers.mockReturnValue(answer);
+      await open('edit', SUPPLIER);
+
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
+      answer.next([{ id: 6, name: 'Acme Fasteners' }]);
+
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
+    });
+
+    it('puts what the server says about them beside them, and shows their tab', async () => {
+      update.mockReturnValue(refusal(400, { code: 'supplier.manufacturer_unavailable', errors: { manufacturerIds: ['Some of these manufacturers cannot be chosen.'] } }));
+      await open('edit', SUPPLIER);
+      expect(selectedTab()).toContain('Supplier Details');
+
+      buttonByName(dialog(), 'Save').click();
+
+      await vi.waitFor(() => expect(selectedTab()).toContain('Supplies'));
+      expect(textOf(dialog())).toContain('Some of these manufacturers cannot be chosen.');
+      expect(tab('Supplies').hasAttribute('data-error')).toBe(true);
+    });
+
+    it('is only looked at in a view', async () => {
+      await open('view', SUPPLIER);
+
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
+      expect(chipsOf(dialog(), 'Item categories it deals in')).toEqual(['Fasteners']);
+    });
   });
 
   it('has no accessibility violations', async () => {

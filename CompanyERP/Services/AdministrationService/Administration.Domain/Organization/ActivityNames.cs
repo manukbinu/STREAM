@@ -21,4 +21,12 @@ public static class ActivityNames
     public const string CloseFinancialPeriod = "CloseFinancialPeriod";
     public const string LockFinancialPeriod = "LockFinancialPeriod";
     public const string ReopenFinancialPeriod = "ReopenFinancialPeriod";
+
+    // The life cycle of an RFQ after it is written.
+    public const string SubmitRfq = "SubmitRfq";
+    public const string ApproveRfq = "ApproveRfq";
+    public const string ReturnRfq = "ReturnRfq";
+
+    /// <summary>An enquiry of an approved RFQ was sent to one supplier (named by its code only).</summary>
+    public const string SendRfq = "SendRfq";
 }

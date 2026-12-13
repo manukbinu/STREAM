@@ -10,7 +10,7 @@ using CompanyERP.Identity.Domain.Mail;
 namespace CompanyERP.Identity.Infrastructure.Email;
 
 /// <summary>Sends by SMTP, or through Microsoft Graph for Microsoft 365 (an application sign-in, no mailbox password).</summary>
-internal sealed class MailDelivery(IHttpClientFactory clients) : IMailDelivery
+internal sealed class MailDelivery(IHttpClientFactory clients, TimeProvider time) : IMailDelivery
 {
     public const string HttpClientName = "microsoft-graph";
 
@@ -18,6 +18,12 @@ internal sealed class MailDelivery(IHttpClientFactory clients) : IMailDelivery
 
     public async Task DeliverAsync(MailRoute route, EmailMessage message, CancellationToken cancellationToken)
     {
+        if (route.Method == MailRoute.PickupMethod)
+        {
+            await WriteToPickupAsync(route, message, cancellationToken);
+            return;
+        }
+
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(Patience);
 
@@ -50,6 +56,22 @@ internal sealed class MailDelivery(IHttpClientFactory clients) : IMailDelivery
         }
     }
 
+    private async Task WriteToPickupAsync(MailRoute route, EmailMessage message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await PickupMailbox.WriteAsync(route.Host ?? string.Empty, time, route.SenderAddress, route.SenderName, message, cancellationToken);
+        }
+        catch (IOException exception)
+        {
+            throw new MailDeliveryException("The message could not be written to the pickup folder.", exception);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            throw new MailDeliveryException("The message could not be written to the pickup folder.", exception);
+        }
+    }
+
     private static async Task SendBySmtpAsync(MailRoute route, EmailMessage message, CancellationToken cancellationToken)
     {
         using var mail = new MailMessage
@@ -61,6 +83,21 @@ internal sealed class MailDelivery(IHttpClientFactory clients) : IMailDelivery
             SubjectEncoding = Encoding.UTF8,
         };
         mail.To.Add(new MailAddress(message.To));
+        foreach (var copy in message.Cc)
+        {
+            mail.CC.Add(new MailAddress(copy));
+        }
+
+        // SMTP files nothing in the sender's Sent Items, so the person who sent it is sent a copy.
+        if (route.KeepCopy)
+        {
+            mail.Bcc.Add(new MailAddress(route.SenderAddress));
+        }
+
+        foreach (var file in message.Attachments)
+        {
+            mail.Attachments.Add(new Attachment(new MemoryStream(file.Content, writable: false), file.FileName, file.ContentType));
+        }
 
         using var client = new SmtpClient(route.Host, route.Port) { EnableSsl = route.UseTls };
         if (!string.IsNullOrWhiteSpace(route.Username))
@@ -95,15 +132,25 @@ internal sealed class MailDelivery(IHttpClientFactory clients) : IMailDelivery
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(route.SenderAddress)}/sendMail"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = JsonContent.Create(new
+        request.Content = JsonContent.Create(new Dictionary<string, object>
         {
-            message = new
+            ["message"] = new Dictionary<string, object>
             {
-                subject = message.Subject,
-                body = new { contentType = "Text", content = message.Body },
-                toRecipients = new[] { new { emailAddress = new { address = message.To } } },
+                ["subject"] = message.Subject,
+                ["body"] = new { contentType = "Text", content = message.Body },
+                ["toRecipients"] = new[] { new { emailAddress = new { address = message.To } } },
+                ["ccRecipients"] = message.Cc.Select(address => new { emailAddress = new { address } }).ToArray(),
+                ["attachments"] = message.Attachments.Select(file => new Dictionary<string, object>
+                {
+                    ["@odata.type"] = "#microsoft.graph.fileAttachment",
+                    ["name"] = file.FileName,
+                    ["contentType"] = file.ContentType,
+                    ["contentBytes"] = Convert.ToBase64String(file.Content),
+                }).ToArray(),
             },
-            saveToSentItems = false,
+
+            // What a person sends as themselves is filed in their Sent Items; what the system sends is not.
+            ["saveToSentItems"] = route.KeepCopy,
         });
 
         using var sent = await http.SendAsync(request, cancellationToken);

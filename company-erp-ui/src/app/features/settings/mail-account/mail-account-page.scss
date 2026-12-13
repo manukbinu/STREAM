@@ -1,0 +1,55 @@
+:host {
+  display: contents;
+}
+
+.loading,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-page-gap);
+  min-width: 0;
+}
+
+.code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--erp-space-3);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.status,
+.caption {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// A sentence inside an alert starts on a line of its own.
+erp-alert .caption {
+  display: block;
+  margin-block-start: var(--erp-space-1);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

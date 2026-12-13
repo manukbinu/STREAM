@@ -1,6 +1,7 @@
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
+using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.SharedKernel.Identity;
 using CompanyERP.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
@@ -50,6 +51,27 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             if (found != newTerms.Count)
             {
                 return SupplierErrors.OnField("supplier.terms_unavailable", "termIds", "Some of these terms cannot be chosen for a supplier.");
+            }
+        }
+
+        // What the supplier deals in is Procurement's: a choice that is new must exist and be offered (active); one it already has may stay.
+        if (input.ManufacturerIds is { } manufacturers)
+        {
+            var held = await db.SupplierManufacturers.Where(link => link.SupplierId == currentId).Select(link => link.ManufacturerId).ToListAsync(cancellationToken);
+            var added = manufacturers.Distinct().Where(id => !held.Contains(id)).ToList();
+            if (added.Count > 0 && await db.Manufacturers.CountAsync(candidate => added.Contains(candidate.Id) && candidate.IsActive, cancellationToken) != added.Count)
+            {
+                return SupplierErrors.OnField("supplier.manufacturer_unavailable", "manufacturerIds", "Some of these manufacturers cannot be chosen.");
+            }
+        }
+
+        if (input.ItemCategoryIds is { } categories)
+        {
+            var held = await db.SupplierItemCategories.Where(link => link.SupplierId == currentId).Select(link => link.ItemCategoryId).ToListAsync(cancellationToken);
+            var added = categories.Distinct().Where(id => !held.Contains(id)).ToList();
+            if (added.Count > 0 && await db.ItemCategories.CountAsync(candidate => added.Contains(candidate.Id) && candidate.IsActive, cancellationToken) != added.Count)
+            {
+                return SupplierErrors.OnField("supplier.item_category_unavailable", "itemCategoryIds", "Some of these item categories cannot be chosen.");
             }
         }
 
@@ -150,6 +172,18 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
         await ApplyBankAccountsAsync(supplier, input.BankAccounts ?? [], change, cancellationToken);
         await ApplyContactsAsync(supplier, input.Contacts ?? [], change, cancellationToken);
         await ApplyTermsAsync(supplier, [.. (input.TermIds ?? []).Distinct()], change, cancellationToken);
+
+        // What the supplier deals in is only touched when the form says it (see SupplierInput.ManufacturerIds).
+        if (input.ManufacturerIds is { } manufacturers)
+        {
+            await ApplyManufacturersAsync(supplier, [.. manufacturers.Distinct()], change, cancellationToken);
+        }
+
+        if (input.ItemCategoryIds is { } categories)
+        {
+            await ApplyItemCategoriesAsync(supplier, [.. categories.Distinct()], change, cancellationToken);
+        }
+
         await ApplyDocumentsAsync(supplier, input.Documents ?? [], change, cancellationToken);
         await ApplyPictureAsync(supplier, input.PictureFileId, change, cancellationToken);
         return change;
@@ -273,6 +307,60 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             .Where(terms => named.Contains(terms.Id))
             .ToDictionaryAsync(terms => terms.Id, terms => terms.Title, cancellationToken);
         change.Add("terms", held.Select(link => titles.GetValueOrDefault(link.TermsId)).ToList(), wanted.Select(termsId => titles.GetValueOrDefault(termsId)).ToList());
+    }
+
+    private async Task ApplyManufacturersAsync(Supplier supplier, List<long> wanted, RelatedChange change, CancellationToken cancellationToken)
+    {
+        var id = supplier.Id;
+        var held = await db.SupplierManufacturers.Where(link => link.SupplierId == id).ToListAsync(cancellationToken);
+        var removed = held.Where(link => !wanted.Contains(link.ManufacturerId)).ToList();
+        var added = wanted.Where(manufacturerId => held.All(link => link.ManufacturerId != manufacturerId)).ToList();
+        if (removed.Count == 0 && added.Count == 0)
+        {
+            return;
+        }
+
+        db.SupplierManufacturers.RemoveRange(removed);
+        foreach (var manufacturerId in added)
+        {
+            db.SupplierManufacturers.Add(SupplierManufacturer.Create(supplier, manufacturerId));
+        }
+
+        var named = held.Select(link => link.ManufacturerId).Concat(wanted).Distinct().ToList();
+        var names = await db.ManufacturersIncludingDeleted().AsNoTracking()
+            .Where(manufacturer => named.Contains(manufacturer.Id))
+            .ToDictionaryAsync(manufacturer => manufacturer.Id, manufacturer => manufacturer.Name, cancellationToken);
+        change.Add(
+            "manufacturers",
+            held.Select(link => names.GetValueOrDefault(link.ManufacturerId)).ToList(),
+            held.Where(link => !removed.Contains(link)).Select(link => link.ManufacturerId).Concat(added).Select(manufacturerId => names.GetValueOrDefault(manufacturerId)).ToList());
+    }
+
+    private async Task ApplyItemCategoriesAsync(Supplier supplier, List<long> wanted, RelatedChange change, CancellationToken cancellationToken)
+    {
+        var id = supplier.Id;
+        var held = await db.SupplierItemCategories.Where(link => link.SupplierId == id).ToListAsync(cancellationToken);
+        var removed = held.Where(link => !wanted.Contains(link.ItemCategoryId)).ToList();
+        var added = wanted.Where(categoryId => held.All(link => link.ItemCategoryId != categoryId)).ToList();
+        if (removed.Count == 0 && added.Count == 0)
+        {
+            return;
+        }
+
+        db.SupplierItemCategories.RemoveRange(removed);
+        foreach (var categoryId in added)
+        {
+            db.SupplierItemCategories.Add(SupplierItemCategory.Create(supplier, categoryId));
+        }
+
+        var named = held.Select(link => link.ItemCategoryId).Concat(wanted).Distinct().ToList();
+        var names = await db.ItemCategoriesIncludingDeleted().AsNoTracking()
+            .Where(category => named.Contains(category.Id))
+            .ToDictionaryAsync(category => category.Id, category => category.Name, cancellationToken);
+        change.Add(
+            "item categories",
+            held.Select(link => names.GetValueOrDefault(link.ItemCategoryId)).ToList(),
+            held.Where(link => !removed.Contains(link)).Select(link => link.ItemCategoryId).Concat(added).Select(categoryId => names.GetValueOrDefault(categoryId)).ToList());
     }
 
     private async Task ApplyDocumentsAsync(Supplier supplier, IReadOnlyList<SupplierDocumentInput> wanted, RelatedChange change, CancellationToken cancellationToken)

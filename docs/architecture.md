@@ -86,6 +86,10 @@ A service listens on two ports. Requests are classified by the port they arrive 
 - `/health/**` and `/internal/**` exist only on the loopback internal port; `/internal/**` also needs `X-Internal-Api-Key` (two keys may be active, for rotation).
 - The internal port serves nothing else. The gateway has no route to `/internal/**`.
 
+### What the services ask of each other
+
+Services call each other only over the internal port, with the internal key, and only for what the caller cannot know itself: Identity for the security snapshot, the change feed and the list of roles (`/internal/v1/security/*`, `/internal/v1/roles`), and **to send an email as a person** (`POST /internal/v1/mail/send`, with the mail account that person set up in Identity and a request id that makes a repeat harmless: [`adr/0048`](adr/0048-mail-is-sent-as-the-signed-in-person-with-their-own-mail-account.md)). The RFQ work (Operations > Activity, in the Administration service) uses the second: an enquiry to a supplier is made and kept by Administration ([`adr/0049`](adr/0049-an-rfq-is-sent-to-its-suppliers-as-one-enquiry-each-by-id-only.md)) and sent by Identity as the signed-in person; the sheets it carries, and every printed list ([`adr/0050`](adr/0050-lists-and-documents-are-printed-and-exported-from-the-lists-own-query.md)), are written by one pair of writers (Excel and PDF) in Administration's Infrastructure. A customer's file that no built-in reader knows can be read by an AI service when a key is configured, off the request, by a worker with a lease ([`adr/0051`](adr/0051-an-ai-reader-reads-files-no-built-in-reader-knows-and-nothing-is-relied-on-unchecked.md)); that is the one place a customer's document leaves the server.
+
 ## Authentication and authorization
 
 Identity signs people in and decides what they may do; every other service only enforces. The details and the reasons are in [0018](adr/0018-access-tokens-and-signing-keys.md) to [0021](adr/0021-propagating-permission-changes.md).

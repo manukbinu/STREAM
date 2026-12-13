@@ -12,3 +12,5 @@ export { DrawerRef } from './drawer/drawer-ref';
 export { injectDrawer } from './drawer/inject-drawer';
 export { DrawerFooter } from './drawer/drawer-directives';
 export type { DrawerConfig, DrawerHeader, DrawerSide, DrawerSize } from './drawer/drawer-types';
+export { InboxBell, type InboxItem } from './inbox-bell/inbox-bell';
+export { ExportMenu } from './export-menu/export-menu';

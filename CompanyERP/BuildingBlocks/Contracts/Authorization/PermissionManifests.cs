@@ -298,6 +298,29 @@ public static class PermissionCodes
             }
         }
 
+        public static class Activity
+        {
+            public const string Section = "operations.activity";
+
+            public static class Rfqs
+            {
+                public const string Menu = "operations.activity.rfqs";
+
+                public static class Rfq
+                {
+                    public const string Page = "operations.activity.rfqs.rfq";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Send = Page + ".send";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+        }
+
         public static class Settings
         {
             public const string Section = "operations.settings";
@@ -311,6 +334,96 @@ public static class PermissionCodes
                     public const string Page = "operations.settings.branch-settings.branch-settings";
                     public const string View = Page + ".view";
                     public const string Edit = Page + ".edit";
+                }
+            }
+
+            public static class RfqSettings
+            {
+                public const string Menu = "operations.settings.rfq-settings";
+
+                public static class Rfqs
+                {
+                    public const string Page = "operations.settings.rfq-settings.rfq-settings";
+                    public const string View = Page + ".view";
+                    public const string Edit = Page + ".edit";
+                }
+            }
+        }
+    }
+
+    public static class Procurement
+    {
+        public const string Module = "procurement";
+
+        public static class Basic
+        {
+            public const string Section = "procurement.basic";
+
+            public static class Items
+            {
+                public const string Menu = "procurement.basic.items";
+
+                public static class Item
+                {
+                    public const string Page = "procurement.basic.items.item";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            public static class ItemCategories
+            {
+                public const string Menu = "procurement.basic.item-categories";
+
+                public static class ItemCategory
+                {
+                    public const string Page = "procurement.basic.item-categories.item-category";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            public static class Manufacturers
+            {
+                public const string Menu = "procurement.basic.manufacturers";
+
+                public static class Manufacturer
+                {
+                    public const string Page = "procurement.basic.manufacturers.manufacturer";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            public static class UnitsOfMeasure
+            {
+                public const string Menu = "procurement.basic.units-of-measure";
+
+                public static class UnitOfMeasure
+                {
+                    public const string Page = "procurement.basic.units-of-measure.unit-of-measure";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
                 }
             }
         }
@@ -387,8 +500,8 @@ public static class PermissionManifests
     public static PermissionManifest Hr { get; } = NotYetDefined("hr", "HR", "users");
 
     /// <summary>
-    /// Operations: Basic holds the customer, the supplier and the three lists their records pick from; Settings holds which of those lists each branch keeps
-    /// to itself (docs/adr/0041). Activity and Report have no menus yet.
+    /// Operations: Basic holds the customer, the supplier and the three lists their records pick from; Activity holds the RFQ (docs/adr/0044); Settings holds which of those
+    /// lists each branch keeps to itself (docs/adr/0041) and the role that approves RFQs (docs/adr/0046). Report has no menus yet.
     /// </summary>
     public static PermissionManifest Operations { get; } = new(Node.Module("operations", "Operations",
         Node.Section("basic", "Basic",
@@ -402,11 +515,33 @@ public static class PermissionManifests
                 Node.Page("terms-and-conditions", "Terms and Conditions", PermissionActions.Records).Route("/operations/terms-and-conditions")).Icon("scroll-text"),
             Node.Menu("document-types", "Document Type",
                 Node.Page("document-type", "Document Type", PermissionActions.Records).Route("/operations/document-types")).Icon("file-text")).Icon("layers"),
-        Node.Section("activity", "Activity").Icon("clock"),
+        Node.Section("activity", "Activity",
+            Node.Menu("rfqs", "RFQ",
+                Node.Page("rfq", "RFQ", PermissionActions.Sendable).Route("/operations/rfqs")).Icon("file-question")).Icon("clock"),
         Node.Section("report", "Report").Icon("table"),
         Node.Section("settings", "Settings",
             Node.Menu("branch-settings", "Branch-wise Settings",
-                Node.Page("branch-settings", "Branch-wise settings", PermissionActions.Settings).Route("/operations/branch-settings")).Icon("sliders-horizontal")).Icon("wrench")).Icon("briefcase"));
+                Node.Page("branch-settings", "Branch-wise settings", PermissionActions.Settings).Route("/operations/branch-settings")).Icon("sliders-horizontal"),
+            Node.Menu("rfq-settings", "RFQ Settings",
+                Node.Page("rfq-settings", "RFQ settings", PermissionActions.Settings).Route("/operations/rfq-settings")).Icon("sliders-horizontal")).Icon("wrench")).Icon("briefcase"));
+
+    /// <summary>
+    /// Procurement: Basic holds the item and the three lists an item picks from (its category, its unit of measure, its manufacturer), which belong to the company and not to a
+    /// branch. Activity, Report and Settings have no menus yet.
+    /// </summary>
+    public static PermissionManifest Procurement { get; } = new(Node.Module("procurement", "Procurement",
+        Node.Section("basic", "Basic",
+            Node.Menu("items", "Item",
+                Node.Page("item", "Item", PermissionActions.Records).Route("/procurement/items")).Icon("package"),
+            Node.Menu("item-categories", "Item Category",
+                Node.Page("item-category", "Item Category", PermissionActions.Records).Route("/procurement/item-categories")).Icon("tags"),
+            Node.Menu("manufacturers", "Manufacturer",
+                Node.Page("manufacturer", "Manufacturer", PermissionActions.Records).Route("/procurement/manufacturers")).Icon("factory"),
+            Node.Menu("units-of-measure", "Unit of Measure",
+                Node.Page("unit-of-measure", "Unit of Measure", PermissionActions.Records).Route("/procurement/units-of-measure")).Icon("ruler")).Icon("layers"),
+        Node.Section("activity", "Activity").Icon("clock"),
+        Node.Section("report", "Report").Icon("table"),
+        Node.Section("settings", "Settings").Icon("wrench")).Icon("shopping-cart"));
 
     /// <summary>Finance: a business module the client has named and not yet defined.</summary>
     public static PermissionManifest Finance { get; } = NotYetDefined("finance", "Finance", "wallet");
@@ -423,7 +558,8 @@ public static class PermissionManifests
 
     /// <summary>
     /// Settings: a system module, not a business area, so its menus are listed directly. The personal menus (typography, theme, navbar,
-    /// sidebar, layout) are open to every signed-in user and need no permission to use; they are catalogued so they can appear in navigation.
+    /// sidebar, layout, mail) are open to every signed-in user and need no permission to use; they are catalogued so they can appear in navigation.
+    /// Mail is the person's own address that mail is sent from (docs/adr/0048); the organization's way of sending is Administration, Mail configuration.
     /// Login Page and Organization Defaults are administrators' pages and are permission-controlled like any other.
     /// </summary>
     public static PermissionManifest Settings { get; } = new(Node.Module("settings", "Settings",
@@ -437,6 +573,8 @@ public static class PermissionManifests
             Node.Page("sidebar", "Sidebar", PermissionActions.Settings).Route("/settings/sidebar").Personal()).Icon("panel-left").Personal(),
         Node.Menu("layout", "Layout",
             Node.Page("layout", "Layout", PermissionActions.Settings).Route("/settings/layout").Personal()).Icon("layout-dashboard").Personal(),
+        Node.Menu("mail", "Mail",
+            Node.Page("mail", "Mail", PermissionActions.Settings).Route("/settings/mail").Personal()).Icon("mail").Personal(),
         Node.Menu("login-page", "Login Page",
             Node.Page("login-page", "Login page", PermissionActions.Settings).Route("/settings/login-page")).Icon("log-in"),
         Node.Menu("organization-defaults", "Organization Defaults",
@@ -446,5 +584,5 @@ public static class PermissionManifests
     /// Every module, in the order the navigation shows them: the business modules in this order, then the system modules. The position here is
     /// written into the catalog as the module's sort order, so a module is placed by where it is listed, not by an order stored apart from it.
     /// </summary>
-    public static IReadOnlyList<PermissionManifest> All { get; } = [Administration, Hr, Operations, Finance, Settings];
+    public static IReadOnlyList<PermissionManifest> All { get; } = [Administration, Hr, Operations, Procurement, Finance, Settings];
 }

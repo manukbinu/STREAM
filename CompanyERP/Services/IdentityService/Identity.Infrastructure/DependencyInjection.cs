@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
         services.AddSingleton<IEmailTransport, EmailTransport>();
         services.AddSingleton<IMailDelivery, MailDelivery>();
+        services.AddSingleton<IServerMailSettings, ServerMailSettings>();
         services.AddHttpClient(MailDelivery.HttpClientName);
 
         // The keys that encrypt the saved mail password. By default they are kept in the profile of the account the service runs as; a server names a folder.

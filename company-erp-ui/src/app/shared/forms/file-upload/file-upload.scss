@@ -62,3 +62,29 @@
 .status {
   @include mixins.visually-hidden;
 }
+
+// Several files: one row each, its name and weight and the button that takes it away. A row is read, not pressed, so it is flat.
+.files {
+  display: grid;
+  gap: var(--erp-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--erp-space-2);
+}
+
+.file-words {
+  display: grid;
+  min-width: 0;
+}
+
+.entry .name,
+.entry .meta {
+  overflow-wrap: anywhere;
+}

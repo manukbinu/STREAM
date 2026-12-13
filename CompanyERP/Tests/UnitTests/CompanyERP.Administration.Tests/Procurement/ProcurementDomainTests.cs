@@ -1,0 +1,262 @@
+using System.Reflection;
+using CompanyERP.Administration.Domain.Organization;
+using CompanyERP.Administration.Domain.Procurement;
+using CompanyERP.SharedKernel.Entities;
+using CompanyERP.SharedKernel.Results;
+
+namespace CompanyERP.Administration.Tests.Procurement;
+
+public sealed class ProcurementDomainTests
+{
+    // ---- the text everything is matched by -------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("  Pieces  ", "Pieces")]
+    [InlineData("Relief\t valve\n  RLV36", "Relief valve RLV36")]
+    [InlineData("EA", "EA")]
+    public void Text_is_tidied_to_one_space_between_words_and_none_around_it(string typed, string tidy) => ProcurementText.Tidy(typed).ShouldBe(tidy);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  \t ")]
+    public void Blank_text_is_nothing(string? typed)
+    {
+        ProcurementText.Tidy(typed).ShouldBeNull();
+        ProcurementText.TidyRequired(typed).ShouldBe(string.Empty);
+        ProcurementText.Normalize(typed).ShouldBe(string.Empty);
+    }
+
+    [Fact]
+    public void Texts_that_differ_only_in_case_or_spacing_normalize_to_one_form()
+    {
+        ProcurementText.Normalize(" Pieces ").ShouldBe(ProcurementText.Normalize("PIECES"));
+        ProcurementText.Normalize("Expo   Technologies Ltd").ShouldBe(ProcurementText.Normalize("expo technologies ltd"));
+        ProcurementText.Normalize("0020019327 -COMEM").ShouldBe("0020019327 -COMEM");
+    }
+
+    [Fact]
+    public void Other_names_are_tidied_without_blanks_and_without_repeats()
+    {
+        ProcurementText.TidyAliases([" Pieces ", "PCS", "pieces", "", null, "  ", "Each  one"]).ShouldBe(["Pieces", "PCS", "Each one"]);
+        ProcurementText.TidyAliases(null).ShouldBeEmpty();
+    }
+
+    // ---- unit of measure -------------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("EA", true)]
+    [InlineData("m2", true)]
+    [InlineData("KG-1", true)]
+    [InlineData("0123456789", true)]
+    [InlineData("01234567890", false)]
+    [InlineData("", false)]
+    [InlineData("E A", false)]
+    [InlineData("E.A", false)]
+    public void A_unit_code_is_up_to_ten_letters_digits_hyphens_or_underscores(string code, bool valid) => UnitOfMeasure.IsCode(code).ShouldBe(valid);
+
+    [Fact]
+    public void A_unit_keeps_its_code_as_typed_and_looks_it_up_in_capitals()
+    {
+        var unit = UnitOfMeasure.Create(" ea ", "  Each ");
+
+        unit.Code.ShouldBe("ea");
+        unit.NormalizedCode.ShouldBe("EA");
+        unit.Name.ShouldBe("Each");
+        unit.NormalizedName.ShouldBe("EACH");
+        unit.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_unit_without_a_proper_code_or_name_is_refused()
+    {
+        Should.Throw<DomainException>(() => UnitOfMeasure.Create("E A", "Each")).Code.ShouldBe("unit_of_measure.invalid_code");
+        Should.Throw<DomainException>(() => UnitOfMeasure.Create("EA", "  ")).Code.ShouldBe("unit_of_measure.invalid_name");
+        Should.Throw<DomainException>(() => UnitOfMeasure.Create("EA", new string('x', UnitOfMeasure.MaxName + 1))).Code.ShouldBe("unit_of_measure.invalid_name");
+    }
+
+    [Fact]
+    public void A_change_of_a_units_other_names_moves_its_revision_and_is_logged_as_an_update()
+    {
+        var unit = UnitOfMeasure.Create("EA", "Each");
+
+        unit.RecordRelatedChange("Updated the other names of Unit of measure 'Each'", new { aliases = new[] { "PCS" } }, new { aliases = new[] { "PCS", "Pieces" } });
+
+        unit.Revision.ShouldBe(1);
+        var raised = unit.TakeRaisedActivities().ShouldHaveSingleItem();
+        raised.ActivityType.ShouldBe(ActivityNames.Update);
+    }
+
+    // ---- switching on and off --------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Switching_an_entry_off_and_on_is_logged_once_each_and_only_when_it_changes_something()
+    {
+        var category = ItemCategory.Create("Relief valve");
+
+        category.Activate().ShouldBeFalse("it is on already");
+        category.TakeRaisedActivities().ShouldBeEmpty();
+
+        category.Deactivate().ShouldBeTrue();
+        category.IsActive.ShouldBeFalse();
+        category.TakeRaisedActivities().ShouldHaveSingleItem().ActivityType.ShouldBe(ActivityNames.ChangeStatus);
+
+        category.Deactivate().ShouldBeFalse("it is off already");
+        category.Activate().ShouldBeTrue();
+        category.TakeRaisedActivities().ShouldHaveSingleItem().Description.ShouldBe("Activated Item category 'Relief valve'");
+    }
+
+    [Fact]
+    public void A_manufacturer_keeps_its_country_in_capitals_and_none_when_blank()
+    {
+        Manufacturer.Create("COMEM", "it").CountryCode.ShouldBe("IT");
+        Manufacturer.Create("COMEM", "  ").CountryCode.ShouldBeNull();
+        Manufacturer.Create("  Expo   Technologies ", null).Name.ShouldBe("Expo Technologies");
+        Should.Throw<DomainException>(() => Manufacturer.Create("", null)).Code.ShouldBe("manufacturer.invalid_name");
+    }
+
+    [Fact]
+    public void A_manufacturer_keeps_an_emirate_only_in_the_Emirates_and_it_goes_when_the_country_changes()
+    {
+        Manufacturer.Create("COMEM", "ae", emirateCode: " dxb ").EmirateCode.ShouldBe("DXB");
+        Manufacturer.Create("COMEM", "AE").EmirateCode.ShouldBeNull("the emirate is optional");
+        Manufacturer.Create("COMEM", "IT", emirateCode: "DXB").EmirateCode.ShouldBeNull("only the Emirates have emirates");
+        Manufacturer.Create("COMEM", null, emirateCode: "DXB").EmirateCode.ShouldBeNull();
+
+        var maker = Manufacturer.Create("COMEM", "AE", emirateCode: "AUH");
+        maker.Update("COMEM", "AE", "SHJ");
+        maker.EmirateCode.ShouldBe("SHJ");
+        maker.Update("COMEM", "GB", "SHJ");
+        maker.EmirateCode.ShouldBeNull();
+    }
+
+    // ---- item ------------------------------------------------------------------------------------------------------------------
+
+    private static ItemProfile Profile(string code = "ITM-0001", string name = "Breather, OLTC, silica gel") =>
+        new(code, name, "  FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY ", CategoryId: 7, UnitId: 3, ManufacturerId: 5, ManufacturerPartNumber: " EC2DA ");
+
+    [Fact]
+    public void An_item_keeps_what_is_typed_tidied_and_its_id_is_looked_up_in_capitals()
+    {
+        var item = Item.Create(Profile("itm-0001"));
+
+        item.Code.ShouldBe("itm-0001");
+        item.NormalizedCode.ShouldBe("ITM-0001");
+        item.Name.ShouldBe("Breather, OLTC, silica gel");
+        item.Specification.ShouldBe("FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY", "the specification keeps its own lines");
+        item.CategoryId.ShouldBe(7);
+        item.UnitId.ShouldBe(3);
+        item.ManufacturerId.ShouldBe(5);
+        item.ManufacturerPartNumber.ShouldBe("EC2DA");
+        item.IsActive.ShouldBeTrue();
+        item.AuditLabel.ShouldBe("Breather, OLTC, silica gel");
+    }
+
+    [Fact]
+    public void An_item_needs_neither_category_unit_nor_manufacturer()
+    {
+        var item = Item.Create(new ItemProfile("ITM-0002", "Gasket"));
+
+        item.CategoryId.ShouldBeNull();
+        item.UnitId.ShouldBeNull();
+        item.ManufacturerId.ShouldBeNull();
+        item.Specification.ShouldBeNull();
+        item.ManufacturerPartNumber.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("", "Gasket", "item.invalid_code")]
+    [InlineData("ITM 1", "Gasket", "item.invalid_code")]
+    [InlineData("ITM-1", "   ", "item.invalid_name")]
+    public void An_item_without_a_proper_id_or_name_is_refused(string code, string name, string refusal) =>
+        Should.Throw<DomainException>(() => Item.Create(new ItemProfile(code, name))).Code.ShouldBe(refusal);
+
+    [Fact]
+    public void An_item_refuses_what_is_too_long()
+    {
+        Should.Throw<DomainException>(() => Item.Create(new ItemProfile("ITM-1", new string('x', Item.MaxName + 1)))).Code.ShouldBe("item.invalid_name");
+        Should.Throw<DomainException>(() => Item.Create(new ItemProfile("ITM-1", "Gasket", Specification: new string('x', Item.MaxSpecification + 1)))).Code.ShouldBe("item.invalid_specification");
+        Should.Throw<DomainException>(() => Item.Create(new ItemProfile("ITM-1", "Gasket", ManufacturerPartNumber: new string('x', Item.MaxPartNumber + 1)))).Code.ShouldBe("item.invalid_part_number");
+        Item.Create(new ItemProfile("ITM-1", new string('x', Item.MaxName), Specification: new string('x', Item.MaxSpecification))).Specification!.Length.ShouldBe(Item.MaxSpecification);
+    }
+
+    [Fact]
+    public void A_change_of_an_items_customer_numbers_or_suppliers_moves_its_revision_and_is_logged_as_an_update()
+    {
+        var item = Item.Create(Profile());
+
+        item.RecordRelatedChange("Updated the suppliers of Item 'Breather'", new { suppliers = new[] { "SED-S001" } }, new { suppliers = new[] { "SED-S001", "SED-S002" } });
+        item.RecordRelatedChange("Updated the customer part numbers of Item 'Breather'", null, null);
+
+        item.Revision.ShouldBe(2);
+        item.TakeRaisedActivities().Select(raised => raised.ActivityType).ShouldBe([ActivityNames.Update, ActivityNames.Update]);
+    }
+
+    [Fact]
+    public void The_masters_are_logged_under_procurement_basic_and_their_helper_columns_stay_out_of_the_log()
+    {
+        foreach (var type in new[] { typeof(Item), typeof(UnitOfMeasure), typeof(ItemCategory), typeof(Manufacturer) })
+        {
+            var scope = type.GetCustomAttribute<ActivityScopeAttribute>().ShouldNotBeNull(type.Name);
+            scope.Module.ShouldBe("Procurement");
+            scope.Section.ShouldBe("Basic");
+        }
+
+        foreach (var (type, property) in new[] { (typeof(Item), "NormalizedCode"), (typeof(Item), "Revision"), (typeof(UnitOfMeasure), "NormalizedCode"), (typeof(UnitOfMeasure), "NormalizedName"), (typeof(Manufacturer), "NormalizedName") })
+        {
+            type.GetProperty(property)!.IsDefined(typeof(OperationalDataAttribute), inherit: true).ShouldBeTrue($"{type.Name}.{property}");
+        }
+
+        // What belongs to a master is logged through it, never row by row.
+        foreach (var child in new[] { typeof(UnitAlias), typeof(ManufacturerAlias), typeof(ItemCustomerCode), typeof(ItemSupplier), typeof(SupplierManufacturer), typeof(SupplierItemCategory) })
+        {
+            child.IsDefined(typeof(NotAuditedAttribute), inherit: false).ShouldBeTrue(child.Name);
+        }
+    }
+
+    [Theory]
+    [InlineData(new string[0], null)]
+    [InlineData(new[] { "ITM-0009" }, "ITM-0010")]
+    [InlineData(new[] { "ITM-00012", "ITM-00009" }, "ITM-00013")]
+    [InlineData(new[] { "100", "ITM-7" }, "ITM-8")]
+    public void The_next_item_id_follows_the_pattern_in_use(string[] used, string? next) => RecordCodes.Next(used).ShouldBe(next);
+
+    // ---- which suppliers an item is asked of -----------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_suppliers_named_on_the_item_win_over_those_of_its_manufacturer_and_category()
+    {
+        var supply = SupplierResolution.Resolve(own: [9, 4], viaManufacturer: [1, 2], viaCategory: [3]);
+
+        supply.Basis.ShouldBe(SupplyBasis.Item);
+        supply.SupplierIds.ShouldBe([4, 9]);
+    }
+
+    [Fact]
+    public void An_item_that_names_none_is_asked_of_the_suppliers_of_its_manufacturer()
+    {
+        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [2, 1, 2], viaCategory: [3]);
+
+        supply.Basis.ShouldBe(SupplyBasis.Manufacturer);
+        supply.SupplierIds.ShouldBe([1, 2], "each once, in order");
+    }
+
+    [Fact]
+    public void An_item_whose_manufacturer_has_none_is_asked_of_the_suppliers_of_its_category()
+    {
+        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [], viaCategory: [3, 8]);
+
+        supply.Basis.ShouldBe(SupplyBasis.Category);
+        supply.SupplierIds.ShouldBe([3, 8]);
+    }
+
+    [Fact]
+    public void An_item_nobody_is_found_for_is_asked_of_nobody_and_says_so()
+    {
+        var supply = SupplierResolution.Resolve([], [], []);
+
+        supply.Basis.ShouldBeNull();
+        supply.SupplierIds.ShouldBeEmpty();
+        supply.ShouldBe(ResolvedSupply.None);
+    }
+}

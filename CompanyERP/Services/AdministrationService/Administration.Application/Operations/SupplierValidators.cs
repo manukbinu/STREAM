@@ -11,6 +11,7 @@ internal abstract class SupplierInputValidator<TCommand> : AbstractValidator<TCo
     private const int MaxContacts = 100;
     private const int MaxTerms = 50;
     private const int MaxDocuments = 100;
+    private const int MaxSupplies = 500;
 
     protected SupplierInputValidator()
     {
@@ -84,6 +85,14 @@ internal abstract class SupplierInputValidator<TCommand> : AbstractValidator<TCo
         RuleFor(supplier => supplier.TermIds)
             .Must(terms => terms is null || terms.Count <= MaxTerms)
             .WithMessage($"A supplier can have at most {MaxTerms} sets of terms.");
+
+        RuleFor(supplier => supplier.ManufacturerIds)
+            .Must(ids => ids is null || ids.Count <= MaxSupplies)
+            .WithMessage($"A supplier can deal in at most {MaxSupplies} manufacturers.");
+
+        RuleFor(supplier => supplier.ItemCategoryIds)
+            .Must(ids => ids is null || ids.Count <= MaxSupplies)
+            .WithMessage($"A supplier can deal in at most {MaxSupplies} item categories.");
 
         RuleFor(supplier => supplier.Contacts)
             .Must(contacts => contacts is null || contacts.Count <= MaxContacts)

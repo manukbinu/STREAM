@@ -1,0 +1,405 @@
+import type { StatusTone } from '@erp/ui';
+
+/** Where an RFQ stands, as the API writes it. */
+export type RfqStatus = 'draft' | 'submitted' | 'returned' | 'approved' | 'sent';
+
+/** What a status is called on screen. */
+export const RFQ_STATUS_LABELS: Readonly<Record<RfqStatus, string>> = {
+  draft: 'Draft',
+  submitted: 'Waiting for approval',
+  returned: 'Returned',
+  approved: 'Approved',
+  sent: 'Sent to suppliers',
+};
+
+const RFQ_STATUS_TONES: Readonly<Record<RfqStatus, StatusTone>> = {
+  draft: 'neutral',
+  submitted: 'info',
+  returned: 'warning',
+  approved: 'success',
+  sent: 'info',
+};
+
+/** What a row or a window says of where an RFQ stands: in words and a tone, never colour alone. A deleted one says so before anything else. */
+export function rfqStatus(rfq: { readonly status: RfqStatus; readonly isDeleted: boolean }): { readonly label: string; readonly tone: StatusTone } {
+  if (rfq.isDeleted) {
+    return { label: 'Deleted', tone: 'neutral' };
+  }
+  // A status the application does not know yet is shown as the server wrote it, not left blank.
+  return { label: RFQ_STATUS_LABELS[rfq.status] ?? `${rfq.status.charAt(0).toUpperCase()}${rfq.status.slice(1)}`, tone: RFQ_STATUS_TONES[rfq.status] ?? 'neutral' };
+}
+
+/** An RFQ can be changed and deleted only while it is a draft or has been returned. */
+export const isChangeableStatus = (status: RfqStatus): boolean => status === 'draft' || status === 'returned';
+
+/** Whether a loaded RFQ can be changed now: the server says so (`isChangeable`), and a deleted one can be restored but not changed. */
+export const canChange = (rfq: { readonly isChangeable: boolean; readonly isDeleted: boolean }): boolean => rfq.isChangeable && !rfq.isDeleted;
+
+/** An RFQ as a row of the list. */
+export interface RfqSummary {
+  readonly id: number;
+  readonly number: string;
+  readonly status: RfqStatus;
+  readonly customerId: number;
+  readonly customerCode: string;
+  readonly customerName: string;
+  readonly customerRfqNumber: string | null;
+  /** `yyyy-MM-dd`. */
+  readonly rfqDate: string | null;
+  readonly title: string | null;
+  readonly createdByName: string;
+  readonly createdAt: string;
+  readonly lineCount: number;
+  readonly branchId: number;
+  readonly branchName: string;
+  readonly isDeleted: boolean;
+  readonly version: number;
+}
+
+/** Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer, else through its category. */
+export type SupplyBasis = 'item' | 'manufacturer' | 'category';
+
+/** A supplier, by its ID and nothing else: whoever works with RFQs sees a supplier only so, never by its name, e-mail or phone. */
+export interface SupplierId {
+  readonly id: number;
+  readonly code: string;
+}
+
+/** Who an enquiry for an item goes to, and where they were found. `basis` is null when nobody was. */
+export interface SupplierResolution {
+  readonly basis: SupplyBasis | null;
+  readonly suppliers: readonly SupplierId[];
+}
+
+/** What is said of where the suppliers were found, as a short phrase that goes after a dash: "Asked of: SED-S001 — through the item's manufacturer". */
+export const BASIS_WORDS: Readonly<Record<SupplyBasis, string>> = {
+  item: 'named on the item',
+  manufacturer: "through the item's manufacturer",
+  category: "through the item's category",
+};
+
+/** The same as a title for the suppliers of a line: what a tooltip and a screen reader say of the IDs beside it. */
+export const BASIS_TITLES: Readonly<Record<SupplyBasis, string>> = {
+  item: 'Suppliers named on the item',
+  manufacturer: "Suppliers found through the item's manufacturer",
+  category: "Suppliers found through the item's category",
+};
+
+/** The suppliers as they are kept and shown: by ID and nothing else, whatever more the answer carries. */
+export function idsOnly(found: SupplierResolution): SupplierResolution {
+  return { basis: found.basis, suppliers: found.suppliers.map(({ id, code }) => ({ id, code })) };
+}
+
+/** One more detail of a line: a label and its value (a tag number, a drawing number). */
+export interface LineDetail {
+  readonly label: string;
+  readonly value: string;
+}
+
+/** One line of an RFQ as the API sends it. */
+export interface RfqLineDetail {
+  readonly id: number;
+  /** Its place among the lines, from 1. */
+  readonly lineNumber: number;
+  readonly customerLineReference: string | null;
+  readonly itemId: number | null;
+  readonly itemCode: string | null;
+  readonly itemName: string | null;
+  readonly customerMaterialNumber: string | null;
+  readonly description: string;
+  readonly quantity: number;
+  readonly unitId: number | null;
+  readonly unitCode: string | null;
+  readonly unitName: string | null;
+  /** `yyyy-MM-dd`. */
+  readonly requiredDate: string | null;
+  readonly specification: string | null;
+  readonly manufacturerName: string | null;
+  readonly partNumber: string | null;
+  readonly details: readonly LineDetail[];
+  /** The suppliers asked about the line's item, by their IDs. Null when the line has no item. */
+  readonly suppliers: SupplierResolution | null;
+}
+
+/** A file kept with an RFQ (the customer's PDF or Excel sheet), or one just uploaded for it. */
+export interface RfqFile {
+  readonly id: number;
+  readonly fileName: string;
+  readonly contentType: string;
+  readonly size: number;
+}
+
+/** An RFQ with everything that belongs to it. */
+export interface RfqDetail {
+  readonly id: number;
+  readonly number: string;
+  readonly status: RfqStatus;
+  /** It can be changed and deleted now: only while it is a draft or has been returned. */
+  readonly isChangeable: boolean;
+  readonly customerId: number;
+  readonly customerCode: string;
+  readonly customerName: string;
+  readonly customerRfqNumber: string | null;
+  /** `yyyy-MM-dd`. */
+  readonly rfqDate: string | null;
+  readonly title: string | null;
+  readonly buyerName: string | null;
+  readonly buyerEmail: string | null;
+  readonly currency: string | null;
+  readonly incoterm: string | null;
+  readonly incotermPlace: string | null;
+  readonly shipTo: string | null;
+  readonly remarks: string | null;
+  readonly createdByName: string;
+  /** The role whose members approve it, as it was when it was submitted; null for one that never was. */
+  readonly approverRoleName: string | null;
+  /** Why the approver sent it back; null unless it was returned. */
+  readonly returnReason: string | null;
+  /** When it last changed where it stands, and by whom; null for a draft that never has. */
+  readonly statusChangedAt: string | null;
+  readonly statusChangedByName: string | null;
+  /** The person asking may approve or return it now: it is waiting, and they hold the role that approves it. The role decides, not a permission. */
+  readonly canApprove: boolean;
+  /** What is still missing before it can be submitted, in words to act on; empty when it is ready or cannot be changed. */
+  readonly submitProblems: readonly string[];
+  readonly lines: readonly RfqLineDetail[];
+  readonly files: readonly RfqFile[];
+  /** How it was made from the customer's files, with what the reading had to say; null for one that was typed. */
+  readonly import: RfqImportDetail | null;
+  readonly branchId: number;
+  readonly branchName: string;
+  readonly isDeleted: boolean;
+  readonly createdAt: string;
+  readonly modifiedAt: string | null;
+  readonly version: number;
+}
+
+/** Where a reading of the customer's files stands: still going, done, done by nobody because no reader knows the layout (the RFQ has the files and no lines), or failed. */
+export type RfqImportStatus = 'reading' | 'ready' | 'unreadable' | 'failed';
+
+/** `info` is what was done for the person; `check` was taken from a guess, a file name or a machine; `warning` is missing, does not agree, or could not be matched. */
+export type RemarkSeverity = 'info' | 'check' | 'warning';
+
+/** One thing the reading had to say. `line` is the line it is about, from 1, or null when it is about the RFQ or the files as a whole. */
+export interface RfqImportRemark {
+  readonly code: string;
+  readonly severity: RemarkSeverity;
+  readonly message: string;
+  readonly line: number | null;
+}
+
+/** How a customer's files were read into an RFQ. The same answer comes from starting the reading and from asking for it later. */
+export interface RfqImportDetail {
+  readonly id: number;
+  readonly status: RfqImportStatus;
+  /** The draft RFQ that was made. Set once the reading is ready or unreadable. */
+  readonly rfqId: number | null;
+  readonly reader: string | null;
+  /** Something is to be looked at and has not been: the RFQ cannot be submitted until the person says they have. */
+  readonly needsCheck: boolean;
+  readonly isChecked: boolean;
+  readonly warnings: readonly RfqImportRemark[];
+  readonly errorCode: string | null;
+  readonly errorMessage: string | null;
+}
+
+/** What the import window asks before it starts: whether a file of a layout nobody knows is sent to an AI service to be read. */
+export interface ImportOptions {
+  readonly aiReading: boolean;
+}
+
+/** What the import window sends: the customer, and the ids of the files uploaded ahead. */
+export interface ImportRfqInput {
+  readonly customerId: number;
+  readonly fileIds: readonly number[];
+}
+
+/** What a remark says, with its line named. A remark that already names its line in its own words ("Line 2 has no unit.") is not given the name twice. */
+export function remarkText(remark: Pick<RfqImportRemark, 'message' | 'line'>): string {
+  if (remark.line === null || new RegExp(`^line\\s+${remark.line}\\b`, 'i').test(remark.message.trimStart())) {
+    return remark.message;
+  }
+  return `Line ${remark.line}: ${remark.message}`;
+}
+
+/** The remarks of a reading in the two groups the window shows: what is to be checked (warnings first, each group in the order it came) and what was done for the person. */
+export function groupRemarks(reading: Pick<RfqImportDetail, 'warnings'>): { readonly toCheck: readonly RfqImportRemark[]; readonly done: readonly RfqImportRemark[] } {
+  const by = (severity: RemarkSeverity) => (reading.warnings ?? []).filter((remark) => remark.severity === severity);
+  return { toCheck: [...by('warning'), ...by('check')], done: by('info') };
+}
+
+/** The item a line that has none would be given: its description for a name, and the ID left for the server to give when the RFQ is saved. */
+export function newItemFor(line: Pick<RfqLineRow, 'description'>): NewItem {
+  return { code: '', name: line.description.replace(/\s+/g, ' ').trim().slice(0, 200), categoryId: null, manufacturerId: null };
+}
+
+/** Whether a line has no item and has not asked for one. */
+export const needsItem = (line: Pick<RfqLineRow, 'itemId' | 'newItem'>): boolean => line.itemId === null && line.newItem === null;
+
+/** The lines with a new item asked for each one that has none (the ID of each is given when the RFQ is saved). The others are as they were. */
+export function withNewItems(lines: readonly RfqLineRow[]): readonly RfqLineRow[] {
+  return lines.map((line) => (needsItem(line) ? { ...line, newItem: newItemFor(line) } : line));
+}
+
+/** An item to be made when the RFQ is saved, for a line that has none. */
+export interface NewItem {
+  readonly code: string;
+  readonly name: string;
+  readonly categoryId: number | null;
+  readonly manufacturerId: number | null;
+}
+
+/**
+ * A line as the form holds it: what is sent, and what is only there to be shown (the item's ID and name, the unit's code, the suppliers).
+ * A row that has no `id` has not been saved yet. Its place in the list is its line number: the table counts, so removing a row renumbers.
+ */
+export interface RfqLineRow {
+  readonly id: number | null;
+  readonly customerLineReference: string | null;
+  readonly itemId: number | null;
+  readonly itemCode: string | null;
+  readonly itemName: string | null;
+  /** An item that does not exist yet and is made when the RFQ is saved. Never together with `itemId`. */
+  readonly newItem: NewItem | null;
+  readonly customerMaterialNumber: string | null;
+  readonly description: string;
+  readonly quantity: number;
+  readonly unitId: number | null;
+  readonly unitCode: string | null;
+  readonly requiredDate: string | null;
+  readonly specification: string | null;
+  readonly manufacturerName: string | null;
+  readonly partNumber: string | null;
+  readonly details: readonly LineDetail[];
+  /** Who an enquiry for the item goes to, by ID. Null when the line has no item, or when it could not be worked out. */
+  readonly suppliers: SupplierResolution | null;
+}
+
+/** The line of a saved RFQ, as the form holds it. */
+export function lineRowOf(line: RfqLineDetail): RfqLineRow {
+  return {
+    id: line.id,
+    customerLineReference: line.customerLineReference,
+    itemId: line.itemId,
+    itemCode: line.itemCode,
+    itemName: line.itemName,
+    newItem: null,
+    customerMaterialNumber: line.customerMaterialNumber,
+    description: line.description,
+    quantity: line.quantity,
+    unitId: line.unitId,
+    unitCode: line.unitCode,
+    requiredDate: line.requiredDate,
+    specification: line.specification,
+    manufacturerName: line.manufacturerName,
+    partNumber: line.partNumber,
+    details: (line.details ?? []).map(({ label, value }) => ({ label, value })),
+    // A supplier is only ever its ID: whatever else the answer carries is dropped here, so that nothing downstream can show it.
+    suppliers: line.suppliers ? idsOnly(line.suppliers) : null,
+  };
+}
+
+/** One line of what the form sends. A row without an `id` is new; a line names an existing item, or asks for a new one, or has none yet. */
+export interface RfqLineInput {
+  readonly id?: number;
+  readonly customerLineReference: string | null;
+  readonly itemId?: number;
+  readonly newItem?: NewItem;
+  readonly customerMaterialNumber: string | null;
+  readonly description: string;
+  readonly quantity: number;
+  readonly unitId: number | null;
+  readonly requiredDate: string | null;
+  readonly specification: string | null;
+  readonly manufacturerName: string | null;
+  readonly partNumber: string | null;
+  readonly details: readonly LineDetail[];
+}
+
+/** What a row sends: only what the server takes. The item's ID and name, the unit's code and the suppliers are for the screen. */
+export function lineInputOf(row: RfqLineRow): RfqLineInput {
+  return {
+    ...(row.id === null ? {} : { id: row.id }),
+    customerLineReference: row.customerLineReference,
+    ...(row.itemId === null || row.newItem !== null ? {} : { itemId: row.itemId }),
+    ...(row.newItem === null ? {} : { newItem: row.newItem }),
+    customerMaterialNumber: row.customerMaterialNumber,
+    description: row.description,
+    quantity: row.quantity,
+    unitId: row.unitId,
+    requiredDate: row.requiredDate,
+    specification: row.specification,
+    manufacturerName: row.manufacturerName,
+    partNumber: row.partNumber,
+    details: row.details.map(({ label, value }) => ({ label, value })),
+  };
+}
+
+/**
+ * What the form sends. The lines and the files are the whole lists: a row or a file that is left out is removed; a list that is left out
+ * altogether is kept as it is. The form always sends both. The RFQ's number is given by the server when it is first saved and is never sent.
+ */
+export interface RfqInput {
+  readonly customerId: number;
+  readonly customerRfqNumber: string | null;
+  readonly rfqDate: string | null;
+  readonly title: string | null;
+  readonly buyerName: string | null;
+  readonly buyerEmail: string | null;
+  readonly currency: string | null;
+  readonly incoterm: string | null;
+  readonly incotermPlace: string | null;
+  readonly shipTo: string | null;
+  readonly remarks: string | null;
+  readonly lines?: readonly RfqLineInput[];
+  readonly fileIds?: readonly number[];
+}
+
+/** An item as the lookup of a line offers it. */
+export interface ItemChoice {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+  readonly unitId: number | null;
+  readonly unitCode: string | null;
+}
+
+/** A customer, a unit of measure, an item category and a manufacturer as the forms offer them. */
+export interface CustomerChoice {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+}
+
+export interface UnitChoice {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+}
+
+export interface CategoryChoice {
+  readonly id: number;
+  readonly name: string;
+}
+
+export interface ManufacturerChoice {
+  readonly id: number;
+  readonly name: string;
+}
+
+/** Most lines an RFQ can have, and most files: the limits the server holds it to. */
+export const MAX_LINES = 500;
+export const MAX_FILES = 20;
+export const MAX_DETAILS = 30;
+
+/** The sort keys of the list, as the server spells them. The customer and the number of lines are not among them. */
+export const RFQ_SORT_KEYS = ['number', 'title', 'status', 'createdby', 'createdat'] as const;
+
+/** A quantity for a person to read: up to three decimals and nothing after them that is not there. */
+export function formatQuantity(quantity: number, locale = 'en'): string {
+  try {
+    return new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(quantity);
+  } catch {
+    return String(quantity);
+  }
+}

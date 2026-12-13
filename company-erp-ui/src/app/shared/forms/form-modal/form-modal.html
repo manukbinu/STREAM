@@ -33,7 +33,11 @@
       @if (offersSaveAndNew) {
         <erp-save-and-new-button [disabled]="busy()" (action)="submit(true)" />
       }
-      <erp-save-button [loading]="busy()" (action)="submit(false)" />
+      @if (saveLabel(); as words) {
+        <erp-save-button [loading]="busy()" (action)="submit(false)">{{ words }}</erp-save-button>
+      } @else {
+        <erp-save-button [loading]="busy()" (action)="submit(false)" />
+      }
     }
   </erp-form-actions>
 </ng-template>

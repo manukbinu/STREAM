@@ -4,7 +4,7 @@ import { API_PREFIX } from '@erp/core';
 import { RecordsApi } from '@erp/core/records';
 import { map, type Observable } from 'rxjs';
 import type { DocumentTypeChoice, StoredFile, TermsText } from '../record-parts/record-rows';
-import type { SupplierDetail, SupplierDuplicate, SupplierInput, SupplierSummary } from './supplier-models';
+import type { SupplierDetail, SupplierDuplicate, SupplierInput, SupplierSummary, SupplyChoice } from './supplier-models';
 
 export interface ScheduleChoice {
   readonly id: number;
@@ -65,6 +65,16 @@ export class SuppliersApi extends RecordsApi<SupplierSummary, SupplierDetail, Su
 
   paymentSchedules(): Observable<readonly ScheduleChoice[]> {
     return this.http.get<readonly ScheduleChoice[]>(`${API_PREFIX}/operations/payment-schedules/options`);
+  }
+
+  /** The manufacturers a supplier can be said to deal in. */
+  manufacturers(): Observable<readonly SupplyChoice[]> {
+    return this.http.get<readonly SupplyChoice[]>(`${API_PREFIX}/procurement/manufacturers/options`);
+  }
+
+  /** The item categories a supplier can be said to deal in. */
+  itemCategories(): Observable<readonly SupplyChoice[]> {
+    return this.http.get<readonly SupplyChoice[]>(`${API_PREFIX}/procurement/item-categories/options`);
   }
 
   /** The terms that can apply to a supplier, with their wording. */

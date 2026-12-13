@@ -28,7 +28,7 @@ internal sealed partial class RemoteSecuritySnapshotSource(
     TimeProvider time,
     ILogger<RemoteSecuritySnapshotSource> logger) : ISecuritySnapshotSource
 {
-    public const string ClientName = "identity-internal";
+    public const string ClientName = InternalClients.Identity;
 
     private readonly ConcurrentDictionary<long, CacheEntry> _cache = new();
     private readonly ConcurrentDictionary<long, TaskCompletionSource<SecuritySnapshot?>> _inFlight = new();

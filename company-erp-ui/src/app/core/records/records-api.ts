@@ -16,6 +16,11 @@ export abstract class RecordsApi<TSummary, TDetail, TCreate, TUpdate = TCreate> 
     this.base = `${API_PREFIX}/${module}/${resource}`;
   }
 
+  /** The address of the list: what a print or an export of it is asked of (`/print`, `/export`), and a record is read under (`/{id}`). */
+  address(): string {
+    return this.base;
+  }
+
   list(params: ListParams): Observable<PagedResult<TSummary>> {
     return this.http.get<PagedResult<TSummary>>(this.base, { params: toHttpParams(params) });
   }

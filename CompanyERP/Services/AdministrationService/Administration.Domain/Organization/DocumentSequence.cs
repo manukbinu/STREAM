@@ -1,0 +1,58 @@
+using CompanyERP.SharedKernel.Entities;
+
+namespace CompanyERP.Administration.Domain.Organization;
+
+/// <summary>The kinds of document a company numbers itself, as the sequence keeps them.</summary>
+public static class DocumentKinds
+{
+    /// <summary>A request for quotation that a customer sent the company (<c>RFQ-26-00001</c>).</summary>
+    public const string Rfq = "rfq";
+
+    public const int MaxKind = 20;
+}
+
+/// <summary>
+/// The running number of one kind of document in one company and one calendar year. The company, not the branch, numbers its documents, so a number is never given twice
+/// in the company, and a new year starts again at 1. A number is taken inside the transaction that saves the document, under a lock of its own (see
+/// <c>IAdministrationDb.LockDocumentNumberAsync</c>), so two documents saved at the same moment get two numbers and a document that is not saved leaves no gap. It never goes back,
+/// so a number a deleted document had is never given to another.
+/// <para>
+/// It says nothing a person needs to read in the activity log: every number it gives is in the document that carries it.
+/// </para>
+/// </summary>
+[NotAudited]
+public sealed class DocumentSequence : CompanyEntity
+{
+    private DocumentSequence()
+    {
+    }
+
+    /// <summary>One of <see cref="DocumentKinds"/>.</summary>
+    public string Kind { get; private set; } = string.Empty;
+
+    public int Year { get; private set; }
+
+    /// <summary>The last number given; 0 before the first.</summary>
+    public int LastNumber { get; private set; }
+
+    /// <summary>A sequence that has given no number yet. Its company is not named here: the platform stamps it with the working company when the row is saved.</summary>
+    public static DocumentSequence Start(string kind, int year) => new() { Kind = kind, Year = year };
+
+    /// <summary>Gives the next number.</summary>
+    public int TakeNext() => ++LastNumber;
+}
+
+/// <summary>How the numbers of the documents are written, in one place, so the one that gives a number and the one that reads it back cannot disagree.</summary>
+public static class DocumentNumbers
+{
+    /// <summary>The widest a number of an RFQ can be written: <c>RFQ-26-</c> and the digits of the largest number.</summary>
+    public const int MaxRfqNumberLength = 20;
+
+    /// <summary>The number of an RFQ: the prefix, the last two digits of the year, and the running number to at least five digits (<c>RFQ-26-00001</c>).</summary>
+    public static string Rfq(int year, int number)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(number, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(year, 2000);
+        return $"RFQ-{year % 100:D2}-{number:D5}";
+    }
+}

@@ -1,0 +1,391 @@
+using System.Globalization;
+using CompanyERP.Administration.Application.Abstractions;
+using CompanyERP.Administration.Application.Common;
+using CompanyERP.Administration.Application.Financial;
+using CompanyERP.Administration.Application.Operations;
+using CompanyERP.Administration.Application.Procurement;
+using CompanyERP.Administration.Application.WorkingContexts;
+using CompanyERP.Common.Application.Messaging;
+using CompanyERP.Contracts.Security;
+using CompanyERP.SharedKernel.Organization;
+using CompanyERP.SharedKernel.Paging;
+using CompanyERP.SharedKernel.Results;
+using Microsoft.EntityFrameworkCore;
+
+namespace CompanyERP.Administration.Application.Exports;
+
+/// <summary>The lists that can be printed or exported, by the name in their address.</summary>
+public static class ExportLists
+{
+    public const string UnitsOfMeasure = "units-of-measure";
+    public const string ItemCategories = "item-categories";
+    public const string Manufacturers = "manufacturers";
+    public const string Items = "items";
+    public const string Rfqs = "rfqs";
+}
+
+/// <summary>What a list was filtered by, exactly as its screen sent it: the page is ignored (everything is taken), the sort and the search are kept.</summary>
+public sealed record ListExportFilters(PageRequest Page, string? Status, long? CategoryId, long? ManufacturerId, long? CustomerId);
+
+/// <summary>Every row of a list, as the list itself would show them (same query, same filters, same rights over branches), as a file: <c>xlsx</c> or <c>pdf</c>; or, to print, the PDF shown in the browser.</summary>
+public sealed record ExportListQuery(string List, ListExportFilters Filters, string? Format, bool Inline) : IRequest<RecordFileContent>;
+
+/// <summary>One RFQ, with its lines, as a document: <c>xlsx</c> or <c>pdf</c>; or, to print, the PDF shown in the browser. Suppliers appear by their IDs.</summary>
+public sealed record ExportRfqQuery(long Id, string? Format, bool Inline) : IRequest<RecordFileContent>;
+
+internal static class ExportErrors
+{
+    public static readonly Error UnknownList = Error.NotFound("export.unknown_list", "That list cannot be printed or exported.");
+
+    public static readonly Error UnknownFormat = Error.Validation("export.unknown_format", "Choose xlsx or pdf.", new Dictionary<string, string[]> { ["format"] = ["Choose xlsx or pdf."] });
+
+    public static Error TooManyRows(long total, int most) =>
+        Error.BusinessRule(
+            "export.too_many_rows",
+            $"This list has {total.ToString("N0", CultureInfo.InvariantCulture)} rows, more than the {most.ToString("N0", CultureInfo.InvariantCulture)} that can be printed or exported at once. Narrow it with the search or the filters.");
+}
+
+internal sealed record ExportPage(long Total, IReadOnlyList<IReadOnlyList<string>> Rows);
+
+/// <summary>One list that can be printed or exported: its title, its columns, how a row reads, and how to ask it for a page. It asks the list's own query, so nothing is filtered or permitted differently.</summary>
+internal interface IListExportSource
+{
+    string List { get; }
+
+    string Title { get; }
+
+    IReadOnlyList<TableColumn> Columns { get; }
+
+    Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken);
+}
+
+internal static class ExportText
+{
+    public const int PageSize = PageRequest.MaxPageSize;
+
+    public static string Status(bool isActive, bool isDeleted) => isDeleted ? "Deleted" : isActive ? "Active" : "Inactive";
+
+    public static string Number(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    public static string Date(DateOnly? value) => value?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    public static string Date(DateTimeOffset value) => value.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    public static string RfqStatus(string wire, bool isDeleted) => isDeleted ? "Deleted" : wire switch
+    {
+        "submitted" => "Waiting for approval",
+        "returned" => "Returned",
+        "approved" => "Approved",
+        "sent" => "Sent to suppliers",
+        _ => "Draft",
+    };
+
+    public static IReadOnlyList<string> Cells(params string?[] cells) => [.. cells.Select(cell => cell ?? string.Empty)];
+}
+
+internal sealed class UnitsExportSource(IHandler<ListUnitsOfMeasureQuery, PagedResult<UnitOfMeasureDetail>> list) : IListExportSource
+{
+    public string List => ExportLists.UnitsOfMeasure;
+
+    public string Title => "Units of measure";
+
+    public IReadOnlyList<TableColumn> Columns { get; } = [new("Code", 1), new("Name", 2), new("Other names", 3), new("Status", 1)];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListUnitsOfMeasureQuery(page, filters.Status), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(result.Value.TotalCount, [.. result.Value.Items.Select(unit => ExportText.Cells(unit.Code, unit.Name, string.Join(", ", unit.Aliases), ExportText.Status(unit.IsActive, unit.IsDeleted)))]);
+    }
+}
+
+internal sealed class ItemCategoriesExportSource(IHandler<ListItemCategoriesQuery, PagedResult<ItemCategoryDetail>> list) : IListExportSource
+{
+    public string List => ExportLists.ItemCategories;
+
+    public string Title => "Item categories";
+
+    public IReadOnlyList<TableColumn> Columns { get; } = [new("Name", 3), new("Status", 1)];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListItemCategoriesQuery(page, filters.Status), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(result.Value.TotalCount, [.. result.Value.Items.Select(category => ExportText.Cells(category.Name, ExportText.Status(category.IsActive, category.IsDeleted)))]);
+    }
+}
+
+internal sealed class ManufacturersExportSource(IHandler<ListManufacturersQuery, PagedResult<ManufacturerDetail>> list, IAdministrationDb db) : IListExportSource
+{
+    public string List => ExportLists.Manufacturers;
+
+    public string Title => "Manufacturers";
+
+    public IReadOnlyList<TableColumn> Columns { get; } = [new("Name", 3), new("Country", 1), new("Emirate", 1), new("Other names", 3), new("Status", 1)];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListManufacturersQuery(page, filters.Status), cancellationToken);
+        if (result.IsFailure)
+        {
+            return result.Error;
+        }
+
+        // The list carries the emirate's code and the screen says its name, so the name is what a sheet holds.
+        var emirates = await db.Emirates.AsNoTracking().ToDictionaryAsync(emirate => emirate.Code, emirate => emirate.Name, cancellationToken);
+        return new ExportPage(
+            result.Value.TotalCount,
+            [.. result.Value.Items.Select(maker => ExportText.Cells(
+                maker.Name,
+                maker.CountryCode,
+                maker.EmirateCode is { } code ? emirates.GetValueOrDefault(code, code) : null,
+                string.Join(", ", maker.Aliases),
+                ExportText.Status(maker.IsActive, maker.IsDeleted)))]);
+    }
+}
+
+internal sealed class ItemsExportSource(IHandler<ListItemsQuery, PagedResult<ItemSummary>> list) : IListExportSource
+{
+    public string List => ExportLists.Items;
+
+    public string Title => "Items";
+
+    public IReadOnlyList<TableColumn> Columns { get; } =
+        [new("Item ID", 1.2), new("Name", 3), new("Category", 1.6), new("Unit", 0.8), new("Manufacturer", 1.8), new("Part number", 1.6), new("Status", 1)];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListItemsQuery(page, filters.Status, filters.CategoryId, filters.ManufacturerId), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(
+                result.Value.TotalCount,
+                [.. result.Value.Items.Select(item => ExportText.Cells(item.Code, item.Name, item.Category, item.Unit, item.Manufacturer, item.ManufacturerPartNumber, ExportText.Status(item.IsActive, item.IsDeleted)))]);
+    }
+}
+
+internal sealed class RfqsExportSource(IHandler<ListRfqsQuery, PagedResult<RfqSummary>> list) : IListExportSource
+{
+    public string List => ExportLists.Rfqs;
+
+    public string Title => "RFQs";
+
+    public IReadOnlyList<TableColumn> Columns { get; } =
+    [
+        new("RFQ number", 1.3), new("Customer", 2), new("Customer's RFQ no.", 1.4), new("RFQ date", 1), new("Title", 2), new("Lines", 0.6, IsNumber: true),
+        new("Status", 1.2), new("Created by", 1.4), new("Created on", 1), new("Branch", 1.2),
+    ];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListRfqsQuery(page, filters.Status, filters.CustomerId), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(
+                result.Value.TotalCount,
+                [.. result.Value.Items.Select(rfq => ExportText.Cells(
+                    rfq.Number,
+                    $"{rfq.CustomerCode} - {rfq.CustomerName}",
+                    rfq.CustomerRfqNumber,
+                    ExportText.Date(rfq.RfqDate),
+                    rfq.Title,
+                    rfq.LineCount.ToString(CultureInfo.InvariantCulture),
+                    ExportText.RfqStatus(rfq.Status, rfq.IsDeleted),
+                    rfq.CreatedByName,
+                    ExportText.Date(rfq.CreatedAt),
+                    rfq.BranchName))]);
+    }
+}
+
+/// <summary>What the printed page says about the working company and about who prepared it: the letterhead, the person, the day.</summary>
+internal sealed class ExportLetterhead(IAdministrationDb db, IOrgContext org, ICallerSecurity caller, TimeProvider time)
+{
+    public async Task<(string CompanyName, IReadOnlyList<string> Lines, string PreparedBy, DateOnly PreparedOn)> ReadAsync(CancellationToken cancellationToken)
+    {
+        var companyId = org.CompanyId ?? 0;
+        var company = await db.Companies.AsNoTracking().FirstOrDefaultAsync(candidate => candidate.Id == companyId, cancellationToken);
+        var lines = new List<string>();
+        foreach (var line in new[] { company?.AddressLine1, company?.AddressLine2, string.Join(", ", new[] { company?.City, company?.State, company?.PostalCode }.Where(part => !string.IsNullOrWhiteSpace(part))), company?.Phone is { } phone ? $"Tel: {phone}" : null, company?.Email is { } email ? $"Email: {email}" : null })
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                lines.Add(line.Trim());
+            }
+        }
+
+        var name = caller.Snapshot is { } me ? FinancialSupport.ChangeBy(me, time).ByName : string.Empty;
+        var today = companyId == 0 ? DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime) : await WorkingContextSupport.TodayAsync(db, companyId, time, cancellationToken);
+        return (string.IsNullOrWhiteSpace(company?.LegalName) ? company?.Name ?? string.Empty : company.LegalName, lines, name, today);
+    }
+}
+
+internal static class ExportFiles
+{
+    private const string Xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private const string Pdf = "application/pdf";
+
+    /// <summary>The format asked for: a print is always the PDF; otherwise <c>xlsx</c> or <c>pdf</c>.</summary>
+    public static string? FormatOf(string? asked, bool inline) => inline ? "pdf" : asked?.Trim().ToLowerInvariant() is "xlsx" or "pdf" ? asked.Trim().ToLowerInvariant() : null;
+
+    public static RecordFileContent Make(ITableDocumentWriter writer, TableDocument document, string format, string baseName)
+    {
+        var bytes = format == "xlsx" ? writer.Xlsx(document) : writer.Pdf(document);
+        var safe = new string([.. baseName.Select(character => char.IsLetterOrDigit(character) || character is ' ' or '-' or '_' or '.' ? character : '_')]);
+        return new RecordFileContent($"{safe}.{format}", format == "xlsx" ? Xlsx : Pdf, new MemoryStream(bytes, writable: false));
+    }
+}
+
+/// <summary>
+/// Prints or exports a list: takes every page of the list's own query (so the filters, the search, the sort and the person's reach over branches are exactly the screen's), refuses a list with more
+/// rows than the limit instead of cutting it, and writes what it found. The words of each cell are the words of the screen.
+/// </summary>
+internal sealed class ExportListHandler(
+    IEnumerable<IListExportSource> sources,
+    IExportLimits limits,
+    ITableDocumentWriter writer,
+    ExportLetterhead letterhead) : IHandler<ExportListQuery, RecordFileContent>
+{
+    public async Task<Result<RecordFileContent>> HandleAsync(ExportListQuery query, CancellationToken cancellationToken)
+    {
+        var format = ExportFiles.FormatOf(query.Format, query.Inline);
+        if (format is null)
+        {
+            return ExportErrors.UnknownFormat;
+        }
+
+        var source = sources.FirstOrDefault(candidate => candidate.List == query.List);
+        if (source is null)
+        {
+            return ExportErrors.UnknownList;
+        }
+
+        var rows = new List<IReadOnlyList<string>>();
+        long total;
+        for (var number = 1; ; number++)
+        {
+            var page = await source.PageAsync(query.Filters, query.Filters.Page with { Page = number, PageSize = ExportText.PageSize }, cancellationToken);
+            if (page.IsFailure)
+            {
+                return page.Error;
+            }
+
+            total = page.Value.Total;
+            if (total > limits.MaxRows)
+            {
+                return ExportErrors.TooManyRows(total, limits.MaxRows);
+            }
+
+            rows.AddRange(page.Value.Rows);
+            if (rows.Count >= total || page.Value.Rows.Count == 0)
+            {
+                break;
+            }
+        }
+
+        var head = await letterhead.ReadAsync(cancellationToken);
+        var notes = new List<string>();
+        if (!string.IsNullOrWhiteSpace(query.Filters.Page.Search))
+        {
+            notes.Add($"Search: {query.Filters.Page.Search.Trim()}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Filters.Status) && !string.Equals(query.Filters.Status, "all", StringComparison.OrdinalIgnoreCase))
+        {
+            notes.Add($"Status: {query.Filters.Status.Trim()}");
+        }
+
+        if (query.Filters.CategoryId is not null)
+        {
+            notes.Add("Filtered by category");
+        }
+
+        if (query.Filters.ManufacturerId is not null)
+        {
+            notes.Add("Filtered by manufacturer");
+        }
+
+        if (query.Filters.CustomerId is not null)
+        {
+            notes.Add("Filtered by customer");
+        }
+
+        notes.Add($"{rows.Count.ToString("N0", CultureInfo.InvariantCulture)} row{(rows.Count == 1 ? string.Empty : "s")}");
+
+        var document = new TableDocument(source.Title, head.CompanyName, head.Lines, [], notes, source.Columns, rows, head.PreparedBy, head.PreparedOn);
+        return ExportFiles.Make(writer, document, format, $"{source.Title} {head.PreparedOn:yyyy-MM-dd}");
+    }
+}
+
+/// <summary>One RFQ as a document: its head as facts, and its lines as the table, with the suppliers of each line by ID.</summary>
+internal sealed class ExportRfqHandler(IHandler<GetRfqQuery, RfqDetail> get, ITableDocumentWriter writer, ExportLetterhead letterhead) : IHandler<ExportRfqQuery, RecordFileContent>
+{
+    private static readonly TableColumn[] Columns =
+    [
+        new("#", 0.4, IsNumber: true), new("Customer ref.", 0.9), new("Customer material no.", 1.3), new("Item ID", 1.1), new("Description", 2.4), new("Specification", 2.6),
+        new("Manufacturer", 1.4), new("Part number", 1.3), new("Quantity", 0.8, IsNumber: true), new("Unit", 0.6), new("Needed by", 1), new("Suppliers (IDs)", 1.6),
+    ];
+
+    public async Task<Result<RecordFileContent>> HandleAsync(ExportRfqQuery query, CancellationToken cancellationToken)
+    {
+        var format = ExportFiles.FormatOf(query.Format, query.Inline);
+        if (format is null)
+        {
+            return ExportErrors.UnknownFormat;
+        }
+
+        var found = await get.HandleAsync(new GetRfqQuery(query.Id, IncludeDeleted: true), cancellationToken);
+        if (found.IsFailure)
+        {
+            return found.Error;
+        }
+
+        var rfq = found.Value;
+        var head = await letterhead.ReadAsync(cancellationToken);
+
+        var facts = new List<TableFact> { new("RFQ number", rfq.Number), new("Status", ExportText.RfqStatus(rfq.Status, rfq.IsDeleted)), new("Customer", $"{rfq.CustomerCode} - {rfq.CustomerName}") };
+        void Add(string label, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                facts.Add(new TableFact(label, value.Trim()));
+            }
+        }
+
+        Add("Customer's RFQ number", rfq.CustomerRfqNumber);
+        Add("RFQ date", ExportText.Date(rfq.RfqDate));
+        Add("Title", rfq.Title);
+        Add("Buyer", string.Join(" - ", new[] { rfq.BuyerName, rfq.BuyerEmail }.Where(part => !string.IsNullOrWhiteSpace(part))));
+        Add("Currency", rfq.Currency);
+        Add("Delivery terms", string.Join(" ", new[] { rfq.Incoterm, rfq.IncotermPlace }.Where(part => !string.IsNullOrWhiteSpace(part))));
+        Add("Ship to", rfq.ShipTo);
+        Add("Remarks", rfq.Remarks);
+        Add("Branch", rfq.BranchName);
+        Add("Created by", $"{rfq.CreatedByName}, {ExportText.Date(rfq.CreatedAt)}");
+        if (rfq.StatusChangedByName is not null && rfq.StatusChangedAt is { } changedAt)
+        {
+            Add("Last step by", $"{rfq.StatusChangedByName}, {ExportText.Date(changedAt)}");
+        }
+
+        Add("Approving role", rfq.ApproverRoleName);
+        Add("Returned because", rfq.ReturnReason);
+
+        var rows = rfq.Lines.Select(line => ExportText.Cells(
+            line.LineNumber.ToString(CultureInfo.InvariantCulture),
+            line.CustomerLineReference,
+            line.CustomerMaterialNumber,
+            line.ItemCode,
+            line.Description,
+            line.Specification,
+            line.ManufacturerName,
+            line.PartNumber,
+            ExportText.Number(line.Quantity),
+            line.UnitCode,
+            ExportText.Date(line.RequiredDate),
+            line.Suppliers is { Suppliers.Count: > 0 } supply ? string.Join(", ", supply.Suppliers.Select(supplier => supplier.Code)) : string.Empty)).ToList();
+
+        var document = new TableDocument($"RFQ {rfq.Number}", head.CompanyName, head.Lines, facts, [$"{rows.Count.ToString("N0", CultureInfo.InvariantCulture)} line{(rows.Count == 1 ? string.Empty : "s")}"], Columns, rows, head.PreparedBy, head.PreparedOn);
+        return ExportFiles.Make(writer, document, format, $"{rfq.Number}");
+    }
+}

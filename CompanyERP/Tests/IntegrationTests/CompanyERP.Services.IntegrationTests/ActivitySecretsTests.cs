@@ -217,6 +217,14 @@ public sealed class ActivitySecretsTests(PlatformFixture platform)
             isEnabled = false, method = "smtp", host = "smtp.example.test", port = 587, useTls = true, username = "mailer", password = mailPassword,
             tenantId = "a-tenant", clientId = "a-client", clientSecret, resetSubject = "Reset your password", resetBody = "Open {link}", version = mailVersion,
         })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // ---- A person sets up their own mail, with the password of their mailbox (docs/adr/0048) ------------------------------------------------------------------------
+        var mailboxPassword = NewSecret("Mailbox-Password");
+        Remember("the mailbox password of a person", mailboxPassword);
+        var mailPerson = await Visitor.SignInAsync(platform);
+        (await mailPerson.IdentityPutAsync("/api/v1/me/mail-account", new { address = $"{mailPerson.User.Username}@mailbox.test", senderName = "A Person", username = (string?)null, password = mailboxPassword, version = (long?)null }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await mailPerson.IdentityPostAsync("/api/v1/me/mail-account/test")).Dispose();
         (await again.Identity.LogoutAsync()).Dispose();
         (await visitor.Identity.LogoutAsync()).Dispose();
 

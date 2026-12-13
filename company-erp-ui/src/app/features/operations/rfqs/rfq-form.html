@@ -1,0 +1,141 @@
+<!-- What the window holds, once: it is put inside the form modal, or, for an RFQ that was asked for editing and cannot be changed, on its own. -->
+<ng-template #content>
+  @if (notice(); as why) {
+    <erp-alert class="notice" tone="info">{{ why }}</erp-alert>
+  }
+
+  @if (problem().length > 0) {
+    <erp-alert class="notice" tone="danger" dismissible (dismissed)="problem.set([])">
+      @for (message of problem(); track $index) {
+        <span class="message">{{ message }}</span>
+      }
+    </erp-alert>
+  }
+
+  @if (showProblems()) {
+    <erp-alert class="notice" tone="warning" heading="Before you can submit">
+      <ul class="problems">
+        @for (item of submitProblems(); track $index) {
+          <li>{{ item }}</li>
+        }
+      </ul>
+    </erp-alert>
+  }
+
+  @if (record()?.import; as reading) {
+    <erp-rfq-import-panel class="notice" [reading]="reading" [canCheck]="canCheck()" [checking]="acting() === 'check'" (checked)="markChecked()" />
+  }
+
+  @if (record() === null) {
+    <p class="number-note">The RFQ number is given when you save.</p>
+  }
+
+  <erp-tabs label="RFQ" [(selected)]="tab" eager [formGroup]="form">
+    <erp-tab id="details" label="Details" icon="scroll-text" [error]="detailsInvalid()">
+      <ng-template erpTabContent>
+        <ng-container [formGroup]="form">
+          @if (record(); as rfq) {
+            <erp-description-list class="facts">
+              @if (status(); as current) {
+                <erp-description-item label="Status"><erp-status-badge [tone]="current.tone" [label]="current.label" /></erp-description-item>
+              }
+              <erp-description-item label="Created by" [value]="rfq.createdByName" />
+              <erp-description-item label="Created on" [value]="createdOn()" />
+              <erp-description-item label="Branch" [value]="rfq.branchName" />
+              @if (standing(); as words) {
+                <erp-description-item label="Approval" [value]="words" multiline />
+              }
+            </erp-description-list>
+          }
+
+          <erp-form-grid>
+            <erp-select label="Customer" formControlName="customerId" required searchable [options]="customerOptions()" [readonly]="viewing" />
+            <erp-text-input label="Customer's RFQ number" formControlName="customerRfqNumber" maxlength="50" autocomplete="off" />
+            <erp-date-picker label="RFQ date" formControlName="rfqDate" />
+            <erp-text-input label="Title" formControlName="title" maxlength="200" autocomplete="off" />
+            <erp-text-input label="Buyer name" formControlName="buyerName" maxlength="200" autocomplete="off" />
+            <erp-text-input label="Buyer email" type="email" formControlName="buyerEmail" maxlength="254" autocomplete="off" />
+            <erp-text-input label="Currency" formControlName="currency" maxlength="3" autocomplete="off" hint="Three letters, such as USD" />
+            <erp-text-input label="Incoterm" formControlName="incoterm" maxlength="20" autocomplete="off" />
+            <erp-text-input label="Incoterm place" formControlName="incotermPlace" maxlength="100" autocomplete="off" />
+            <erp-textarea label="Ship to" formControlName="shipTo" [rows]="2" [maxlength]="500" erpFormSpan="full" />
+            <erp-textarea label="Remarks" formControlName="remarks" [rows]="3" [maxlength]="2000" counter erpFormSpan="full" />
+          </erp-form-grid>
+        </ng-container>
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="items" label="Items" icon="package" [badge]="lines().length || undefined" [error]="linesRefused()">
+      <ng-template erpTabContent>
+        <erp-rfq-lines [lines]="lines()" [editable]="editable()" (linesChange)="setLines($event)" />
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="files" label="Files" icon="file-text" [badge]="files().length || undefined">
+      <ng-template erpTabContent>
+        <erp-rfq-files
+          [files]="files()"
+          [saved]="record()?.files ?? []"
+          [fileUrl]="fileUrl()"
+          [upload]="upload"
+          [editable]="editable()"
+          (filesChange)="setFiles($event)"
+        />
+      </ng-template>
+    </erp-tab>
+
+    @if (suppliersOf(); as rfq) {
+      <erp-tab id="suppliers" label="Suppliers" icon="handshake">
+        <ng-template erpTabContent>
+          <erp-rfq-suppliers [rfq]="rfq" [active]="tab() === 'suppliers'" (planChanged)="onEnquiries($event)" (dirtyChange)="onEnquiriesDirty($event)" />
+        </ng-template>
+      </erp-tab>
+    }
+  </erp-tabs>
+</ng-template>
+
+@if (reading()) {
+  <!-- Asked for editing, and it cannot be changed (it was sent in for approval since the list was drawn, or a link has gone stale): the same
+       window, with every field switched off and nothing to save, and a way to close it. -->
+  <div class="reading" [formGroup]="form">
+    <ng-container [ngTemplateOutlet]="content" />
+  </div>
+
+  <ng-template erpModalFooter>
+    <erp-form-actions>
+      @if (exportUrl(); as url) {
+        <erp-export-menu [url]="url" subject="this RFQ" [fileName]="exportFileName()" [printPermission]="exportPermissions.print" [exportPermission]="exportPermissions.export" />
+      }
+      @if (canDecide()) {
+        <erp-button icon="undo-2" [loading]="acting() === 'return'" [disabled]="acting() !== null" (action)="sendBack()">Return</erp-button>
+        <erp-button icon="check" [loading]="acting() === 'approve'" [disabled]="acting() !== null" (action)="approve()">Approve</erp-button>
+      }
+      <erp-button variant="primary" [disabled]="acting() !== null" (action)="context.modal.requestClose()">Close</erp-button>
+    </erp-form-actions>
+  </ng-template>
+} @else {
+  <erp-form-modal [form]="form" [save]="save" [canEdit]="canEdit()" (editRequested)="context.requestEdit()">
+    <ng-container [ngTemplateOutlet]="content" />
+
+    <!-- The window's own actions, raised beside Save (which stays the one filled action). Each is one element, which is how the form modal finds it. -->
+    @if (exportUrl(); as url) {
+      <erp-export-menu
+        erpFormModalActions
+        [url]="url"
+        subject="this RFQ"
+        [fileName]="exportFileName()"
+        [printPermission]="exportPermissions.print"
+        [exportPermission]="exportPermissions.export"
+      />
+    }
+    @if (canSubmit()) {
+      <erp-button erpFormModalActions icon="shield-check" [loading]="acting() === 'submit'" [disabled]="submitWaits()" (action)="submitForApproval()">Submit for approval</erp-button>
+    }
+    @if (canDecide()) {
+      <erp-button erpFormModalActions icon="undo-2" [loading]="acting() === 'return'" [disabled]="acting() !== null" (action)="sendBack()">Return</erp-button>
+    }
+    @if (canDecide()) {
+      <erp-button erpFormModalActions icon="check" [loading]="acting() === 'approve'" [disabled]="acting() !== null" (action)="approve()">Approve</erp-button>
+    }
+  </erp-form-modal>
+}

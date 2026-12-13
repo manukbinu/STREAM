@@ -17,6 +17,7 @@ internal sealed class AdminPerson
     private readonly PlatformFixture _platform;
     private readonly string _token;
     private readonly SortedSet<string> _permissions = new(StringComparer.Ordinal);
+    private readonly SortedSet<long> _roles = [];
     private readonly Dictionary<long, CompanyEntry> _companies = [];
     private bool _allCompanies;
     private bool _mustChangePassword;
@@ -76,6 +77,20 @@ internal sealed class AdminPerson
         return person;
     }
 
+    /// <summary>
+    /// A person of the Administration tests who is also a real person in Identity (made there first, with <see cref="TestAccounts"/>): what Administration asks Identity to do in their name, such as
+    /// sending an email from their own mail account, finds somebody there.
+    /// </summary>
+    public static async Task<AdminPerson> ForUserAsync(PlatformFixture platform, TestUser user, params string[] permissions)
+    {
+        var token = TokenForge.WithTheRealKey(await platform.People.KeyIdAsync(platform), user.Id, sessionId: 1);
+        var person = new AdminPerson(platform, user.Id, user.Username, token);
+
+        person._permissions.UnionWith(permissions);
+        person.Publish();
+        return person;
+    }
+
     /// <summary>A person who manages companies and branches and may use none yet: what a company they make then comes to be in their scope.</summary>
     public static Task<AdminPerson> ManagerAsync(PlatformFixture platform, params string[] more) =>
         CreateAsync(platform, [.. CompanyManager, .. BranchManager, .. more]);
@@ -98,6 +113,19 @@ internal sealed class AdminPerson
     public AdminPerson MustChangePassword(bool value = true)
     {
         _mustChangePassword = value;
+        return Publish();
+    }
+
+    /// <summary>They hold the role (Identity's id of it), as their security snapshot says: what work addressed to a role reaches them by.</summary>
+    public AdminPerson HoldRole(long roleId)
+    {
+        _roles.Add(roleId);
+        return Publish();
+    }
+
+    public AdminPerson LoseRole(long roleId)
+    {
+        _roles.Remove(roleId);
         return Publish();
     }
 
@@ -165,6 +193,7 @@ internal sealed class AdminPerson
             DefaultCompanyId,
             DefaultBranchId,
             [.. _companies.OrderBy(entry => entry.Key).Select(entry => new CompanyScope(entry.Key, entry.Value.Usable, entry.Value.AllBranches, [.. entry.Value.Branches]))]),
+        RoleIds = [.. _roles],
     };
 
     private AdminPerson Publish()

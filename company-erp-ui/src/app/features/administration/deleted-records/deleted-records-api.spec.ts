@@ -29,6 +29,33 @@ describe('DeletedRecordsApi', () => {
     expect(http.expectOne('/api/v1/administration/companies/5/restore').request.method).toBe('POST');
   });
 
+  it("asks Procurement's own APIs for the deleted records of its lists, for one of them, and to restore it", () => {
+    for (const [key, id] of [
+      ['items', 3],
+      ['item-categories', 4],
+      ['manufacturers', 5],
+      ['units-of-measure', 6],
+    ] as const) {
+      api.list(typeOf(key), { page: 1 }).subscribe();
+      api.get(typeOf(key), id).subscribe();
+      api.restore(typeOf(key), id).subscribe();
+
+      http.expectOne(`/api/v1/procurement/${key}?page=1&status=deleted`);
+      http.expectOne(`/api/v1/procurement/${key}/${id}?includeDeleted=true`);
+      expect(http.expectOne(`/api/v1/procurement/${key}/${id}/restore`).request.method).toBe('POST');
+    }
+  });
+
+  it("asks the RFQs' own API for the deleted ones, for one of them, and to restore it", () => {
+    api.list(typeOf('rfqs'), { page: 1 }).subscribe();
+    api.get(typeOf('rfqs'), 7).subscribe();
+    api.restore(typeOf('rfqs'), 7).subscribe();
+
+    http.expectOne('/api/v1/operations/rfqs?page=1&status=deleted');
+    http.expectOne('/api/v1/operations/rfqs/7?includeDeleted=true');
+    expect(http.expectOne('/api/v1/operations/rfqs/7/restore').request.method).toBe('POST');
+  });
+
   it('asks the themes for their deleted ones where they are kept', () => {
     api.list(typeOf('themes'), { page: 1 }).subscribe();
     api.get(typeOf('themes'), 3).subscribe();

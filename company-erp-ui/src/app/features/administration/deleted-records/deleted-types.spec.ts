@@ -1,0 +1,210 @@
+import { DELETED_TYPES, deletedTypesFor, logOf, type DeletedRow, type DeletedType } from './deleted-types';
+
+const typeOf = (key: string) => DELETED_TYPES.find((type) => type.key === key) as DeletedType;
+const country = (code: string | null) => (code === 'DE' ? 'Germany' : (code ?? ''));
+const fieldsOf = (key: string, row: object) => Object.fromEntries(typeOf(key).fieldsOf({ id: 1, isDeleted: true, ...row } as DeletedRow, { countryName: country }));
+
+describe('the records of Procurement that can be brought back', () => {
+  it.each([
+    ['items', 'Items', 'item', 'Item', 'procurement.basic.items.item'],
+    ['item-categories', 'Item categories', 'item category', 'ItemCategory', 'procurement.basic.item-categories.item-category'],
+    ['manufacturers', 'Manufacturers', 'manufacturer', 'Manufacturer', 'procurement.basic.manufacturers.manufacturer'],
+    ['units-of-measure', 'Units of measure', 'unit of measure', 'UnitOfMeasure', 'procurement.basic.units-of-measure.unit-of-measure'],
+  ])('%s are asked of the Procurement module, by the name the activity log knows them by, under their own permissions', (key, plural, noun, entity, page) => {
+    const type = typeOf(key);
+
+    expect(type).toMatchObject({ module: 'procurement', plural, noun, entity });
+    expect(type.permissions).toEqual({ view: `${page}.view`, restore: `${page}.restore` });
+    // They belong to a company and to no branch or period: restoring one changes nothing about where the person works.
+    expect(type).toMatchObject({ needsCompany: true, changesContext: false });
+    expect(type.path).toBeUndefined();
+    expect(logOf(type, { id: 1, isDeleted: true }).entity).toBe(entity);
+  });
+
+  it('come after those of Operations and before the themes', () => {
+    const keys = DELETED_TYPES.map((type) => type.key);
+
+    // The RFQs are the last of Operations' own.
+    expect(keys.slice(keys.indexOf('rfqs'), keys.indexOf('themes') + 1)).toEqual(['rfqs', 'items', 'item-categories', 'manufacturers', 'units-of-measure', 'themes']);
+  });
+
+  it('are offered to a person for each kind they may view, and only those', () => {
+    const only = (page: string) => deletedTypesFor((code) => code === `${page}.view`).map((type) => type.key);
+
+    // The themes of the person are theirs to see without a permission, so they are always there.
+    expect(only('procurement.basic.items.item')).toEqual(['items', 'themes']);
+    expect(only('procurement.basic.units-of-measure.unit-of-measure')).toEqual(['units-of-measure', 'themes']);
+    expect(deletedTypesFor(() => false).map((type) => type.key)).toEqual(['themes']);
+  });
+
+  it('say an item by its ID and name, with its customers\' part numbers and its suppliers by their IDs, and never a supplier by its name', () => {
+    const row = {
+      code: 'SED-I001',
+      name: 'Hex bolt M8',
+      specification: 'Stainless steel.',
+      category: 'Fasteners',
+      unit: 'PCS',
+      manufacturer: 'Acme Fasteners',
+      manufacturerPartNumber: 'AF-100',
+      customerCodes: [
+        { customerCode: 'SED-C001', materialNumber: 'AE-100' },
+        { customerCode: 'SED-C002', materialNumber: 'NW-7' },
+      ],
+      suppliers: [{ code: 'SED-S003' }, { code: 'SED-S008' }],
+      isActive: false,
+      createdAt: '2026-12-01T09:00:00Z',
+      modifiedAt: null,
+    };
+    const type = typeOf('items');
+
+    expect(type.codeOf(row as unknown as DeletedRow)).toBe('SED-I001');
+    expect(type.nameOf(row as unknown as DeletedRow)).toBe('Hex bolt M8');
+    expect(fieldsOf('items', row)).toMatchObject({
+      'Item ID': 'SED-I001',
+      Name: 'Hex bolt M8',
+      Specification: 'Stainless steel.',
+      Category: 'Fasteners',
+      'Unit of measure': 'PCS',
+      Manufacturer: 'Acme Fasteners',
+      'Manufacturer part number': 'AF-100',
+      'Customer part numbers': 'SED-C001: AE-100, SED-C002: NW-7',
+      Suppliers: 'SED-S003, SED-S008',
+      'Was active': 'No',
+    });
+  });
+
+  it('say an item that is only a row of the list without what the list does not carry', () => {
+    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', category: null, unit: null, manufacturer: null, manufacturerPartNumber: null, isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
+
+    expect(fields['Customer part numbers']).toBeFalsy();
+    expect(fields['Suppliers']).toBeFalsy();
+    expect(fields['Category']).toBeNull();
+  });
+
+  it('say a unit of measure by its code and name, and the other names it goes by', () => {
+    const type = typeOf('units-of-measure');
+    const row = { code: 'KG', name: 'Kilogram', aliases: ['Kilo', 'Kgs'], isActive: true };
+
+    expect(type.codeOf(row as unknown as DeletedRow)).toBe('KG');
+    expect(type.columns).toBeUndefined();
+    expect(fieldsOf('units-of-measure', row)).toEqual({ Code: 'KG', Name: 'Kilogram', 'Other names': 'Kilo, Kgs', 'Was active': 'Yes' });
+    expect(fieldsOf('units-of-measure', { ...row, aliases: [] })['Other names']).toBeNull();
+  });
+
+  it('say an item category and a manufacturer by their names, and in the list whether they were in use', () => {
+    const category = { name: 'Fasteners', isActive: true };
+    const manufacturer = { name: 'Acme Fasteners', countryCode: 'DE', aliases: ['Acme'], isActive: false };
+
+    for (const [key, row] of [
+      ['item-categories', category],
+      ['manufacturers', manufacturer],
+    ] as const) {
+      const type = typeOf(key);
+      expect(type.codeOf(row as unknown as DeletedRow)).toBe(row.name);
+      expect(type.nameOf(row as unknown as DeletedRow)).toBe(row.name);
+      expect(type.columns?.first).toBe('Name');
+      expect(type.columns?.second).toBe('Was active');
+      expect(type.columns?.secondOf(row as unknown as DeletedRow)).toBe(row.isActive ? 'Yes' : 'No');
+    }
+    expect(fieldsOf('item-categories', category)).toEqual({ Name: 'Fasteners', 'Was active': 'Yes' });
+    expect(fieldsOf('manufacturers', manufacturer)).toEqual({ Name: 'Acme Fasteners', Country: 'Germany', 'Other names': 'Acme', 'Was active': 'No' });
+  });
+});
+
+describe('the RFQs that can be brought back', () => {
+  const rfq = {
+    number: 'RFQ-26-00001',
+    status: 'returned',
+    customerCode: 'SED-C001',
+    customerName: 'Acme Energy LLC',
+    customerRfqNumber: '6000158172',
+    rfqDate: '2026-12-01',
+    title: 'Pumps for the plant',
+    buyerName: 'Aisha',
+    buyerEmail: 'aisha@acme.test',
+    currency: 'USD',
+    incoterm: 'DAP',
+    incotermPlace: 'Abu Dhabi',
+    shipTo: 'Mussafah yard',
+    remarks: 'Urgent',
+    createdByName: 'Aisha Khan',
+    branchName: 'Stream Energy',
+    createdAt: '2026-12-01T09:00:00Z',
+    modifiedAt: null,
+  };
+
+  it('are asked of the Operations module, by the name the activity log knows them by, under the permissions of their own page', () => {
+    const type = typeOf('rfqs');
+
+    expect(type).toMatchObject({ module: 'operations', plural: 'RFQs', noun: 'RFQ', entity: 'Rfq' });
+    // The RFQs are on the Activity menu of Operations, not on its Basic one.
+    expect(type.permissions).toEqual({ view: 'operations.activity.rfqs.rfq.view', restore: 'operations.activity.rfqs.rfq.restore' });
+    // They belong to a company (and to a branch of it): there is nothing to list until one is chosen, and restoring one changes nothing about where the person works.
+    expect(type).toMatchObject({ needsCompany: true, changesContext: false });
+    expect(type.path).toBeUndefined();
+    expect(logOf(type, { id: 1, isDeleted: true }).entity).toBe('Rfq');
+  });
+
+  it('are offered to a person who may view them, and only to them', () => {
+    expect(deletedTypesFor((code) => code === 'operations.activity.rfqs.rfq.view').map((type) => type.key)).toEqual(['rfqs', 'themes']);
+    expect(deletedTypesFor((code) => code === 'operations.basic.suppliers.supplier.view').map((type) => type.key)).toEqual(['suppliers', 'themes']);
+  });
+
+  it('are listed by their number, with the customer beside it, and named by their number', () => {
+    const type = typeOf('rfqs');
+
+    expect(type.codeOf(rfq as unknown as DeletedRow)).toBe('RFQ-26-00001');
+    expect(type.nameOf(rfq as unknown as DeletedRow)).toBe('RFQ-26-00001');
+    expect(type.columns?.first).toBe('RFQ number');
+    expect(type.columns?.second).toBe('Customer');
+    expect(type.columns?.secondOf(rfq as unknown as DeletedRow)).toBe('SED-C001 — Acme Energy LLC');
+  });
+
+  it('say what an RFQ was when it was deleted, in the words of its own screen', () => {
+    const fields = fieldsOf('rfqs', { ...rfq, lines: [{}, {}], files: [{ fileName: 'enquiry.pdf' }, { fileName: 'items.xlsx' }], modifiedAt: '2026-12-02T10:30:00Z' });
+
+    expect(fields).toMatchObject({
+      'RFQ number': 'RFQ-26-00001',
+      Status: 'Returned',
+      Customer: 'SED-C001 — Acme Energy LLC',
+      "Customer's RFQ number": '6000158172',
+      'RFQ date': '1 Dec 2026',
+      Title: 'Pumps for the plant',
+      'Buyer name': 'Aisha',
+      'Buyer email': 'aisha@acme.test',
+      Currency: 'USD',
+      Incoterm: 'DAP',
+      'Incoterm place': 'Abu Dhabi',
+      'Ship to': 'Mussafah yard',
+      Remarks: 'Urgent',
+      Lines: 2,
+      Files: 'enquiry.pdf, items.xlsx',
+      'Created by': 'Aisha Khan',
+      Branch: 'Stream Energy',
+    });
+    expect(fields['Created']).toContain('1 December 2026');
+    expect(fields['Last changed']).toContain('2 December 2026');
+  });
+
+  it('say how many lines a row of the list has, when it does not carry them', () => {
+    const fields = fieldsOf('rfqs', { ...rfq, status: 'draft', lineCount: 5, rfqDate: null, customerRfqNumber: null, title: null });
+
+    expect(fields['Lines']).toBe(5);
+    expect(fields['Status']).toBe('Draft');
+    expect(fields['RFQ date']).toBeNull();
+    expect(fields['Title']).toBeNull();
+    expect(fields['Files']).toBeUndefined();
+  });
+
+  it('never name a supplier, whatever the RFQ carries on its lines', () => {
+    const fields = fieldsOf('rfqs', {
+      ...rfq,
+      lines: [{ suppliers: { basis: 'item', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC', email: 'sales@example-supplies.test' }] } }],
+    });
+
+    const shown = JSON.stringify(Object.entries(fields));
+    for (const hidden of ['Example Supplies', 'sales@example-supplies.test', 'SED-S003']) {
+      expect(shown).not.toContain(hidden);
+    }
+  });
+});

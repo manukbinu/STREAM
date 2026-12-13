@@ -1,12 +1,19 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@erp/core';
 import { OPERATIONS_PERMISSIONS as permissions } from './permissions';
+import { leaveRfqSettingsGuard } from './rfq-settings/leave-rfq-settings.guard';
 
 /**
  * The Operations screens, loaded together and only when one of them is opened. Each list opens its records in the modal over it
  * (docs/adr/0015, 0028). A menu entry that has no screen yet is not here: it lands on the placeholder like every other entry.
  */
 export const OPERATIONS_ROUTES: Routes = [
+  {
+    path: 'rfqs',
+    title: 'RFQs',
+    canActivate: [permissionGuard(permissions.rfq.view)],
+    loadComponent: () => import('./rfqs/rfq-list').then((module) => module.RfqList),
+  },
   {
     path: 'customers',
     title: 'Customers',
@@ -42,5 +49,12 @@ export const OPERATIONS_ROUTES: Routes = [
     title: 'Branch-wise settings',
     canActivate: [permissionGuard(permissions.branchSettings.view)],
     loadComponent: () => import('./branch-settings/branch-settings-page').then((module) => module.BranchSettingsPage),
+  },
+  {
+    path: 'rfq-settings',
+    title: 'RFQ settings',
+    canActivate: [permissionGuard(permissions.rfqSettings.view)],
+    canDeactivate: [leaveRfqSettingsGuard],
+    loadComponent: () => import('./rfq-settings/rfq-settings-page').then((module) => module.RfqSettingsPage),
   },
 ];

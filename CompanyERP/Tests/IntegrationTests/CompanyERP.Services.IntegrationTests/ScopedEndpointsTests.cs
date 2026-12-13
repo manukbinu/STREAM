@@ -30,10 +30,10 @@ public sealed partial class ScopedEndpointsTests(PlatformFixture platform)
 
     private static string? BodyFor(string method) => method is "POST" or "PUT" ? "{}" : null;
 
-    /// <summary>Somebody with every permission of Administration and Operations, and one company of their own with every branch of it.</summary>
+    /// <summary>Somebody with every permission of Administration, Operations and Procurement, and one company of their own with every branch of it.</summary>
     private async Task<(AdminPerson Person, long OwnCompany, long OwnBranch)> PersonWithACompanyAsync()
     {
-        var person = await AdminPerson.CreateAsync(platform, [.. PermissionManifests.Administration.PermissionCodes(), .. PermissionManifests.Operations.PermissionCodes()]);
+        var person = await AdminPerson.CreateAsync(platform, [.. PermissionManifests.Administration.PermissionCodes(), .. PermissionManifests.Operations.PermissionCodes(), .. PermissionManifests.Procurement.PermissionCodes()]);
         var own = await person.MakeCompanyAsync();
         person.UseCompany(own.Id());
         var branch = await person.MakeBranchAsync(own.Id());

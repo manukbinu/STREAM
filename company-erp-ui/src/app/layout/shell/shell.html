@@ -68,6 +68,9 @@
           [ngModel]="theme.mode()"
           (ngModelChange)="setThemeMode($event)"
         />
+        @if (auth.user()) {
+          <erp-inbox-menu />
+        }
         <erp-menu-button label="Account menu" [items]="userMenu" [heading]="userName()" [description]="userDetail()" (itemSelected)="onUserMenu($event)">
           <erp-avatar [name]="userName()" />
         </erp-menu-button>

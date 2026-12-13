@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { map, timer, type Observable } from 'rxjs';
 import {
@@ -10,15 +10,19 @@ import {
   DeleteButton,
   DrawerFooter,
   DrawerService,
+  ExportMenu,
+  FILE_EXPORTER,
   FormActions,
   Icon,
   IconButton,
+  InboxBell,
   Lookup,
   MenuButton,
   ModalFooter,
   ModalService,
   MultiSelect,
   NotificationService,
+  PERMISSION_CHECKER,
   Popover,
   SaveButton,
   Select,
@@ -28,6 +32,9 @@ import {
   injectDrawer,
   injectModal,
   type DrawerConfig,
+  type ExportParams,
+  type FileExporter,
+  type InboxItem,
   type LookupOption,
   type MenuItem,
   type SelectOption,
@@ -294,6 +301,55 @@ export class KitDrawerInModal {
   }
 }
 
+const minutesAgo = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
+
+/** What the bell of the demonstrations lists: three things the person was told, two of them not yet read. */
+const TOLD: readonly InboxItem[] = [
+  { id: 1, title: 'RFQ 2026-0012 is waiting for your approval', body: 'Submitted by Ada Lovelace.', createdAt: minutesAgo(5), isRead: false },
+  { id: 2, title: 'RFQ 2026-0011 was approved', body: 'It is ready to be sent to the suppliers.', createdAt: minutesAgo(3 * 60), isRead: false },
+  { id: 3, title: 'RFQ 2026-0009 was returned', body: 'The quantity of line 4 needs another look, and the delivery date of line 6 is before the order date.', createdAt: minutesAgo(30 * 60), isRead: true },
+];
+
+/** The rights the demonstrations of the print and export menu hold: the others (`demo.nothing`, `demo.restricted`) are not held. */
+const DEMO_RIGHTS: ReadonlySet<string> = new Set(['demo.print', 'demo.export']);
+
+const queryOf = (params: ExportParams | undefined): string =>
+  Object.entries(params ?? {})
+    .filter(([, value]) => value !== null && value !== undefined && value !== '')
+    .map(([name, value]) => `${name}=${String(value)}`)
+    .join('&');
+
+/**
+ * What the print and export menu is given in the UI kit in place of the application's own: it asks the server for nothing. It says what it was asked for, takes a
+ * moment (so that the menu can be seen working), and answers as the address of the demonstration says: a list that is too long is refused, and a browser that blocks
+ * a tab saves the PDF instead.
+ */
+class KitExporter implements FileExporter {
+  readonly said = signal('Nothing asked yet.');
+
+  async download(url: string, fallbackName: string, params?: ExportParams): Promise<string> {
+    this.said.set(`Download: ${url}?${queryOf(params)}, saved as ${fallbackName} unless the server names it.`);
+    await wait();
+    return this.refuse(url) ?? fallbackName;
+  }
+
+  async openInNewTab(url: string, fallbackName: string, params?: ExportParams): Promise<'opened' | 'saved'> {
+    this.said.set(`Print: ${url}?${queryOf(params)}, shown in a new tab.`);
+    await wait();
+    this.refuse(url);
+    return url.startsWith('/demo/blocked') ? 'saved' : 'opened';
+  }
+
+  private refuse(url: string): undefined {
+    if (url.startsWith('/demo/too-long')) {
+      throw new Error('The list has 12,000 rows, and at most 5,000 can be put in a file. Narrow it by search or by the filters.');
+    }
+    return undefined;
+  }
+}
+
+const wait = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 600));
+
 /** One of the drawer demonstrations: a button, and what it opens. */
 interface DrawerDemo {
   readonly name: string;
@@ -307,7 +363,9 @@ interface DrawerDemo {
  */
 @Component({
   selector: 'erp-kit-overlays',
-  imports: [Button, Card, DeleteButton, Icon, IconButton, MenuButton, Popover, ReactiveFormsModule, Select, ToastHost, Tooltip],
+  imports: [Button, Card, DeleteButton, ExportMenu, Icon, IconButton, InboxBell, MenuButton, Popover, ReactiveFormsModule, Select, ToastHost, Tooltip],
+  // The print and export menu is shown with a checker that holds two rights and an exporter that asks the server for nothing.
+  providers: [KitExporter, { provide: FILE_EXPORTER, useExisting: KitExporter }, { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => DEMO_RIGHTS.has(code) } }],
   templateUrl: './overlays-section.html',
   styleUrl: './overlays-section.scss',
 })
@@ -410,6 +468,18 @@ export class KitOverlaysSection {
   protected readonly lastChoice = signal('Nothing chosen yet.');
   protected readonly popoverResult = signal('');
 
+  // --- the print and export menu ---------------------------------------------------------------------------------------------
+  protected readonly exported = inject(KitExporter);
+  /** What a list shows: its page and its paging, which a file leaves out, and its search, filters and sort, which it keeps. */
+  protected readonly demoQuery = (): ExportParams => ({ page: 2, pageSize: 25, sortBy: 'code', sortDirection: 'asc', search: 'bolt', status: 'active' });
+
+  // --- the inbox bell --------------------------------------------------------------------------------------------------------
+  protected readonly told = signal<readonly InboxItem[]>(TOLD);
+  protected readonly unread = computed(() => this.told().filter((item) => !item.isRead).length);
+  protected readonly bellResult = signal('Nothing done yet.');
+  protected readonly lines = TOLD.slice(0, 2);
+  protected readonly nothing: readonly InboxItem[] = [];
+
   protected touchRequired(): void {
     this.required.markAsTouched();
   }
@@ -429,6 +499,29 @@ export class KitOverlaysSection {
 
   protected chose(menu: string, id: string): void {
     this.lastChoice.set(`${menu}: you chose "${id}".`);
+  }
+
+  protected bellOpened(): void {
+    this.bellResult.set('The panel was opened: this is where the screen asks for the list.');
+  }
+
+  protected bellSelected(item: InboxItem): void {
+    this.told.update((items) => items.map((candidate) => (candidate.id === item.id ? { ...candidate, isRead: true } : candidate)));
+    this.bellResult.set(`You chose "${item.title}": it is read now, and the screen would take you to where it leads.`);
+  }
+
+  protected bellMarkedAll(): void {
+    this.told.update((items) => items.map((item) => ({ ...item, isRead: true })));
+    this.bellResult.set('All were marked as read.');
+  }
+
+  protected bellReset(): void {
+    this.told.set(TOLD);
+    this.bellResult.set('Nothing done yet.');
+  }
+
+  protected bellRetried(): void {
+    this.bellResult.set('Asked again after the failure.');
   }
 
   // --- toasts ----------------------------------------------------------------------------------------------------------------

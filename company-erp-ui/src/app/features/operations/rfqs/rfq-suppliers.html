@@ -1,0 +1,166 @@
+@switch (status()) {
+  @case ('loading') {
+    <div class="loading" aria-busy="true">
+      <span class="visually-hidden">Loading the suppliers</span>
+      <erp-skeleton height="3rem" shape="block" />
+      <erp-skeleton height="12rem" shape="block" />
+    </div>
+  }
+  @case ('error') {
+    <erp-alert tone="danger" heading="The suppliers could not be loaded">
+      {{ loadFailure() }}
+      <erp-button size="sm" icon="refresh-cw" (action)="load()">Try again</erp-button>
+    </erp-alert>
+  }
+  @case ('ready') {
+    @if (mail(); as account) {
+      <erp-alert [tone]="account.canSend ? 'success' : 'warning'" heading="Email from you">
+        @if (account.canSend) {
+          Enquiries are sent from {{ account.address }}, as you.
+        } @else {
+          {{ account.problem ?? 'Mail cannot be sent as you yet.' }}
+          @if (account.mode !== 'none') {
+            <a class="note" [routerLink]="mailSettings">Set up your mail in Settings, Mail</a>
+          }
+        }
+      </erp-alert>
+    } @else if (mailProblem(); as problem) {
+      <erp-alert tone="warning" heading="Email from you">
+        Your mail could not be looked at: {{ problem }}
+        <erp-button size="sm" icon="refresh-cw" (action)="loadMail()">Try again</erp-button>
+      </erp-alert>
+    }
+
+    @if (plan(); as current) {
+      @if (!current.isOpen) {
+        <erp-empty-state icon="mail" heading="Not open for enquiries" description="The suppliers can be asked once the RFQ is approved." [headingLevel]="3" />
+      } @else {
+        @if (!current.canSend) {
+          <erp-alert tone="info">You can look at the suppliers. You may not change them or send anything.</erp-alert>
+        }
+
+        @if (planFailure(); as refused) {
+          <erp-alert tone="danger" heading="That did not go through">
+            {{ refused.text }}
+            @if (refused.setup) {
+              <a class="note" [routerLink]="mailSettings">Set up your mail in Settings, Mail</a>
+            }
+          </erp-alert>
+        }
+
+        <erp-card
+          heading="What every supplier is told"
+          subheading="The words of the enquiry and the day to reply by. A supplier can be given words of its own below."
+          [headingLevel]="3"
+          variant="flat"
+        >
+          <div class="words" [formGroup]="form">
+            <erp-form-grid columns="1">
+              <erp-text-input
+                label="Subject"
+                formControlName="subject"
+                autocomplete="off"
+                [maxlength]="subjectMax"
+                [readonly]="!canEdit() || busy()"
+                [hint]="'It must contain the RFQ number, ' + rfq().number + ', so that the replies can be found.'"
+              />
+              <erp-textarea label="Message" formControlName="body" erpFormSpan="full" [rows]="8" [maxlength]="bodyMax" [counter]="true" [readonly]="!canEdit() || busy()" />
+              <erp-date-picker
+                label="Reply by"
+                formControlName="replyBy"
+                [readonly]="!canEdit() || busy()"
+                hint="The day suppliers are asked to reply by. It is on the sheet each of them gets."
+              />
+            </erp-form-grid>
+          </div>
+
+          @if (canEdit()) {
+            <div class="footer" erpCardFooter>
+              <p class="status">{{ state() }}</p>
+              <div class="buttons">
+                <erp-button variant="ghost" icon="undo-2" [disabled]="busy() || wordsAreDefault()" (action)="useStandardWords()">Use the standard text</erp-button>
+                <erp-button variant="ghost" [disabled]="busy() || !dirty()" (action)="discard()">Discard changes</erp-button>
+                <erp-button icon="save" [loading]="working()?.kind === 'save'" [disabled]="!canSave()" (action)="save()">Save</erp-button>
+              </div>
+            </div>
+          }
+        </erp-card>
+
+        <div class="toolbar">
+          <h3 class="heading">Suppliers</h3>
+          @if (canEdit() && current.suppliers.length > 0) {
+            <erp-button icon="mail" [loading]="working()?.kind === 'all'" [disabled]="!canSendAll()" (action)="sendAll()">Send to all that are ready ({{ ready().length }})</erp-button>
+          }
+        </div>
+
+        <p class="visually-hidden" role="status">{{ doing() }}</p>
+
+        @if (bulk().length > 0) {
+          <erp-card heading="Sending the enquiries" [headingLevel]="3" variant="flat">
+            <div role="status" aria-live="polite" aria-atomic="false" [attr.aria-busy]="working()?.kind === 'all' ? 'true' : null">
+              <ul class="bulk">
+                @for (row of bulk(); track row.code) {
+                  <li class="bulk-row">
+                    <span class="code">{{ row.code }}</span>&ngsp;
+                    <erp-status-badge [tone]="bulkTones[row.state]" [label]="bulkLabel(row.state)" />&ngsp;
+                    <span class="text">{{ row.text }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+            @if (bulkDone()) {
+              <div class="footer" erpCardFooter>
+                <erp-button size="sm" variant="ghost" (action)="clearBulk()">Clear</erp-button>
+              </div>
+            }
+          </erp-card>
+        }
+
+        @if (current.suppliers.length === 0) {
+          <erp-empty-state
+            icon="mail"
+            heading="No supplier to ask"
+            description="No line has an item that a supplier supplies. Give the lines items, and the items suppliers."
+            [headingLevel]="4"
+          />
+        }
+
+        @for (supplier of current.suppliers; track supplier.supplierId; let index = $index) {
+          <erp-rfq-supplier-card
+            [supplier]="supplier"
+            [group]="groupAt(index)"
+            [editable]="canEdit()"
+            [asked]="asked()[index]"
+            [busy]="busy()"
+            [working]="workingOn(supplier.supplierCode)"
+            [mailReady]="mailReady()"
+            [failure]="failureOf(supplier.supplierCode)"
+            (preview)="preview(supplier.supplierCode, $event)"
+            (send)="send(supplier.supplierCode)"
+          />
+        }
+
+        @if (current.uncovered.length > 0) {
+          <erp-card
+            heading="Lines nobody can be asked about"
+            subheading="No supplier can be asked about these lines: they have no item yet, or nobody supplies their item."
+            [headingLevel]="3"
+            variant="flat"
+          >
+            <erp-data-table label="Lines nobody can be asked about" [rows]="current.uncovered" [rowKey]="uncoveredKey">
+              <erp-column id="number" header="#" width="fit" align="end">
+                <ng-template erpCell let-row>{{ row.lineNumber }}</ng-template>
+              </erp-column>
+              <erp-column id="description" header="Description" primary>
+                <ng-template erpCell let-row>{{ row.description }}</ng-template>
+              </erp-column>
+              <erp-column id="reason" header="Why">
+                <ng-template erpCell let-row><erp-status-badge tone="warning" [label]="uncoveredWords(row.reason)" /></ng-template>
+              </erp-column>
+            </erp-data-table>
+          </erp-card>
+        }
+      }
+    }
+  }
+}

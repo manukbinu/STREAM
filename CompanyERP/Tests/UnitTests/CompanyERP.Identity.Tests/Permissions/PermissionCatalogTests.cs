@@ -172,8 +172,9 @@ public sealed class PermissionCatalogTests
     {
         var catalog = PermissionCatalogBuilder.Build(Real.Index, includeInactive: false);
 
-        catalog.Actions.Select(action => action.Code).ShouldBe(["view", "create", "edit", "delete", "restore", "export", "print", "open", "close", "lock", "reopen", "reopen-locked", "all"]);
+        catalog.Actions.Select(action => action.Code).ShouldBe(["view", "create", "edit", "delete", "restore", "export", "print", "open", "close", "lock", "reopen", "reopen-locked", "send", "all"]);
         catalog.Actions.Single(action => action.Code == "reopen-locked").Name.ShouldBe("Reopen locked");
+        catalog.Actions.Single(action => action.Code == "send").Name.ShouldBe("Send");
         catalog.Actions.Single(action => action.Code == "all").Name.ShouldBe("All actions");
         catalog.Actions.Select(action => action.Code).ShouldNotContain("approve");
     }

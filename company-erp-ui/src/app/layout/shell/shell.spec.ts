@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { AuthService, BrandingService, EMPTY_CONTEXT, NavigationService, WorkingContextStore, type ContextView, type NavigationNode } from '@erp/core';
+import { AuthService, BrandingService, EMPTY_CONTEXT, InboxStore, NavigationService, WorkingContextStore, type ContextView, type InboxNotification, type NavigationNode, type SignedInUser } from '@erp/core';
 import { APPEARANCE_STORAGE, ThemeService, type AppearanceStorage } from '@erp/theme';
 import { NotificationService, Tooltip } from '@erp/ui';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -55,6 +55,11 @@ describe('Shell', () => {
   const selectContext = vi.fn<(level: string, id: number | null) => Promise<{ ok: boolean }>>(() => Promise.resolve({ ok: true }));
   const retryContext = vi.fn();
   const logoUrl = signal<string | null>(null);
+  const user = signal<Pick<SignedInUser, 'displayName' | 'email' | 'username'> | null>({ displayName: 'Ada Lovelace', email: 'ada@example.test', username: 'ada' });
+  /** What the bell is given. */
+  const told = signal<readonly InboxNotification[]>([]);
+  const unread = signal(0);
+  const loadInbox = vi.fn(() => Promise.resolve());
 
   function mediaQuery(compact: boolean) {
     const listeners = new Set<(event: MediaQueryListEvent) => void>();
@@ -74,6 +79,10 @@ describe('Shell', () => {
 
   beforeEach(() => {
     logoUrl.set(null);
+    user.set({ displayName: 'Ada Lovelace', email: 'ada@example.test', username: 'ada' });
+    told.set([]);
+    unread.set(0);
+    loadInbox.mockClear();
     modules.set(MENU);
     status.set('ready');
     signOut.mockClear();
@@ -116,7 +125,11 @@ describe('Shell', () => {
           },
         },
         { provide: BrandingService, useValue: { displayName: () => 'Northwind Traders', loginPage: () => ({ logoUrl: logoUrl() }) } },
-        { provide: AuthService, useValue: { user: () => ({ displayName: 'Ada Lovelace', email: 'ada@example.test', username: 'ada' }), signOut, signingOut: () => false } },
+        { provide: AuthService, useValue: { user: () => user(), signOut, signingOut: () => false } },
+        {
+          provide: InboxStore,
+          useValue: { items: told, unreadCount: unread, loading: () => false, error: () => null, load: loadInbox, markRead: vi.fn(() => Promise.resolve()), markAllRead: vi.fn(() => Promise.resolve()) },
+        },
         {
           provide: NavigationService,
           useValue: {
@@ -333,6 +346,34 @@ describe('Shell', () => {
       ([...document.querySelectorAll('[role="menuitem"]')].find((item) => textOf(item as HTMLElement) === 'Change password') as HTMLElement).click();
 
       await vi.waitFor(() => expect(router.url).toBe('/change-password?returnUrl=%2Fsettings%2Ftheme'));
+    });
+  });
+
+  describe('the notification bell', () => {
+    it('is in the top bar, before the account menu, and says how many have not been read', async () => {
+      unread.set(3);
+      const { element } = await open();
+      const tools = element.querySelector('.topbar .tools') as HTMLElement;
+
+      const names = [...tools.querySelectorAll('button')].map((candidate) => candidate.getAttribute('aria-label'));
+      expect(names.indexOf('Notifications, 3 unread')).toBeGreaterThan(-1);
+      expect(names.indexOf('Notifications, 3 unread')).toBeLessThan(names.indexOf('Account menu'));
+    });
+
+    it('asks for what the person was told when it is opened', async () => {
+      const { harness, element } = await open();
+
+      button(element, 'Notifications').click();
+      harness.detectChanges();
+
+      expect(loadInbox).toHaveBeenCalledTimes(1);
+    });
+
+    it('is for the person who is signed in, and is not there for nobody', async () => {
+      user.set(null);
+      const { element } = await open();
+
+      expect(element.querySelector('erp-inbox-menu')).toBeNull();
     });
   });
 

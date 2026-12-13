@@ -9,6 +9,7 @@ import { FormField } from '../field/form-field';
 import { provideValidationMessages } from '../validation/validation-messages';
 import { ErpControl } from './erp-control';
 import { focusFirstInvalid } from './focus-first-invalid';
+import { provideLiveControls } from './live-controls';
 
 /** The smallest control there can be: a native input in the field chrome, wired the way every control of the library is. */
 @Component({
@@ -49,6 +50,9 @@ class TestControl extends ErpControl<string> {
     return this.describedBy();
   }
 }
+
+@Component({ imports: [TestControl], template: `<erp-test-control label="Name" [readonly]="true" />` })
+class ReadonlyHost {}
 
 @Component({
   imports: [ReactiveFormsModule, TestControl],
@@ -337,6 +341,21 @@ describe('ErpControl', () => {
       expect(element.querySelector('.field[data-readonly]')).not.toBeNull();
       expect(element.querySelector('.error')).toBeNull();
       expect(element.querySelector('.mark')).toBeNull();
+    });
+
+    it('is live in a modal that shows a record when the part it is in says it is a place to work', () => {
+      TestBed.configureTestingModule({ providers: [{ provide: ModalRef, useValue: { mode: 'view' } }, provideLiveControls()] });
+      const { element } = renderForm();
+
+      expect(element.querySelector('.field[data-readonly]')).toBeNull();
+    });
+
+    it('is still read-only there when it is set read-only itself', () => {
+      TestBed.configureTestingModule({ providers: [{ provide: ModalRef, useValue: { mode: 'view' } }, provideLiveControls()] });
+      const fixture = TestBed.createComponent(ReadonlyHost);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.field[data-readonly]')).not.toBeNull();
     });
 
     it('is not read-only in a modal that edits one', () => {

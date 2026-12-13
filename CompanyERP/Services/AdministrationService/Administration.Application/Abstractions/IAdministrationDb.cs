@@ -4,8 +4,11 @@ using CompanyERP.Administration.Domain.Countries;
 using CompanyERP.Administration.Domain.Financial;
 using CompanyERP.Administration.Domain.LoginPage;
 using CompanyERP.Administration.Domain.Media;
+using CompanyERP.Administration.Domain.Notifications;
 using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Administration.Domain.Preferences;
+using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Administration.Domain.WorkingContexts;
 using CompanyERP.Common.Application.Persistence;
@@ -99,6 +102,89 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>The uploaded files of suppliers, attached or not yet.</summary>
     DbSet<SupplierFile> SupplierFiles { get; }
 
+    /// <summary>The manufacturers each supplier deals in.</summary>
+    DbSet<SupplierManufacturer> SupplierManufacturers { get; }
+
+    /// <summary>The item categories each supplier deals in.</summary>
+    DbSet<SupplierItemCategory> SupplierItemCategories { get; }
+
+    // Procurement's basic data belongs to the working company, not to a branch, so a handler reads it as it is: no branch to reach through, and the company filter is the platform's.
+
+    /// <summary>The units of measure of the working company, not deleted.</summary>
+    DbSet<UnitOfMeasure> UnitsOfMeasure { get; }
+
+    /// <summary>Every unit of measure of the working company, deleted ones included.</summary>
+    IQueryable<UnitOfMeasure> UnitsOfMeasureIncludingDeleted();
+
+    /// <summary>The other names of the units of measure.</summary>
+    DbSet<UnitAlias> UnitAliases { get; }
+
+    /// <summary>The item categories of the working company, not deleted.</summary>
+    DbSet<ItemCategory> ItemCategories { get; }
+
+    /// <summary>Every item category of the working company, deleted ones included.</summary>
+    IQueryable<ItemCategory> ItemCategoriesIncludingDeleted();
+
+    /// <summary>The manufacturers of the working company, not deleted.</summary>
+    DbSet<Manufacturer> Manufacturers { get; }
+
+    /// <summary>Every manufacturer of the working company, deleted ones included.</summary>
+    IQueryable<Manufacturer> ManufacturersIncludingDeleted();
+
+    /// <summary>The other names of the manufacturers.</summary>
+    DbSet<ManufacturerAlias> ManufacturerAliases { get; }
+
+    /// <summary>The items of the working company, not deleted.</summary>
+    DbSet<Item> Items { get; }
+
+    /// <summary>Every item of the working company, deleted ones included.</summary>
+    IQueryable<Item> ItemsIncludingDeleted();
+
+    /// <summary>The numbers customers call the items by.</summary>
+    DbSet<ItemCustomerCode> ItemCustomerCodes { get; }
+
+    /// <summary>The suppliers named for each item.</summary>
+    DbSet<ItemSupplier> ItemSuppliers { get; }
+
+    /// <summary>
+    /// The RFQs of the working company that the selected branch made, or with no branch selected the ones of the branches the person may use: the platform's own branch filter, with no
+    /// reach beyond it. To see the RFQs of every branch (to know whether an item is used, say) use <see cref="AcrossBranches{T}"/>.
+    /// </summary>
+    DbSet<Rfq> Rfqs { get; }
+
+    /// <summary>Every RFQ the person's branches made, deleted ones included. Only the soft-delete filter is lifted: the branch and the company stay as they are.</summary>
+    IQueryable<Rfq> RfqsIncludingDeleted();
+
+    /// <summary>The lines of the working company's RFQs.</summary>
+    DbSet<RfqLine> RfqLines { get; }
+
+    /// <summary>The uploaded files of RFQs, attached or not yet.</summary>
+    DbSet<RfqFile> RfqFiles { get; }
+
+    DbSet<RfqEnquiry> RfqEnquiries { get; }
+
+    DbSet<RfqEnquiryLine> RfqEnquiryLines { get; }
+
+    DbSet<RfqEnquiryFile> RfqEnquiryFiles { get; }
+
+    /// <summary>The readings of customers' files into RFQs, of the branches the person works in (the platform's branch filter, like the RFQs they made).</summary>
+    DbSet<RfqImport> RfqImports { get; }
+
+    /// <summary>The running numbers of the working company's documents.</summary>
+    DbSet<DocumentSequence> DocumentSequences { get; }
+
+    /// <summary>What the working company has chosen about its RFQs: at most one live row.</summary>
+    DbSet<RfqSettings> RfqSettings { get; }
+
+    /// <summary>
+    /// What people are told in the application, of every company: a notification belongs to no company's filter, so a handler that reads them limits itself to the person (what is addressed to
+    /// them, or to a role they hold) and to where they may work.
+    /// </summary>
+    DbSet<Notification> Notifications { get; }
+
+    /// <summary>Which notifications each person has read.</summary>
+    DbSet<NotificationRead> NotificationReads { get; }
+
     /// <summary>
     /// The rows of a branch-scoped table that every branch of the working company added. Only the branch filter is lifted, by name (and the
     /// soft-delete one when asked): another company's rows stay out of reach. Which of them a person may see is <c>BranchReach</c>'s to say.
@@ -124,6 +210,13 @@ public interface IAdministrationDb : IUnitOfWork
     /// and replaces it. Needs a transaction: outside one the lock is gone as soon as it is taken.
     /// </summary>
     Task LockOrganizationDefaultsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes the lock that makes the numbers of one kind of document in one year of the working company be given one at a time, and holds it until the end of the transaction the
+    /// caller is in. The caller then reads the sequence, takes the next number and saves the document, so two documents saved at the same moment get two numbers, and a document that
+    /// is not saved takes none. Needs a transaction: outside one the lock is gone as soon as it is taken.
+    /// </summary>
+    Task LockDocumentNumberAsync(string kind, int year, CancellationToken cancellationToken);
 
     /// <summary>The tracker's entry for an entity, for what a handler must say about a row that is not a column of its own: the version it was read at.</summary>
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;

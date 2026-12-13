@@ -1,0 +1,14 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  <erp-form-section heading="Unit of measure">
+    <erp-text-input label="Code" formControlName="code" required maxlength="10" autocomplete="off" hint="Such as KG or PCS." />
+    <erp-text-input label="Name" formControlName="name" required maxlength="100" hint="Such as Kilogram." />
+    <erp-textarea label="Other names" formControlName="aliases" [rows]="3" hint="The other names this unit goes by, one on each line." erpFormSpan="full" />
+    <erp-switch label="Status" onText="Active" offText="Inactive" formControlName="isActive" />
+  </erp-form-section>
+</erp-form-modal>

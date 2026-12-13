@@ -10,6 +10,8 @@ import { unsavedChangesGuard } from './unsaved-changes.guard';
  *
  *  - The personal screens (Typography, Theme, Navbar, Sidebar, Layout) are open to everyone who is signed in. What a person changes on one is a preview on the
  *    whole application, so leaving with a preview that was not kept asks first.
+ *  - Mail is personal too, and open to everyone who is signed in, but it is not an appearance: it holds a form, and leaving with changes that were not
+ *    saved asks first, as the administrators' screens do.
  *  - The Login Page and the Organization Defaults are for the people who may see them, and ask first before leaving changes that were not saved.
  */
 export const SETTINGS_ROUTES: Routes = [
@@ -42,6 +44,12 @@ export const SETTINGS_ROUTES: Routes = [
     title: 'Layout',
     canDeactivate: [unsavedAppearanceGuard],
     loadComponent: () => import('./layout/layout').then((module) => module.LayoutPage),
+  },
+  {
+    path: 'mail',
+    title: 'Mail',
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('./mail-account/mail-account-page').then((module) => module.MailAccountPage),
   },
   {
     path: 'login-page',

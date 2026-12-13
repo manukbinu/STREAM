@@ -70,6 +70,7 @@ export {
   type DeniedBehavior,
   type PermissionChecker,
 } from './permissions/permission';
+export { FILE_EXPORTER, type ExportParams, type FileExporter } from './files/file-exporter';
 export { DEFAULT_UI_TEXT, UI_TEXT, type UiText } from './ui-text';
 
 // Groups added in Stage 4 (docs/ui-library.md): form controls, overlays, display and page scaffolding, navigation.

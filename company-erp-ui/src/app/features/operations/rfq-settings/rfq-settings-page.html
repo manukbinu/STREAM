@@ -1,0 +1,97 @@
+<erp-page>
+  <erp-page-header heading="RFQ settings" description="Choose who decides about the RFQs your company sends to its suppliers, and the words of the email that asks them." />
+
+  @if (!hasCompany()) {
+    <erp-empty-state icon="sliders-horizontal" heading="Choose a company first" description="These settings belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  } @else {
+    @switch (status()) {
+      @case ('loading') {
+        <div aria-busy="true" aria-label="Loading the settings">
+          <erp-skeleton height="10rem" shape="block" />
+        </div>
+      }
+      @case ('error') {
+        <erp-alert tone="danger" heading="The settings could not be loaded">
+          {{ failure() }}
+          <erp-button size="sm" icon="refresh-cw" (action)="load()">Try again</erp-button>
+        </erp-alert>
+      }
+      @default {
+        @if (!canEdit()) {
+          <erp-alert tone="info">You can look at these settings. You may not change them.</erp-alert>
+        }
+
+        @if (lostRole(); as name) {
+          <erp-alert tone="warning" heading="The role that approves is not available">The saved role {{ name }} is switched off or gone. Choose another.</erp-alert>
+        }
+
+        <erp-card heading="Who approves RFQs" subheading="Everybody in this role is told when an RFQ needs approval, and any one of them can approve or return it.">
+          <div class="choices">
+            <erp-select label="Role that approves RFQs" [formControl]="choice" [options]="options()" [readonly]="!canEdit()" [searchable]="options().length > 8" />
+          </div>
+        </erp-card>
+
+        <form class="mail" novalidate [formGroup]="text" (ngSubmit)="saveText()">
+          <erp-card
+            heading="Email to suppliers"
+            subheading="The words of the enquiry that goes to each supplier. They can still be changed for one RFQ, or one supplier, before it is sent."
+          >
+            @if (textFailure(); as message) {
+              <erp-alert tone="danger" heading="The text was not saved">{{ message }}</erp-alert>
+            }
+
+            <erp-form-grid columns="1">
+              <erp-text-input
+                label="Subject"
+                formControlName="enquirySubject"
+                [maxlength]="subjectMax"
+                [placeholder]="saved()?.defaultEnquirySubject"
+                [readonly]="!canEdit()"
+                [hint]="'Must contain ' + number + ', where the RFQ number goes: a supplier\'s reply is found by it. Leave it empty to use the standard subject.'"
+              />
+              <erp-textarea
+                label="Message"
+                formControlName="enquiryBody"
+                erpFormSpan="full"
+                [rows]="9"
+                [maxlength]="bodyMax"
+                [counter]="true"
+                [placeholder]="saved()?.defaultEnquiryBody"
+                [readonly]="!canEdit()"
+                [hint]="
+                  'May contain ' +
+                  number +
+                  ' and ' +
+                  replyBy +
+                  ': the RFQ number, and the day to reply by (&quot;by 15 January 2027&quot;, or &quot;as soon as possible&quot; when none is set). Leave it empty to use the standard message.'
+                "
+              />
+            </erp-form-grid>
+
+            <erp-disclosure label="The standard text">
+              <div class="standard">
+                <p class="standard-label">Subject</p>
+                <p class="standard-text">{{ saved()?.defaultEnquirySubject }}</p>
+                <p class="standard-label">Message</p>
+                <p class="standard-text">{{ saved()?.defaultEnquiryBody }}</p>
+              </div>
+            </erp-disclosure>
+          </erp-card>
+
+          @if (canEdit()) {
+            <div class="footer">
+              <p class="status" role="status">{{ textStatus() }}</p>
+              <erp-form-actions>
+                <erp-button variant="ghost" icon="undo-2" [disabled]="standardTyped() || savingText()" (action)="useStandardText()">Use the standard text</erp-button>
+                <erp-cancel-button [disabled]="savingText() || !dirty()" (action)="discardText()">Discard changes</erp-cancel-button>
+                <erp-save-button [loading]="savingText()" [disabled]="!canSaveText()" />
+              </erp-form-actions>
+            </div>
+          }
+        </form>
+      }
+    }
+  }
+</erp-page>

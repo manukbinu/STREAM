@@ -1,4 +1,6 @@
 using CompanyERP.Administration.Application.Operations;
+using CompanyERP.Administration.Application.Organization;
+using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Common.Application.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,5 +13,21 @@ public static class DependencyInjection
         services.AddHandlersFromAssembly(AssemblyReference.Assembly)
             .AddScoped<BranchReach>()
             .AddScoped<CustomerRows>()
-            .AddScoped<SupplierRows>();
+            .AddScoped<SupplierRows>()
+            .AddScoped<ItemRows>()
+            .AddScoped<ItemFactory>()
+            .AddScoped<SupplierResolver>()
+            .AddScoped<DocumentNumberService>()
+            .AddScoped<RfqRows>()
+            .AddScoped<RfqCreator>()
+            .AddScoped<RfqDetails>()
+            .AddScoped<Notifier>()
+            .AddScoped<RfqLineMatcher>()
+            .AddScoped<EnquiryPlanner>()
+            .AddScoped<Exports.ExportLetterhead>()
+            .AddScoped<Exports.IListExportSource, Exports.UnitsExportSource>()
+            .AddScoped<Exports.IListExportSource, Exports.ItemCategoriesExportSource>()
+            .AddScoped<Exports.IListExportSource, Exports.ManufacturersExportSource>()
+            .AddScoped<Exports.IListExportSource, Exports.ItemsExportSource>()
+            .AddScoped<Exports.IListExportSource, Exports.RfqsExportSource>();
 }

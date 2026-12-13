@@ -1,0 +1,55 @@
+import { Service } from '@angular/core';
+import { API_PREFIX } from '@erp/core';
+import { map, type Observable } from 'rxjs';
+import { ProcurementApi } from '../record-parts/procurement-api';
+import type {
+  CategoryChoice,
+  CustomerChoice,
+  ItemDetail,
+  ItemInput,
+  ItemSummary,
+  ItemSupplierResolution,
+  ManufacturerChoice,
+  SupplierIdChoice,
+  UnitChoice,
+} from './item-models';
+
+/** The items of the company the person is working in, and the choices their form offers. */
+@Service()
+export class ItemsApi extends ProcurementApi<ItemSummary, ItemDetail, ItemInput> {
+  constructor() {
+    super('items');
+  }
+
+  /** The ID to propose for a new item; null when there is none to follow yet. */
+  nextCode(): Observable<string | null> {
+    return this.http.get<{ readonly code: string | null }>(`${this.base}/next-code`).pipe(map((next) => next.code ?? null));
+  }
+
+  /** Who an enquiry for the item goes to, by supplier ID only, and whether they were found through the item, its manufacturer or its category. */
+  suppliersOf(id: number): Observable<ItemSupplierResolution> {
+    return this.http.get<ItemSupplierResolution>(`${this.base}/${id}/suppliers`);
+  }
+
+  categories(): Observable<readonly CategoryChoice[]> {
+    return this.http.get<readonly CategoryChoice[]>(`${API_PREFIX}/procurement/item-categories/options`);
+  }
+
+  units(): Observable<readonly UnitChoice[]> {
+    return this.http.get<readonly UnitChoice[]>(`${API_PREFIX}/procurement/units-of-measure/options`);
+  }
+
+  manufacturers(): Observable<readonly ManufacturerChoice[]> {
+    return this.http.get<readonly ManufacturerChoice[]>(`${API_PREFIX}/procurement/manufacturers/options`);
+  }
+
+  /** The customers a part number can be given for. */
+  customers(): Observable<readonly CustomerChoice[]> {
+    return this.http.get<readonly CustomerChoice[]>(`${API_PREFIX}/operations/customers/options`);
+  }
+
+  /** The suppliers an item can name, by ID and nothing else: an item never shows who a supplier is. */
+  supplierIds(): Observable<readonly SupplierIdChoice[]> {
+    return this.http.get<readonly SupplierIdChoice[]>(`${API_PREFIX}/operations/suppliers/id-options`);
+  }
+}

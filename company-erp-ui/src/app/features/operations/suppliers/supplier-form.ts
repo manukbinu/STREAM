@@ -8,8 +8,10 @@ import {
   DatePicker,
   FormGrid,
   FormModal,
+  FormSection,
   FormSpan,
   ImageUpload,
+  MultiSelect,
   PERMISSION_CHECKER,
   Select,
   Switch,
@@ -33,7 +35,7 @@ import { injectRecordPicture } from '../record-parts/record-picture';
 import { RecordTerms } from '../record-parts/record-terms';
 import type { ContactRow, DocumentRow } from '../record-parts/record-rows';
 import { BankAccounts } from './bank-accounts';
-import type { BankAccount, SupplierDetail, SupplierDuplicate, SupplierInput } from './supplier-models';
+import type { BankAccount, SupplierDetail, SupplierDuplicate, SupplierInput, SupplyChoice } from './supplier-models';
 import { SuppliersApi } from './suppliers-api';
 
 /** Letters, digits, hyphens and underscores: what a supplier ID may be, as the server judges it. */
@@ -46,12 +48,25 @@ const TYPING_PAUSE_MS = 400;
 const DETAIL_FIELDS = ['taxNumber', 'tradeLicenceNumber', 'countryCode', 'emirateCode', 'paymentScheduleId'] as const;
 const CONTACT_FIELDS = ['location', 'poBox', 'mobile', 'phone', 'email', 'website', 'fax', 'address'] as const;
 
+/** The two lists of the Supplies tab, for marking the tab when the server refuses one of them. */
+const SUPPLY_FIELDS = ['manufacturerIds', 'itemCategoryIds'] as const;
+
+/**
+ * What a Supplies list offers: what is on offer, and what the supplier already deals in even if it is no longer offered (a manufacturer or a category that
+ * a supplier deals in is switched off, never deleted). The held ones say so beside their name.
+ */
+function offeredAndHeld(offered: readonly SupplyChoice[], held: readonly SupplyChoice[]): readonly SelectOption<number>[] {
+  const options: SelectOption<number>[] = offered.map((choice) => ({ value: choice.id, label: choice.name }));
+  const switchedOff = held.filter((choice) => !offered.some((each) => each.id === choice.id));
+  return [...options, ...switchedOff.map((choice) => ({ value: choice.id, label: choice.name, description: 'Switched off' }))];
+}
+
 /** The parts of the form that are tables: what the server says about one of them is said above the form. */
 const TABLES = ['bankAccounts', 'termIds', 'contacts', 'documents', 'pictureFileId'] as const;
 
 /**
- * A supplier: its ID, name, status and the date it is active from above six tabs. The currency and its rate are shown from the country and
- * are not saved with the supplier.
+ * A supplier: its ID, name, status and the date it is active from above seven tabs, the last of which says which manufacturers and item
+ * categories it deals in. The currency and its rate are shown from the country and are not saved with the supplier.
  */
 @Component({
   selector: 'erp-supplier-form',
@@ -62,8 +77,10 @@ const TABLES = ['bankAccounts', 'termIds', 'contacts', 'documents', 'pictureFile
     DatePicker,
     FormGrid,
     FormModal,
+    FormSection,
     FormSpan,
     ImageUpload,
+    MultiSelect,
     RecordContacts,
     RecordDocuments,
     Select,
@@ -119,6 +136,8 @@ export class SupplierForm {
     termIds: new FormControl<readonly number[]>([], { nonNullable: true }),
     contacts: new FormControl<readonly ContactRow[]>([], { nonNullable: true }),
     documents: new FormControl<readonly DocumentRow[]>([], { nonNullable: true }),
+    manufacturerIds: new FormControl<readonly number[]>([], { nonNullable: true }),
+    itemCategoryIds: new FormControl<readonly number[]>([], { nonNullable: true }),
   });
 
   private readonly isActive = toSignal(this.form.controls.isActive.valueChanges);
@@ -127,6 +146,8 @@ export class SupplierForm {
   private readonly termsChanged = toSignal(this.form.controls.termIds.valueChanges);
   private readonly contactsChanged = toSignal(this.form.controls.contacts.valueChanges);
   private readonly documentsChanged = toSignal(this.form.controls.documents.valueChanges);
+  private readonly manufacturersChanged = toSignal(this.form.controls.manufacturerIds.valueChanges);
+  private readonly categoriesChanged = toSignal(this.form.controls.itemCategoryIds.valueChanges);
   private readonly formEvents = toSignal(this.form.events);
 
   protected readonly inactive = computed(() => !(this.isActive() ?? this.form.controls.isActive.value));
@@ -139,6 +160,10 @@ export class SupplierForm {
   protected readonly termIds = computed(() => this.termsChanged() ?? this.form.controls.termIds.value);
   protected readonly contacts = computed(() => this.contactsChanged() ?? this.form.controls.contacts.value);
   protected readonly documents = computed(() => this.documentsChanged() ?? this.form.controls.documents.value);
+  /** How many manufacturers and item categories the supplier deals in, for the tab's badge. */
+  protected readonly supplies = computed(
+    () => (this.manufacturersChanged() ?? this.form.controls.manufacturerIds.value).length + (this.categoriesChanged() ?? this.form.controls.itemCategoryIds.value).length,
+  );
 
   protected readonly pictureBox = injectRecordPicture(
     this.record?.picture && !this.record.isDeleted ? this.api.pictureUrl(this.record.id) : null,
@@ -154,11 +179,20 @@ export class SupplierForm {
 
   protected readonly detailsInvalid = computed(() => this.anyWrong(DETAIL_FIELDS));
   protected readonly contactInvalid = computed(() => this.anyWrong(CONTACT_FIELDS));
+  protected readonly suppliesInvalid = computed(() => this.anyWrong(SUPPLY_FIELDS));
 
   protected readonly countryOptions = computed(() => this.countries.options(this.record?.countryCode ?? null));
   protected readonly documentTypes = toSignal(this.api.documentTypes().pipe(catchError(() => of([]))), { initialValue: [] });
   protected readonly offeredTerms = toSignal(this.api.terms().pipe(catchError(() => of([]))), { initialValue: [] });
   private readonly schedules = toSignal(this.api.paymentSchedules().pipe(catchError(() => of([]))), { initialValue: [] });
+  // Null until they have come. What the supplier already deals in is named from its own record meanwhile, so a bare number is never shown.
+  private readonly manufacturers = toSignal(this.api.manufacturers().pipe(catchError(() => of([]))), { initialValue: null });
+  private readonly itemCategories = toSignal(this.api.itemCategories().pipe(catchError(() => of([]))), { initialValue: null });
+  protected readonly manufacturersLoading = computed(() => this.manufacturers() === null);
+  protected readonly itemCategoriesLoading = computed(() => this.itemCategories() === null);
+  /** The manufacturers on offer, and the ones the supplier already deals in that are no longer offered, so that they can be seen and taken away. */
+  protected readonly manufacturerOptions = computed(() => offeredAndHeld(this.manufacturers() ?? [], this.record?.manufacturers ?? []));
+  protected readonly itemCategoryOptions = computed(() => offeredAndHeld(this.itemCategories() ?? [], this.record?.itemCategories ?? []));
 
   /** What is offered, and the one the supplier already has even if it is no longer offered. */
   protected readonly scheduleOptions = computed<readonly SelectOption<number>[]>(() => {
@@ -234,6 +268,8 @@ export class SupplierForm {
         termIds: record.terms.map((terms) => terms.id),
         contacts: record.contacts,
         documents: record.documents,
+        manufacturerIds: record.manufacturerIds,
+        itemCategoryIds: record.itemCategoryIds,
       });
     } else {
       this.proposeCode();
@@ -341,6 +377,9 @@ export class SupplierForm {
         fileId: document.file.id,
         remarks: document.remarks,
       })),
+      // Both lists are always sent: left out, the server keeps the ones it has, and an empty one takes them all away.
+      manufacturerIds: value.manufacturerIds,
+      itemCategoryIds: value.itemCategoryIds,
     };
 
     const record = this.record;

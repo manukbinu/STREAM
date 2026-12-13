@@ -1,0 +1,712 @@
+using System.Globalization;
+using System.Text.Json;
+using CompanyERP.Administration.Infrastructure.Persistence;
+using CompanyERP.Contracts.Authorization;
+using CompanyERP.Services.IntegrationTests.Support;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace CompanyERP.Services.IntegrationTests;
+
+/// <summary>
+/// The basic data of Procurement (<c>/api/v1/procurement/*</c>) through real HTTP, on the real database: the units of measure, item categories, manufacturers and items, which belong
+/// to the company and not to a branch; the suppliers an enquiry for an item goes to; and the rule that a supplier is shown to those who work with items by its ID and nothing else.
+/// </summary>
+[Collection(SharedPlatform.Name)]
+public sealed class ProcurementMastersTests(PlatformFixture platform)
+{
+    private const string Units = "/api/v1/procurement/units-of-measure";
+    private const string Categories = "/api/v1/procurement/item-categories";
+    private const string Manufacturers = "/api/v1/procurement/manufacturers";
+    private const string Items = "/api/v1/procurement/items";
+    private const string Suppliers = "/api/v1/operations/suppliers";
+    private const string Customers = "/api/v1/operations/customers";
+    private const string Since = "2026-03-01";
+
+    private static string[] Records(string page) => [$"{page}.view", $"{page}.create", $"{page}.edit", $"{page}.delete", $"{page}.restore"];
+
+    private static string[] Keeper() =>
+    [
+        .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
+        .. Records(PermissionCodes.Procurement.Basic.ItemCategories.ItemCategory.Page),
+        .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
+        .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
+        .. Records(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
+        .. Records(PermissionCodes.Operations.Basic.Customers.Customer.Page),
+    ];
+
+    private sealed record World(AdminPerson Person, long Company, long Branch);
+
+    private async Task<World> SetUpAsync()
+    {
+        var person = await AdminPerson.ManagerAsync(platform, Keeper());
+        var company = (await person.MakeCompanyAsync()).Id();
+        person.UseCompany(company);
+        var branch = (await person.MakeBranchAsync(company)).Id();
+        return new World(person, company, branch);
+    }
+
+    private static string At(string url, long id) => $"{url}/{id.ToString(CultureInfo.InvariantCulture)}";
+
+    private static string UnitCode() => Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+
+    private static async Task<JsonElement> CreateAsync(World world, string url, object body, bool withBranch = true)
+    {
+        using var response = await world.Person.PostAsync(url, body, world.Company, withBranch ? world.Branch : null);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return await response.ReadJsonAsync();
+    }
+
+    private static async Task<JsonElement> ReadAsync(World world, string url)
+    {
+        using var response = await world.Person.GetAsync(url, world.Company, world.Branch);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return await response.ReadJsonAsync();
+    }
+
+    private static async Task<JsonElement> SaveAsync(World world, string url, long id, object body)
+    {
+        using var response = await world.Person.PutAsync(At(url, id), body, world.Company, world.Branch);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return await response.ReadJsonAsync();
+    }
+
+    private static async Task<JsonElement> PostAsync(World world, string url, object? body = null)
+    {
+        using var response = await world.Person.PostAsync(url, body, world.Company, world.Branch);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return await response.ReadJsonAsync();
+    }
+
+    private static async Task RefusedAsync(World world, string url, object body, HttpStatusCode status, string code)
+    {
+        using var response = await world.Person.PostAsync(url, body, world.Company, world.Branch);
+        await response.ProblemAsync(status, code);
+    }
+
+    private static async Task RefusedSaveAsync(World world, string url, long id, object body, HttpStatusCode status, string code)
+    {
+        using var response = await world.Person.PutAsync(At(url, id), body, world.Company, world.Branch);
+        await response.ProblemAsync(status, code);
+    }
+
+    private static async Task DeleteAsync(World world, string url, long id)
+    {
+        using var response = await world.Person.DeleteAsync(At(url, id), world.Company, world.Branch);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    private static async Task DeleteRefusedAsync(World world, string url, long id, string code)
+    {
+        using var response = await world.Person.DeleteAsync(At(url, id), world.Company, world.Branch);
+        await response.ProblemAsync(HttpStatusCode.Conflict, code);
+    }
+
+    private static async Task<List<long>> IdsAsync(World world, string url)
+    {
+        var body = await ReadAsync(world, url);
+        var rows = body.ValueKind == JsonValueKind.Array ? body : body.GetProperty("items");
+        return [.. rows.EnumerateArray().Select(row => row.Id())];
+    }
+
+    private static async Task<JsonElement> RowAsync(World world, string url, long id)
+    {
+        var body = await ReadAsync(world, url);
+        var rows = body.ValueKind == JsonValueKind.Array ? body : body.GetProperty("items");
+        return rows.EnumerateArray().Single(row => row.Id() == id);
+    }
+
+    private static List<string> NamesOf(JsonElement record, string list) => [.. record.GetProperty(list).EnumerateArray().Select(value => value.GetString()!)];
+
+    private static List<long> LongsOf(JsonElement record, string list) => [.. record.GetProperty(list).EnumerateArray().Select(value => value.GetInt64())];
+
+    private static Task<JsonElement> SupplierAsync(World world, string name = "Falcon Fittings", object? links = null, string? email = null)
+    {
+        var body = new Dictionary<string, object?> { ["code"] = AdminNames.Code("SUP"), ["name"] = name, ["activeFrom"] = Since, ["email"] = email };
+        foreach (var property in links?.GetType().GetProperties() ?? [])
+        {
+            body[property.Name] = property.GetValue(links);
+        }
+
+        return CreateAsync(world, Suppliers, body);
+    }
+
+    private static async Task<JsonElement> DeactivateSupplierAsync(World world, long id) => await PostAsync(world, $"{At(Suppliers, id)}/deactivate", new { reason = "No longer trading" });
+
+    // ---- units of measure ------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_unit_of_measure_is_added_with_its_other_names_listed_offered_changed_switched_off_deleted_and_restored()
+    {
+        var world = await SetUpAsync();
+        var code = UnitCode();
+
+        var unit = await CreateAsync(world, Units, new { code, name = "Each", aliases = new[] { "Pieces", "PCS" } });
+        var id = unit.Id();
+        NamesOf(unit, "aliases").ShouldBe(["PCS", "Pieces"], ignoreOrder: true);
+        unit.GetProperty("isActive").GetBoolean().ShouldBeTrue();
+
+        // Found by an other name, offered in dropdowns, listed with the other names beside it.
+        (await IdsAsync(world, $"{Units}?search=piec")).ShouldContain(id);
+        var offered = await RowAsync(world, $"{Units}/options", id);
+        offered.StringProperty("code").ShouldBe(code);
+        NamesOf(await RowAsync(world, Units, id), "aliases").ShouldBe(["PCS", "Pieces"], ignoreOrder: true);
+
+        // A form that does not mention the other names leaves them; one that does replaces them; an empty list takes them all away.
+        var renamed = await SaveAsync(world, Units, id, new { code, name = "Each (piece)", version = unit.Version() });
+        NamesOf(renamed, "aliases").ShouldBe(["PCS", "Pieces"], ignoreOrder: true);
+        renamed.StringProperty("name").ShouldBe("Each (piece)");
+        var replaced = await SaveAsync(world, Units, id, new { code, name = "Each (piece)", aliases = new[] { "Item" }, version = renamed.Version() });
+        NamesOf(replaced, "aliases").ShouldBe(["Item"]);
+        var cleared = await SaveAsync(world, Units, id, new { code, name = "Each (piece)", aliases = Array.Empty<string>(), version = replaced.Version() });
+        NamesOf(cleared, "aliases").ShouldBeEmpty();
+
+        // Somebody else's change in between is not overwritten.
+        await RefusedSaveAsync(world, Units, id, new { code, name = "Each", version = unit.Version() }, HttpStatusCode.Conflict, "conflict.stale_record");
+
+        // Switched off, it is no longer offered; switched on, it is again.
+        (await PostAsync(world, $"{At(Units, id)}/deactivate")).GetProperty("isActive").GetBoolean().ShouldBeFalse();
+        (await IdsAsync(world, $"{Units}/options")).ShouldNotContain(id);
+        (await PostAsync(world, $"{At(Units, id)}/activate")).GetProperty("isActive").GetBoolean().ShouldBeTrue();
+        (await IdsAsync(world, $"{Units}/options")).ShouldContain(id);
+
+        await DeleteAsync(world, Units, id);
+        using var gone = await world.Person.GetAsync(At(Units, id), world.Company, world.Branch);
+        await gone.ProblemAsync(HttpStatusCode.NotFound, "unit_of_measure.not_found");
+        (await IdsAsync(world, $"{Units}?status=deleted")).ShouldContain(id);
+        (await IdsAsync(world, Units)).ShouldNotContain(id);
+
+        var restored = await PostAsync(world, $"{At(Units, id)}/restore");
+        restored.GetProperty("isDeleted").GetBoolean().ShouldBeFalse();
+        (await IdsAsync(world, Units)).ShouldContain(id);
+    }
+
+    [Fact]
+    public async Task A_unit_is_found_by_its_code_its_name_or_an_other_name_so_none_of_them_may_belong_to_two_units()
+    {
+        var world = await SetUpAsync();
+        var each = await CreateAsync(world, Units, new { code = "EA", name = "Each", aliases = new[] { "Pieces" } });
+
+        await RefusedAsync(world, Units, new { code = "ea", name = "Another" }, HttpStatusCode.Conflict, "unit_of_measure.code_taken");
+        await RefusedAsync(world, Units, new { code = "PIECES", name = "Another" }, HttpStatusCode.Conflict, "unit_of_measure.code_taken");
+        await RefusedAsync(world, Units, new { code = "PC", name = "each" }, HttpStatusCode.Conflict, "unit_of_measure.name_taken");
+        await RefusedAsync(world, Units, new { code = "PC", name = "pieces" }, HttpStatusCode.Conflict, "unit_of_measure.name_taken");
+        await RefusedAsync(world, Units, new { code = "PC", name = "Piece", aliases = new[] { "EACH" } }, HttpStatusCode.Conflict, "unit_of_measure.alias_taken");
+        await RefusedAsync(world, Units, new { code = "PC", name = "Piece", aliases = new[] { "  pieces " } }, HttpStatusCode.Conflict, "unit_of_measure.alias_taken");
+
+        var piece = await CreateAsync(world, Units, new { code = "PC", name = "Piece", aliases = new[] { "Pce", "pce" } });
+        NamesOf(piece, "aliases").ShouldBe(["Pce"], "a name given twice is kept once");
+
+        await RefusedSaveAsync(world, Units, piece.Id(), new { code = "PC", name = "Piece", aliases = new[] { "Pieces" }, version = piece.Version() }, HttpStatusCode.Conflict, "unit_of_measure.alias_taken");
+
+        // A deleted unit keeps its rows and gives up its names; bringing it back must not take them from the unit that has them now.
+        await DeleteAsync(world, Units, each.Id());
+        var taken = await SaveAsync(world, Units, piece.Id(), new { code = "PC", name = "Piece", aliases = new[] { "Pieces" }, version = piece.Version() });
+        NamesOf(taken, "aliases").ShouldBe(["Pieces"]);
+        using var restore = await world.Person.PostAsync($"{At(Units, each.Id())}/restore", null, world.Company, world.Branch);
+        await restore.ProblemAsync(HttpStatusCode.Conflict, "unit_of_measure.alias_taken");
+    }
+
+    [Fact]
+    public async Task A_unit_items_use_is_switched_off_not_deleted()
+    {
+        var world = await SetUpAsync();
+        var unit = await CreateAsync(world, Units, new { code = UnitCode(), name = "Each" });
+        var item = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Gasket", unitId = unit.Id() });
+
+        await DeleteRefusedAsync(world, Units, unit.Id(), "unit_of_measure.in_use");
+
+        await DeleteAsync(world, Items, item.Id());
+        await DeleteAsync(world, Units, unit.Id());
+    }
+
+    // ---- item categories and manufacturers -------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task An_item_category_is_unique_by_name_and_cannot_be_deleted_while_an_item_or_a_supplier_uses_it()
+    {
+        var world = await SetUpAsync();
+        var category = await CreateAsync(world, Categories, new { name = "Relief valve" });
+
+        await RefusedAsync(world, Categories, new { name = "  RELIEF   valve " }, HttpStatusCode.Conflict, "item_category.name_taken");
+        (await IdsAsync(world, $"{Categories}/options")).ShouldContain(category.Id());
+
+        var item = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Valve", categoryId = category.Id() });
+        await DeleteRefusedAsync(world, Categories, category.Id(), "item_category.in_use");
+        await DeleteAsync(world, Items, item.Id());
+
+        var supplier = await SupplierAsync(world, links: new { itemCategoryIds = new[] { category.Id() } });
+        await DeleteRefusedAsync(world, Categories, category.Id(), "item_category.in_use");
+        await SaveAsync(world, Suppliers, supplier.Id(), new { code = supplier.StringProperty("code"), name = "Falcon Fittings", activeFrom = Since, itemCategoryIds = Array.Empty<long>(), version = supplier.Version() });
+
+        await DeleteAsync(world, Categories, category.Id());
+        var restored = await PostAsync(world, $"{At(Categories, category.Id())}/restore");
+        restored.StringProperty("name").ShouldBe("Relief valve");
+    }
+
+    [Fact]
+    public async Task A_manufacturer_is_found_by_its_name_or_an_other_name_and_cannot_be_deleted_while_an_item_or_a_supplier_uses_it()
+    {
+        var world = await SetUpAsync();
+        var comem = await CreateAsync(world, Manufacturers, new { name = "COMEM", countryCode = "it", aliases = new[] { "COMEM S.p.A." } });
+        comem.StringProperty("countryCode").ShouldBe("IT");
+        NamesOf(comem, "aliases").ShouldBe(["COMEM S.p.A."]);
+
+        await RefusedAsync(world, Manufacturers, new { name = "comem s.p.a." }, HttpStatusCode.Conflict, "manufacturer.name_taken");
+        await RefusedAsync(world, Manufacturers, new { name = "Expo", aliases = new[] { "Comem" } }, HttpStatusCode.Conflict, "manufacturer.alias_taken");
+        (await IdsAsync(world, $"{Manufacturers}?search=s.p.a")).ShouldContain(comem.Id());
+
+        var expo = await CreateAsync(world, Manufacturers, new { name = "Expo Technologies", aliases = new[] { "Expo Technologies United Kingdom" } });
+        var supplier = await SupplierAsync(world, links: new { manufacturerIds = new[] { expo.Id() } });
+        await DeleteRefusedAsync(world, Manufacturers, expo.Id(), "manufacturer.in_use");
+
+        await SaveAsync(world, Suppliers, supplier.Id(), new { code = supplier.StringProperty("code"), name = "Falcon Fittings", activeFrom = Since, manufacturerIds = Array.Empty<long>(), version = supplier.Version() });
+        await DeleteAsync(world, Manufacturers, expo.Id());
+        (await IdsAsync(world, $"{Manufacturers}?status=deleted")).ShouldContain(expo.Id());
+    }
+
+    [Fact]
+    public async Task A_manufacturer_in_the_Emirates_may_name_its_emirate_and_anywhere_else_the_emirate_is_dropped()
+    {
+        await AdministrationDatabase.SeedEmiratesAsync(platform.Administration.Services, NullLogger.Instance, Ct);
+        var world = await SetUpAsync();
+
+        var local = await CreateAsync(world, Manufacturers, new { name = "Gulf Valves", countryCode = "AE", emirateCode = "dxb" });
+        local.Text("emirateCode").ShouldBe("DXB");
+        (await ReadAsync(world, At(Manufacturers, local.Id()))).Text("emirateCode").ShouldBe("DXB");
+        var listed = (await ReadAsync(world, $"{Manufacturers}?search=gulf")).GetProperty("items").EnumerateArray().Single();
+        listed.Text("emirateCode").ShouldBe("DXB", "the list carries it too");
+
+        // It is optional, and one that is not among the seven is refused.
+        (await CreateAsync(world, Manufacturers, new { name = "Desert Pumps", countryCode = "AE" })).Text("emirateCode").ShouldBeNull();
+        await RefusedAsync(world, Manufacturers, new { name = "Nowhere Ltd", countryCode = "AE", emirateCode = "XX" }, HttpStatusCode.BadRequest, "manufacturer.emirate_unknown");
+
+        // Anywhere else there is no emirate: it is dropped, and moving a manufacturer out of the Emirates takes its emirate away.
+        (await CreateAsync(world, Manufacturers, new { name = "Abroad Ltd", countryCode = "GB", emirateCode = "DXB" })).Text("emirateCode").ShouldBeNull();
+        var moved = await SaveAsync(world, Manufacturers, local.Id(), new { name = "Gulf Valves", countryCode = "GB", emirateCode = "DXB", version = local.Version() });
+        moved.Text("emirateCode").ShouldBeNull();
+    }
+
+    // ---- items -----------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task An_item_is_added_with_its_category_unit_manufacturer_customers_numbers_and_suppliers_and_found_by_any_of_them()
+    {
+        var world = await SetUpAsync();
+        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each" });
+        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var customer = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Gulf Gas" });
+        var supplier = await SupplierAsync(world);
+
+        var item = await CreateAsync(world, Items, new
+        {
+            code = "ITM-00007",
+            name = "BREATHER, OLTC,PWR XFMR,SILICAGEL,AIR",
+            specification = "FILTER MEDIA :SILICA GEL\nMATERIAL :ALUMINIUM ALLOY",
+            categoryId = category.Id(),
+            unitId = unit.Id(),
+            manufacturerId = manufacturer.Id(),
+            manufacturerPartNumber = "EC2DA",
+            customerCodes = new[] { new { customerId = customer.Id(), materialNumber = "120013162014" } },
+            supplierIds = new[] { supplier.Id() },
+        });
+
+        item.StringProperty("category").ShouldBe("Breather");
+        item.StringProperty("unit").ShouldBe("EA");
+        item.StringProperty("manufacturer").ShouldBe("COMEM");
+        item.StringProperty("specification").ShouldBe("FILTER MEDIA :SILICA GEL\nMATERIAL :ALUMINIUM ALLOY");
+        var number = item.GetProperty("customerCodes").EnumerateArray().Single();
+        number.StringProperty("customerCode").ShouldBe(customer.StringProperty("code"));
+        number.StringProperty("customerName").ShouldBe("Gulf Gas");
+        number.StringProperty("materialNumber").ShouldBe("120013162014");
+        item.GetProperty("suppliers").EnumerateArray().Single().StringProperty("code").ShouldBe(supplier.StringProperty("code"));
+
+        // What is taken away from the item is gone from it: the customer's number is replaced, then taken away, and so is the supplier.
+        var other = await SupplierAsync(world, "Another Supplier");
+        var changed = await SaveAsync(
+            world,
+            Items,
+            item.Id(),
+            new
+            {
+                code = "ITM-00007",
+                name = "BREATHER, OLTC,PWR XFMR,SILICAGEL,AIR",
+                customerCodes = new[] { new { customerId = customer.Id(), materialNumber = "120013162099" } },
+                supplierIds = new[] { other.Id() },
+                version = item.Version(),
+            });
+        changed.GetProperty("customerCodes").EnumerateArray().Select(row => row.StringProperty("materialNumber")).ShouldBe(["120013162099"]);
+        changed.GetProperty("suppliers").EnumerateArray().Select(row => row.StringProperty("code")).ShouldBe([other.StringProperty("code")]);
+
+        var emptied = await SaveAsync(world, Items, item.Id(), new { code = "ITM-00007", name = "BREATHER, OLTC,PWR XFMR,SILICAGEL,AIR", customerCodes = Array.Empty<object>(), supplierIds = Array.Empty<long>(), version = changed.Version() });
+        emptied.GetProperty("customerCodes").GetArrayLength().ShouldBe(0);
+        emptied.GetProperty("suppliers").GetArrayLength().ShouldBe(0);
+        (await ReadAsync(world, At(Items, item.Id()))).GetProperty("customerCodes").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task An_item_is_found_in_the_list_by_its_id_name_part_number_or_a_customers_number_and_shows_what_it_is_made_of()
+    {
+        var world = await SetUpAsync();
+        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var customer = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Gulf Gas" });
+        var item = await CreateAsync(world, Items, new
+        {
+            code = "ITM-00020",
+            name = "Silica gel breather",
+            categoryId = category.Id(),
+            manufacturerId = manufacturer.Id(),
+            manufacturerPartNumber = "EC5DA",
+            customerCodes = new[] { new { customerId = customer.Id(), materialNumber = "120013162015" } },
+        });
+        var other = await CreateAsync(world, Items, new { code = "ITM-00021", name = "Thermometer" });
+
+        foreach (var search in new[] { "itm-00020", "silica", "ec5da", "120013162015" })
+        {
+            var found = await IdsAsync(world, $"{Items}?search={search}");
+            found.ShouldContain(item.Id(), search);
+            found.ShouldNotContain(other.Id(), search);
+        }
+
+        var row = await RowAsync(world, Items, item.Id());
+        row.StringProperty("category").ShouldBe("Breather");
+        row.StringProperty("manufacturer").ShouldBe("COMEM");
+        row.StringProperty("manufacturerPartNumber").ShouldBe("EC5DA");
+        (await IdsAsync(world, $"{Items}?manufacturerId={manufacturer.Id()}")).ShouldBe([item.Id()]);
+        (await IdsAsync(world, $"{Items}?categoryId={category.Id()}")).ShouldBe([item.Id()]);
+    }
+
+    [Fact]
+    public async Task The_next_item_id_follows_the_pattern_of_the_newest_one_and_does_not_reuse_a_deleted_id()
+    {
+        var world = await SetUpAsync();
+        (await ReadAsync(world, $"{Items}/next-code")).StringProperty("code").ShouldBeNull("there is no pattern to follow yet");
+
+        var first = await CreateAsync(world, Items, new { code = "ITM-00007", name = "Gasket" });
+        (await ReadAsync(world, $"{Items}/next-code")).StringProperty("code").ShouldBe("ITM-00008");
+
+        await DeleteAsync(world, Items, first.Id());
+        (await ReadAsync(world, $"{Items}/next-code")).StringProperty("code").ShouldBe("ITM-00008", "a deleted item's number is not given to another");
+    }
+
+    [Fact]
+    public async Task An_items_id_is_one_item_and_a_customers_part_number_is_one_item_even_after_the_first_is_deleted_and_brought_back()
+    {
+        var world = await SetUpAsync();
+        var customer = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Gulf Gas" });
+        var other = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Desert Oil" });
+        var number = new[] { new { customerId = customer.Id(), materialNumber = "120013162014" } };
+
+        var first = await CreateAsync(world, Items, new { code = "ITM-1", name = "First", customerCodes = number });
+        await RefusedAsync(world, Items, new { code = "itm-1", name = "Same ID" }, HttpStatusCode.Conflict, "item.code_taken");
+        await RefusedAsync(world, Items, new { code = "ITM-2", name = "Same number", customerCodes = new[] { new { customerId = customer.Id(), materialNumber = " 120013162014 " } } }, HttpStatusCode.Conflict, "item.customer_code_taken");
+        await RefusedAsync(
+            world,
+            Items,
+            new { code = "ITM-2", name = "Twice", customerCodes = new[] { new { customerId = customer.Id(), materialNumber = "77" }, new { customerId = customer.Id(), materialNumber = "77" } } },
+            HttpStatusCode.BadRequest,
+            "item.customer_code_duplicate");
+
+        // The same number is another customer's own, and means another item.
+        var second = await CreateAsync(world, Items, new { code = "ITM-3", name = "Other customer", customerCodes = new[] { new { customerId = other.Id(), materialNumber = "120013162014" } } });
+
+        // A deleted item gives up its numbers; bringing it back must not take them from whoever has them now.
+        await DeleteAsync(world, Items, first.Id());
+        var taker = await CreateAsync(world, Items, new { code = "ITM-4", name = "Takes the number", customerCodes = number });
+        using var restore = await world.Person.PostAsync($"{At(Items, first.Id())}/restore", null, world.Company, world.Branch);
+        await restore.ProblemAsync(HttpStatusCode.Conflict, "item.customer_code_taken");
+
+        await DeleteAsync(world, Items, taker.Id());
+        (await PostAsync(world, $"{At(Items, first.Id())}/restore")).GetProperty("isDeleted").GetBoolean().ShouldBeFalse();
+        (await ReadAsync(world, At(Items, second.Id()))).GetProperty("customerCodes").GetArrayLength().ShouldBe(1);
+
+        // Restoring over a taken ID is refused too.
+        await DeleteAsync(world, Items, first.Id());
+        await CreateAsync(world, Items, new { code = "ITM-1", name = "Reuses the ID" });
+        using var taken = await world.Person.PostAsync($"{At(Items, first.Id())}/restore", null, world.Company, world.Branch);
+        await taken.ProblemAsync(HttpStatusCode.Conflict, "item.code_taken");
+    }
+
+    [Fact]
+    public async Task An_item_chooses_only_what_exists_and_is_offered_and_keeps_what_it_has_when_that_is_switched_off()
+    {
+        var world = await SetUpAsync();
+        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var inactive = await CreateAsync(world, Categories, new { name = "Old", isActive = false });
+
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", categoryId = inactive.Id() }, HttpStatusCode.BadRequest, "item.category_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = 123_456_789L }, HttpStatusCode.BadRequest, "item.unit_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerId = 123_456_789L }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", customerCodes = new[] { new { customerId = 123_456_789L, materialNumber = "1" } } }, HttpStatusCode.BadRequest, "item.customer_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", supplierIds = new[] { 123_456_789L } }, HttpStatusCode.BadRequest, "item.supplier_unavailable");
+
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", categoryId = category.Id() });
+        await PostAsync(world, $"{At(Categories, category.Id())}/deactivate");
+
+        // The category is switched off now, and the item still has it.
+        var saved = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", categoryId = category.Id(), version = item.Version() });
+        saved.GetProperty("categoryId").GetInt64().ShouldBe(category.Id());
+        (await PostAsync(world, $"{At(Items, item.Id())}/deactivate")).GetProperty("isActive").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task The_masters_belong_to_the_company_so_no_branch_is_needed_and_another_company_never_sees_them()
+    {
+        var world = await SetUpAsync();
+
+        // No branch: a unit, a category, a manufacturer and an item are all added, and read, with the company alone.
+        var unit = await CreateAsync(world, Units, new { code = UnitCode(), name = "Each" }, withBranch: false);
+        var category = await CreateAsync(world, Categories, new { name = "Breather" }, withBranch: false);
+        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" }, withBranch: false);
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = unit.Id(), categoryId = category.Id(), manufacturerId = manufacturer.Id() }, withBranch: false);
+        using (var read = await world.Person.GetAsync(At(Items, item.Id()), world.Company))
+        {
+            read.StatusCode.ShouldBe(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(Ct));
+        }
+
+        // Another branch of the same company sees them too: nothing is kept per branch.
+        var elsewhere = (await world.Person.MakeBranchAsync(world.Company)).Id();
+        using (var read = await world.Person.GetAsync(At(Items, item.Id()), world.Company, elsewhere))
+        {
+            read.StatusCode.ShouldBe(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(Ct));
+        }
+
+        // Another company sees none of it, and may use the same IDs and names.
+        var otherCompany = (await world.Person.MakeCompanyAsync()).Id();
+        world.Person.UseCompany(otherCompany);
+        foreach (var url in new[] { At(Items, item.Id()), At(Units, unit.Id()), At(Categories, category.Id()), At(Manufacturers, manufacturer.Id()) })
+        {
+            using var response = await world.Person.GetAsync(url, otherCompany);
+            response.StatusCode.ShouldBe(HttpStatusCode.NotFound, url);
+        }
+
+        using var list = await world.Person.GetAsync(Items, otherCompany);
+        (await list.ReadJsonAsync()).GetProperty("items").GetArrayLength().ShouldBe(0);
+        using var sameId = await world.Person.PostAsync(Items, new { code = "ITM-1", name = "Item" }, otherCompany);
+        sameId.StatusCode.ShouldBe(HttpStatusCode.Created, await sameId.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task What_a_person_may_do_with_the_masters_is_what_they_were_given_and_the_dropdowns_are_open_to_anybody_signed_in()
+    {
+        var world = await SetUpAsync();
+        var unit = await CreateAsync(world, Units, new { code = UnitCode(), name = "Each" });
+
+        var reader = await AdminPerson.CreateAsync(platform);
+        reader.UseCompany(world.Company);
+        reader.AddBranch(world.Company, world.Branch);
+        foreach (var url in new[] { Items, Units, Categories, Manufacturers, At(Units, unit.Id()) })
+        {
+            using var list = await reader.GetAsync(url, world.Company, world.Branch);
+            await list.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
+        }
+
+        using var refused = await reader.PostAsync(Units, new { code = UnitCode(), name = "Metre" }, world.Company, world.Branch);
+        await refused.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
+
+        foreach (var url in new[] { $"{Units}/options", $"{Categories}/options", $"{Manufacturers}/options", $"{Customers}/options", $"{Suppliers}/id-options" })
+        {
+            using var options = await reader.GetAsync(url, world.Company, world.Branch);
+            options.StatusCode.ShouldBe(HttpStatusCode.OK, $"{url}: whoever fills in a form needs the dropdown");
+        }
+
+        // Somebody who may see items but not change them.
+        reader.Allow(PermissionCodes.Procurement.Basic.Items.Item.View);
+        using var seen = await reader.GetAsync(Items, world.Company, world.Branch);
+        seen.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var changed = await reader.PostAsync(Items, new { code = "ITM-1", name = "Item" }, world.Company, world.Branch);
+        await changed.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
+    }
+
+    // ---- the activity log ------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task What_changes_a_master_is_in_the_activity_log_under_procurement_basic_and_never_names_a_supplier()
+    {
+        var world = await SetUpAsync();
+        var supplier = await SupplierAsync(world, "Secret Trading LLC");
+        var supplierCode = supplier.StringProperty("code")!;
+
+        // A new item with a supplier: the item, and what was added to it, each one entry about the item.
+        JsonElement item = default;
+        var added = await ActivityWatch.DuringAsync(platform, async () => item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", supplierIds = new[] { supplier.Id() } }));
+        added.Select(seen => seen.Type).ShouldBe(["Create", "Update"], ignoreOrder: true);
+        foreach (var seen in added)
+        {
+            (seen.Module, seen.Section, seen.Entity, seen.RecordId).ShouldBe(("Procurement", "Basic", "Item", ActivityWatch.Id(item.Id())));
+            seen.CompanyId.ShouldBe(world.Company);
+            seen.Label("record").ShouldBe("Breather");
+            ((seen.Old?.GetRawText() ?? string.Empty) + (seen.New?.GetRawText() ?? string.Empty)).ShouldNotContain("Secret Trading", Case.Insensitive);
+        }
+
+        var related = added.Single(seen => seen.Type == "Update");
+        related.Description.ShouldBe("Added the suppliers of Item 'Breather'");
+        related.New!.Value.GetRawText().ShouldContain(supplierCode);
+
+        // Switching it off is one entry; so is a change of a unit's other names.
+        var off = (await ActivityWatch.DuringAsync(platform, async () => await PostAsync(world, $"{At(Items, item.Id())}/deactivate"))).ShouldHaveSingleItem();
+        (off.Type, off.Module, off.Section, off.Entity).ShouldBe(("ChangeStatus", "Procurement", "Basic", "Item"));
+        off.Description.ShouldBe("Deactivated Item 'Breather'");
+
+        var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each" });
+        var names = (await ActivityWatch.DuringAsync(platform, async () => await SaveAsync(world, Units, unit.Id(), new { code = "EA", name = "Each", aliases = new[] { "Pieces" }, version = unit.Version() }))).ShouldHaveSingleItem();
+        (names.Type, names.Module, names.Section, names.Entity).ShouldBe(("Update", "Procurement", "Basic", "UnitOfMeasure"));
+        names.Description.ShouldBe("Updated the other names of Unit of measure 'Each'");
+        names.Label("record").ShouldBe("Each");
+    }
+
+    // ---- suppliers: who is asked, and shown by ID only -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_supplier_names_the_manufacturers_and_categories_it_deals_in_and_a_form_that_leaves_them_out_keeps_them()
+    {
+        var world = await SetUpAsync();
+        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+
+        var supplier = await SupplierAsync(world, links: new { manufacturerIds = new[] { manufacturer.Id() }, itemCategoryIds = new[] { category.Id() } });
+        LongsOf(supplier, "manufacturerIds").ShouldBe([manufacturer.Id()]);
+        LongsOf(supplier, "itemCategoryIds").ShouldBe([category.Id()]);
+        var code = supplier.StringProperty("code");
+
+        // A client that does not know the two lists cannot wipe them.
+        var kept = await SaveAsync(world, Suppliers, supplier.Id(), new { code, name = "Falcon Fittings (renamed)", activeFrom = Since, version = supplier.Version() });
+        LongsOf(kept, "manufacturerIds").ShouldBe([manufacturer.Id()]);
+        LongsOf(kept, "itemCategoryIds").ShouldBe([category.Id()]);
+
+        // An empty list takes one of them away and leaves the other.
+        var cleared = await SaveAsync(world, Suppliers, supplier.Id(), new { code, name = "Falcon Fittings", activeFrom = Since, manufacturerIds = Array.Empty<long>(), version = kept.Version() });
+        LongsOf(cleared, "manufacturerIds").ShouldBeEmpty();
+        LongsOf(cleared, "itemCategoryIds").ShouldBe([category.Id()]);
+
+        // A choice that is new must exist and be offered.
+        await PostAsync(world, $"{At(Manufacturers, manufacturer.Id())}/deactivate");
+        await RefusedSaveAsync(
+            world,
+            Suppliers,
+            supplier.Id(),
+            new { code, name = "Falcon Fittings", activeFrom = Since, manufacturerIds = new[] { manufacturer.Id() }, version = cleared.Version() },
+            HttpStatusCode.BadRequest,
+            "supplier.manufacturer_unavailable");
+        await RefusedSaveAsync(
+            world,
+            Suppliers,
+            supplier.Id(),
+            new { code, name = "Falcon Fittings", activeFrom = Since, itemCategoryIds = new[] { 123_456_789L }, version = cleared.Version() },
+            HttpStatusCode.BadRequest,
+            "supplier.item_category_unavailable");
+    }
+
+    [Fact]
+    public async Task A_supplier_still_names_what_it_deals_in_after_that_is_switched_off()
+    {
+        var world = await SetUpAsync();
+        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var supplier = await SupplierAsync(world, links: new { manufacturerIds = new[] { manufacturer.Id() }, itemCategoryIds = new[] { category.Id() } });
+
+        // A manufacturer or a category a supplier deals in cannot be deleted, so it is switched off; the supplier's window must still say what it is.
+        await PostAsync(world, $"{At(Manufacturers, manufacturer.Id())}/deactivate");
+        await PostAsync(world, $"{At(Categories, category.Id())}/deactivate");
+        (await IdsAsync(world, $"{Manufacturers}/options")).ShouldNotContain(manufacturer.Id());
+
+        var read = await ReadAsync(world, At(Suppliers, supplier.Id()));
+        LongsOf(read, "manufacturerIds").ShouldBe([manufacturer.Id()]);
+        LongsOf(read, "itemCategoryIds").ShouldBe([category.Id()]);
+        read.GetProperty("manufacturers").EnumerateArray().Select(row => (row.Id(), row.StringProperty("name"))).ShouldBe([(manufacturer.Id(), "COMEM")]);
+        read.GetProperty("itemCategories").EnumerateArray().Select(row => (row.Id(), row.StringProperty("name"))).ShouldBe([(category.Id(), "Breather")]);
+    }
+
+    [Fact]
+    public async Task An_enquiry_for_an_item_goes_to_the_suppliers_named_on_it_then_to_its_manufacturers_then_to_its_categorys_and_never_to_one_that_is_switched_off()
+    {
+        var world = await SetUpAsync();
+        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var named = await SupplierAsync(world, "Named Supplier");
+        var viaManufacturer = await SupplierAsync(world, "Manufacturer Supplier", new { manufacturerIds = new[] { manufacturer.Id() } });
+        var viaCategory = await SupplierAsync(world, "Category Supplier", new { itemCategoryIds = new[] { category.Id() } });
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", categoryId = category.Id(), manufacturerId = manufacturer.Id() });
+        var suppliersUrl = $"{At(Items, item.Id())}/suppliers";
+
+        async Task AskedAsync(string? basis, params string?[] codes)
+        {
+            var asked = await ReadAsync(world, suppliersUrl);
+            asked.StringProperty("basis").ShouldBe(basis);
+            asked.GetProperty("suppliers").EnumerateArray().Select(supplier => supplier.StringProperty("code")).ShouldBe(codes);
+        }
+
+        await AskedAsync("manufacturer", viaManufacturer.StringProperty("code"));
+
+        // Naming a supplier on the item narrows the enquiry to it.
+        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", categoryId = category.Id(), manufacturerId = manufacturer.Id(), supplierIds = new[] { named.Id() }, version = item.Version() });
+        await AskedAsync("item", named.StringProperty("code"));
+
+        // A supplier that is switched off is not asked, and the next level is.
+        await DeactivateSupplierAsync(world, named.Id());
+        await AskedAsync("manufacturer", viaManufacturer.StringProperty("code"));
+
+        await DeactivateSupplierAsync(world, viaManufacturer.Id());
+        await AskedAsync("category", viaCategory.StringProperty("code"));
+
+        await DeactivateSupplierAsync(world, viaCategory.Id());
+        await AskedAsync(null);
+
+        using var missing = await world.Person.GetAsync($"{At(Items, 123_456_789L)}/suppliers", world.Company, world.Branch);
+        await missing.ProblemAsync(HttpStatusCode.NotFound, "item.not_found");
+    }
+
+    [Fact]
+    public async Task Those_who_work_with_items_see_a_supplier_by_its_id_and_nothing_else()
+    {
+        var world = await SetUpAsync();
+        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var supplier = await SupplierAsync(world, "Secret Trading LLC", new { manufacturerIds = new[] { manufacturer.Id() } }, email: "sales@secret-trading.example");
+        var switchedOff = await SupplierAsync(world, "Dormant Trading LLC");
+        await DeactivateSupplierAsync(world, switchedOff.Id());
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturerId = manufacturer.Id(), supplierIds = new[] { supplier.Id() } });
+
+        // A person who may see items and nothing of suppliers.
+        var buyer = await AdminPerson.CreateAsync(platform, PermissionCodes.Procurement.Basic.Items.Item.View, PermissionCodes.Procurement.Basic.Items.Item.Create, PermissionCodes.Procurement.Basic.Items.Item.Edit);
+        buyer.UseCompany(world.Company);
+        buyer.AddBranch(world.Company, world.Branch);
+
+        // The supplier list, with its names, is the Supplier screen's.
+        using var supplierList = await buyer.GetAsync(Suppliers, world.Company, world.Branch);
+        await supplierList.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
+
+        using var ids = await buyer.GetAsync($"{Suppliers}/id-options", world.Company, world.Branch);
+        ids.StatusCode.ShouldBe(HttpStatusCode.OK, await ids.Content.ReadAsStringAsync(Ct));
+        var offered = await ids.ReadJsonAsync();
+        var codes = offered.EnumerateArray().Select(row => row.StringProperty("code")).ToList();
+        codes.ShouldContain(supplier.StringProperty("code"));
+        codes.ShouldNotContain(switchedOff.StringProperty("code"), "a supplier that is switched off is not offered");
+        offered.EnumerateArray().ShouldAllBe(row => row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).SequenceEqual(new[] { "code", "id" }));
+
+        // What the item says about its suppliers, and who is asked about it, is a list of IDs.
+        foreach (var url in new[] { At(Items, item.Id()), $"{At(Items, item.Id())}/suppliers", Items })
+        {
+            using var response = await buyer.GetAsync(url, world.Company, world.Branch);
+            var text = await response.Content.ReadAsStringAsync(Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
+            text.ShouldNotContain("Secret Trading", Case.Insensitive);
+            text.ShouldNotContain("secret-trading", Case.Insensitive);
+
+            // The item and who is asked about it name the supplier, by its ID; the list of items does not name suppliers at all.
+            if (url != Items)
+            {
+                text.ShouldContain(supplier.StringProperty("code")!, Case.Sensitive);
+                var body = JsonDocument.Parse(text).RootElement.Clone();
+                body.GetProperty("suppliers").EnumerateArray().Single().EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ShouldBe(["code", "id"]);
+            }
+        }
+
+        // They may name a supplier on an item, by its ID.
+        using var current = await buyer.GetAsync(At(Items, item.Id()), world.Company, world.Branch);
+        var version = (await current.ReadJsonAsync()).Version();
+        var other = await SupplierAsync(world, "Another Trading LLC");
+        using var saved = await buyer.PutAsync(At(Items, item.Id()), new { code = "ITM-1", name = "Breather", manufacturerId = manufacturer.Id(), supplierIds = new[] { supplier.Id(), other.Id() }, version }, world.Company, world.Branch);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+    }
+}

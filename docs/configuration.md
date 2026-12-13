@@ -161,10 +161,24 @@ Email is normally set up on the screen **Administration → Settings → Mail Co
 | `Email:Port` / `EnableSsl` | `587` / `true` | STARTTLS. (Implicit TLS on port 465 is not supported) |
 | `Email:Username` / `Password` | none | Secrets: user-secrets or environment variables |
 | `Email:FromAddress` / `FromName` | the user name / `Company ERP` | Who the email is from |
-| `Email:PickupDirectory` | `.run/mail` in Development | Where emails are written when there is no server. Ignored in Production |
+| `Email:PickupDirectory` | `.run/mail` in Development | Where emails are written when there is no server. Ignored in Production. An email with attachments, such as an RFQ enquiry sent to a supplier from the RFQ window ([`adr/0049`](adr/0049-an-rfq-is-sent-to-its-suppliers-as-one-enquiry-each-by-id-only.md)), is a `.txt` file with its attachments in a folder of the same name ending in `-files`. The sender is the signed-in person's own address, so that person needs a mail account on Settings → Mail first |
 | `Auth:ApplicationUrl` | `https://localhost:7100` (Development `http://localhost:4200`) | What links in emails start with |
 | `Auth:PasswordResetLifetime` / `PasswordResetCooldown` | 30 min / 2 min | How long a link works; the least time between two emails to one person |
 | `Auth:RateLimits:PasswordReset:PermitLimit` / `WindowSeconds` | `10` / `60` | Per client address |
+
+## The AI reader of RFQ files, and printing (Administration)
+
+The AI reader (ADR 0051) exists only where a key is set. Set it as a secret, never in a file that is committed: `cd CompanyERP/Services/AdministrationService/Administration.API && dotnet user-secrets set RfqAi:ApiKey '...'` (or the environment variable `RfqAi__ApiKey`). With no key an unknown layout makes an RFQ with the files and no lines, and nothing is sent anywhere.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `RfqAi:ApiKey` | none | The key of the AI service. A secret. The customer's file leaves the server for the reading when it is set (and only for a layout no built-in reader knows) |
+| `RfqAi:Model` | `claude-opus-5-5` | The model that reads |
+| `RfqAi:PollSeconds` | `3` | How often the worker looks for a reading waiting to be done |
+| `RfqAi:LeaseMinutes` | `10` | How long a worker holds a reading before another may take it up (a reading is tried three times at most) |
+| `RfqAi:MaxTextCharacters` | `350000` | The most text of a workbook that is sent; a file with more is refused, never cut |
+| `RfqAi:MaxOutputTokens` | `32000` | The most the reader may answer with |
+| `Exports:MaxRows` | `5000` | How many rows a list may have to be printed or exported (ADR 0050); a list with more is refused, never cut |
 
 To send real email from your machine:
 

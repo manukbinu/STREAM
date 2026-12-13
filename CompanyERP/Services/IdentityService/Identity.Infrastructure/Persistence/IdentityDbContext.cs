@@ -26,6 +26,10 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
     public DbSet<MailConfiguration> MailConfigurations => Set<MailConfiguration>();
 
+    public DbSet<UserMailAccount> UserMailAccounts => Set<UserMailAccount>();
+
+    public DbSet<MailDispatch> MailDispatches => Set<MailDispatch>();
+
     public DbSet<Role> Roles => Set<Role>();
 
     public DbSet<UserRole> UserRoles => Set<UserRole>();

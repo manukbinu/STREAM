@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Common;
+using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Common.Application.Messaging;
@@ -115,7 +116,7 @@ internal sealed class GetNextSupplierCodeHandler(IAdministrationDb db) : IHandle
             .OrderBy(supplier => supplier.CreatedAt).ThenBy(supplier => supplier.Id)
             .Select(supplier => supplier.Code)
             .ToListAsync(cancellationToken);
-        return new NextSupplierCode(SupplierCodes.Next(used));
+        return new NextSupplierCode(RecordCodes.Next(used));
     }
 }
 
@@ -205,6 +206,24 @@ internal static class SupplierReads
             .Where(file => fileIds.Contains(file.Id))
             .ToDictionaryAsync(file => file.Id, file => new SupplierFileDetail(file.Id, file.FileName, file.ContentType, file.SizeBytes), cancellationToken);
 
+        // What the supplier deals in, named whether or not it is still offered: a manufacturer or a category that a supplier deals in is switched off rather than deleted.
+        // The links and the names are read apart: "including deleted" applies to a whole query, so joining them would bring back the links that were taken away.
+        var manufacturerIds = await db.SupplierManufacturers.AsNoTracking()
+            .Where(link => link.SupplierId == id)
+            .OrderBy(link => link.Id)
+            .Select(link => link.ManufacturerId)
+            .ToListAsync(cancellationToken);
+        var manufacturerNames = await db.ManufacturerNamesAsync(manufacturerIds.Select(manufacturerId => (long?)manufacturerId), cancellationToken);
+        var manufacturers = manufacturerIds.Select(manufacturerId => new SupplierSupplyDetail(manufacturerId, manufacturerNames.GetValueOrDefault(manufacturerId, string.Empty))).ToList();
+
+        var categoryIds = await db.SupplierItemCategories.AsNoTracking()
+            .Where(link => link.SupplierId == id)
+            .OrderBy(link => link.Id)
+            .Select(link => link.ItemCategoryId)
+            .ToListAsync(cancellationToken);
+        var categoryNames = await db.CategoryNamesAsync(categoryIds.Select(categoryId => (long?)categoryId), cancellationToken);
+        var categories = categoryIds.Select(categoryId => new SupplierSupplyDetail(categoryId, categoryNames.GetValueOrDefault(categoryId, string.Empty))).ToList();
+
         var branches = await db.BranchNamesAsync([supplier.BranchId], cancellationToken);
         var schedules = await db.PaymentScheduleNamesAsync([supplier.PaymentScheduleId], cancellationToken);
 
@@ -240,6 +259,10 @@ internal static class SupplierReads
                 document.ExpiryDate,
                 files[document.FileId],
                 document.Remarks))],
+            [.. manufacturers.Select(manufacturer => manufacturer.Id)],
+            [.. categories.Select(category => category.Id)],
+            manufacturers,
+            categories,
             supplier.BranchId,
             branches.GetValueOrDefault(supplier.BranchId, string.Empty),
             supplier.IsDeleted,
@@ -247,6 +270,20 @@ internal static class SupplierReads
             supplier.ModifiedAt,
             version);
     }
+}
+
+/// <summary>
+/// The active suppliers the person may see, by their IDs and nothing else. For whoever has to name suppliers without being shown who they are (the suppliers named for an item);
+/// which suppliers there are is the same as the supplier list shows, but there is no name, number, address or e-mail here to show.
+/// </summary>
+internal sealed class ListSupplierIdOptionsHandler(BranchReach reach) : IHandler<ListSupplierIdOptionsQuery, IReadOnlyList<SupplierIdOption>>
+{
+    public async Task<Result<IReadOnlyList<SupplierIdOption>>> HandleAsync(ListSupplierIdOptionsQuery query, CancellationToken cancellationToken) =>
+        await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking()
+            .Where(supplier => supplier.IsActive)
+            .OrderBy(supplier => supplier.NormalizedCode)
+            .Select(supplier => new SupplierIdOption(supplier.Id, supplier.Code))
+            .ToListAsync(cancellationToken);
 }
 
 internal sealed class ListSuppliersQueryValidator : AbstractValidator<ListSuppliersQuery>

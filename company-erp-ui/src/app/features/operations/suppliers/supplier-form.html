@@ -111,5 +111,20 @@
         />
       </ng-template>
     </erp-tab>
+
+    <erp-tab id="supplies" label="Supplies" icon="package" [badge]="supplies() || undefined" [error]="suppliesInvalid()">
+      <ng-template erpTabContent>
+        <ng-container [formGroup]="form">
+          <erp-form-section
+            heading="What this supplier deals in"
+            description="An enquiry for an item goes to the suppliers named on the item; if none, to the ones that deal in its manufacturer; if none, to the ones that deal in its category."
+            columns="1"
+          >
+            <erp-multi-select label="Manufacturers it deals in" formControlName="manufacturerIds" [options]="manufacturerOptions()" [loading]="manufacturersLoading()" />
+            <erp-multi-select label="Item categories it deals in" formControlName="itemCategoryIds" [options]="itemCategoryOptions()" [loading]="itemCategoriesLoading()" />
+          </erp-form-section>
+        </ng-container>
+      </ng-template>
+    </erp-tab>
   </erp-tabs>
 </erp-form-modal>

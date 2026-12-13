@@ -1,0 +1,258 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { WorkingContextStore } from '@erp/core';
+import { ConfirmService, PERMISSION_CHECKER, RecordModals, type RecordModalHandle, type RecordModalRequest } from '@erp/ui';
+import { of } from 'rxjs';
+import { beforeEach, vi } from 'vitest';
+import { expectNoAxeViolations } from '../../../../testing/axe';
+import { chooseFromExportMenu, exporterStub, hasExportMenu, menuEntries, openExportMenu } from '../../../../testing/export';
+import { buttonByName, headingText, textOf } from '../../../../testing/dom';
+import { pageOf } from '../../../../testing/financial';
+import type { ItemDetail, ItemSummary } from './item-models';
+import { ItemList } from './item-list';
+import { ItemsApi } from './items-api';
+
+const item = (id: number, overrides: Partial<ItemSummary> = {}): ItemSummary => ({
+  id,
+  code: `SED-I00${id}`,
+  name: `Item ${id}`,
+  categoryId: 4,
+  category: 'Fasteners',
+  unitId: 2,
+  unit: 'PCS',
+  manufacturerId: 6,
+  manufacturer: 'Acme Fasteners',
+  manufacturerPartNumber: `AF-${id}00`,
+  isActive: true,
+  isDeleted: false,
+  version: 1,
+  ...overrides,
+});
+
+describe('ItemList', () => {
+  const exporter = exporterStub();
+  /** The rights of printing and exporting that the person has been denied. */
+  const withheld = new Set<string>();
+  const list = vi.fn<ItemsApi['list']>();
+  const deactivate = vi.fn<ItemsApi['deactivate']>();
+  const companyId = signal<number | null>(1);
+  const branchId = signal<number | null>(5);
+  const opened: RecordModalRequest[] = [];
+
+  beforeEach(() => {
+    exporter.download.mockClear();
+    exporter.openInNewTab.mockClear();
+    withheld.clear();
+    opened.length = 0;
+    companyId.set(1);
+    branchId.set(5);
+    list.mockReset().mockReturnValue(of(pageOf([item(1), item(2, { isActive: false, category: null, unit: null, manufacturer: null, manufacturerPartNumber: null })])));
+    deactivate.mockReset().mockReturnValue(of({} as ItemDetail));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'items', component: ItemList }]),
+        exporter.provider,
+        { provide: ItemsApi, useValue: { address: () => '/api/v1/procurement/items', list, deactivate, activate: vi.fn(), remove: vi.fn(), restore: vi.fn() } },
+        { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => !withheld.has(code) } },
+        { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true) } },
+        {
+          provide: WorkingContextStore,
+          useValue: {
+            selection: () => ({ companyId: companyId(), branchId: branchId(), yearId: null, periodId: null }),
+            key: () => `${companyId() ?? ''}/${branchId() ?? ''}`,
+            requestSelection: vi.fn(),
+          },
+        },
+        {
+          provide: RecordModals,
+          useValue: {
+            open: (_definition: unknown, request: RecordModalRequest): RecordModalHandle<unknown> => {
+              opened.push(request);
+              return { result: new Promise(() => undefined), requestClose: () => Promise.resolve(true), close: () => undefined };
+            },
+          },
+        },
+      ],
+    });
+  });
+
+  async function open(url = '/items') {
+    const harness = await RouterTestingHarness.create(url);
+    harness.detectChanges();
+    return { harness, element: harness.routeNativeElement as HTMLElement };
+  }
+
+  async function loaded() {
+    const page = await open();
+    await vi.waitFor(() => expect(textOf(page.element)).toContain('Item 1'));
+    return page;
+  }
+
+  it('lists each item with its ID, name, category, unit, manufacturer, part number and status', async () => {
+    const { element } = await loaded();
+
+    expect(headingText(element)).toBe('Items');
+    for (const text of ['SED-I001', 'Item 1', 'Fasteners', 'PCS', 'Acme Fasteners', 'AF-100', 'Active', 'Inactive']) {
+      expect(textOf(element)).toContain(text);
+    }
+    expect([...element.querySelectorAll('th')].map((heading) => heading.textContent?.trim())).toEqual(
+      expect.arrayContaining(['Item ID', 'Name', 'Category', 'Unit', 'Manufacturer', 'Manufacturer part no.', 'Status']),
+    );
+  });
+
+  it('asks for the first page by ID, of every item that is not deleted', async () => {
+    await loaded();
+
+    expect(list.mock.calls[0][0]).toEqual({ page: 1, pageSize: 25, sortBy: 'code', sortDirection: 'asc', status: 'all' });
+  });
+
+  it('asks the server to search and to filter by status, as the address says', async () => {
+    const { element } = await open('/items?q=bolt&status=inactive&sort=manufacturerPartNumber:desc&page=2&pageSize=50');
+    await vi.waitFor(() => expect(textOf(element)).toContain('Item 1'));
+
+    expect(list.mock.calls[0][0]).toEqual({ page: 2, pageSize: 50, sortBy: 'manufacturerPartNumber', sortDirection: 'desc', search: 'bolt', status: 'inactive' });
+  });
+
+  it('can be sorted by ID, name, manufacturer part number and status', async () => {
+    const { element } = await loaded();
+
+    const sortable = [...element.querySelectorAll('th')].filter((heading) => heading.hasAttribute('aria-sort') || heading.querySelector('button')).map((heading) => heading.textContent?.trim());
+    expect(sortable).toEqual(expect.arrayContaining(['Item ID', 'Name', 'Manufacturer part no.', 'Status']));
+    expect(sortable).not.toContain('Category');
+  });
+
+  it('opens the window to add one, with no branch chosen: items belong to the company', async () => {
+    branchId.set(null);
+    const { element } = await loaded();
+
+    const add = buttonByName(element, 'Add item');
+    expect(add.disabled || add.getAttribute('aria-disabled') === 'true').toBe(false);
+    add.click();
+
+    await vi.waitFor(() => expect(opened).toEqual([{ mode: 'create' }]));
+  });
+
+  it('opens an item over the list from the address, to look at it', async () => {
+    await open('/items?view=3');
+
+    await vi.waitFor(() => expect(opened.at(-1)).toEqual({ mode: 'view', id: 3 }));
+  });
+
+  it('opens an item over the list from the address, to change it', async () => {
+    await open('/items?edit=4');
+
+    await vi.waitFor(() => expect(opened.at(-1)).toEqual({ mode: 'edit', id: 4 }));
+  });
+
+  it('switches an item off after asking, with no reason to give', async () => {
+    const { element } = await loaded();
+
+    buttonByName(element, 'More actions, Item 1').click();
+    const entry = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="menuitem"]')].find((each) => textOf(each).startsWith('Deactivate'));
+    await vi.waitFor(() => expect(entry()).toBeTruthy());
+    entry()?.click();
+
+    await vi.waitFor(() => expect(deactivate).toHaveBeenCalledWith(1));
+  });
+
+  it('asks nothing and offers to choose a company when there is none', async () => {
+    companyId.set(null);
+    const { element } = await open();
+
+    expect(textOf(element)).toContain('Choose a company first');
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it('has no accessibility violations', async () => {
+    const { element } = await loaded();
+
+    await expectNoAxeViolations(element);
+  });
+
+  describe('printing and exporting', () => {
+    const MENU = 'Print or export items';
+    const PRINT = 'procurement.basic.items.item.print';
+    const EXPORT = 'procurement.basic.items.item.export';
+
+    /** Opens the list at an address, and waits until it has drawn its menu (or, for a person who may not print or export, its rows). */
+    const show = async (url?: string) => {
+      const page = await open(url);
+      await vi.waitFor(() => expect(list).toHaveBeenCalled());
+      await vi.waitFor(() => expect(page.element.querySelector('erp-data-table')).not.toBeNull());
+      return page;
+    };
+
+    it('offers Print and the two downloads to a person who may do all three', async () => {
+      const { element } = await show();
+
+      expect(hasExportMenu(element, MENU)).toBe(true);
+      await openExportMenu(element, MENU);
+      expect(menuEntries()).toEqual(['Print', 'Download PDF', 'Download Excel']);
+    });
+
+    it('prints what the list shows, with its search, filters and sort and without its paging, in a tab of its own', async () => {
+      const { element } = await show('/items?q=bolt&status=inactive&sort=name:desc&page=2&pageSize=50');
+
+      await chooseFromExportMenu(element, MENU, 'Print');
+
+      await vi.waitFor(() => expect(exporter.openInNewTab).toHaveBeenCalledTimes(1));
+      expect(exporter.openInNewTab).toHaveBeenCalledWith('/api/v1/procurement/items/print', 'Items.pdf', { sortBy: 'name', sortDirection: 'desc', search: 'bolt', status: 'inactive' });
+      expect(exporter.download).not.toHaveBeenCalled();
+    });
+
+    it('downloads what the list shows as a PDF or as an Excel file, under the address of the list', async () => {
+      const { element } = await show('/items?q=bolt&status=inactive&sort=name:desc&page=2&pageSize=50');
+
+      await chooseFromExportMenu(element, MENU, 'Download PDF');
+      await vi.waitFor(() => expect(exporter.download).toHaveBeenCalledTimes(1));
+      expect(exporter.download).toHaveBeenLastCalledWith('/api/v1/procurement/items/export', 'Items.pdf', { ...{ sortBy: 'name', sortDirection: 'desc', search: 'bolt', status: 'inactive' }, format: 'pdf' });
+
+      await vi.waitFor(() => expect(document.querySelector('.cdk-overlay-container [role="menu"]')).toBeNull());
+      await chooseFromExportMenu(element, MENU, 'Download Excel');
+      await vi.waitFor(() => expect(exporter.download).toHaveBeenCalledTimes(2));
+      expect(exporter.download).toHaveBeenLastCalledWith('/api/v1/procurement/items/export', 'Items.xlsx', { ...{ sortBy: 'name', sortDirection: 'desc', search: 'bolt', status: 'inactive' }, format: 'xlsx' });
+    });
+
+    it('asks for what the list shows when the person chooses, and not for what it showed when the page was drawn', async () => {
+      const { harness, element } = await show('/items?q=bolt&status=inactive&sort=name:desc&page=2&pageSize=50');
+      await harness.navigateByUrl('/items?q=nut&status=active&sort=code:asc');
+      harness.detectChanges();
+      await vi.waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(1));
+
+      await chooseFromExportMenu(element, MENU, 'Print');
+
+      await vi.waitFor(() => expect(exporter.openInNewTab).toHaveBeenCalledTimes(1));
+      expect(exporter.openInNewTab).toHaveBeenCalledWith('/api/v1/procurement/items/print', 'Items.pdf', { sortBy: 'code', sortDirection: 'asc', search: 'nut', status: 'active' });
+    });
+
+    it('offers only Print to a person who may print and not export', async () => {
+      withheld.add(EXPORT);
+      const { element } = await show();
+
+      await openExportMenu(element, MENU);
+
+      expect(menuEntries()).toEqual(['Print']);
+    });
+
+    it('offers only the downloads to a person who may export and not print', async () => {
+      withheld.add(PRINT);
+      const { element } = await show();
+
+      await openExportMenu(element, MENU);
+
+      expect(menuEntries()).toEqual(['Download PDF', 'Download Excel']);
+    });
+
+    it('is not there for a person who may neither print nor export', async () => {
+      withheld.add(PRINT);
+      withheld.add(EXPORT);
+
+      const { element } = await show();
+
+      expect(hasExportMenu(element, MENU)).toBe(false);
+    });
+  });
+
+});

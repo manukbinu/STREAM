@@ -28,6 +28,7 @@ import { ModalRef } from '../../modal/modal-ref';
 import { ModalSizing } from '../../modal/modal-sizing';
 import { UI_TEXT } from '../../ui-text';
 import { VALIDATION_MESSAGES, describeErrors } from '../validation/validation-messages';
+import { LIVE_CONTROLS } from './live-controls';
 import { registerControl } from './control-registry';
 
 /** The height of a control, from the `--erp-control-height-*` tokens: the same three sizes as a button. */
@@ -111,7 +112,8 @@ export abstract class ErpControl<T> implements ControlValueAccessor, OnInit, Aft
   private readonly formDisabled = signal(false);
   private readonly formSubmitted = signal(false);
   private readonly watchedControl = signal<AbstractControl | null>(null);
-  private readonly viewMode = this.modal?.mode === 'view';
+  /** In a modal that shows a record, unless a part of it says it is a place to work (`provideLiveControls`). */
+  private readonly viewMode = this.modal?.mode === 'view' && !inject(LIVE_CONTROLS);
 
   private fromControl<R>(read: (control: AbstractControl) => R, none: R) {
     return computed(() => {

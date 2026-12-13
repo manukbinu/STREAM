@@ -85,6 +85,22 @@
     <erp-file-upload label="Attachment" accept=".pdf,.docx,.xlsx" [formControl]="uploads.document" />
     <erp-image-upload variant="tile" ariaLabel="Picture" [maxBytes]="5242880" [formControl]="uploads.picture" />
   </div>
+  <erp-form-section
+    heading="Several files"
+    description="With multiple it takes up to maxFiles files, chosen or dropped together or one after another. Each has a button that takes it away; the same file twice is taken once; what is more than the limit is told and left out."
+  >
+    <erp-file-upload
+      label="The customer's files"
+      hint="Choose the customer's PDF, their Excel sheet, or both."
+      accept=".pdf,.xls,.xlsx"
+      multiple
+      [maxFiles]="2"
+      [formControl]="uploads.several"
+    />
+    <erp-file-upload label="Two chosen, so it is full" accept=".pdf,.xls,.xlsx" multiple [maxFiles]="2" [formControl]="uploads.full" />
+    <erp-file-upload label="At least one is needed" accept=".pdf,.xls,.xlsx" multiple [maxFiles]="2" [formControl]="uploads.required" />
+    <erp-file-upload label="Read-only" accept=".pdf,.xls,.xlsx" multiple [readonly]="true" [formControl]="uploads.readonly" />
+  </erp-form-section>
 </erp-card>
 
 <erp-card

@@ -35,6 +35,12 @@ export interface BankAccount {
 }
 
 /** A supplier with everything that belongs to it. */
+/** A manufacturer or an item category as the Supplies tab offers it, or as a supplier already has it. Procurement keeps them. */
+export interface SupplyChoice {
+  readonly id: number;
+  readonly name: string;
+}
+
 export interface SupplierDetail {
   readonly id: number;
   readonly code: string;
@@ -62,6 +68,12 @@ export interface SupplierDetail {
   readonly terms: readonly TermsText[];
   readonly contacts: readonly ContactRow[];
   readonly documents: readonly DocumentRow[];
+  /** The manufacturers and the item categories the supplier deals in, which Procurement keeps. */
+  readonly manufacturerIds: readonly number[];
+  readonly itemCategoryIds: readonly number[];
+  /** The same, by name, whether or not each is still offered: one a supplier deals in is switched off, never deleted. */
+  readonly manufacturers: readonly SupplyChoice[];
+  readonly itemCategories: readonly SupplyChoice[];
   readonly branchId: number;
   readonly branchName: string;
   readonly isDeleted: boolean;
@@ -101,6 +113,12 @@ export interface SupplierInput {
     readonly fileId: number;
     readonly remarks: string | null;
   }[];
+  /**
+   * The manufacturers and the item categories the supplier deals in: the whole lists. Left out, the server keeps the ones the supplier has; an
+   * empty list takes them all away. The form always sends both.
+   */
+  readonly manufacturerIds?: readonly number[];
+  readonly itemCategoryIds?: readonly number[];
 }
 
 /** Another supplier with the same TRN or trade licence number. */

@@ -45,7 +45,7 @@ public sealed class RolePermissionsEndpointTests(PlatformFixture platform)
         var body = await ReadRoleAsync(admin, id);
 
         body.GetProperty("system").GetBoolean().ShouldBeTrue();
-        GrantsOf(body).ShouldBe([Of(AdministrationModule, "all"), Of("hr", "all"), Of("operations", "all"), Of("finance", "all"), Of("settings", "all")]);
+        GrantsOf(body).ShouldBe([Of(AdministrationModule, "all"), Of("hr", "all"), Of("operations", "all"), Of("procurement", "all"), Of("finance", "all"), Of("settings", "all")]);
     }
 
     [Fact]
@@ -386,7 +386,7 @@ public sealed class RolePermissionsEndpointTests(PlatformFixture platform)
         var id = await RoleIdAsync(Identity, "system-administrator");
         var read = await ReadRoleAsync(admin, id);
 
-        foreach (var grants in new[] { Array.Empty<object>(), [Grant(AdministrationModule, "all"), Grant("hr", "all"), Grant("operations", "all"), Grant("finance", "all"), Grant("settings", "all")] })
+        foreach (var grants in new[] { Array.Empty<object>(), [Grant(AdministrationModule, "all"), Grant("hr", "all"), Grant("operations", "all"), Grant("procurement", "all"), Grant("finance", "all"), Grant("settings", "all")] })
         {
             using var response = await admin.IdentityPutAsync(RolePermissions(id), new { version = VersionOf(read), grants });
 
@@ -394,7 +394,7 @@ public sealed class RolePermissionsEndpointTests(PlatformFixture platform)
             (await CodeAsync(response)).ShouldBe("role.system_immutable");
         }
 
-        GrantsOf(await ReadRoleAsync(admin, id)).ShouldBe([Of(AdministrationModule, "all"), Of("hr", "all"), Of("operations", "all"), Of("finance", "all"), Of("settings", "all")]);
+        GrantsOf(await ReadRoleAsync(admin, id)).ShouldBe([Of(AdministrationModule, "all"), Of("hr", "all"), Of("operations", "all"), Of("procurement", "all"), Of("finance", "all"), Of("settings", "all")]);
     }
 
     [Fact]

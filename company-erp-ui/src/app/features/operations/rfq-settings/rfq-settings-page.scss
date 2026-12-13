@@ -1,0 +1,42 @@
+.choices {
+  display: grid;
+  gap: var(--erp-space-3);
+}
+
+.mail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-page-gap);
+  min-width: 0;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-space-3);
+}
+
+.status {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// The standard words, as they are: the lines the company wrote (or the system) are kept.
+.standard {
+  display: grid;
+  gap: var(--erp-space-1);
+}
+
+.standard-label {
+  margin: var(--erp-space-2) 0 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.standard-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

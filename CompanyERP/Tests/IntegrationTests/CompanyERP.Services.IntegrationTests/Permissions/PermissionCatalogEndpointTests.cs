@@ -82,7 +82,7 @@ public sealed class PermissionCatalogEndpointTests(PlatformFixture platform)
 
         var actions = catalog.GetProperty("actions").EnumerateArray().Select(action => (Code: action.StringProperty("code")!, Name: action.StringProperty("name")!)).ToList();
 
-        actions.Select(action => action.Code).ShouldBe(["view", "create", "edit", "delete", "restore", "export", "print", "open", "close", "lock", "reopen", "reopen-locked", "all"]);
+        actions.Select(action => action.Code).ShouldBe(["view", "create", "edit", "delete", "restore", "export", "print", "open", "close", "lock", "reopen", "reopen-locked", "send", "all"]);
         actions.Single(action => action.Code == "reopen-locked").Name.ShouldBe("Reopen locked");
         actions.Single(action => action.Code == "all").Name.ShouldBe("All actions");
         actions.Last().Code.ShouldBe("all");

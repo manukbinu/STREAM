@@ -122,7 +122,10 @@ public sealed class GatewaySpaTests(PlatformFixture platform) : IDisposable
         policy.ShouldContain("script-src 'self';");
         policy.ShouldNotContain("script-src 'self' 'unsafe-inline'");
         policy.ShouldNotContain("'unsafe-eval'");
-        policy.ShouldContain("object-src 'none'");
+        policy.ShouldContain("object-src blob:", Case.Sensitive, "a printed PDF is a blob address the page made, shown by the browser's PDF viewer in a new tab");
+        policy.ShouldNotContain("object-src 'none'");
+        policy.ShouldNotContain("object-src *");
+        policy.ShouldNotContain("object-src 'self'");
         policy.ShouldContain("frame-ancestors 'none'");
         policy.ShouldContain("connect-src 'self'");
         policy.ShouldContain("img-src 'self' data: blob:", Case.Sensitive, "the upload control previews the chosen file from a blob address the page made");

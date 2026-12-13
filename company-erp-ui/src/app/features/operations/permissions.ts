@@ -10,7 +10,11 @@ const records = (page: string) => ({
   restore: `${page}.restore`,
 });
 
+const RFQ = 'operations.activity.rfqs.rfq';
+
 export const OPERATIONS_PERMISSIONS = {
+  /** An RFQ has the actions of a record and three more: sending its enquiries, and making it (and the list of RFQs) into a file to print or to keep. */
+  rfq: { ...records(RFQ), send: `${RFQ}.send`, export: `${RFQ}.export`, print: `${RFQ}.print` },
   customer: records('operations.basic.customers.customer'),
   supplier: records('operations.basic.suppliers.supplier'),
   paymentSchedule: records('operations.basic.payment-schedules.payment-schedule'),
@@ -19,5 +23,10 @@ export const OPERATIONS_PERMISSIONS = {
   branchSettings: {
     view: 'operations.settings.branch-settings.branch-settings.view',
     edit: 'operations.settings.branch-settings.branch-settings.edit',
+  },
+  /** Who approves RFQs: the page that holds the choice. (Whether a person may approve one is decided by the role, never by a permission.) */
+  rfqSettings: {
+    view: 'operations.settings.rfq-settings.rfq-settings.view',
+    edit: 'operations.settings.rfq-settings.rfq-settings.edit',
   },
 } as const;

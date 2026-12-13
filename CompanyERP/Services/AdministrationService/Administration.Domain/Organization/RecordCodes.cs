@@ -1,10 +1,9 @@
 using System.Globalization;
-using CompanyERP.Administration.Domain.Organization;
 
-namespace CompanyERP.Administration.Domain.Operations;
+namespace CompanyERP.Administration.Domain.Organization;
 
-/// <summary>The supplier ID to propose for a new supplier. A proposal only: whoever adds the supplier may type another.</summary>
-public static class SupplierCodes
+/// <summary>The ID to propose for a new record that people identify by an ID they can read (a supplier, an item). A proposal only: whoever adds the record may type another.</summary>
+public static class RecordCodes
 {
     private const int MaxDigits = 18;
 

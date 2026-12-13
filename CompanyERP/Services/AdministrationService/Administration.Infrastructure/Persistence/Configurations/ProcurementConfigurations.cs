@@ -1,0 +1,303 @@
+using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Administration.Domain.Organization;
+using CompanyERP.Administration.Domain.Procurement;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace CompanyERP.Administration.Infrastructure.Persistence.Configurations;
+
+// Procurement's basic data belongs to the company, not to a branch: company_id and its foreign key and filter come from the platform. Each entry has the key (id, company_id), so
+// what refers to it can say it is one of its own company. A unit, a category, a manufacturer or an item is unique in the company among live rows. What belongs to an entry
+// (aliases, customers' material numbers, suppliers) refers to it by (parent_id, company_id), so no row can belong to another company's entry. A name or a number that must also be
+// unique across the entries (an alias against another unit's code, a material number against another item's) is judged by the handlers, over live entries only: a deleted
+// entry's rows stay where they are, and must not keep a name from a new one.
+
+internal sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<UnitOfMeasure>
+{
+    public void Configure(EntityTypeBuilder<UnitOfMeasure> builder)
+    {
+        builder.ToTable("units_of_measure");
+
+        builder.Property(unit => unit.Code).HasMaxLength(UnitOfMeasure.MaxCode).IsRequired();
+        builder.Property(unit => unit.NormalizedCode).HasMaxLength(UnitOfMeasure.MaxCode).IsRequired();
+        builder.Property(unit => unit.Name).HasMaxLength(UnitOfMeasure.MaxName).IsRequired();
+        builder.Property(unit => unit.NormalizedName).HasMaxLength(UnitOfMeasure.MaxName).IsRequired();
+        builder.Property(unit => unit.IsActive).IsRequired();
+        builder.Property(unit => unit.Revision).IsRequired();
+
+        builder.HasAlternateKey(unit => new { unit.Id, unit.CompanyId });
+
+        builder.HasIndex(unit => new { unit.CompanyId, unit.NormalizedCode })
+            .IsUnique()
+            .HasDatabaseName("ux_units_of_measure_company_code")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(unit => new { unit.CompanyId, unit.NormalizedName })
+            .IsUnique()
+            .HasDatabaseName("ux_units_of_measure_company_name")
+            .HasFilter("is_deleted = false");
+    }
+}
+
+internal sealed class UnitAliasConfiguration : IEntityTypeConfiguration<UnitAlias>
+{
+    public void Configure(EntityTypeBuilder<UnitAlias> builder)
+    {
+        builder.ToTable("unit_aliases");
+
+        builder.Property(alias => alias.UnitOfMeasureId).IsRequired();
+        builder.Property(alias => alias.Alias).HasMaxLength(ProcurementText.MaxAlias).IsRequired();
+        builder.Property(alias => alias.NormalizedAlias).HasMaxLength(ProcurementText.MaxAlias).IsRequired();
+
+        builder.HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(alias => new { alias.UnitOfMeasureId, alias.CompanyId })
+            .HasPrincipalKey(unit => new { unit.Id, unit.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(alias => new { alias.UnitOfMeasureId, alias.NormalizedAlias })
+            .IsUnique()
+            .HasDatabaseName("ux_unit_aliases_unit_alias")
+            .HasFilter("is_deleted = false");
+
+        // What a customer's document is matched against.
+        builder.HasIndex(alias => new { alias.CompanyId, alias.NormalizedAlias }).HasDatabaseName("ix_unit_aliases_company_alias");
+    }
+}
+
+internal sealed class ItemCategoryConfiguration : IEntityTypeConfiguration<ItemCategory>
+{
+    public void Configure(EntityTypeBuilder<ItemCategory> builder)
+    {
+        builder.ToTable("item_categories");
+
+        builder.Property(category => category.Name).HasMaxLength(ItemCategory.MaxName).IsRequired();
+        builder.Property(category => category.NormalizedName).HasMaxLength(ItemCategory.MaxName).IsRequired();
+        builder.Property(category => category.IsActive).IsRequired();
+
+        builder.HasAlternateKey(category => new { category.Id, category.CompanyId });
+
+        builder.HasIndex(category => new { category.CompanyId, category.NormalizedName })
+            .IsUnique()
+            .HasDatabaseName("ux_item_categories_company_name")
+            .HasFilter("is_deleted = false");
+    }
+}
+
+internal sealed class ManufacturerConfiguration : IEntityTypeConfiguration<Manufacturer>
+{
+    public void Configure(EntityTypeBuilder<Manufacturer> builder)
+    {
+        builder.ToTable("manufacturers");
+
+        builder.Property(manufacturer => manufacturer.Name).HasMaxLength(Manufacturer.MaxName).IsRequired();
+        builder.Property(manufacturer => manufacturer.NormalizedName).HasMaxLength(Manufacturer.MaxName).IsRequired();
+        builder.Property(manufacturer => manufacturer.CountryCode).HasMaxLength(OrgText.CountryCodeLength);
+        builder.Property(manufacturer => manufacturer.EmirateCode).HasMaxLength(Emirate.MaxCode);
+        builder.Property(manufacturer => manufacturer.IsActive).IsRequired();
+        builder.Property(manufacturer => manufacturer.Revision).IsRequired();
+
+        builder.HasAlternateKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId });
+
+        builder.HasIndex(manufacturer => new { manufacturer.CompanyId, manufacturer.NormalizedName })
+            .IsUnique()
+            .HasDatabaseName("ux_manufacturers_company_name")
+            .HasFilter("is_deleted = false");
+    }
+}
+
+internal sealed class ManufacturerAliasConfiguration : IEntityTypeConfiguration<ManufacturerAlias>
+{
+    public void Configure(EntityTypeBuilder<ManufacturerAlias> builder)
+    {
+        builder.ToTable("manufacturer_aliases");
+
+        builder.Property(alias => alias.ManufacturerId).IsRequired();
+        builder.Property(alias => alias.Alias).HasMaxLength(ProcurementText.MaxAlias).IsRequired();
+        builder.Property(alias => alias.NormalizedAlias).HasMaxLength(ProcurementText.MaxAlias).IsRequired();
+
+        builder.HasOne<Manufacturer>()
+            .WithMany()
+            .HasForeignKey(alias => new { alias.ManufacturerId, alias.CompanyId })
+            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(alias => new { alias.ManufacturerId, alias.NormalizedAlias })
+            .IsUnique()
+            .HasDatabaseName("ux_manufacturer_aliases_manufacturer_alias")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(alias => new { alias.CompanyId, alias.NormalizedAlias }).HasDatabaseName("ix_manufacturer_aliases_company_alias");
+    }
+}
+
+internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
+{
+    public void Configure(EntityTypeBuilder<Item> builder)
+    {
+        builder.ToTable("items");
+
+        builder.Property(item => item.Code).HasMaxLength(OrgText.MaxCode).IsRequired();
+        builder.Property(item => item.NormalizedCode).HasMaxLength(OrgText.MaxCode).IsRequired();
+        builder.Property(item => item.Name).HasMaxLength(Item.MaxName).IsRequired();
+        builder.Property(item => item.Specification).HasMaxLength(Item.MaxSpecification);
+        builder.Property(item => item.ManufacturerPartNumber).HasMaxLength(Item.MaxPartNumber);
+        builder.Property(item => item.IsActive).IsRequired();
+        builder.Property(item => item.Revision).IsRequired();
+
+        builder.HasAlternateKey(item => new { item.Id, item.CompanyId });
+
+        builder.HasOne<ItemCategory>()
+            .WithMany()
+            .HasForeignKey(item => new { item.CategoryId, item.CompanyId })
+            .HasPrincipalKey(category => new { category.Id, category.CompanyId })
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(item => new { item.UnitId, item.CompanyId })
+            .HasPrincipalKey(unit => new { unit.Id, unit.CompanyId })
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Manufacturer>()
+            .WithMany()
+            .HasForeignKey(item => new { item.ManufacturerId, item.CompanyId })
+            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // The item ID is unique within the company, so a person never meets two items with one ID.
+        builder.HasIndex(item => new { item.CompanyId, item.NormalizedCode })
+            .IsUnique()
+            .HasDatabaseName("ux_items_company_code")
+            .HasFilter("is_deleted = false");
+
+        // What a customer's document is matched against, when it names the manufacturer's number.
+        builder.HasIndex(item => new { item.CompanyId, item.ManufacturerId }).HasDatabaseName("ix_items_company_manufacturer");
+    }
+}
+
+internal sealed class ItemCustomerCodeConfiguration : IEntityTypeConfiguration<ItemCustomerCode>
+{
+    public void Configure(EntityTypeBuilder<ItemCustomerCode> builder)
+    {
+        builder.ToTable("item_customer_codes");
+
+        builder.Property(code => code.ItemId).IsRequired();
+        builder.Property(code => code.CustomerId).IsRequired();
+        builder.Property(code => code.MaterialNumber).HasMaxLength(ItemCustomerCode.MaxMaterialNumber).IsRequired();
+        builder.Property(code => code.NormalizedMaterialNumber).HasMaxLength(ItemCustomerCode.MaxMaterialNumber).IsRequired();
+
+        builder.HasOne<Item>()
+            .WithMany()
+            .HasForeignKey(code => new { code.ItemId, code.CompanyId })
+            .HasPrincipalKey(item => new { item.Id, item.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Customer>()
+            .WithMany()
+            .HasForeignKey(code => new { code.CustomerId, code.CompanyId })
+            .HasPrincipalKey(customer => new { customer.Id, customer.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(code => new { code.ItemId, code.CustomerId, code.NormalizedMaterialNumber })
+            .IsUnique()
+            .HasDatabaseName("ux_item_customer_codes_item_customer_number")
+            .HasFilter("is_deleted = false");
+
+        // What a customer's RFQ line is matched against.
+        builder.HasIndex(code => new { code.CompanyId, code.CustomerId, code.NormalizedMaterialNumber }).HasDatabaseName("ix_item_customer_codes_customer_number");
+    }
+}
+
+internal sealed class ItemSupplierConfiguration : IEntityTypeConfiguration<ItemSupplier>
+{
+    public void Configure(EntityTypeBuilder<ItemSupplier> builder)
+    {
+        builder.ToTable("item_suppliers");
+
+        builder.Property(link => link.ItemId).IsRequired();
+        builder.Property(link => link.SupplierId).IsRequired();
+
+        builder.HasOne<Item>()
+            .WithMany()
+            .HasForeignKey(link => new { link.ItemId, link.CompanyId })
+            .HasPrincipalKey(item => new { item.Id, item.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Supplier>()
+            .WithMany()
+            .HasForeignKey(link => new { link.SupplierId, link.CompanyId })
+            .HasPrincipalKey(supplier => new { supplier.Id, supplier.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(link => new { link.ItemId, link.SupplierId })
+            .IsUnique()
+            .HasDatabaseName("ux_item_suppliers_item_supplier")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(link => link.SupplierId).HasDatabaseName("ix_item_suppliers_supplier");
+    }
+}
+
+internal sealed class SupplierManufacturerConfiguration : IEntityTypeConfiguration<SupplierManufacturer>
+{
+    public void Configure(EntityTypeBuilder<SupplierManufacturer> builder)
+    {
+        builder.ToTable("supplier_manufacturers");
+
+        builder.Property(link => link.SupplierId).IsRequired();
+        builder.Property(link => link.ManufacturerId).IsRequired();
+
+        builder.HasOne<Supplier>()
+            .WithMany()
+            .HasForeignKey(link => new { link.SupplierId, link.CompanyId })
+            .HasPrincipalKey(supplier => new { supplier.Id, supplier.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Manufacturer>()
+            .WithMany()
+            .HasForeignKey(link => new { link.ManufacturerId, link.CompanyId })
+            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(link => new { link.SupplierId, link.ManufacturerId })
+            .IsUnique()
+            .HasDatabaseName("ux_supplier_manufacturers_supplier_manufacturer")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(link => link.ManufacturerId).HasDatabaseName("ix_supplier_manufacturers_manufacturer");
+    }
+}
+
+internal sealed class SupplierItemCategoryConfiguration : IEntityTypeConfiguration<SupplierItemCategory>
+{
+    public void Configure(EntityTypeBuilder<SupplierItemCategory> builder)
+    {
+        builder.ToTable("supplier_item_categories");
+
+        builder.Property(link => link.SupplierId).IsRequired();
+        builder.Property(link => link.ItemCategoryId).IsRequired();
+
+        builder.HasOne<Supplier>()
+            .WithMany()
+            .HasForeignKey(link => new { link.SupplierId, link.CompanyId })
+            .HasPrincipalKey(supplier => new { supplier.Id, supplier.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<ItemCategory>()
+            .WithMany()
+            .HasForeignKey(link => new { link.ItemCategoryId, link.CompanyId })
+            .HasPrincipalKey(category => new { category.Id, category.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(link => new { link.SupplierId, link.ItemCategoryId })
+            .IsUnique()
+            .HasDatabaseName("ux_supplier_item_categories_supplier_category")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(link => link.ItemCategoryId).HasDatabaseName("ix_supplier_item_categories_category");
+    }
+}

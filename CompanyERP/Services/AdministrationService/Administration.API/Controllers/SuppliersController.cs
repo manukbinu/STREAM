@@ -6,6 +6,7 @@ using CompanyERP.Common.Web.Security;
 using CompanyERP.Contracts.Authorization;
 using CompanyERP.SharedKernel.Paging;
 using CompanyERP.SharedKernel.Results;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CompanyERP.Administration.API.Controllers;
@@ -20,6 +21,7 @@ namespace CompanyERP.Administration.API.Controllers;
 [Route("api/v{version:apiVersion}/operations/suppliers")]
 public sealed class SuppliersController(
     IHandler<ListSuppliersQuery, PagedResult<SupplierSummary>> list,
+    IHandler<ListSupplierIdOptionsQuery, IReadOnlyList<SupplierIdOption>> idOptions,
     IHandler<GetSupplierQuery, SupplierDetail> get,
     IHandler<GetNextSupplierCodeQuery, NextSupplierCode> nextCode,
     IHandler<FindSupplierDuplicatesQuery, IReadOnlyList<SupplierDuplicate>> duplicates,
@@ -36,6 +38,15 @@ public sealed class SuppliersController(
     [HasPermission(PermissionCodes.Operations.Basic.Suppliers.Supplier.View)]
     public async Task<IActionResult> List([FromQuery] ListRequest request, [FromQuery] string? countryCode, CancellationToken cancellationToken) =>
         FromResult(await list.HandleAsync(new ListSuppliersQuery(request.ToPage(), request.Status, countryCode), cancellationToken));
+
+    /// <summary>
+    /// The active suppliers the person may see, by ID and nothing else: no name, no address, no e-mail. For whoever names suppliers without being shown who they are (the suppliers of an
+    /// item), whatever they may do with the supplier list.
+    /// </summary>
+    [HttpGet("id-options")]
+    [Authorize]
+    public async Task<IActionResult> IdOptions(CancellationToken cancellationToken) =>
+        FromResult(await idOptions.HandleAsync(new ListSupplierIdOptionsQuery(), cancellationToken));
 
     /// <summary>The ID to propose for a new supplier.</summary>
     [HttpGet("next-code")]

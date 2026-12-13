@@ -339,6 +339,41 @@ export interface UiText {
   readonly fileUploadWrongType: string;
   readonly fileUploadTooHeavy: string;
   readonly fileUploadEmpty: string;
+  /** The upload that takes several files (`multiple`): what it says before there are any ("{count}" files at most, "{size}" each), what its buttons say, the name of the button that takes one away, and why one more was not taken. */
+  readonly fileUploadAcceptsMany: string;
+  readonly fileUploadChooseMany: string;
+  readonly fileUploadAddAnother: string;
+  readonly fileUploadRemoveNamed: string;
+  readonly fileUploadTooMany: string;
+
+  // --- the inbox bell ---
+  /** The name of the bell, and of the panel it opens; and the name the bell has while something is unread: "Notifications, 3 unread". */
+  readonly inboxBell: string;
+  readonly inboxBellUnread: string;
+  readonly inboxMarkAllRead: string;
+  /** What the panel says when there is nothing in it, the word beside what has not been read, and the button that asks again after a failure. */
+  readonly inboxEmpty: string;
+  readonly inboxUnread: string;
+  readonly inboxRetry: string;
+  /** How long ago something was told: "Just now", "5 min ago", "3 h ago", "Yesterday"; older than that is a date. */
+  readonly inboxJustNow: string;
+  readonly inboxMinutesAgo: string;
+  readonly inboxHoursAgo: string;
+  readonly inboxYesterday: string;
+
+  // --- the print and export menu ---
+  /** What the menu is called, and what it says while it works: "Print or export", "Working…". `{subject}` is what is printed ("items"). */
+  readonly exportMenu: string;
+  readonly exportMenuNamed: string;
+  readonly exportWorking: string;
+  /** The three things it offers. */
+  readonly exportPrint: string;
+  readonly exportPdf: string;
+  readonly exportExcel: string;
+  /** Said when a file was saved ("Saved as Items.xlsx."), when the browser would not open a tab and the PDF was saved instead, and when nothing could be made. */
+  readonly exportSaved: string;
+  readonly exportBlocked: string;
+  readonly exportFailed: string;
 
   // --- the carousel ---
   /** What a slide is called, with its place: "2 of 3: HR". */
@@ -584,6 +619,32 @@ export const DEFAULT_UI_TEXT: UiText = {
   fileUploadWrongType: '{name} is not a kind of file that can be attached.',
   fileUploadTooHeavy: '{name} is larger than {max}.',
   fileUploadEmpty: '{name} is empty.',
+  fileUploadAcceptsMany: 'Drop up to {count} files here, up to {size} each.',
+  fileUploadChooseMany: 'Choose files',
+  fileUploadAddAnother: 'Add another file',
+  fileUploadRemoveNamed: 'Remove {name}',
+  fileUploadTooMany: 'Only {max} files can be added.',
+
+  inboxBell: 'Notifications',
+  inboxBellUnread: 'Notifications, {count} unread',
+  inboxMarkAllRead: 'Mark all as read',
+  inboxEmpty: 'You are all caught up.',
+  inboxUnread: 'Unread',
+  inboxRetry: 'Try again',
+  inboxJustNow: 'Just now',
+  inboxMinutesAgo: '{count} min ago',
+  inboxHoursAgo: '{count} h ago',
+  inboxYesterday: 'Yesterday',
+
+  exportMenu: 'Print or export',
+  exportMenuNamed: 'Print or export {subject}',
+  exportWorking: 'Working…',
+  exportPrint: 'Print',
+  exportPdf: 'Download PDF',
+  exportExcel: 'Download Excel',
+  exportSaved: 'Saved as {name}.',
+  exportBlocked: 'Your browser did not open a new tab, so the PDF was saved instead. Allow pop-ups from this site to print from here.',
+  exportFailed: 'That could not be made. Try again in a moment.',
 
   carouselSlide: '{index} of {count}: {name}',
   carouselSlides: 'Choose a slide',

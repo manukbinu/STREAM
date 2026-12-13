@@ -72,12 +72,27 @@ public sealed record SupplierDetail(
     IReadOnlyList<SupplierTermsDetail> Terms,
     IReadOnlyList<SupplierContactDetail> Contacts,
     IReadOnlyList<SupplierDocumentDetail> Documents,
+    IReadOnlyList<long> ManufacturerIds,
+    IReadOnlyList<long> ItemCategoryIds,
+    IReadOnlyList<SupplierSupplyDetail> Manufacturers,
+    IReadOnlyList<SupplierSupplyDetail> ItemCategories,
     long BranchId,
     string BranchName,
     bool IsDeleted,
     DateTimeOffset CreatedAt,
     DateTimeOffset? ModifiedAt,
     uint Version);
+
+/// <summary>
+/// A manufacturer or an item category the supplier deals in, with its name whether or not it is still offered, so that the window can name what the supplier already has
+/// when it has since been switched off (it cannot be deleted while a supplier deals in it).
+/// </summary>
+public sealed record SupplierSupplyDetail(long Id, string Name);
+
+/// <summary>A supplier by its ID and nothing else, for what is chosen by ID (the suppliers named for an item).</summary>
+public sealed record SupplierIdOption(long Id, string Code);
+
+public sealed record ListSupplierIdOptionsQuery : IQuery<IReadOnlyList<SupplierIdOption>>;
 
 /// <summary>Another supplier with the same TRN or trade licence number. A warning: saving is never refused for it.</summary>
 public sealed record SupplierDuplicate(long Id, string Code, string Name, bool SameTaxNumber, bool SameTradeLicenceNumber);
@@ -203,6 +218,12 @@ public record SupplierInput
     public IReadOnlyList<SupplierContactInput>? Contacts { get; init; }
 
     public IReadOnlyList<SupplierDocumentInput>? Documents { get; init; }
+
+    /// <summary>The manufacturers the supplier deals in. Left out (null), the supplier keeps the ones it has, so a client that does not know the list cannot wipe it; an empty list takes them all away.</summary>
+    public IReadOnlyList<long>? ManufacturerIds { get; init; }
+
+    /// <summary>The item categories the supplier deals in. Left out (null), the supplier keeps the ones it has; an empty list takes them all away.</summary>
+    public IReadOnlyList<long>? ItemCategoryIds { get; init; }
 }
 
 public sealed record UpdateSupplierInput : SupplierInput

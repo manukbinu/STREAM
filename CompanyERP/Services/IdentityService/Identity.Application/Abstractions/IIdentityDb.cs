@@ -31,6 +31,10 @@ public interface IIdentityDb : IUnitOfWork
 
     DbSet<MailConfiguration> MailConfigurations { get; }
 
+    DbSet<UserMailAccount> UserMailAccounts { get; }
+
+    DbSet<MailDispatch> MailDispatches { get; }
+
     DbSet<Role> Roles { get; }
 
     DbSet<UserRole> UserRoles { get; }

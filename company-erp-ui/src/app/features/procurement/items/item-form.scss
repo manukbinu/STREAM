@@ -1,0 +1,6 @@
+// The suppliers named for the item, and under them who is asked about it: two parts, set apart as the sections of a form are.
+.suppliers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-form-section-gap);
+}

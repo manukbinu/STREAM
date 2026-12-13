@@ -132,6 +132,9 @@ public static class SystemScopeReasons
     public const string HealthCheck = "health-check";
     public const string Maintenance = "maintenance";
 
+    /// <summary>The worker that has the AI service read a customer's file for an RFQ import, across companies and branches (docs/adr/0051).</summary>
+    public const string RfqAiReading = "rfq-ai-reading";
+
     public static IReadOnlySet<string> Allowed { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         OutboxDispatcher,
@@ -140,6 +143,7 @@ public static class SystemScopeReasons
         AuditIngestion,
         HealthCheck,
         Maintenance,
+        RfqAiReading,
     };
 }
 

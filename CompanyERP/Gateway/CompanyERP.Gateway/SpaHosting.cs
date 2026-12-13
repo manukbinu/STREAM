@@ -24,11 +24,11 @@ public sealed class SpaOptions
     /// Sent with the application's pages and files. Scripts only from the application itself (there is no inline script: the build does not inline
     /// critical styles, and the theme is applied by an external file). Styles may be inline because Angular adds each component's styles to the page
     /// as it is first used; a policy with a nonce per response would need the page to be made for each request, and it is not worth the cost while no
-    /// script can be injected. Everything the application loads, pictures and fonts included, comes from its own origin (a picture may also be a `data:` or `blob:` address the page made itself: the upload control previews the file that was chosen).
+    /// script can be injected. Everything the application loads, pictures and fonts included, comes from its own origin (a picture may also be a `data:` or `blob:` address the page made itself: the upload control previews the file that was chosen). No plugins, except that an object may be a `blob:` address the page made itself: a printed list is a PDF the page fetched with its own session and opens in a new tab, and the browser's PDF viewer is an object of that tab (docs/adr/0052).
     /// </summary>
     public string ContentSecurityPolicy { get; set; } =
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
-        + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+        + "object-src blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 }
 
 public static partial class SpaHosting

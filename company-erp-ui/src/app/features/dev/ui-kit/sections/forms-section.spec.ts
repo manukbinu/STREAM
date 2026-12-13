@@ -248,11 +248,58 @@ describe('KitFormsSection', () => {
     });
   });
 
+  describe('the file upload that takes several files', () => {
+    const uploadOf = (element: HTMLElement, label: string) =>
+      [...element.querySelectorAll('erp-file-upload')].find((candidate) => candidate.querySelector('label')?.textContent?.trim().startsWith(label)) as HTMLElement;
+    const names = (upload: HTMLElement) => [...upload.querySelectorAll('.entry .name')].map((name) => name.textContent?.trim());
+
+    it('shows what the customer sends: a well with no file in it says what it takes', async () => {
+      const { element } = await render();
+      const upload = uploadOf(element, "The customer's files");
+
+      expect(names(upload)).toEqual([]);
+      expect(upload.textContent).toContain('2 files');
+      expect(upload.querySelector('input[type="file"]')?.hasAttribute('multiple')).toBe(true);
+    });
+
+    it('lists what is chosen, with a button of its own to take each away, and offers no more room when it is full', async () => {
+      const { fixture, element } = await render();
+      const upload = uploadOf(element, 'Two chosen, so it is full');
+
+      expect(names(upload)).toEqual(['Enquiry 2026-0012.pdf', 'Quantities.xlsx']);
+      expect(upload.querySelector('.actions button')).toBeNull();
+
+      upload.querySelector<HTMLButtonElement>('button[aria-label="Remove Quantities.xlsx"]')?.click();
+      fixture.detectChanges();
+
+      expect(names(upload)).toEqual(['Enquiry 2026-0012.pdf']);
+      expect(upload.querySelector('.actions button')?.textContent).toContain('Add another');
+    });
+
+    it('says a file is needed when none is chosen, and shows a read-only one as flat text', async () => {
+      const { element } = await render();
+
+      expect(uploadOf(element, 'At least one is needed').querySelector('.error')?.textContent).toContain('required');
+      expect(uploadOf(element, 'Read-only').querySelector('erp-field-value')?.textContent).toContain('Enquiry 2026-0012.pdf');
+    });
+  });
+
   describe('the form modal demonstrations', () => {
+    it('says what the filled button does when the verb is not "Save"', async () => {
+      const { demo } = await render();
+
+      demo('Another verb').click();
+      await settle();
+
+      expect(footer('Read files')).toBeDefined();
+      expect(footer('Save')).toBeUndefined();
+      expect(footer('Cancel')).toBeDefined();
+    });
+
     it('opens each in a modal, with a form of fields in sections', async () => {
       const { demo } = await render();
 
-      for (const name of ['Add company', 'The server refuses', 'The server is away', 'Save and New', 'A small one', 'Edit company', 'View company']) {
+      for (const name of ['Add company', 'The server refuses', 'The server is away', 'Save and New', 'Another verb', 'A small one', 'Edit company', 'View company']) {
         demo(name).click();
         await settle();
         expect(dialogs()).toHaveLength(1);

@@ -31,7 +31,23 @@ public static class MailErrors
 
     public static readonly Error SecretUnreadable = Error.BusinessRule("mail.secret_unreadable", "The saved password can no longer be read. Enter it again and save.");
 
-    public static Error DeliveryFailed(string reason) => Error.BusinessRule("mail.delivery_failed", $"The email could not be sent. {reason}");
+    public static Error DeliveryFailed(string reason) => Error.BusinessRule(CompanyERP.Contracts.Mail.MailErrorCodes.DeliveryFailed, $"The email could not be sent. {reason}");
+
+    public static readonly Error ServerNotSet = Error.BusinessRule(
+        CompanyERP.Contracts.Mail.MailErrorCodes.NotConfigured,
+        "The system has no mail service set up. Ask an administrator to set it up in Administration, Mail configuration.");
+
+    public static readonly Error NoAccount = Error.BusinessRule(
+        CompanyERP.Contracts.Mail.MailErrorCodes.SenderNotConfigured,
+        "You have not set up your own mail yet. Open Settings, Mail and enter your address.");
+
+    public static readonly Error NotConfirmed = Error.BusinessRule(
+        CompanyERP.Contracts.Mail.MailErrorCodes.SenderNotConfigured,
+        "Your mail address has not been confirmed yet. Open Settings, Mail, ask for a code and enter it.");
+
+    public static readonly Error PasswordNeeded = Error.BusinessRule(
+        CompanyERP.Contracts.Mail.MailErrorCodes.SenderNotConfigured,
+        "Enter the password of your mailbox in Settings, Mail.");
 }
 
 public static class MailRoutes

@@ -48,9 +48,14 @@ export {
 } from './context/working-context-api';
 export { CONTEXT_STORAGE, WorkingContextStore, type ContextChangeResult, type ContextStorage } from './context/working-context-store';
 
+export { INBOX_POLL_MS, InboxStore, type InboxNotification } from './inbox/inbox-store';
+
+export { MAIL_SETTINGS_ROUTE, MailAccountApi, type MailAccount, type MailMode, type SaveMailAccountInput } from './mail/mail-account-api';
+export { STALE_WORDS as STALE_MAIL_WORDS, isStaleMail, mailFailureText, needsMailSetup } from './mail/mail-words';
+
 export { ApiError, type FieldErrors } from './http/api-error';
 export { API_PREFIX, ErpHeaders } from './http/api-paths';
-export { FileDownloads } from './http/file-downloads';
+export { FileDownloads, fileNameFrom, type DownloadParams, type DownloadedFile } from './http/file-downloads';
 
 export { NavigationService, type NavigationKind, type NavigationNode, type NavigationResponse, type NavigationStatus } from './navigation/navigation-service';
 

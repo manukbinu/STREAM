@@ -67,7 +67,7 @@ internal sealed class SecuritySnapshotBuilder(IIdentityDb db, IAuthzChangeFeed f
         // Where the person may work. Nothing at all for an account that may not act: whatever it was assigned, every request of it is refused first.
         var scope = mayAct ? await LoadScopeAsync(user, cancellationToken) : OrgScope.None;
 
-        return new SecuritySnapshot(user.Id, user.Username, user.DisplayName, mayAct, user.MustChangePassword, version, permissions, revoked) { Scope = scope };
+        return new SecuritySnapshot(user.Id, user.Username, user.DisplayName, mayAct, user.MustChangePassword, version, permissions, revoked) { Scope = scope, RoleIds = mayAct ? [.. roleIds.Order()] : [] };
     }
 
     /// <summary>

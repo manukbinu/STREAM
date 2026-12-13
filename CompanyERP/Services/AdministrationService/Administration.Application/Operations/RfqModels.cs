@@ -1,0 +1,266 @@
+using CompanyERP.Administration.Application.Common;
+using CompanyERP.Administration.Application.Procurement;
+using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Common.Application.Messaging;
+using CompanyERP.SharedKernel.Paging;
+using CompanyERP.SharedKernel.Results;
+
+namespace CompanyERP.Administration.Application.Operations;
+
+/// <summary>An RFQ as a row of the list. A customer is shown by its ID and name; whatever suppliers an RFQ is to go to are only ever shown by their IDs.</summary>
+/// <param name="Status">One of <c>draft</c>, <c>submitted</c> (waiting for approval), <c>returned</c>, <c>approved</c>, <c>sent</c>.</param>
+public sealed record RfqSummary(
+    long Id,
+    string Number,
+    string Status,
+    long CustomerId,
+    string CustomerCode,
+    string CustomerName,
+    string? CustomerRfqNumber,
+    DateOnly? RfqDate,
+    string? Title,
+    string CreatedByName,
+    DateTimeOffset CreatedAt,
+    int LineCount,
+    long BranchId,
+    string BranchName,
+    bool IsDeleted,
+    uint Version);
+
+/// <summary>One line of an RFQ as the window shows it: what the customer asked for, the item it has been matched to (if it has), and the suppliers that item is asked of.</summary>
+/// <param name="LineNumber">Its place among the lines, from 1.</param>
+/// <param name="Suppliers">The suppliers an enquiry for the line's item goes to, by their IDs and nothing else; null when the line has no item yet.</param>
+public sealed record RfqLineDetail(
+    long Id,
+    int LineNumber,
+    string? CustomerLineReference,
+    long? ItemId,
+    string? ItemCode,
+    string? ItemName,
+    string? CustomerMaterialNumber,
+    string Description,
+    decimal Quantity,
+    long? UnitId,
+    string? UnitCode,
+    string? UnitName,
+    DateOnly? RequiredDate,
+    string? Specification,
+    string? ManufacturerName,
+    string? PartNumber,
+    IReadOnlyList<RfqLineExtra> Details,
+    ItemSupplierResolution? Suppliers);
+
+public sealed record RfqFileDetail(long Id, string FileName, string ContentType, long Size);
+
+/// <summary>An RFQ with everything that belongs to it.</summary>
+/// <param name="IsChangeable">Whether it can be changed and deleted now: only while it is a draft or has been returned.</param>
+/// <param name="ApproverRoleName">The role whose members approve it, as it was when it was submitted; null for one that never was.</param>
+/// <param name="ReturnReason">Why the approver sent it back; null unless it was returned.</param>
+/// <param name="StatusChangedAt">When it last changed where it stands, and by whom (<paramref name="StatusChangedByName"/>); null for a draft that never has.</param>
+/// <param name="CanApprove">Whether the person asking may approve or return it now: it is waiting, and they hold the role that approves it.</param>
+/// <param name="SubmitProblems">What is still missing before it can be submitted, in words to act on; empty when it is ready or cannot be changed.</param>
+/// <param name="Import">How the RFQ was made from the customer's files, with what the reading had to say about it; null for an RFQ that was typed.</param>
+public sealed record RfqDetail(
+    long Id,
+    string Number,
+    string Status,
+    bool IsChangeable,
+    long CustomerId,
+    string CustomerCode,
+    string CustomerName,
+    string? CustomerRfqNumber,
+    DateOnly? RfqDate,
+    string? Title,
+    string? BuyerName,
+    string? BuyerEmail,
+    string? Currency,
+    string? Incoterm,
+    string? IncotermPlace,
+    string? ShipTo,
+    string? Remarks,
+    string CreatedByName,
+    string? ApproverRoleName,
+    string? ReturnReason,
+    DateTimeOffset? StatusChangedAt,
+    string? StatusChangedByName,
+    bool CanApprove,
+    IReadOnlyList<string> SubmitProblems,
+    IReadOnlyList<RfqLineDetail> Lines,
+    IReadOnlyList<RfqFileDetail> Files,
+    RfqImportDetail? Import,
+    long BranchId,
+    string BranchName,
+    bool IsDeleted,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ModifiedAt,
+    uint Version);
+
+/// <summary>
+/// An item to be made for a line that has none, when the RFQ is saved: the ID and name to give it (the ID may be left out, and the next one the company's items follow is given), and what kind of thing it is and who makes it. Its specification, unit of
+/// measure and manufacturer's part number are the line's own, and the customer's material number on the line is remembered on it.
+/// </summary>
+public sealed record NewRfqItemInput
+{
+    public string? Code { get; init; }
+
+    public string? Name { get; init; }
+
+    public long? CategoryId { get; init; }
+
+    public long? ManufacturerId { get; init; }
+}
+
+/// <summary>A row of the lines table. An id is the row it changes; without one it is a new row. A line names an existing item, or asks for a new one, or has none yet.</summary>
+public sealed record RfqLineInput
+{
+    public long? Id { get; init; }
+
+    public string? CustomerLineReference { get; init; }
+
+    public long? ItemId { get; init; }
+
+    public NewRfqItemInput? NewItem { get; init; }
+
+    public string? CustomerMaterialNumber { get; init; }
+
+    public string? Description { get; init; }
+
+    public decimal? Quantity { get; init; }
+
+    public long? UnitId { get; init; }
+
+    public DateOnly? RequiredDate { get; init; }
+
+    public string? Specification { get; init; }
+
+    public string? ManufacturerName { get; init; }
+
+    public string? PartNumber { get; init; }
+
+    public IReadOnlyList<RfqLineExtra>? Details { get; init; }
+
+    /// <summary>The line as it would be kept, with the item it ends up naming decided by the caller.</summary>
+    public RfqLineProfile ToProfile(long? itemId) => new(
+        Description ?? string.Empty,
+        Quantity ?? 0,
+        CustomerLineReference,
+        itemId,
+        CustomerMaterialNumber,
+        UnitId,
+        RequiredDate,
+        Specification,
+        ManufacturerName,
+        PartNumber,
+        Details);
+}
+
+/// <summary>
+/// What the form of an RFQ sends. The lines and the files are the whole lists: a row that is left out is removed. A list that is left out altogether (null) is left as it is, so a
+/// client that does not know a list cannot wipe it; an empty list takes everything away. The RFQ's number is given when it is made and is never sent.
+/// </summary>
+public record RfqInput
+{
+    public long? CustomerId { get; init; }
+
+    public string? CustomerRfqNumber { get; init; }
+
+    public DateOnly? RfqDate { get; init; }
+
+    public string? Title { get; init; }
+
+    public string? BuyerName { get; init; }
+
+    public string? BuyerEmail { get; init; }
+
+    public string? Currency { get; init; }
+
+    public string? Incoterm { get; init; }
+
+    public string? IncotermPlace { get; init; }
+
+    public string? ShipTo { get; init; }
+
+    public string? Remarks { get; init; }
+
+    public IReadOnlyList<RfqLineInput>? Lines { get; init; }
+
+    /// <summary>The ids of the RFQ's files: the ones it has, and the ones just uploaded to <c>rfq-files</c>.</summary>
+    public IReadOnlyList<long>? FileIds { get; init; }
+}
+
+public sealed record UpdateRfqInput : RfqInput
+{
+    public uint? Version { get; init; }
+}
+
+/// <param name="Status">All (not deleted) when blank; one of the statuses of <see cref="RfqSummary"/>; or <c>deleted</c>.</param>
+public sealed record ListRfqsQuery(PageRequest Page, string? Status, long? CustomerId) : IQuery<PagedResult<RfqSummary>>;
+
+public sealed record GetRfqQuery(long Id, bool IncludeDeleted = false) : IQuery<RfqDetail>;
+
+public sealed record CreateRfqCommand : RfqInput, ICommand<RfqDetail>
+{
+    public CreateRfqCommand(RfqInput input)
+        : base(input)
+    {
+    }
+}
+
+public sealed record UpdateRfqCommand : RfqInput, ICommand<RfqDetail>
+{
+    public UpdateRfqCommand(long id, uint? version, RfqInput input)
+        : base(input)
+    {
+        Id = id;
+        Version = version;
+    }
+
+    public long Id { get; }
+
+    public uint? Version { get; }
+}
+
+public sealed record DeleteRfqCommand(long Id) : IRequest<Unit>;
+
+public sealed record RestoreRfqCommand(long Id) : IRequest<RfqDetail>;
+
+internal static class RfqErrorsOf
+{
+    public static readonly Error NotFound = Error.NotFound("rfq.not_found", "The RFQ was not found.");
+
+    public static Error OnField(string code, string field, string message) =>
+        Error.Validation(code, message, new Dictionary<string, string[]> { [field] = [message] });
+
+    /// <summary>The status the way the application reads it: lower case.</summary>
+    public static string Wire(RfqStatus status) => status.ToString().ToLowerInvariant();
+
+    public static RfqProfile ToProfile(this RfqInput input) => new(
+        input.CustomerId ?? 0,
+        input.CustomerRfqNumber,
+        input.RfqDate,
+        input.Title,
+        input.BuyerName,
+        input.BuyerEmail,
+        input.Currency,
+        input.Incoterm,
+        input.IncotermPlace,
+        input.ShipTo,
+        input.Remarks);
+}
+
+public sealed record SubmitRfqInput
+{
+    /// <summary>The version of the RFQ the person looked at: what is handed on is what they saw.</summary>
+    public uint? Version { get; init; }
+}
+
+public sealed record ReturnRfqInput
+{
+    public string? Reason { get; init; }
+}
+
+public sealed record SubmitRfqCommand(long Id, uint? Version) : IRequest<RfqDetail>;
+
+public sealed record ApproveRfqCommand(long Id) : IRequest<RfqDetail>;
+
+public sealed record ReturnRfqCommand(long Id, string? Reason) : IRequest<RfqDetail>;

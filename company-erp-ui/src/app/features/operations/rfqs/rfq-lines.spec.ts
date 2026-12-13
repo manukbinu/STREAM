@@ -1,0 +1,388 @@
+import { TestBed } from '@angular/core/testing';
+import { ModalService, PERMISSION_CHECKER } from '@erp/ui';
+import { of } from 'rxjs';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { expectNoAxeViolations } from '../../../../testing/axe';
+import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
+import { MAKE_ITEMS_PERMISSION } from './rfq-line-dialog';
+import { RfqLines } from './rfq-lines';
+import { MAX_LINES, type RfqLineRow, type SupplierResolution } from './rfq-models';
+import { RfqsApi } from './rfqs-api';
+
+const line = (overrides: Partial<RfqLineRow> = {}): RfqLineRow => ({
+  id: 1,
+  customerLineReference: '10',
+  itemId: 4,
+  itemCode: 'SED-I004',
+  itemName: 'Hex bolt M8',
+  newItem: null,
+  customerMaterialNumber: 'AE-100',
+  description: 'Hex bolt M8 x 40',
+  quantity: 12.5,
+  unitId: 2,
+  unitCode: 'PCS',
+  requiredDate: '2026-12-15',
+  specification: null,
+  manufacturerName: null,
+  partNumber: null,
+  details: [],
+  suppliers: {
+    basis: 'manufacturer',
+    suppliers: [
+      { id: 3, code: 'SED-S003' },
+      { id: 8, code: 'SED-S008' },
+    ],
+  },
+  ...overrides,
+});
+
+describe('RfqLines', () => {
+  let allowed: (code: string) => boolean = () => true;
+
+  beforeEach(() => {
+    allowed = () => true;
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: RfqsApi,
+          useValue: {
+            units: () => of([{ id: 2, code: 'PCS', name: 'Pieces' }]),
+            categories: () => of([]),
+            manufacturers: () => of([]),
+            findItems: () => of([]),
+            nextItemCode: () => of(null),
+            suppliersOfItem: () => of({ basis: null, suppliers: [] }),
+          },
+        },
+        { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
+      ],
+    });
+  });
+
+  afterEach(() => TestBed.inject(ModalService).closeAll());
+
+  function render(lines: readonly RfqLineRow[], editable = true) {
+    const fixture = TestBed.createComponent(RfqLines);
+    fixture.componentRef.setInput('lines', lines);
+    fixture.componentRef.setInput('editable', editable);
+    const changed = vi.fn();
+    fixture.componentInstance.linesChange.subscribe(changed);
+    fixture.detectChanges();
+    return { fixture, element: fixture.nativeElement as HTMLElement, changed };
+  }
+
+  const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>('tbody tr')];
+  const cells = (row: HTMLElement) => [...row.querySelectorAll('th, td')].map((cell) => textOf(cell));
+  const menuItems = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="menuitem"]')];
+  const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
+  const dialogIsOpen = () => vi.waitFor(() => expect(dialog()?.querySelector('form')).toBeTruthy());
+
+  describe('the table', () => {
+    it('has a column for what a line says, and the suppliers of its item', () => {
+      const { element } = render([line()]);
+
+      expect([...element.querySelectorAll('thead th')].map((head) => textOf(head))).toEqual([
+        '#',
+        "Customer's line ref.",
+        "Customer's material no.",
+        'Description',
+        'Item',
+        'Quantity',
+        'Needed by',
+        'Suppliers',
+        'Actions',
+      ]);
+    });
+
+    it('shows a line with its place, what was asked for, its item, its quantity with the unit, the date it is needed and its suppliers', () => {
+      const { element } = render([line()]);
+
+      // The last cell is the row's buttons, which have names and no text.
+      expect(cells(rows(element)[0])).toEqual(['1', '10', 'AE-100', 'Hex bolt M8 x 40', 'SED-I004 — Hex bolt M8', '12.5 PCS', '15 Dec 2026', 'SED-S003SED-S008', '']);
+      expect(buttonByName(element, 'Edit, Line 1')).toBeTruthy();
+      expect(buttonByName(element, 'Delete, Line 1')).toBeTruthy();
+    });
+
+    it('writes a quantity as it is read, with the unit if there is one', () => {
+      const { element } = render([line({ quantity: 1500, unitCode: 'KG' }), line({ id: 2, quantity: 0.125, unitId: null, unitCode: null, requiredDate: null })]);
+
+      const [first, second] = rows(element).map(cells);
+      expect(first[5]).toBe('1,500 KG');
+      expect(second[5]).toBe('0.125');
+      expect(second[6]).toBe('');
+    });
+
+    it('says what to add when there are no lines', () => {
+      const { element } = render([]);
+
+      expect(textOf(element)).toContain('No lines yet');
+      expect(textOf(element)).toContain('Add the items the customer asked for.');
+    });
+
+    it('counts the lines from one, in the order they are held', () => {
+      const { element } = render([line({ description: 'First' }), line({ id: 2, description: 'Second' }), line({ id: null, description: 'Third' })]);
+
+      expect(rows(element).map((row) => cells(row).slice(0, 4).join('|'))).toEqual(['1|10|AE-100|First', '2|10|AE-100|Second', '3|10|AE-100|Third']);
+    });
+  });
+
+  describe('the item of a line', () => {
+    it('says an item that is only asked for is new, with the ID it will have', () => {
+      const { element } = render([line({ itemId: null, itemCode: null, itemName: null, suppliers: null, newItem: { code: 'SED-I010', name: 'Gasket', categoryId: null, manufacturerId: null } })]);
+
+      expect(cells(rows(element)[0])[4]).toBe('New itemSED-I010');
+    });
+
+    it('says a line has no item yet when it has none', () => {
+      const { element } = render([line({ itemId: null, itemCode: null, itemName: null, suppliers: null })]);
+
+      expect(cells(rows(element)[0])[4]).toBe('No item yet');
+    });
+  });
+
+  describe('an item that is asked for without an ID', () => {
+    it('is shown as a new item whose ID is given when the RFQ is saved', () => {
+      const { element } = render([line({ itemId: null, itemCode: null, itemName: null, suppliers: null, newItem: { code: '', name: 'Gasket', categoryId: null, manufacturerId: null } })]);
+
+      expect(cells(rows(element)[0])[4]).toBe('New itemID given when saved');
+    });
+  });
+
+  describe('making new items for the lines that have none', () => {
+    const withoutItem = (overrides: Partial<RfqLineRow> = {}) => line({ itemId: null, itemCode: null, itemName: null, suppliers: null, ...overrides });
+
+    it('asks for one for each line that has none, named as the line is, with the ID left for the server to give', () => {
+      const { element, changed } = render([line({ description: 'Hex bolt' }), withoutItem({ id: 2, description: '  Gasket   80 mm\n   spiral wound  ' }), withoutItem({ id: null, description: 'x'.repeat(250) })]);
+
+      buttonByName(element, 'Make new items for the lines without one').click();
+
+      const made = changed.mock.lastCall?.[0] as RfqLineRow[];
+      expect(made[0]).toEqual(line({ description: 'Hex bolt' }));
+      expect(made[1].newItem).toEqual({ code: '', name: 'Gasket 80 mm spiral wound', categoryId: null, manufacturerId: null });
+      expect(made[2].newItem).toEqual({ code: '', name: 'x'.repeat(200), categoryId: null, manufacturerId: null });
+      // The lines are otherwise as they were: they name no item, because they ask for one.
+      expect(made[1]).toMatchObject({ id: 2, itemId: null, quantity: 12.5, unitId: 2 });
+    });
+
+    it('leaves a line that asked for an item as it asked, and one that has an item alone', () => {
+      const asked = withoutItem({ id: 2, newItem: { code: 'SED-I010', name: 'Gasket', categoryId: 7, manufacturerId: 6 } });
+      const { element, changed } = render([line(), asked, withoutItem({ id: 3 })]);
+
+      buttonByName(element, 'Make new items for the lines without one').click();
+
+      const made = changed.mock.lastCall?.[0] as RfqLineRow[];
+      expect(made[0]).toEqual(line());
+      expect(made[1]).toBe(asked);
+      expect(made[2].newItem?.code).toBe('');
+    });
+
+    it('is offered only while some line has no item, and no more once they all have or have asked for one', () => {
+      const none = render([line(), line({ id: 2 })]);
+      const some = render([line(), withoutItem({ id: 2 })]);
+      const asked = render([line(), withoutItem({ id: 2, newItem: { code: '', name: 'Gasket', categoryId: null, manufacturerId: null } })]);
+
+      expect(() => buttonByName(none.element, 'Make new items for the lines without one')).toThrow();
+      expect(buttonByName(some.element, 'Make new items for the lines without one')).toBeTruthy();
+      expect(() => buttonByName(asked.element, 'Make new items for the lines without one')).toThrow();
+    });
+
+    it('is not offered to a person who may not make items: the dialog does not offer them either', () => {
+      allowed = (code) => code !== MAKE_ITEMS_PERMISSION;
+      const { element } = render([withoutItem()]);
+
+      expect(() => buttonByName(element, 'Make new items for the lines without one')).toThrow();
+      expect(buttonByName(element, 'Add line')).toBeTruthy();
+    });
+
+    it('is not offered when the lines are only being looked at', () => {
+      const { element } = render([withoutItem()], false);
+
+      expect(() => buttonByName(element, 'Make new items for the lines without one')).toThrow();
+    });
+
+    it('leaves the window of such a line as it is: it asks for an ID, which it proposes when the box is ticked', async () => {
+      const blank = withoutItem({ id: 3, newItem: { code: '', name: 'Seal', categoryId: null, manufacturerId: null } });
+      const { element } = render([withoutItem({ id: 2, newItem: { code: 'SED-I010', name: 'Gasket', categoryId: null, manufacturerId: null } }), blank]);
+
+      buttonByName(element, 'Edit, Line 2').click();
+      await dialogIsOpen();
+
+      expect(fieldByLabel(dialog(), 'Item ID').value).toBe('');
+      expect(fieldByLabel(dialog(), 'Item name').value).toBe('Seal');
+    });
+  });
+
+  describe('the suppliers of a line', () => {
+    const suppliersOf = (element: HTMLElement) => [...rows(element)[0].querySelectorAll('td')].at(-2) as HTMLElement;
+
+    it('shows them by their IDs, in the order they come', () => {
+      const { element } = render([line()]);
+
+      expect([...suppliersOf(element).querySelectorAll('li')].map((chip) => textOf(chip))).toEqual(['SED-S003', 'SED-S008']);
+    });
+
+    it('says where they were found, to the eye and to a screen reader', () => {
+      for (const [basis, words] of [
+        ['item', 'Suppliers named on the item'],
+        ['manufacturer', "Suppliers found through the item's manufacturer"],
+        ['category', "Suppliers found through the item's category"],
+      ] as const) {
+        const { element } = render([line({ suppliers: { basis, suppliers: [{ id: 3, code: 'SED-S003' }] } })]);
+
+        expect(suppliersOf(element).querySelector('ul')?.getAttribute('aria-label'), basis).toBe(words);
+      }
+    });
+
+    it('never shows a supplier by its name, its e-mail or its phone, whatever the answer carries', () => {
+      const answer = {
+        basis: 'item',
+        suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC', email: 'sales@example-supplies.test', phone: '02 555 0100' }],
+      } as unknown as SupplierResolution;
+      const { element } = render([line({ suppliers: answer })]);
+
+      expect(textOf(element)).toContain('SED-S003');
+      for (const hidden of ['Example Supplies', 'sales@example-supplies.test', '02 555 0100']) {
+        expect(textOf(element)).not.toContain(hidden);
+        expect(element.innerHTML).not.toContain(hidden);
+      }
+    });
+
+    it('says that none was found for an item that has none, in quieter words', () => {
+      const { element } = render([line({ suppliers: { basis: null, suppliers: [] } })]);
+
+      expect(textOf(suppliersOf(element))).toBe('No supplier found');
+      expect(suppliersOf(element).querySelector('.muted')).not.toBeNull();
+    });
+
+    it('shows a dash for a line with no item, and for one whose suppliers could not be looked at', () => {
+      const { element } = render([line({ itemId: null, itemCode: null, itemName: null, suppliers: null }), line({ id: 2, suppliers: null })]);
+
+      for (const row of rows(element)) {
+        const cell = [...row.querySelectorAll('td')].at(-2) as HTMLElement;
+        expect(cell.querySelector('[aria-hidden="true"]')?.textContent).toBe('—');
+        expect(cell.querySelectorAll('li').length).toBe(0);
+      }
+    });
+  });
+
+  describe('changing the lines', () => {
+    it('removes a line from the list that is sent, and the ones after it count from where it was', () => {
+      const lines = [line({ description: 'First' }), line({ id: 2, description: 'Second' }), line({ id: 3, description: 'Third' })];
+      const { fixture, element, changed } = render(lines);
+
+      buttonByName(element, 'Delete, Line 2').click();
+
+      expect(changed).toHaveBeenCalledOnce();
+      const remaining = changed.mock.lastCall?.[0] as RfqLineRow[];
+      expect(remaining.map((each) => each.description)).toEqual(['First', 'Third']);
+
+      fixture.componentRef.setInput('lines', remaining);
+      fixture.detectChanges();
+      expect(rows(element).map((row) => cells(row)[0] + cells(row)[3])).toEqual(['1First', '2Third']);
+    });
+
+    it('moves a line up and down, by its menu', async () => {
+      const lines = [line({ description: 'First' }), line({ id: 2, description: 'Second' }), line({ id: 3, description: 'Third' })];
+      const { element, changed } = render(lines);
+
+      buttonByName(element, 'More actions, Line 2').click();
+      await vi.waitFor(() => expect(menuItems().map((item) => textOf(item))).toEqual(['Move up', 'Move down']));
+      menuItems()[0].click();
+
+      expect((changed.mock.lastCall?.[0] as RfqLineRow[]).map((each) => each.description)).toEqual(['Second', 'First', 'Third']);
+    });
+
+    it('moves a line down', async () => {
+      const lines = [line({ description: 'First' }), line({ id: 2, description: 'Second' })];
+      const { element, changed } = render(lines);
+
+      buttonByName(element, 'More actions, Line 1').click();
+      await vi.waitFor(() => expect(menuItems().map((item) => textOf(item))).toEqual(['Move down']));
+      menuItems()[0].click();
+
+      expect((changed.mock.lastCall?.[0] as RfqLineRow[]).map((each) => each.description)).toEqual(['Second', 'First']);
+    });
+
+    it('cannot move the first line up or the last line down, and a lone line cannot move at all', async () => {
+      const { element } = render([line({ description: 'First' }), line({ id: 2, description: 'Second' })]);
+
+      buttonByName(element, 'More actions, Line 2').click();
+      await vi.waitFor(() => expect(menuItems().map((item) => textOf(item))).toEqual(['Move up']));
+
+      const alone = render([line()]);
+      expect(() => buttonByName(alone.element, 'More actions, Line 1')).toThrow();
+    });
+
+    it('adds a line from the small window, at the end', async () => {
+      const { element, changed } = render([line()]);
+
+      buttonByName(element, 'Add line').click();
+      await dialogIsOpen();
+      typeInto(fieldByLabel(dialog(), 'Description'), 'Gasket 80 mm');
+      typeInto(fieldByLabel(dialog(), 'Quantity'), '4');
+      buttonByName(dialog(), 'Save').click();
+
+      await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+      const next = changed.mock.lastCall?.[0] as RfqLineRow[];
+      expect(next).toHaveLength(2);
+      expect(next[1]).toMatchObject({ id: null, description: 'Gasket 80 mm', quantity: 4, itemId: null, newItem: null });
+      expect(next[0]).toEqual(line());
+    });
+
+    it('changes a line in the same window, filled in with what it has, and keeps its place and its id', async () => {
+      const { element, changed } = render([line({ description: 'First' }), line({ id: 2, description: 'Second', quantity: 3 })]);
+
+      buttonByName(element, 'Edit, Line 2').click();
+      await dialogIsOpen();
+      expect(fieldByLabel(dialog(), 'Description').value).toBe('Second');
+      expect(fieldByLabel(dialog(), 'Quantity').value).toBe('3');
+      typeInto(fieldByLabel(dialog(), 'Quantity'), '5');
+      buttonByName(dialog(), 'Save').click();
+
+      await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+      const next = changed.mock.lastCall?.[0] as RfqLineRow[];
+      expect(next.map((each) => [each.id, each.description, each.quantity])).toEqual([
+        [1, 'First', 12.5],
+        [2, 'Second', 5],
+      ]);
+    });
+
+    it('changes nothing when the window is cancelled', async () => {
+      const { element, changed } = render([line()]);
+
+      buttonByName(element, 'Edit, Line 1').click();
+      await dialogIsOpen();
+      buttonByName(dialog(), 'Cancel').click();
+
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('offers no more than the lines an RFQ can have', () => {
+      const lines = Array.from({ length: MAX_LINES }, (_, index) => line({ id: index + 1, description: `Line ${index + 1}` }));
+      const { element } = render(lines);
+
+      const add = buttonByName(element, 'Add line');
+      expect(add.disabled || add.getAttribute('aria-disabled') === 'true').toBe(true);
+    });
+  });
+
+  it('offers nothing to change when it is only being looked at', () => {
+    const { element } = render([line()], false);
+
+    expect(textOf(element)).toContain('Hex bolt M8 x 40');
+    expect(textOf(element)).toContain('SED-S003');
+    expect(element.querySelectorAll('button')).toHaveLength(0);
+    expect([...element.querySelectorAll('thead th')].map((head) => textOf(head))).not.toContain('Actions');
+  });
+
+  it('has no accessibility violations', async () => {
+    const { element } = render([
+      line(),
+      line({ id: 2, itemId: null, itemCode: null, itemName: null, suppliers: null, newItem: { code: 'SED-I010', name: 'Gasket', categoryId: null, manufacturerId: null } }),
+      line({ id: 3, suppliers: { basis: null, suppliers: [] } }),
+    ]);
+
+    await expectNoAxeViolations(element);
+  });
+});

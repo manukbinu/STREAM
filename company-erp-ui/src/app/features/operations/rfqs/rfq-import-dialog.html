@@ -1,0 +1,27 @@
+<erp-form-modal [form]="form" [save]="save" saveLabel="Read files" [successMessage]="successMessage">
+  @if (aiReading()) {
+    <erp-alert tone="info">
+      If the layout of a file is not one the system knows, the file is sent to an AI service to be read. Files in a known layout stay on this server.
+    </erp-alert>
+  }
+
+  <erp-form-grid columns="1">
+    <erp-select label="Customer" formControlName="customerId" required searchable [options]="customerOptions()" />
+    <erp-file-upload
+      label="Files"
+      formControlName="files"
+      multiple
+      [maxFiles]="maxFiles"
+      [accept]="accept"
+      [busy]="phase() !== null"
+      [hint]="hint()"
+    />
+  </erp-form-grid>
+
+  <!-- A live region that is there before it has anything to say, so that what it says is heard. -->
+  <p class="progress" role="status">
+    @if (progress(); as words) {
+      <span class="working"><erp-spinner size="sm" label="" /> {{ words }}</span>
+    }
+  </p>
+</erp-form-modal>

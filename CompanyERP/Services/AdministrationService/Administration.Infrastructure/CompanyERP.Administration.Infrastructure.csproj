@@ -10,6 +10,19 @@
     <!-- The countries of ISO 3166-1, with their English names. -->
     <EmbeddedResource Include="Persistence/Seed/countries.json" LogicalName="countries.json" />
     <EmbeddedResource Include="Persistence/Seed/emirates.json" LogicalName="emirates.json" />
+    <!-- The typeface of the PDF files we write (Noto Sans, SIL Open Font License 1.1; the licence text is beside the fonts). PDFsharp has no fonts of its own on a server. -->
+    <EmbeddedResource Include="Documents/Fonts/NotoSans-Regular.ttf" LogicalName="NotoSans-Regular.ttf" />
+    <EmbeddedResource Include="Documents/Fonts/NotoSans-Bold.ttf" LogicalName="NotoSans-Bold.ttf" />
+    <None Include="Documents/Fonts/OFL.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ExcelDataReader" />
+    <PackageReference Include="PdfPig" />
+    <PackageReference Include="DocumentFormat.OpenXml" />
+    <PackageReference Include="PDFsharp-MigraDoc" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+    <PackageReference Include="Anthropic" />
   </ItemGroup>
 
   <ItemGroup>

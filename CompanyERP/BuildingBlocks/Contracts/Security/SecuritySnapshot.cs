@@ -27,6 +27,15 @@ public sealed record SecuritySnapshot(
     /// </summary>
     public OrgScope Scope { get; init; } = OrgScope.None;
 
+    /// <summary>
+    /// The ids of the roles the person holds that are switched on. Permissions say what a person may do; a role itself is what some work is addressed to (the role that approves RFQs), which a
+    /// permission cannot say. An Identity that does not send them leaves the list empty, and nobody then holds any role: what asks for one fails closed.
+    /// </summary>
+    public IReadOnlyList<long> RoleIds { get; init; } = [];
+
+    /// <summary>Whether the person holds the role, and it is switched on.</summary>
+    public bool HoldsRole(long roleId) => RoleIds.Contains(roleId);
+
     /// <summary>Whether the user holds the permission. The list is sorted, so this is a binary search, not a scan.</summary>
     public bool Allows(string permission)
     {

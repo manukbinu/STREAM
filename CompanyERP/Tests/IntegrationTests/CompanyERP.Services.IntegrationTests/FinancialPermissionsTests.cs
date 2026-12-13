@@ -44,7 +44,7 @@ public sealed class FinancialPermissionsTests(PlatformFixture platform)
     {
         var actions = await CatalogAsync("SELECT code, name FROM identity.permission_actions WHERE NOT is_deleted ORDER BY sort_order");
 
-        actions.Select(row => row[0]).ShouldBe(["view", "create", "edit", "delete", "restore", "approve", "reject", "export", "print", "import", "open", "close", "lock", "reopen", "reopen-locked", "all"]);
+        actions.Select(row => row[0]).ShouldBe(["view", "create", "edit", "delete", "restore", "approve", "reject", "export", "print", "import", "open", "close", "lock", "reopen", "reopen-locked", "send", "all"]);
         actions.Single(row => row[0] == "reopen-locked")[1].ShouldBe("Reopen locked");
         actions.Single(row => row[0] == "reopen")[1].ShouldBe("Reopen");
     }

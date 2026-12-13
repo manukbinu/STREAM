@@ -50,6 +50,7 @@ export const routes: Routes = [
       { path: 'settings', loadChildren: () => import('./features/settings/settings.routes').then((module) => module.SETTINGS_ROUTES) },
       { path: 'administration', loadChildren: () => import('./features/administration/administration.routes').then((module) => module.ADMINISTRATION_ROUTES) },
       { path: 'operations', loadChildren: () => import('./features/operations/operations.routes').then((module) => module.OPERATIONS_ROUTES) },
+      { path: 'procurement', loadChildren: () => import('./features/procurement/procurement.routes').then((module) => module.PROCUREMENT_ROUTES) },
       { path: 'forbidden', title: 'Not allowed', loadComponent: () => import('./features/system/forbidden/forbidden').then((module) => module.ForbiddenPage) },
       // The menu lists screens that arrive in later stages; they land here as placeholders, and a route that is not in the menu is "not found".
       { path: '**', title: titleFromMenu, loadComponent: () => import('./features/system/unbuilt/unbuilt').then((module) => module.UnbuiltPage) },

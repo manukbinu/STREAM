@@ -1,0 +1,19 @@
+// Said before the person chooses: where a file may be sent.
+erp-alert {
+  display: block;
+  margin-block-end: var(--erp-space-3);
+}
+
+// What the window is doing while it works: a spinner and a sentence.
+.progress {
+  margin: 0;
+}
+
+.working {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+  margin-block-start: var(--erp-space-3);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}

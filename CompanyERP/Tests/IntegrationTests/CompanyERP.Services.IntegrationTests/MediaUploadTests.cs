@@ -822,12 +822,14 @@ public sealed class MediaUploadTests(PlatformFixture platform)
         routes["administration-media-upload"].MaxRequestBodySize.ShouldBe(6L * 1024 * 1024);
         routes["administration-media-upload"].ClusterId.ShouldBe("administration");
         routes["administration-settings"].MaxRequestBodySize.ShouldBeNull("every other settings route keeps the server's own limit");
-        // The other routes with a limit of their own take the files of customers and of suppliers.
+        // The other routes with a limit of their own take the files of customers, of suppliers and of RFQs.
         routes["administration-customer-file-upload"].Match.Path.ShouldBe("/api/v1/operations/customer-files");
         routes["administration-customer-file-upload"].MaxRequestBodySize.ShouldBe(Administration.API.Controllers.CustomerFilesController.MaxRequestBytes);
         routes["administration-supplier-file-upload"].Match.Path.ShouldBe("/api/v1/operations/supplier-files");
         routes["administration-supplier-file-upload"].MaxRequestBodySize.ShouldBe(Administration.API.Controllers.SupplierFilesController.MaxRequestBytes);
-        routes.Where(route => route.Key is not ("administration-media-upload" or "administration-customer-file-upload" or "administration-supplier-file-upload"))
+        routes["administration-rfq-file-upload"].Match.Path.ShouldBe("/api/v1/operations/rfq-files");
+        routes["administration-rfq-file-upload"].MaxRequestBodySize.ShouldBe(Administration.API.Controllers.RfqFilesController.MaxRequestBytes);
+        routes.Where(route => route.Key is not ("administration-media-upload" or "administration-customer-file-upload" or "administration-supplier-file-upload" or "administration-rfq-file-upload"))
             .ShouldAllBe(route => route.Value.MaxRequestBodySize == null);
         await Task.CompletedTask;
     }

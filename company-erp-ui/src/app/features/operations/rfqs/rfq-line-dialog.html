@@ -1,0 +1,60 @@
+<erp-form-modal [form]="form" [save]="save">
+  <erp-form-grid>
+    <erp-textarea label="Description" formControlName="description" required [rows]="2" [maxlength]="300" erpFormSpan="full" hint="What the customer asks for, as they wrote it." />
+    <erp-text-input label="Quantity" formControlName="quantity" required inputmode="decimal" maxlength="16" autocomplete="off" hint="Up to three decimals." />
+    <erp-select label="Unit of measure" formControlName="unitId" [options]="unitOptions()" [loading]="unitsLoading()" searchable clearable />
+    <erp-date-picker label="Needed by" formControlName="requiredDate" />
+    <erp-text-input label="Customer's line ref." formControlName="customerLineReference" maxlength="20" autocomplete="off" />
+    <erp-text-input label="Customer's material no." formControlName="customerMaterialNumber" maxlength="50" autocomplete="off" />
+  </erp-form-grid>
+
+  <erp-form-section heading="Item" description="The item this line is, if you already have it. Suppliers are shown by their ID." columns="1">
+    <erp-lookup
+      label="Item"
+      formControlName="itemId"
+      icon="package"
+      placeholder="Search by ID, name or part number"
+      [search]="findItems"
+      [resolve]="itemLabel"
+    />
+    <p class="asked" role="status">{{ askedOf() }}</p>
+
+    @if (canMakeItems() && !hasItem()) {
+      <erp-checkbox label="Make a new item for this line" formControlName="makeNewItem" />
+    }
+
+    @if (making()) {
+      <erp-alert tone="info">
+        The item is made when you save the RFQ, with this line's specification, unit and part number, and the customer's material number is remembered on it so the next
+        RFQ finds it by itself.
+      </erp-alert>
+      <erp-form-grid>
+        <erp-text-input label="Item ID" formControlName="newItemCode" required maxlength="30" autocomplete="off" [hint]="codeHint()" />
+        <erp-text-input label="Item name" formControlName="newItemName" required maxlength="200" />
+        <erp-select label="Category" formControlName="newItemCategoryId" [options]="categoryOptions()" [loading]="categoriesLoading()" searchable clearable />
+        <erp-select label="Manufacturer" formControlName="newItemManufacturerId" [options]="manufacturerOptions()" [loading]="manufacturersLoading()" searchable clearable />
+      </erp-form-grid>
+    }
+  </erp-form-section>
+
+  <erp-form-section heading="What the customer wrote" columns="1">
+    <erp-textarea label="Specification" formControlName="specification" [rows]="5" [maxlength]="4000" counter />
+    <erp-form-grid>
+      <erp-text-input label="Manufacturer" formControlName="manufacturerName" maxlength="200" autocomplete="off" hint="As the customer wrote it." />
+      <erp-text-input label="Part number" formControlName="partNumber" maxlength="100" autocomplete="off" />
+    </erp-form-grid>
+  </erp-form-section>
+
+  <erp-form-section heading="More details" description="Anything else the customer gives for this line, such as a tag number." columns="1">
+    @for (row of details.controls; track row; let i = $index) {
+      <div class="detail" role="group" [attr.aria-label]="'Detail ' + (i + 1)">
+        <erp-text-input label="Label" [formControl]="row.controls.label" maxlength="100" autocomplete="off" />
+        <erp-text-input label="Value" [formControl]="row.controls.value" maxlength="1000" autocomplete="off" />
+        <div class="remove"><erp-icon-button icon="trash-2" [label]="'Remove detail ' + (i + 1)" (action)="removeDetail(i)" /></div>
+      </div>
+    }
+    <div class="more">
+      <erp-button icon="plus" size="sm" [disabled]="detailCount() >= maxDetails" (action)="addDetail()">Add detail</erp-button>
+    </div>
+  </erp-form-section>
+</erp-form-modal>

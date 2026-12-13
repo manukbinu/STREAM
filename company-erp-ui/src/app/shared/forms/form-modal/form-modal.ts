@@ -80,6 +80,8 @@ export class FormModal implements DoCheck {
   readonly save = input<FormSaveHandler | undefined>(undefined);
   /** The words of the toast when it worked. No toast without it. */
   readonly successMessage = input<string | undefined>(undefined);
+  /** What the primary button says when Save is not what it does ("Read files"). The preset's "Save" without it. */
+  readonly saveLabel = input<string | undefined>(undefined);
   /** Names of the controls whose values stay when Save and New starts the form over. */
   readonly keepOnSaveAndNew = input<readonly string[]>([]);
   /** In a view: offers Edit. */

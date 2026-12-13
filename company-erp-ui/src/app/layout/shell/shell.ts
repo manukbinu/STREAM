@@ -26,6 +26,7 @@ import {
 import { AppearanceSync } from '../appearance/appearance-sync';
 import { ContextBar } from '../context-bar/context-bar';
 import { ContextCoordinator } from '../context-bar/context-coordinator';
+import { InboxMenu } from '../inbox/inbox-menu';
 import { toNavNodes } from './nav-nodes';
 
 /** Below this width the menu is a drawer that opens over the page, and the working context takes a row of its own. The phone layout wins over the sidebar options. */
@@ -43,7 +44,7 @@ const pathOf = (url: string): string => url.split(/[?#]/, 1)[0];
 
 /**
  * The application around every signed-in page: a glass sidebar with the main menu (modules, then Settings, then Logout, always last), a
- * glass top bar with where you are, the working context, the theme switch and the account menu, and the page itself. Below tablet width
+ * glass top bar with where you are, the working context, the theme switch, the notification bell and the account menu, and the page itself. Below tablet width
  * the sidebar becomes a drawer.
  *
  * The person's Settings shape it (they are read from the theme engine, as signals; the shell never reads storage):
@@ -58,7 +59,7 @@ const pathOf = (url: string): string => url.split(/[?#]/, 1)[0];
  */
 @Component({
   selector: 'erp-shell',
-  imports: [FormsModule, NgOptimizedImage, RouterOutlet, Alert, Avatar, Breadcrumb, Button, ContextBar, Icon, IconButton, MenuButton, NavMenu, SegmentedControl, Skeleton],
+  imports: [FormsModule, NgOptimizedImage, RouterOutlet, Alert, Avatar, Breadcrumb, Button, ContextBar, Icon, IconButton, InboxMenu, MenuButton, NavMenu, SegmentedControl, Skeleton],
   templateUrl: './shell.html',
   styleUrls: ['./shell.scss', './shell-sidebar.scss'],
   host: { '(keydown.escape)': 'closeDrawer()' },

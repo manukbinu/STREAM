@@ -21,3 +21,18 @@ export function chooseFile(root: ParentNode, file: File, index = 0): void {
   Object.defineProperty(picker, 'files', { configurable: true, value: [file] });
   picker.dispatchEvent(new Event('change', { bubbles: true }));
 }
+
+/** Chooses several files at once in the file chooser inside `root`, as a person does with the shift key held in the chooser. */
+export function chooseFiles(root: ParentNode, files: readonly File[], index = 0): void {
+  const picker = root.querySelectorAll<HTMLInputElement>('input[type="file"]')[index];
+  Object.defineProperty(picker, 'files', { configurable: true, value: [...files] });
+  picker.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** Drops files on the drop zone inside `root`, as a person does when they drag them from a folder. */
+export function dropFiles(root: ParentNode, files: readonly File[]): void {
+  const zone = root.querySelector<HTMLElement>('.zone') as HTMLElement;
+  const event = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'dataTransfer', { value: { files: [...files], types: ['Files'] } });
+  zone.dispatchEvent(event);
+}

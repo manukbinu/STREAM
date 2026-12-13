@@ -1,0 +1,135 @@
+<erp-page>
+  <erp-page-header
+    heading="Mail"
+    description="The address that mail goes out from when you send something yourself, such as an enquiry to a supplier, so that the replies come to you."
+  />
+
+  @switch (status()) {
+    @case ('loading') {
+      <div class="loading" aria-busy="true">
+        <span class="visually-hidden">Loading your mail settings</span>
+        <erp-skeleton height="3rem" shape="block" />
+        <erp-skeleton height="14rem" shape="block" />
+      </div>
+    }
+    @case ('error') {
+      <erp-alert tone="danger" heading="Your mail settings could not be loaded">
+        {{ loadFailure() }}
+        <erp-button size="sm" icon="refresh-cw" (action)="load()">Try again</erp-button>
+      </erp-alert>
+    }
+    @default {
+      @if (state(); as current) {
+        <erp-alert [tone]="current.tone">
+          {{ current.text }}
+          @if (pickup()) {
+            <span class="caption">This system does not deliver mail: it keeps what it would send in a folder on the server.</span>
+          }
+        </erp-alert>
+      }
+
+      <div class="stack">
+        <form class="stack" novalidate [formGroup]="form" (ngSubmit)="save()">
+          @if (failure(); as message) {
+            <erp-alert tone="danger" heading="Your mail settings were not saved">{{ message }}</erp-alert>
+          }
+
+          <erp-card heading="Your mail" subheading="Mail to suppliers goes out from your own address, not from the company's.">
+            <erp-form-grid columns="1">
+              <erp-text-input
+                label="Email address"
+                type="email"
+                inputmode="email"
+                autocomplete="email"
+                formControlName="address"
+                hint="Where your mail comes from, and where the replies go."
+              />
+              <erp-text-input
+                label="Sender name"
+                autocomplete="off"
+                formControlName="senderName"
+                [placeholder]="namePlaceholder()"
+                [hint]="nameHint()"
+              />
+              @if (showUsername()) {
+                <erp-text-input
+                  label="Mailbox user name"
+                  autocomplete="off"
+                  formControlName="username"
+                  hint="Leave empty if it is the same as your address."
+                />
+              }
+              @if (showPassword()) {
+                <erp-password-input label="Password" autocomplete="new-password" formControlName="password" [hint]="passwordHint()" />
+              }
+            </erp-form-grid>
+          </erp-card>
+
+          <div class="footer">
+            <p class="status" role="status">{{ saveStatus() }}</p>
+            <erp-form-actions>
+              <erp-cancel-button [disabled]="saving() || !dirty()" (action)="discard()">Discard changes</erp-cancel-button>
+              <erp-save-button [loading]="saving()" [disabled]="!canSave()" />
+            </erp-form-actions>
+          </div>
+        </form>
+
+        @if (confirming()) {
+          <form class="confirm" novalidate [formGroup]="codeForm" (ngSubmit)="confirm()">
+            <erp-card
+              heading="Confirm your address"
+              subheading="To be sure that nobody sends mail as somebody else, prove that this address is yours: ask for a code, and type here the digits that arrive in your mailbox."
+            >
+              @if (codeFailure(); as message) {
+                <erp-alert tone="danger">{{ message }}</erp-alert>
+              }
+
+              <div class="code">
+                <p class="caption">{{ codeNote() }}</p>
+
+                <div class="row">
+                  <erp-button icon="mail" [loading]="codeBusy()" [disabled]="wait() > 0 || addressChanged()" (action)="sendCode()">Send me a code</erp-button>
+                  @if (addressChanged()) {
+                    <span class="caption">Save your new address first: the code is for the address that is saved.</span>
+                  } @else if (wait() > 0) {
+                    <span class="caption">You can ask for another code in {{ wait() }} {{ wait() === 1 ? 'second' : 'seconds' }}.</span>
+                  }
+                </div>
+
+                <erp-text-input
+                  label="Code"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  formControlName="code"
+                  [maxlength]="codeDigits"
+                  [hint]="'The ' + codeDigits + ' digits from the email.'"
+                />
+
+                <div class="row">
+                  <erp-button type="submit" icon="check" [loading]="confirmBusy()" [disabled]="addressChanged()">Confirm</erp-button>
+                </div>
+              </div>
+            </erp-card>
+          </form>
+        }
+
+        @if (account()?.canSend) {
+          <erp-card heading="Send a test email" subheading="Sends a short email from your account to your own address, and waits to hear what the mail service says.">
+            <div class="code">
+              <div class="row">
+                <erp-button icon="mail" [loading]="testBusy()" [disabled]="dirty()" (action)="sendTest()">Send a test email</erp-button>
+                @if (dirty()) {
+                  <span class="caption">Save your changes first: the test uses what is saved.</span>
+                }
+              </div>
+
+              @if (testResult(); as result) {
+                <erp-alert [tone]="result.ok ? 'success' : 'danger'">{{ result.text }}</erp-alert>
+              }
+            </div>
+          </erp-card>
+        }
+      </div>
+    }
+  }
+</erp-page>

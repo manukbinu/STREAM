@@ -9,7 +9,7 @@
   [readonly]="isReadonly()"
 >
   @if (isReadonly()) {
-    <erp-field-value [value]="name()" />
+    <erp-field-value [value]="names()" />
   } @else {
     <div
       class="zone"
@@ -27,23 +27,47 @@
     >
       <erp-icon class="glyph" name="file-text" size="lg" />
       <div class="words">
-        @if (name(); as fileName) {
-          <p class="name">{{ fileName }}</p>
-          @if (weight()) {
-            <p class="meta">{{ weight() }}</p>
+        @if (multiple()) {
+          @if (chosen().length > 0) {
+            <ul class="files">
+              @for (file of chosen(); track file) {
+                <li class="entry">
+                  <span class="file-words">
+                    <span class="name">{{ file.name }}</span>
+                    <span class="meta">{{ formatSize(file) }}</span>
+                  </span>
+                  <erp-icon-button icon="x" size="sm" [label]="removeLabel(file)" [disabled]="unusable()" (action)="remove(file)" />
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="meta">{{ accepts() }}</p>
           }
         } @else {
-          <p class="meta">{{ accepts() }}</p>
+          @if (name(); as fileName) {
+            <p class="name">{{ fileName }}</p>
+            @if (weight()) {
+              <p class="meta">{{ weight() }}</p>
+            }
+          } @else {
+            <p class="meta">{{ accepts() }}</p>
+          }
         }
       </div>
       <div class="actions">
-        <erp-button size="sm" icon="upload" [disabled]="unusable()" (action)="choose()">{{ name() ? text.fileUploadReplace : text.fileUploadChoose }}</erp-button>
-        @if (value()) {
-          <erp-button size="sm" variant="ghost" icon="x" [disabled]="unusable()" (action)="remove()">{{ text.fileUploadRemove }}</erp-button>
+        @if (multiple()) {
+          @if (!full()) {
+            <erp-button size="sm" icon="upload" [disabled]="unusable()" (action)="choose()">{{ chosen().length > 0 ? text.fileUploadAddAnother : text.fileUploadChooseMany }}</erp-button>
+          }
+        } @else {
+          <erp-button size="sm" icon="upload" [disabled]="unusable()" (action)="choose()">{{ name() ? text.fileUploadReplace : text.fileUploadChoose }}</erp-button>
+          @if (value()) {
+            <erp-button size="sm" variant="ghost" icon="x" [disabled]="unusable()" (action)="remove()">{{ text.fileUploadRemove }}</erp-button>
+          }
         }
       </div>
 
-      <input #picker class="file" type="file" hidden tabindex="-1" [accept]="accept()" [disabled]="unusable()" (change)="onPicked($event)" />
+      <input #picker class="file" type="file" hidden tabindex="-1" [multiple]="multiple()" [accept]="accept()" [disabled]="unusable()" (change)="onPicked($event)" />
     </div>
     <p class="status" role="status" aria-live="polite">{{ announcement() }}</p>
   }
