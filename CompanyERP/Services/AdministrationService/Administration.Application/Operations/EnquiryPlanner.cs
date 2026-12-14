@@ -34,7 +34,7 @@ internal sealed record EnquiryContext(
 }
 
 /// <summary>
-/// Works out who an RFQ can be sent to and what each is sent: for every line, the suppliers that supply its item (the item's own, else its manufacturer's, else its category's, see
+/// Works out who an RFQ can be sent to and what each is sent: for every line, the suppliers that supply its item (the item's own, else its manufacturer's, else its sub group's, else its main group's, see
 /// <see cref="SupplierResolution"/>), grouped by supplier; merged with what has been saved, so that the person can leave items out, give a supplier its own words, and see what has been sent.
 /// </summary>
 internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver resolver, BranchReach reach, ICallerSecurity caller, TimeProvider time)

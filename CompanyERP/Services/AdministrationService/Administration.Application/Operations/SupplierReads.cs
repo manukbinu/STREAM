@@ -206,7 +206,7 @@ internal static class SupplierReads
             .Where(file => fileIds.Contains(file.Id))
             .ToDictionaryAsync(file => file.Id, file => new SupplierFileDetail(file.Id, file.FileName, file.ContentType, file.SizeBytes), cancellationToken);
 
-        // What the supplier deals in, named whether or not it is still offered: a manufacturer or a category that a supplier deals in is switched off rather than deleted.
+        // What the supplier deals in, named whether or not it is still offered: a manufacturer or a product group that a supplier deals in is switched off rather than deleted.
         // The links and the names are read apart: "including deleted" applies to a whole query, so joining them would bring back the links that were taken away.
         var manufacturerIds = await db.SupplierManufacturers.AsNoTracking()
             .Where(link => link.SupplierId == id)
@@ -216,13 +216,13 @@ internal static class SupplierReads
         var manufacturerNames = await db.ManufacturerNamesAsync(manufacturerIds.Select(manufacturerId => (long?)manufacturerId), cancellationToken);
         var manufacturers = manufacturerIds.Select(manufacturerId => new SupplierSupplyDetail(manufacturerId, manufacturerNames.GetValueOrDefault(manufacturerId, string.Empty))).ToList();
 
-        var categoryIds = await db.SupplierItemCategories.AsNoTracking()
+        var groupIds = await db.SupplierProductGroups.AsNoTracking()
             .Where(link => link.SupplierId == id)
             .OrderBy(link => link.Id)
-            .Select(link => link.ItemCategoryId)
+            .Select(link => link.ProductGroupId)
             .ToListAsync(cancellationToken);
-        var categoryNames = await db.CategoryNamesAsync(categoryIds.Select(categoryId => (long?)categoryId), cancellationToken);
-        var categories = categoryIds.Select(categoryId => new SupplierSupplyDetail(categoryId, categoryNames.GetValueOrDefault(categoryId, string.Empty))).ToList();
+        var groupLabels = await db.ProductGroupLabelsAsync(groupIds.Select(groupId => (long?)groupId), cancellationToken);
+        var groups = groupIds.Select(groupId => new SupplierSupplyDetail(groupId, groupLabels.GetValueOrDefault(groupId, string.Empty))).ToList();
 
         // The items the supplier is named for: the items' own list, read from this side. An item that has been deleted is not shown (its row stays, and is back with the item).
         var itemLinks = await db.ItemSuppliers.AsNoTracking()
@@ -271,9 +271,9 @@ internal static class SupplierReads
                 files[document.FileId],
                 document.Remarks))],
             [.. manufacturers.Select(manufacturer => manufacturer.Id)],
-            [.. categories.Select(category => category.Id)],
+            [.. groups.Select(group => group.Id)],
             manufacturers,
-            categories,
+            groups,
             [.. items.Select(item => item.Id)],
             items,
             supplier.BranchId,

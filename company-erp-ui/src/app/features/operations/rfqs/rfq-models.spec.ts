@@ -131,9 +131,9 @@ describe('the lines', () => {
   });
 
   it('asks for a new item with the line, and then names no item: never both', () => {
-    const input = lineInputOf({ ...ROW, newItem: { code: 'SED-I010', name: 'Gasket', categoryId: 7, manufacturerId: null } });
+    const input = lineInputOf({ ...ROW, newItem: { code: 'SED-I010', name: 'Gasket', productGroupId: 7, manufacturerId: null } });
 
-    expect(input.newItem).toEqual({ code: 'SED-I010', name: 'Gasket', categoryId: 7, manufacturerId: null });
+    expect(input.newItem).toEqual({ code: 'SED-I010', name: 'Gasket', productGroupId: 7, manufacturerId: null });
     expect(Object.keys(input)).not.toContain('itemId');
   });
 
@@ -145,15 +145,15 @@ describe('the lines', () => {
   });
 
   it('keeps only the IDs of suppliers', () => {
-    const found = { basis: 'category', suppliers: [{ id: 1, code: 'A', name: 'x' }] } as unknown as SupplierResolution;
+    const found = { basis: 'sub_group', suppliers: [{ id: 1, code: 'A', name: 'x' }] } as unknown as SupplierResolution;
 
-    expect(idsOnly(found)).toEqual({ basis: 'category', suppliers: [{ id: 1, code: 'A' }] });
+    expect(idsOnly(found)).toEqual({ basis: 'sub_group', suppliers: [{ id: 1, code: 'A' }] });
   });
 });
 
 describe('what the screens say', () => {
   it('says where suppliers were found in the same few words everywhere', () => {
-    expect(BASIS_WORDS).toEqual({ item: 'named on the item', manufacturer: "through the item's manufacturer", category: "through the item's category" });
+    expect(BASIS_WORDS).toEqual({ item: 'named on the item', manufacturer: "through the item's manufacturer", sub_group: "through the item's sub group", main_group: "through the item's main group" });
     expect(BASIS_TITLES.item).toBe('Suppliers named on the item');
   });
 
@@ -232,15 +232,15 @@ describe('the remarks of a reading', () => {
 describe('asking for new items', () => {
   const line = (overrides: Partial<RfqLineRow> = {}): RfqLineRow => ({ ...ROW, ...overrides });
 
-  it('names the item as the line is, in one line of at most 200 characters, with no ID, category or manufacturer', () => {
-    expect(newItemFor({ description: '  Gasket \n 80   mm  ' })).toEqual({ code: '', name: 'Gasket 80 mm', categoryId: null, manufacturerId: null });
+  it('names the item as the line is, in one line of at most 200 characters, with no ID, group or manufacturer', () => {
+    expect(newItemFor({ description: '  Gasket \n 80   mm  ' })).toEqual({ code: '', name: 'Gasket 80 mm', productGroupId: null, manufacturerId: null });
     expect(newItemFor({ description: 'x'.repeat(300) }).name).toHaveLength(200);
   });
 
   it('is needed by a line that names no item and asks for none', () => {
     expect(needsItem(line())).toBe(false);
     expect(needsItem(line({ itemId: null, itemCode: null, itemName: null }))).toBe(true);
-    expect(needsItem(line({ itemId: null, newItem: { code: '', name: 'x', categoryId: null, manufacturerId: null } }))).toBe(false);
+    expect(needsItem(line({ itemId: null, newItem: { code: '', name: 'x', productGroupId: null, manufacturerId: null } }))).toBe(false);
   });
 
   it('asks for an item for each line that needs one, and leaves the others as they are', () => {
@@ -250,8 +250,8 @@ describe('asking for new items', () => {
     const [first, second] = withNewItems([had, needs]);
 
     expect(first).toBe(had);
-    expect(second.newItem).toEqual({ code: '', name: 'Gasket', categoryId: null, manufacturerId: null });
-    expect(lineInputOf(second).newItem).toEqual({ code: '', name: 'Gasket', categoryId: null, manufacturerId: null });
+    expect(second.newItem).toEqual({ code: '', name: 'Gasket', productGroupId: null, manufacturerId: null });
+    expect(lineInputOf(second).newItem).toEqual({ code: '', name: 'Gasket', productGroupId: null, manufacturerId: null });
     expect(Object.keys(lineInputOf(second))).not.toContain('itemId');
   });
 });

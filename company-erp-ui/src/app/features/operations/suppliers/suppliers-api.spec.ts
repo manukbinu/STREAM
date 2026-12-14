@@ -16,17 +16,31 @@ describe('SuppliersApi', () => {
 
   afterEach(() => http.verify());
 
-  it('asks Procurement for the manufacturers and the item categories a supplier can be said to deal in', () => {
+  it('asks Procurement for the manufacturers and the main groups and sub groups a supplier can be said to deal in, each group named by its number and description', () => {
     const manufacturers = vi.fn();
-    const categories = vi.fn();
+    const groups = vi.fn();
     api.manufacturers().subscribe(manufacturers);
-    api.itemCategories().subscribe(categories);
+    api.productGroups().subscribe(groups);
 
-    http.expectOne('/api/v1/procurement/manufacturers/options').flush([{ id: 1, name: 'Acme Fasteners' }]);
-    http.expectOne('/api/v1/procurement/item-categories/options').flush([{ id: 2, name: 'Fasteners' }]);
+    http
+      .expectOne('/api/v1/procurement/manufacturers/options')
+      .flush([{ id: 1, name: 'Acme Fasteners' }]);
+    http.expectOne('/api/v1/procurement/product-groups/options').flush([
+      { id: 2, level: 'main', number: '12', description: 'Fasteners', mainGroup: null },
+      {
+        id: 3,
+        level: 'sub',
+        number: '1210',
+        description: 'Bolts',
+        mainGroup: { id: 2, number: '12', description: 'Fasteners' },
+      },
+    ]);
 
     expect(manufacturers).toHaveBeenCalledWith([{ id: 1, name: 'Acme Fasteners' }]);
-    expect(categories).toHaveBeenCalledWith([{ id: 2, name: 'Fasteners' }]);
+    expect(groups).toHaveBeenCalledWith([
+      { id: 2, name: '12 — Fasteners' },
+      { id: 3, name: '1210 — Bolts' },
+    ]);
   });
 
   it('searches the active items by what was typed, a few at a time, and asks for the first ones when nothing was', () => {

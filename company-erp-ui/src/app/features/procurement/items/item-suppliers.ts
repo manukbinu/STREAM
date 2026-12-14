@@ -8,14 +8,18 @@ import { ItemsApi } from './items-api';
 /** What is said of where the suppliers were found. Nobody found is `none`. */
 const BASIS_SENTENCES: Readonly<Record<SupplyBasis | 'none', string>> = {
   item: 'These are the suppliers named on this item.',
-  manufacturer: 'No supplier is named on this item, so these are the suppliers that deal in its manufacturer.',
-  category: 'No supplier is named on this item or its manufacturer, so these are the suppliers that deal in its category.',
-  none: 'No supplier is found for this item yet. Name a supplier here, or link suppliers to the manufacturer or category on the Supplier window.',
+  manufacturer:
+    'No supplier is named on this item, so these are the suppliers that deal in its manufacturer.',
+  sub_group:
+    'No supplier is named on this item or its manufacturer, so these are the suppliers that deal in its sub group.',
+  main_group:
+    'No supplier is named on this item, its manufacturer or its sub group, so these are the suppliers that deal in its main group.',
+  none: 'No supplier is found for this item yet. Name a supplier here, or link suppliers to the manufacturer or to a main group or sub group on the Supplier window.',
 };
 
 /**
  * Who an enquiry for an item goes to, as the server works it out: the suppliers named on the item, else the ones that deal in its
- * manufacturer, else the ones that deal in its category. It is read, not edited, and a supplier is shown by its ID and never by its name.
+ * manufacturer, else the ones that deal in its sub group, else the ones that deal in its main group. It is read, not edited, and a supplier is shown by its ID and never by its name.
  * It is read from the saved item, so it is read again when `reload` changes (the item has just been saved).
  */
 @Component({

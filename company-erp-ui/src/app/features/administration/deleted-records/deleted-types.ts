@@ -347,11 +347,6 @@ interface DeletedUnit extends DeletedRow {
   readonly isActive: boolean;
 }
 
-interface DeletedItemCategory extends DeletedRow {
-  readonly name: string;
-  readonly isActive: boolean;
-}
-
 interface DeletedManufacturer extends DeletedRow {
   readonly name: string;
   readonly countryCode: string | null;
@@ -359,7 +354,7 @@ interface DeletedManufacturer extends DeletedRow {
   readonly isActive: boolean;
 }
 
-/** A deleted product group, with the groups it sat under. A group is told apart by its number: descriptions are not unique. */
+/** A deleted item group, with the groups it sat under. A group is told apart by its number: descriptions are not unique. */
 interface DeletedProductGroup extends DeletedRow {
   readonly level: 'main' | 'sub' | 'product';
   readonly number: string;
@@ -369,8 +364,8 @@ interface DeletedProductGroup extends DeletedRow {
   readonly isActive: boolean;
 }
 
-/** What a product group's type is called, as its own screen says it. */
-const PRODUCT_GROUP_TYPES: Readonly<Record<DeletedProductGroup['level'], string>> = { main: 'Main group', sub: 'Sub group', product: 'Product group' };
+/** What a item group's type is called, as its own screen says it. */
+const PRODUCT_GROUP_TYPES: Readonly<Record<DeletedProductGroup['level'], string>> = { main: 'Main group', sub: 'Sub group', product: 'Item group' };
 
 /** A group another group sat under, as a person reads it: its number and what it is called. */
 const groupWords = (group: { readonly number: string; readonly description: string } | null): string | null => (group === null ? null : `${group.number} — ${group.description}`);
@@ -379,7 +374,8 @@ interface DeletedItem extends DeletedRow {
   readonly code: string;
   readonly name: string;
   readonly specification?: string | null;
-  readonly category: string | null;
+  readonly mainGroup: { readonly number: string; readonly description: string } | null;
+  readonly subGroup: { readonly number: string; readonly description: string } | null;
   readonly unit: string | null;
   readonly manufacturer: string | null;
   readonly manufacturerPartNumber: string | null;
@@ -409,7 +405,8 @@ const PROCUREMENT_TYPES: readonly DeletedType[] = [
       ['Item ID', item.code],
       ['Name', item.name],
       ['Specification', item.specification],
-      ['Category', item.category],
+      ['Main group', groupWords(item.mainGroup)],
+      ['Sub group', groupWords(item.subGroup)],
       ['Unit of measure', item.unit],
       ['Manufacturer', item.manufacturer],
       ['Manufacturer part number', item.manufacturerPartNumber],
@@ -417,23 +414,6 @@ const PROCUREMENT_TYPES: readonly DeletedType[] = [
       ['Suppliers', item.suppliers?.map((supplier) => supplier.code).join(', ')],
       ['Was active', yesNo(item.isActive)],
       ...history(item),
-    ],
-  }),
-  define<DeletedItemCategory>({
-    key: 'item-categories',
-    module: 'procurement',
-    plural: 'Item categories',
-    noun: 'item category',
-    entity: 'ItemCategory',
-    permissions: procurementRecords('item-categories.item-category'),
-    needsCompany: true,
-    changesContext: false,
-    columns: wasActive,
-    codeOf: (category) => category.name,
-    nameOf: (category) => category.name,
-    fieldsOf: (category) => [
-      ['Name', category.name],
-      ['Was active', yesNo(category.isActive)],
     ],
   }),
   define<DeletedManufacturer>({
@@ -458,8 +438,8 @@ const PROCUREMENT_TYPES: readonly DeletedType[] = [
   define<DeletedProductGroup>({
     key: 'product-groups',
     module: 'procurement',
-    plural: 'Product groups',
-    noun: 'product group',
+    plural: 'Item groups',
+    noun: 'item group',
     entity: 'ProductGroup',
     permissions: procurementRecords('product-groups.product-group'),
     needsCompany: true,

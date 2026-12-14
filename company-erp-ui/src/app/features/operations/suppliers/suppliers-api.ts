@@ -75,9 +75,17 @@ export class SuppliersApi extends RecordsApi<SupplierSummary, SupplierDetail, Su
     return this.http.get<readonly SupplyChoice[]>(`${API_PREFIX}/procurement/manufacturers/options`);
   }
 
-  /** The item categories a supplier can be said to deal in. */
-  itemCategories(): Observable<readonly SupplyChoice[]> {
-    return this.http.get<readonly SupplyChoice[]>(`${API_PREFIX}/procurement/item-categories/options`);
+  /** The main groups and sub groups a supplier can be said to deal in, each named by its number and description. The third level of the product groups is the items themselves. */
+  productGroups(): Observable<readonly SupplyChoice[]> {
+    return this.http
+      .get<
+        readonly { readonly id: number; readonly number: string; readonly description: string }[]
+      >(`${API_PREFIX}/procurement/product-groups/options`)
+      .pipe(
+        map((groups) =>
+          groups.map((group) => ({ id: group.id, name: `${group.number} — ${group.description}` })),
+        ),
+      );
   }
 
   /** The active items that go with what was typed (an ID, a name, a part number or a customer's part number): the ones a supplier can be named for. */

@@ -46,7 +46,7 @@ describe('RfqForm: the Suppliers tab', () => {
             suppliersOfItem: () => of({ basis: null, suppliers: [] }),
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,
             units: () => of([]),
-            categories: () => of([]),
+            productGroups: () => of([]),
             manufacturers: () => of([]),
             nextItemCode: () => of(null),
           },

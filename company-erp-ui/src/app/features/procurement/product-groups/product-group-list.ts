@@ -35,7 +35,7 @@ import { ProductGroupsApi } from './product-groups-api';
 const NAME_LENGTH = 60;
 
 /**
- * Product groups: the ones of the working company, as one list in the order of their numbers, which puts every sub group under its main group and every product
+ * Item groups: the ones of the working company, as one list in the order of their numbers, which puts every sub group under its main group and every product
  * group under its sub group. They belong to the company, so no branch has to be chosen to add one. An Excel list of them is imported from here.
  */
 @Component({
@@ -67,9 +67,9 @@ export class ProductGroupList {
   protected readonly list = injectRecordList<ProductGroup>({
     api: this.api,
     query: this.query,
-    noun: 'product group',
+    noun: 'item group',
     nameOf: (row) => this.nameOf(row),
-    // Another company is another list; a branch makes no difference to what a company's product groups are.
+    // Another company is another list; a branch makes no difference to what a company's item groups are.
     scope: companyScope(this.context),
   });
   protected readonly records = injectRecordRouting(productGroupModal, { onSaved: () => this.changed() });
@@ -111,7 +111,7 @@ export class ProductGroupList {
    * the groups that were added or changed.
    */
   protected async importGroups(): Promise<void> {
-    const dialog = this.modals.open<ProductGroupImportDialog, ProductGroupImportResult>(ProductGroupImportDialog, { title: 'Import product groups', mode: 'create', size: 'auto' });
+    const dialog = this.modals.open<ProductGroupImportDialog, ProductGroupImportResult>(ProductGroupImportDialog, { title: 'Import item groups', mode: 'create', size: 'auto' });
     const result = await lastValueFrom(dialog.closed, { defaultValue: undefined });
     if (result !== undefined) {
       this.changed();
@@ -124,7 +124,7 @@ export class ProductGroupList {
     this.mainGroups.reload();
   }
 
-  /** What a group is called in a sentence ("Delete product group? 1010 — Hand tools disappears…"): its number and a short description. */
+  /** What a group is called in a sentence ("Delete item group? 1010 — Hand tools disappears…"): its number and a short description. */
   private nameOf(row: ProductGroup): string {
     const text = row.description.length > NAME_LENGTH ? `${row.description.slice(0, NAME_LENGTH).trimEnd()}…` : row.description;
     return `${row.number} — ${text}`;

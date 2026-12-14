@@ -9,7 +9,7 @@ import type { StatusTone } from '@erp/ui';
 export type EnquiryStatus = 'not_planned' | 'not_sent' | 'sending' | 'sent' | 'failed';
 
 /** How the supplier came to be offered for a line. */
-export type EnquiryBasis = 'item' | 'manufacturer' | 'category';
+export type EnquiryBasis = 'item' | 'manufacturer' | 'sub_group' | 'main_group';
 
 /** Why nobody can be asked about a line. */
 export type UncoveredReason = 'no_item' | 'no_supplier';
@@ -116,11 +116,17 @@ export function enquiryStatus(status: string): { readonly label: string; readonl
 }
 
 /** What a small chip says of how a supplier was found for a line, and what its tooltip adds. */
-export const BASIS_LABELS: Readonly<Record<EnquiryBasis, string>> = { item: 'Item', manufacturer: 'Manufacturer', category: 'Category' };
+export const BASIS_LABELS: Readonly<Record<EnquiryBasis, string>> = {
+  item: 'Item',
+  manufacturer: 'Manufacturer',
+  sub_group: 'Sub group',
+  main_group: 'Main group',
+};
 export const BASIS_EXPLAINED: Readonly<Record<EnquiryBasis, string>> = {
   item: 'Named on the item',
   manufacturer: "Found through the item's manufacturer",
-  category: "Found through the item's category",
+  sub_group: "Found through the item's sub group",
+  main_group: "Found through the item's main group",
 };
 
 /** Why nobody can be asked about a line, in words. */

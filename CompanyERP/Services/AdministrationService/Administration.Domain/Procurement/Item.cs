@@ -10,14 +10,14 @@ public sealed record ItemProfile(
     string Code,
     string Name,
     string? Specification = null,
-    long? CategoryId = null,
+    long? ProductGroupId = null,
     long? UnitId = null,
     long? ManufacturerId = null,
     string? ManufacturerPartNumber = null);
 
 /// <summary>
-/// A thing the company buys and sells, as it is known in the company: the item ID people say, a name, its specification as a manufacturer would read it, and what kind of thing
-/// it is, how it is counted and who makes it. It belongs to the company, so a customer's RFQ read in any branch finds it. What belongs to it (the material numbers customers call
+/// A thing the company buys and sells, as it is known in the company: the item ID people say, a name, its specification as a manufacturer would read it, the main group and sub group
+/// it is listed under, how it is counted and who makes it. It belongs to the company, so a customer's RFQ read in any branch finds it. What belongs to it (the material numbers customers call
 /// it by, and the suppliers named for it) are rows of their own that name it; a change to them is written in the log as a change of the item, and moves its version.
 /// </summary>
 [ActivityScope("Procurement", "Basic")]
@@ -42,7 +42,11 @@ public sealed class Item : ProcurementEntry
     /// <summary>The description a manufacturer would quote from: sizes, materials, ratings. It goes to suppliers as it is written.</summary>
     public string? Specification { get; private set; }
 
-    public long? CategoryId { get; private set; }
+    /// <summary>
+    /// The group of the product group list the item is listed under: its sub group, or its main group when it has no sub group. Never a product group of the third level: that
+    /// level is the list of the products themselves, which are the items.
+    /// </summary>
+    public long? ProductGroupId { get; private set; }
 
     public long? UnitId { get; private set; }
 
@@ -99,7 +103,7 @@ public sealed class Item : ProcurementEntry
         NormalizedCode = OrgText.NormalizeCode(code);
         Name = name;
         Specification = specification;
-        CategoryId = profile.CategoryId;
+        ProductGroupId = profile.ProductGroupId;
         UnitId = profile.UnitId;
         ManufacturerId = profile.ManufacturerId;
         ManufacturerPartNumber = partNumber;
@@ -175,18 +179,21 @@ public sealed class SupplierManufacturer : CompanyEntity
         new() { SupplierId = supplier.Id, CompanyId = supplier.CompanyId, ManufacturerId = manufacturerId };
 }
 
-/// <summary>That a supplier deals in a category of items. Changes are logged as changes of the supplier.</summary>
+/// <summary>
+/// That a supplier deals in the items of a main group or of a sub group. Changes are logged as changes of the supplier. A supplier that deals in a main group deals in the items of
+/// every sub group under it.
+/// </summary>
 [NotAudited]
-public sealed class SupplierItemCategory : CompanyEntity
+public sealed class SupplierProductGroup : CompanyEntity
 {
-    private SupplierItemCategory()
+    private SupplierProductGroup()
     {
     }
 
     public long SupplierId { get; private set; }
 
-    public long ItemCategoryId { get; private set; }
+    public long ProductGroupId { get; private set; }
 
-    public static SupplierItemCategory Create(Supplier supplier, long itemCategoryId) =>
-        new() { SupplierId = supplier.Id, CompanyId = supplier.CompanyId, ItemCategoryId = itemCategoryId };
+    public static SupplierProductGroup Create(Supplier supplier, long productGroupId) =>
+        new() { SupplierId = supplier.Id, CompanyId = supplier.CompanyId, ProductGroupId = productGroupId };
 }

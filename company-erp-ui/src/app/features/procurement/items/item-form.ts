@@ -23,6 +23,7 @@ import {
 } from '@erp/ui';
 import { catchError, of, type Observable } from 'rxjs';
 import { PROCUREMENT_PERMISSIONS } from '../permissions';
+import { groupLabel } from '../product-groups/product-group-models';
 import { sayAboveTheForm } from '../record-parts/above-the-form';
 import { CustomerNumbers } from './customer-numbers';
 import type { CustomerPartNumber, ItemDetail, ItemInput } from './item-models';
@@ -34,7 +35,16 @@ import { ItemsApi } from './items-api';
 const ITEM_ID = /^[A-Za-z0-9_-]+$/;
 
 /** The fields of the first tab, which is nearly all of them, for marking it when one of them is wrong. */
-const DETAIL_FIELDS = ['code', 'name', 'specification', 'categoryId', 'unitId', 'manufacturerId', 'manufacturerPartNumber'] as const;
+const DETAIL_FIELDS = [
+  'code',
+  'name',
+  'specification',
+  'mainGroupId',
+  'subGroupId',
+  'unitId',
+  'manufacturerId',
+  'manufacturerPartNumber',
+] as const;
 const SUPPLIER_FIELDS = ['supplierIds'] as const;
 
 /** The parts of the form that are tables: what the server says about one of them is said above the form. */
@@ -45,12 +55,32 @@ function withHeld(offered: readonly SelectOption<number>[], id: number | null | 
   return id && !offered.some((option) => option.value === id) ? [...offered, { value: id, label: label ?? String(id) }] : offered;
 }
 
+/**
+ * The server names one field for the group (`productGroupId`), and the form has two dropdowns for it: what the server says about the group goes beside the one the person
+ * chose last, so that it is not left without a place.
+ */
+function besideTheGroup<T>(
+  result: FormSaveResult<T>,
+  field: 'mainGroupId' | 'subGroupId',
+): FormSaveResult<T> {
+  if (result.ok || result.fieldErrors?.['productGroupId'] === undefined) {
+    return result;
+  }
+
+  const said = result.fieldErrors['productGroupId'];
+  const others = Object.entries(result.fieldErrors).filter(([name]) => name !== 'productGroupId');
+  return { ...result, fieldErrors: { ...Object.fromEntries(others), [field]: said } };
+}
+
 /** Whether two lists name the same ids, whatever their order. */
 const sameIds = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 /**
- * An item: its ID, name, specification, category, unit of measure, manufacturer and part number on the first of three tabs, then the numbers
+ * An item: its ID, name, specification, main group and sub group, unit of measure, manufacturer and part number on the first of three tabs, then the numbers
  * its customers call it by, then the suppliers named for it. A supplier is shown by its ID and never by its name.
+ *
+ * The groups are two dropdowns, as the product groups are listed: the main group, then the sub groups of that main group. What is saved is the one group the item is listed under,
+ * the sub group, or the main group when the person chose no sub group (the third level of the product groups is the list of the items, so it is never offered).
  *
  * Another screen can open it for an item a customer's file named (`createItem`, docs/adr/0053): it then starts with what the file said (the name, the
  * specification, the unit, the manufacturer and its part number, the customer's number for it), and the rest is for the person to fill in.
@@ -80,10 +110,20 @@ export class ItemForm {
   protected readonly reloads = signal(0);
 
   protected readonly form = new FormGroup({
-    code: new FormControl('', { nonNullable: true, validators: [requiredText, Validators.maxLength(30), trimmed(Validators.pattern(ITEM_ID))] }),
-    name: new FormControl('', { nonNullable: true, validators: [requiredText, Validators.maxLength(200)] }),
-    specification: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(4000)] }),
-    categoryId: new FormControl<number | null>(null),
+    code: new FormControl('', {
+      nonNullable: true,
+      validators: [requiredText, Validators.maxLength(30), trimmed(Validators.pattern(ITEM_ID))],
+    }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [requiredText, Validators.maxLength(200)],
+    }),
+    specification: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.maxLength(4000)],
+    }),
+    mainGroupId: new FormControl<number | null>(null),
+    subGroupId: new FormControl<number | null>(null),
     unitId: new FormControl<number | null>(null),
     manufacturerId: new FormControl<number | null>(null),
     manufacturerPartNumber: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
@@ -92,31 +132,61 @@ export class ItemForm {
     supplierIds: new FormControl<readonly number[]>([], { nonNullable: true }),
   });
 
+  private readonly mainGroupChanged = toSignal(this.form.controls.mainGroupId.valueChanges);
   private readonly codesChanged = toSignal(this.form.controls.customerCodes.valueChanges);
   private readonly suppliersChanged = toSignal(this.form.controls.supplierIds.valueChanges);
   private readonly formEvents = toSignal(this.form.events);
 
-  protected readonly customerCodes = computed(() => this.codesChanged() ?? this.form.controls.customerCodes.value);
-  protected readonly supplierIds = computed(() => this.suppliersChanged() ?? this.form.controls.supplierIds.value);
+  /** The main group chosen, which decides what the sub group offers. */
+  protected readonly mainGroupId = computed(
+    () => this.mainGroupChanged() ?? this.form.controls.mainGroupId.value,
+  );
+  protected readonly customerCodes = computed(
+    () => this.codesChanged() ?? this.form.controls.customerCodes.value,
+  );
+  protected readonly supplierIds = computed(
+    () => this.suppliersChanged() ?? this.form.controls.supplierIds.value,
+  );
   /** The suppliers named above are not the ones the item has saved, so who is asked below is as it was before. */
   protected readonly suppliersUnsaved = computed(() => !sameIds(this.supplierIds(), this.record?.suppliers.map((supplier) => supplier.id) ?? []));
 
   protected readonly detailsInvalid = computed(() => this.anyWrong(DETAIL_FIELDS));
   protected readonly suppliersInvalid = computed(() => this.anyWrong(SUPPLIER_FIELDS));
 
-  private readonly categories = this.offered(() => this.api.categories());
+  private readonly groups = this.offered(() => this.api.productGroups());
   private readonly units = this.offered(() => this.api.units());
   private readonly manufacturers = this.offered(() => this.api.manufacturers());
   private readonly offeredSuppliers = this.offered(() => this.api.supplierIds());
   /** The customers a number can be given for. */
   protected readonly customers = this.offered(() => this.api.customers());
 
-  protected readonly categoryOptions = computed(() =>
+  /** The main groups, by number, and the one the item already has even if it is no longer offered. */
+  protected readonly mainGroupOptions = computed(() =>
     withHeld(
-      this.categories().map((category) => ({ value: category.id, label: category.name })),
-      this.record?.categoryId,
-      this.record?.category,
+      this.groups()
+        .filter((group) => group.level === 'main')
+        .map((group) => ({ value: group.id, label: groupLabel(group) })),
+      this.record?.mainGroup?.id,
+      this.record?.mainGroup ? groupLabel(this.record.mainGroup) : null,
     ),
+  );
+  /** The sub groups of the main group chosen, by number, and the one the item already has when its main group is the one chosen, even if it is no longer offered. */
+  protected readonly subGroupOptions = computed(() => {
+    const main = this.mainGroupId();
+    const held = this.record?.subGroup ?? null;
+    return withHeld(
+      this.groups()
+        .filter((group) => group.level === 'sub' && main !== null && group.mainGroup?.id === main)
+        .map((group) => ({ value: group.id, label: groupLabel(group) })),
+      held !== null && this.record?.mainGroup?.id === main ? held.id : null,
+      held === null ? null : groupLabel(held),
+    );
+  });
+  /** What the sub group says while it has nothing to offer. */
+  protected readonly subGroupEmpty = computed(() =>
+    this.mainGroupId() === null
+      ? 'Choose a main group first.'
+      : 'This main group has no sub groups.',
   );
   /** A unit is chosen by its code, with its name beside it in the list. */
   protected readonly unitOptions = computed(() =>
@@ -157,7 +227,8 @@ export class ItemForm {
         code: record.code,
         name: record.name,
         specification: record.specification ?? '',
-        categoryId: record.categoryId,
+        mainGroupId: record.mainGroup?.id ?? null,
+        subGroupId: record.subGroup?.id ?? null,
         unitId: record.unitId,
         manufacturerId: record.manufacturerId,
         manufacturerPartNumber: record.manufacturerPartNumber ?? '',
@@ -171,6 +242,11 @@ export class ItemForm {
         this.startWith(this.start);
       }
     }
+
+    // A sub group belongs to one main group, so choosing another main group leaves the sub group empty. (After the form is filled in: filling it in is not a choice.)
+    this.form.controls.mainGroupId.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.subGroupId.setValue(null));
   }
 
   /** Starts the form with what the customer's file said of the item. It is the person's to complete, so nothing in it counts as typed yet. */
@@ -233,7 +309,7 @@ export class ItemForm {
       code: value.code.trim(),
       name: value.name.trim(),
       specification: textOrNull(value.specification),
-      categoryId: value.categoryId,
+      productGroupId: value.subGroupId ?? value.mainGroupId,
       unitId: value.unitId,
       manufacturerId: value.manufacturerId,
       manufacturerPartNumber: textOrNull(value.manufacturerPartNumber),
@@ -243,9 +319,17 @@ export class ItemForm {
     };
 
     const record = this.record;
-    const result = await saveRecord(record === null ? this.api.create(input) : this.api.update(record.id, { ...input, version: record.version }), {
-      'item.code_taken': 'code',
-    });
-    return sayAboveTheForm(result, TABLES);
+    const result = await saveRecord(
+      record === null
+        ? this.api.create(input)
+        : this.api.update(record.id, { ...input, version: record.version }),
+      {
+        'item.code_taken': 'code',
+      },
+    );
+    return sayAboveTheForm(
+      besideTheGroup(result, value.subGroupId === null ? 'mainGroupId' : 'subGroupId'),
+      TABLES,
+    );
   };
 }

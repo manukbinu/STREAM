@@ -110,17 +110,13 @@ public sealed class AdministrationDbContext(
 
     public DbSet<SupplierManufacturer> SupplierManufacturers => Set<SupplierManufacturer>();
 
-    public DbSet<SupplierItemCategory> SupplierItemCategories => Set<SupplierItemCategory>();
+    public DbSet<SupplierProductGroup> SupplierProductGroups => Set<SupplierProductGroup>();
 
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
 
     public IQueryable<UnitOfMeasure> UnitsOfMeasureIncludingDeleted() => UnitsOfMeasure.IncludeDeleted();
 
     public DbSet<UnitAlias> UnitAliases => Set<UnitAlias>();
-
-    public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
-
-    public IQueryable<ItemCategory> ItemCategoriesIncludingDeleted() => ItemCategories.IncludeDeleted();
 
     public DbSet<ProductGroup> ProductGroups => Set<ProductGroup>();
 

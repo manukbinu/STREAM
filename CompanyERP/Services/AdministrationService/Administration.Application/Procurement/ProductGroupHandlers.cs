@@ -97,6 +97,8 @@ internal static class ProductGroupSupport
 
     public static readonly Error InUse = Error.Conflict("product_group.in_use", "Other product groups sit under this one. Delete them first, or make this one inactive instead of deleting it.");
 
+    public static readonly Error UsedByItems = Error.Conflict("product_group.used_by_items", "Items or suppliers are listed under this group. Make it inactive instead of deleting it.");
+
     public static readonly Error ParentDeleted = Error.Conflict("product_group.parent_deleted", "The group this one sat under was deleted. Bring that back first.");
 
     public static Error NumberTaken() => CommonErrors.ConflictOnField("product_group.number_taken", "number", "Another product group already has this number.");
@@ -429,6 +431,12 @@ internal sealed class DeleteProductGroupHandler(IAdministrationDb db) : IHandler
                     return ProductGroupSupport.InUse;
                 }
 
+                if (await db.Items.AnyAsync(item => item.ProductGroupId == id, cancellationToken)
+                    || await db.SupplierProductGroups.AnyAsync(link => link.ProductGroupId == id, cancellationToken))
+                {
+                    return ProductGroupSupport.UsedByItems;
+                }
+
                 db.ProductGroups.Remove(group);
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -486,7 +494,7 @@ internal abstract class ProductGroupInputValidator<TCommand> : AbstractValidator
     protected ProductGroupInputValidator()
     {
         RuleFor(group => group.Level)
-            .Must(level => ProductGroupLevels.TryParse(level, out _)).WithMessage("Choose main group, sub group or product group.");
+            .Must(level => ProductGroupLevels.TryParse(level, out var parsed) && parsed != ProductGroupLevel.Product).WithMessage("Choose main group or sub group.");
 
         RuleFor(group => group.Number).Cascade(CascadeMode.Stop)
             .Must(number => ProcurementText.TidyRequired(number).Length > 0).WithMessage("Enter the number.")
@@ -499,7 +507,7 @@ internal abstract class ProductGroupInputValidator<TCommand> : AbstractValidator
         // What a group sits under depends on what it is: the level rule says if it is not one of the three, and this one has nothing to say then.
         RuleFor(group => group.ParentId).Custom((parentId, context) =>
         {
-            if (!ProductGroupLevels.TryParse(context.InstanceToValidate.Level, out var level))
+            if (!ProductGroupLevels.TryParse(context.InstanceToValidate.Level, out var level) || level == ProductGroupLevel.Product)
             {
                 return;
             }

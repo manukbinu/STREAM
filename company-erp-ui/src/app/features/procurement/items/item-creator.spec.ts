@@ -17,8 +17,9 @@ const SAVED: ItemDetail = {
   code: 'ITM-00007',
   name: 'BREATHER, OLTC, POWER TRANSFORMER',
   specification: 'Class: BREATHER',
-  categoryId: null,
-  category: null,
+  productGroupId: null,
+  mainGroup: null,
+  subGroup: null,
   unitId: 3,
   unit: 'KG',
   manufacturerId: 7,
@@ -60,7 +61,10 @@ describe('createItem', () => {
           useValue: {
             create,
             nextCode,
-            categories: () => of([{ id: 4, name: 'Fasteners' }]),
+            productGroups: () =>
+              of([
+                { id: 4, level: 'main', number: '12', description: 'Fasteners', mainGroup: null },
+              ]),
             units: () => of([{ id: 3, code: 'KG', name: 'Kilogram' }]),
             manufacturers: () => of([{ id: 7, name: 'Bolt & Co' }]),
             customers: () => of([{ id: 11, code: 'SED-C001', name: 'Acme Energy LLC' }]),

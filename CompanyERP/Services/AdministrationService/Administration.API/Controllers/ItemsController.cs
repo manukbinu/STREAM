@@ -35,8 +35,8 @@ public sealed class ItemsController(
 {
     [HttpGet]
     [HasPermission(PermissionCodes.Procurement.Basic.Items.Item.View)]
-    public async Task<IActionResult> List([FromQuery] ListRequest request, [FromQuery] long? categoryId, [FromQuery] long? manufacturerId, CancellationToken cancellationToken) =>
-        FromResult(await list.HandleAsync(new ListItemsQuery(request.ToPage(), request.Status, categoryId, manufacturerId), cancellationToken));
+    public async Task<IActionResult> List([FromQuery] ListRequest request, [FromQuery] long? productGroupId, [FromQuery] long? manufacturerId, CancellationToken cancellationToken) =>
+        FromResult(await list.HandleAsync(new ListItemsQuery(request.ToPage(), request.Status, productGroupId, manufacturerId), cancellationToken));
 
     /// <summary>
     /// The active items that match <c>search</c> (their ID, name, part number or a customer's number for them), at most <c>take</c> of them (50 by default, 100 at most), for whoever picks an
@@ -58,7 +58,7 @@ public sealed class ItemsController(
     public async Task<IActionResult> GetById(long id, [FromQuery] bool includeDeleted, CancellationToken cancellationToken) =>
         FromResult(await get.HandleAsync(new GetItemQuery(id, includeDeleted), cancellationToken));
 
-    /// <summary>The suppliers an enquiry for the item goes to (by ID only), and whether they were found through the item, its manufacturer or its category.</summary>
+    /// <summary>The suppliers an enquiry for the item goes to (by ID only), and whether they were found through the item, its manufacturer, its sub group or its main group.</summary>
     [HttpGet("{id:long}/suppliers")]
     [HasPermission(PermissionCodes.Procurement.Basic.Items.Item.View)]
     public async Task<IActionResult> Suppliers(long id, CancellationToken cancellationToken) =>
@@ -99,12 +99,12 @@ public sealed class ItemsController(
     /// <summary>Every row of the list as it is filtered and sorted, as an Excel file or a PDF (<c>format=xlsx|pdf</c>), always as a download. A list with too many rows is refused, never cut short.</summary>
     [HttpGet("export")]
     [HasPermission(PermissionCodes.Procurement.Basic.Items.Item.Export)]
-    public async Task<IActionResult> Export([FromQuery] ListRequest request, [FromQuery] long? categoryId, [FromQuery] long? manufacturerId, [FromQuery] string? format, CancellationToken cancellationToken) =>
-        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Items, new ListExportFilters(request.ToPage(), request.Status, categoryId, manufacturerId, null), format, Inline: false), cancellationToken), content => this.GeneratedDocument(content, inline: false));
+    public async Task<IActionResult> Export([FromQuery] ListRequest request, [FromQuery] long? productGroupId, [FromQuery] long? manufacturerId, [FromQuery] string? format, CancellationToken cancellationToken) =>
+        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Items, new ListExportFilters(request.ToPage(), request.Status, productGroupId, manufacturerId, null), format, Inline: false), cancellationToken), content => this.GeneratedDocument(content, inline: false));
 
     /// <summary>The same rows as a PDF shown in the browser, to be printed from there.</summary>
     [HttpGet("print")]
     [HasPermission(PermissionCodes.Procurement.Basic.Items.Item.Print)]
-    public async Task<IActionResult> Print([FromQuery] ListRequest request, [FromQuery] long? categoryId, [FromQuery] long? manufacturerId, CancellationToken cancellationToken) =>
-        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Items, new ListExportFilters(request.ToPage(), request.Status, categoryId, manufacturerId, null), "pdf", Inline: true), cancellationToken), content => this.GeneratedDocument(content, inline: true));
+    public async Task<IActionResult> Print([FromQuery] ListRequest request, [FromQuery] long? productGroupId, [FromQuery] long? manufacturerId, CancellationToken cancellationToken) =>
+        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Items, new ListExportFilters(request.ToPage(), request.Status, productGroupId, manufacturerId, null), "pdf", Inline: true), cancellationToken), content => this.GeneratedDocument(content, inline: true));
 }

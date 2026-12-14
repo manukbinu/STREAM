@@ -57,8 +57,8 @@ export interface RfqSummary {
   readonly version: number;
 }
 
-/** Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer, else through its category. */
-export type SupplyBasis = 'item' | 'manufacturer' | 'category';
+/** Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer, else through its sub group, else through its main group. */
+export type SupplyBasis = 'item' | 'manufacturer' | 'sub_group' | 'main_group';
 
 /** A supplier, by its ID and nothing else: whoever works with RFQs sees a supplier only so, never by its name, e-mail or phone. */
 export interface SupplierId {
@@ -76,14 +76,16 @@ export interface SupplierResolution {
 export const BASIS_WORDS: Readonly<Record<SupplyBasis, string>> = {
   item: 'named on the item',
   manufacturer: "through the item's manufacturer",
-  category: "through the item's category",
+  sub_group: "through the item's sub group",
+  main_group: "through the item's main group",
 };
 
 /** The same as a title for the suppliers of a line: what a tooltip and a screen reader say of the IDs beside it. */
 export const BASIS_TITLES: Readonly<Record<SupplyBasis, string>> = {
   item: 'Suppliers named on the item',
   manufacturer: "Suppliers found through the item's manufacturer",
-  category: "Suppliers found through the item's category",
+  sub_group: "Suppliers found through the item's sub group",
+  main_group: "Suppliers found through the item's main group",
 };
 
 /** The suppliers as they are kept and shown: by ID and nothing else, whatever more the answer carries. */
@@ -240,7 +242,12 @@ export function groupRemarks(reading: Pick<RfqImportDetail, 'warnings'>): { read
 
 /** The item a line that has none would be given: its description for a name, and the ID left for the server to give when the RFQ is saved. */
 export function newItemFor(line: Pick<RfqLineRow, 'description'>): NewItem {
-  return { code: '', name: line.description.replace(/\s+/g, ' ').trim().slice(0, 200), categoryId: null, manufacturerId: null };
+  return {
+    code: '',
+    name: line.description.replace(/\s+/g, ' ').trim().slice(0, 200),
+    productGroupId: null,
+    manufacturerId: null,
+  };
 }
 
 /** Whether a line has no item and has not asked for one. */
@@ -298,7 +305,7 @@ export function lineWords(numbers: readonly number[]): string {
 
 /**
  * What the window an item is added in starts with, for one of the items an RFQ's lines still need: what the first of its lines says of it, and the number the
- * RFQ's customer calls it by. The category and the suppliers are not in a customer's file, so they are left for the person.
+ * RFQ's customer calls it by. The group and the suppliers are not in a customer's file, so they are left for the person.
  */
 export function newItemRequestOf(
   missing: MissingItem,
@@ -352,7 +359,8 @@ export function rfqUpdateWithItems(rfq: RfqDetail, made: ReadonlyMap<number, Mad
 export interface NewItem {
   readonly code: string;
   readonly name: string;
-  readonly categoryId: number | null;
+  /** The sub group the item is listed under, or its main group. */
+  readonly productGroupId: number | null;
   readonly manufacturerId: number | null;
 }
 
@@ -471,7 +479,7 @@ export interface ItemChoice {
   readonly unitCode: string | null;
 }
 
-/** A customer, a unit of measure, an item category and a manufacturer as the forms offer them. */
+/** A customer, a unit of measure, a group of the product groups and a manufacturer as the forms offer them. */
 export interface CustomerChoice {
   readonly id: number;
   readonly code: string;
@@ -484,9 +492,17 @@ export interface UnitChoice {
   readonly name: string;
 }
 
-export interface CategoryChoice {
+/** A main group or a sub group a new item can be listed under. A sub group says which main group it belongs to. */
+export interface ProductGroupChoice {
   readonly id: number;
-  readonly name: string;
+  readonly level: 'main' | 'sub';
+  readonly number: string;
+  readonly description: string;
+  readonly mainGroup: {
+    readonly id: number;
+    readonly number: string;
+    readonly description: string;
+  } | null;
 }
 
 export interface ManufacturerChoice {

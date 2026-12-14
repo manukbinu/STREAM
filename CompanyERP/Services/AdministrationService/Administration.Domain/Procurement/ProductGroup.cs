@@ -69,7 +69,8 @@ public readonly record struct ProductGroupParent(long Id, ProductGroupLevel Leve
 /// <summary>
 /// One entry of the list a customer sorts what it buys into: a main group (12), a sub group of a main group (1220) or a product group of a sub group (122010). All three kinds are
 /// one list with one number each, which is how the customer's own list names them, so a number is held once in the company whatever its kind. What an entry is never changes after it
-/// is made; where it sits can. Items and suppliers are not tied to it yet.
+/// is made; where it sits can. An item is listed under a main group or a sub group, and a supplier is linked to the main groups and sub groups it deals in; the third level is the
+/// list of the products, which are the items, so no item or supplier is tied to an entry of it.
 /// </summary>
 [ActivityScope("Procurement", "Basic")]
 public sealed class ProductGroup : ProcurementEntry

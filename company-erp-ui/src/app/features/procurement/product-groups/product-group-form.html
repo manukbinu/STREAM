@@ -6,14 +6,14 @@
   [canEdit]="canEdit()"
   (editRequested)="context.requestEdit()"
 >
-  <erp-form-section heading="Product group">
+  <erp-form-section heading="Item group">
     <!-- The type is chosen when the group is added and is never changed after: a saved group shows it, as a flat value. -->
     <erp-segmented-control
       label="Type"
       formControlName="level"
       [options]="levelChoices"
       [readonly]="!creating"
-      hint="A main group holds sub groups, and a sub group holds product groups."
+      hint="A main group holds sub groups."
       erpFormSpan="full"
     />
     <erp-text-input label="Number" formControlName="number" required maxlength="20" autocomplete="off" hint="Used once in the company, whatever the type." />

@@ -82,10 +82,16 @@ describe('enquiryStatus', () => {
 
 describe('the words', () => {
   it('says how a supplier was found, shortly and in full', () => {
-    expect(BASIS_LABELS).toEqual({ item: 'Item', manufacturer: 'Manufacturer', category: 'Category' });
+    expect(BASIS_LABELS).toEqual({
+      item: 'Item',
+      manufacturer: 'Manufacturer',
+      sub_group: 'Sub group',
+      main_group: 'Main group',
+    });
     expect(BASIS_EXPLAINED.item).toBe('Named on the item');
     expect(BASIS_EXPLAINED.manufacturer).toContain('manufacturer');
-    expect(BASIS_EXPLAINED.category).toContain('category');
+    expect(BASIS_EXPLAINED.sub_group).toContain('sub group');
+    expect(BASIS_EXPLAINED.main_group).toContain('main group');
   });
 
   it('says why nobody can be asked about a line', () => {

@@ -2,8 +2,8 @@ import { Service } from '@angular/core';
 import { API_PREFIX } from '@erp/core';
 import { map, type Observable } from 'rxjs';
 import { ProcurementApi } from '../record-parts/procurement-api';
+import type { ProductGroupOption } from '../product-groups/product-group-models';
 import type {
-  CategoryChoice,
   CustomerChoice,
   ItemDetail,
   ItemInput,
@@ -26,13 +26,16 @@ export class ItemsApi extends ProcurementApi<ItemSummary, ItemDetail, ItemInput>
     return this.http.get<{ readonly code: string | null }>(`${this.base}/next-code`).pipe(map((next) => next.code ?? null));
   }
 
-  /** Who an enquiry for the item goes to, by supplier ID only, and whether they were found through the item, its manufacturer or its category. */
+  /** Who an enquiry for the item goes to, by supplier ID only, and whether they were found through the item, its manufacturer, its sub group or its main group. */
   suppliersOf(id: number): Observable<ItemSupplierResolution> {
     return this.http.get<ItemSupplierResolution>(`${this.base}/${id}/suppliers`);
   }
 
-  categories(): Observable<readonly CategoryChoice[]> {
-    return this.http.get<readonly CategoryChoice[]>(`${API_PREFIX}/procurement/item-categories/options`);
+  /** The main groups and the sub groups an item can be listed under (a sub group says which main group it belongs to). The third level is the items themselves. */
+  productGroups(): Observable<readonly ProductGroupOption[]> {
+    return this.http.get<readonly ProductGroupOption[]>(
+      `${API_PREFIX}/procurement/product-groups/options`,
+    );
   }
 
   units(): Observable<readonly UnitChoice[]> {

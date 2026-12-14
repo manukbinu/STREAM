@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace CompanyERP.Administration.Infrastructure.Persistence.Configurations;
 
 // Procurement's basic data belongs to the company, not to a branch: company_id and its foreign key and filter come from the platform. Each entry has the key (id, company_id), so
-// what refers to it can say it is one of its own company. A unit, a category, a manufacturer or an item is unique in the company among live rows. What belongs to an entry
+// what refers to it can say it is one of its own company. A unit, a product group, a manufacturer or an item is unique in the company among live rows. What belongs to an entry
 // (aliases, customers' material numbers, suppliers) refers to it by (parent_id, company_id), so no row can belong to another company's entry. A name or a number that must also be
 // unique across the entries (an alias against another unit's code, a material number against another item's) is judged by the handlers, over live entries only: a deleted
 // entry's rows stay where they are, and must not keep a name from a new one.
@@ -62,25 +62,6 @@ internal sealed class UnitAliasConfiguration : IEntityTypeConfiguration<UnitAlia
 
         // What a customer's document is matched against.
         builder.HasIndex(alias => new { alias.CompanyId, alias.NormalizedAlias }).HasDatabaseName("ix_unit_aliases_company_alias");
-    }
-}
-
-internal sealed class ItemCategoryConfiguration : IEntityTypeConfiguration<ItemCategory>
-{
-    public void Configure(EntityTypeBuilder<ItemCategory> builder)
-    {
-        builder.ToTable("item_categories");
-
-        builder.Property(category => category.Name).HasMaxLength(ItemCategory.MaxName).IsRequired();
-        builder.Property(category => category.NormalizedName).HasMaxLength(ItemCategory.MaxName).IsRequired();
-        builder.Property(category => category.IsActive).IsRequired();
-
-        builder.HasAlternateKey(category => new { category.Id, category.CompanyId });
-
-        builder.HasIndex(category => new { category.CompanyId, category.NormalizedName })
-            .IsUnique()
-            .HasDatabaseName("ux_item_categories_company_name")
-            .HasFilter("is_deleted = false");
     }
 }
 
@@ -184,10 +165,11 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
 
         builder.HasAlternateKey(item => new { item.Id, item.CompanyId });
 
-        builder.HasOne<ItemCategory>()
+        // The group an item is listed under is one of the same company. That it is a main group or a sub group is a fact about another row, so the handlers judge it.
+        builder.HasOne<ProductGroup>()
             .WithMany()
-            .HasForeignKey(item => new { item.CategoryId, item.CompanyId })
-            .HasPrincipalKey(category => new { category.Id, category.CompanyId })
+            .HasForeignKey(item => new { item.ProductGroupId, item.CompanyId })
+            .HasPrincipalKey(group => new { group.Id, group.CompanyId })
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
@@ -309,14 +291,14 @@ internal sealed class SupplierManufacturerConfiguration : IEntityTypeConfigurati
     }
 }
 
-internal sealed class SupplierItemCategoryConfiguration : IEntityTypeConfiguration<SupplierItemCategory>
+internal sealed class SupplierProductGroupConfiguration : IEntityTypeConfiguration<SupplierProductGroup>
 {
-    public void Configure(EntityTypeBuilder<SupplierItemCategory> builder)
+    public void Configure(EntityTypeBuilder<SupplierProductGroup> builder)
     {
-        builder.ToTable("supplier_item_categories");
+        builder.ToTable("supplier_product_groups");
 
         builder.Property(link => link.SupplierId).IsRequired();
-        builder.Property(link => link.ItemCategoryId).IsRequired();
+        builder.Property(link => link.ProductGroupId).IsRequired();
 
         builder.HasOne<Supplier>()
             .WithMany()
@@ -324,17 +306,17 @@ internal sealed class SupplierItemCategoryConfiguration : IEntityTypeConfigurati
             .HasPrincipalKey(supplier => new { supplier.Id, supplier.CompanyId })
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne<ItemCategory>()
+        builder.HasOne<ProductGroup>()
             .WithMany()
-            .HasForeignKey(link => new { link.ItemCategoryId, link.CompanyId })
-            .HasPrincipalKey(category => new { category.Id, category.CompanyId })
+            .HasForeignKey(link => new { link.ProductGroupId, link.CompanyId })
+            .HasPrincipalKey(group => new { group.Id, group.CompanyId })
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(link => new { link.SupplierId, link.ItemCategoryId })
+        builder.HasIndex(link => new { link.SupplierId, link.ProductGroupId })
             .IsUnique()
-            .HasDatabaseName("ux_supplier_item_categories_supplier_category")
+            .HasDatabaseName("ux_supplier_product_groups_supplier_group")
             .HasFilter("is_deleted = false");
 
-        builder.HasIndex(link => link.ItemCategoryId).HasDatabaseName("ix_supplier_item_categories_category");
+        builder.HasIndex(link => link.ProductGroupId).HasDatabaseName("ix_supplier_product_groups_group");
     }
 }

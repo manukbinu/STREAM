@@ -20,7 +20,7 @@ public sealed class RfqsTests(PlatformFixture platform)
     private const string Customers = "/api/v1/operations/customers";
     private const string Suppliers = "/api/v1/operations/suppliers";
     private const string Units = "/api/v1/procurement/units-of-measure";
-    private const string Categories = "/api/v1/procurement/item-categories";
+    private const string Groups = "/api/v1/procurement/product-groups";
     private const string Manufacturers = "/api/v1/procurement/manufacturers";
     private const string Items = "/api/v1/procurement/items";
     private const string Since = "2026-03-01";
@@ -69,7 +69,7 @@ public sealed class RfqsTests(PlatformFixture platform)
         .. Records(PermissionCodes.Operations.Basic.Customers.Customer.Page),
         .. Records(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
         .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
-        .. Records(PermissionCodes.Procurement.Basic.ItemCategories.ItemCategory.Page),
+        .. Records(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
         .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
         .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
     ];
@@ -401,7 +401,8 @@ public sealed class RfqsTests(PlatformFixture platform)
     public async Task A_line_that_asks_for_a_new_item_has_it_made_with_the_RFQ_and_the_customers_number_is_remembered_on_it()
     {
         var world = await SetUpAsync();
-        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var main = await CreateAsync(world, Groups, new { level = "main", number = "12", description = "Air conditioning" });
+        var sub = await CreateAsync(world, Groups, new { level = "sub", number = "1220", description = "Breathers", parentId = main.Id() });
         var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
 
         var rfq = await CreateRfqAsync(world, Body(world, ("lines", new object[]
@@ -413,7 +414,7 @@ public sealed class RfqsTests(PlatformFixture platform)
                 ("specification", "Class: BREATHER"),
                 ("unitId", world.Unit),
                 ("partNumber", "EC2DA"),
-                ("newItem", new { code = "ITM-00001", name = "Breather", categoryId = category.Id(), manufacturerId = manufacturer.Id() })),
+                ("newItem", new { code = "ITM-00001", name = "Breather", productGroupId = sub.Id(), manufacturerId = manufacturer.Id() })),
         })));
 
         var line = Rows(rfq, "lines").Single();
@@ -426,7 +427,8 @@ public sealed class RfqsTests(PlatformFixture platform)
         item.Text("specification").ShouldBe("Class: BREATHER");
         item.Text("unit").ShouldBe("EA");
         item.Text("manufacturerPartNumber").ShouldBe("EC2DA");
-        item.Text("category").ShouldBe("Breather");
+        item.GetProperty("subGroup").Text("description").ShouldBe("Breathers");
+        item.GetProperty("mainGroup").Text("description").ShouldBe("Air conditioning");
         item.Text("manufacturer").ShouldBe("COMEM");
         var number = Rows(item, "customerCodes").Single();
         number.Text("materialNumber").ShouldBe("120013161910");

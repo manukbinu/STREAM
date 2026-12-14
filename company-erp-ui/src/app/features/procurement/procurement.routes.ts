@@ -15,12 +15,6 @@ export const PROCUREMENT_ROUTES: Routes = [
     loadComponent: () => import('./items/item-list').then((module) => module.ItemList),
   },
   {
-    path: 'item-categories',
-    title: 'Item categories',
-    canActivate: [permissionGuard(permissions.itemCategory.view)],
-    loadComponent: () => import('./item-categories/item-category-list').then((module) => module.ItemCategoryList),
-  },
-  {
     path: 'manufacturers',
     title: 'Manufacturers',
     canActivate: [permissionGuard(permissions.manufacturer.view)],
@@ -28,7 +22,7 @@ export const PROCUREMENT_ROUTES: Routes = [
   },
   {
     path: 'product-groups',
-    title: 'Product groups',
+    title: 'Item groups',
     canActivate: [permissionGuard(permissions.productGroup.view)],
     loadComponent: () => import('./product-groups/product-group-list').then((module) => module.ProductGroupList),
   },

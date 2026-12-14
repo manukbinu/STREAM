@@ -18,8 +18,9 @@ const item = (id: number, overrides: Partial<ItemSummary> = {}): ItemSummary => 
   id,
   code: `SED-I00${id}`,
   name: `Item ${id}`,
-  categoryId: 4,
-  category: 'Fasteners',
+  productGroupId: 8,
+  mainGroup: { id: 4, number: '12', description: 'Fasteners' },
+  subGroup: { id: 8, number: '1210', description: 'Bolts' },
   unitId: 2,
   unit: 'PCS',
   manufacturerId: 6,
@@ -48,13 +49,51 @@ describe('ItemList', () => {
     opened.length = 0;
     companyId.set(1);
     branchId.set(5);
-    list.mockReset().mockReturnValue(of(pageOf([item(1), item(2, { isActive: false, category: null, unit: null, manufacturer: null, manufacturerPartNumber: null })])));
+    list
+      .mockReset()
+      .mockReturnValue(
+        of(
+          pageOf([
+            item(1),
+            item(2, {
+              isActive: false,
+              productGroupId: null,
+              mainGroup: null,
+              subGroup: null,
+              unit: null,
+              manufacturer: null,
+              manufacturerPartNumber: null,
+            }),
+          ]),
+        ),
+      );
     deactivate.mockReset().mockReturnValue(of({} as ItemDetail));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'items', component: ItemList }]),
         exporter.provider,
-        { provide: ItemsApi, useValue: { address: () => '/api/v1/procurement/items', list, deactivate, activate: vi.fn(), remove: vi.fn(), restore: vi.fn() } },
+        {
+          provide: ItemsApi,
+          useValue: {
+            address: () => '/api/v1/procurement/items',
+            productGroups: () =>
+              of([
+                { id: 4, level: 'main', number: '12', description: 'Fasteners', mainGroup: null },
+                {
+                  id: 8,
+                  level: 'sub',
+                  number: '1210',
+                  description: 'Bolts',
+                  mainGroup: { id: 4, number: '12', description: 'Fasteners' },
+                },
+              ]),
+            list,
+            deactivate,
+            activate: vi.fn(),
+            remove: vi.fn(),
+            restore: vi.fn(),
+          },
+        },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => !withheld.has(code) } },
         { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true) } },
         {
@@ -90,15 +129,36 @@ describe('ItemList', () => {
     return page;
   }
 
-  it('lists each item with its ID, name, category, unit, manufacturer, part number and status', async () => {
+  it('lists each item with its ID, name, main group, sub group, unit, manufacturer, part number and status', async () => {
     const { element } = await loaded();
 
     expect(headingText(element)).toBe('Items');
-    for (const text of ['SED-I001', 'Item 1', 'Fasteners', 'PCS', 'Acme Fasteners', 'AF-100', 'Active', 'Inactive']) {
+    for (const text of [
+      'SED-I001',
+      'Item 1',
+      '12 — Fasteners',
+      '1210 — Bolts',
+      'PCS',
+      'Acme Fasteners',
+      'AF-100',
+      'Active',
+      'Inactive',
+    ]) {
       expect(textOf(element)).toContain(text);
     }
-    expect([...element.querySelectorAll('th')].map((heading) => heading.textContent?.trim())).toEqual(
-      expect.arrayContaining(['Item ID', 'Name', 'Category', 'Unit', 'Manufacturer', 'Manufacturer part no.', 'Status']),
+    expect(
+      [...element.querySelectorAll('th')].map((heading) => heading.textContent?.trim()),
+    ).toEqual(
+      expect.arrayContaining([
+        'Item ID',
+        'Name',
+        'Main group',
+        'Sub group',
+        'Unit',
+        'Manufacturer',
+        'Manufacturer part no.',
+        'Status',
+      ]),
     );
   });
 
@@ -118,9 +178,14 @@ describe('ItemList', () => {
   it('can be sorted by ID, name, manufacturer part number and status', async () => {
     const { element } = await loaded();
 
-    const sortable = [...element.querySelectorAll('th')].filter((heading) => heading.hasAttribute('aria-sort') || heading.querySelector('button')).map((heading) => heading.textContent?.trim());
-    expect(sortable).toEqual(expect.arrayContaining(['Item ID', 'Name', 'Manufacturer part no.', 'Status']));
-    expect(sortable).not.toContain('Category');
+    const sortable = [...element.querySelectorAll('th')]
+      .filter((heading) => heading.hasAttribute('aria-sort') || heading.querySelector('button'))
+      .map((heading) => heading.textContent?.trim());
+    expect(sortable).toEqual(
+      expect.arrayContaining(['Item ID', 'Name', 'Manufacturer part no.', 'Status']),
+    );
+    expect(sortable).not.toContain('Main group');
+    expect(sortable).not.toContain('Sub group');
   });
 
   it('opens the window to add one, with no branch chosen: items belong to the company', async () => {

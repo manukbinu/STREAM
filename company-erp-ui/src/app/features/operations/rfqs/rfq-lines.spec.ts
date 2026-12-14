@@ -47,7 +47,7 @@ describe('RfqLines', () => {
           provide: RfqsApi,
           useValue: {
             units: () => of([{ id: 2, code: 'PCS', name: 'Pieces' }]),
-            categories: () => of([]),
+            productGroups: () => of([]),
             manufacturers: () => of([]),
             findItems: () => of([]),
             nextItemCode: () => of(null),
@@ -133,7 +133,7 @@ describe('RfqLines', () => {
 
   describe('the item of a line', () => {
     it('says an item that is only asked for is new, with the ID it will have', () => {
-      const { element } = render([line({ itemId: null, itemCode: null, itemName: null, suppliers: null, newItem: { code: 'SED-I010', name: 'Gasket', categoryId: null, manufacturerId: null } })]);
+      const { element } = render([line({ itemId: null, itemCode: null, itemName: null, suppliers: null, newItem: { code: 'SED-I010', name: 'Gasket', productGroupId: null, manufacturerId: null } })]);
 
       expect(cells(rows(element)[0])[4]).toBe('New itemSED-I010');
     });
@@ -147,7 +147,7 @@ describe('RfqLines', () => {
 
   describe('an item that is asked for without an ID', () => {
     it('is shown as a new item whose ID is given when the RFQ is saved', () => {
-      const { element } = render([line({ itemId: null, itemCode: null, itemName: null, suppliers: null, newItem: { code: '', name: 'Gasket', categoryId: null, manufacturerId: null } })]);
+      const { element } = render([line({ itemId: null, itemCode: null, itemName: null, suppliers: null, newItem: { code: '', name: 'Gasket', productGroupId: null, manufacturerId: null } })]);
 
       expect(cells(rows(element)[0])[4]).toBe('New itemID given when saved');
     });
@@ -163,14 +163,14 @@ describe('RfqLines', () => {
 
       const made = changed.mock.lastCall?.[0] as RfqLineRow[];
       expect(made[0]).toEqual(line({ description: 'Hex bolt' }));
-      expect(made[1].newItem).toEqual({ code: '', name: 'Gasket 80 mm spiral wound', categoryId: null, manufacturerId: null });
-      expect(made[2].newItem).toEqual({ code: '', name: 'x'.repeat(200), categoryId: null, manufacturerId: null });
+      expect(made[1].newItem).toEqual({ code: '', name: 'Gasket 80 mm spiral wound', productGroupId: null, manufacturerId: null });
+      expect(made[2].newItem).toEqual({ code: '', name: 'x'.repeat(200), productGroupId: null, manufacturerId: null });
       // The lines are otherwise as they were: they name no item, because they ask for one.
       expect(made[1]).toMatchObject({ id: 2, itemId: null, quantity: 12.5, unitId: 2 });
     });
 
     it('leaves a line that asked for an item as it asked, and one that has an item alone', () => {
-      const asked = withoutItem({ id: 2, newItem: { code: 'SED-I010', name: 'Gasket', categoryId: 7, manufacturerId: 6 } });
+      const asked = withoutItem({ id: 2, newItem: { code: 'SED-I010', name: 'Gasket', productGroupId: 7, manufacturerId: 6 } });
       const { element, changed } = render([line(), asked, withoutItem({ id: 3 })]);
 
       buttonByName(element, 'Make new items for the lines without one').click();
@@ -184,7 +184,7 @@ describe('RfqLines', () => {
     it('is offered only while some line has no item, and no more once they all have or have asked for one', () => {
       const none = render([line(), line({ id: 2 })]);
       const some = render([line(), withoutItem({ id: 2 })]);
-      const asked = render([line(), withoutItem({ id: 2, newItem: { code: '', name: 'Gasket', categoryId: null, manufacturerId: null } })]);
+      const asked = render([line(), withoutItem({ id: 2, newItem: { code: '', name: 'Gasket', productGroupId: null, manufacturerId: null } })]);
 
       expect(() => buttonByName(none.element, 'Make new items for the lines without one')).toThrow();
       expect(buttonByName(some.element, 'Make new items for the lines without one')).toBeTruthy();
@@ -206,8 +206,8 @@ describe('RfqLines', () => {
     });
 
     it('leaves the window of such a line as it is: it asks for an ID, which it proposes when the box is ticked', async () => {
-      const blank = withoutItem({ id: 3, newItem: { code: '', name: 'Seal', categoryId: null, manufacturerId: null } });
-      const { element } = render([withoutItem({ id: 2, newItem: { code: 'SED-I010', name: 'Gasket', categoryId: null, manufacturerId: null } }), blank]);
+      const blank = withoutItem({ id: 3, newItem: { code: '', name: 'Seal', productGroupId: null, manufacturerId: null } });
+      const { element } = render([withoutItem({ id: 2, newItem: { code: 'SED-I010', name: 'Gasket', productGroupId: null, manufacturerId: null } }), blank]);
 
       buttonByName(element, 'Edit, Line 2').click();
       await dialogIsOpen();
@@ -233,7 +233,7 @@ describe('RfqLines', () => {
     it('is offered only while some line has no item, and not for lines that have one or have asked for one', () => {
       const none = render([line(), line({ id: 2 })], true, { can: true });
       const some = render([line(), withoutItem({ id: 2 })], true, { can: true });
-      const asked = render([line(), withoutItem({ id: 2, newItem: { code: '', name: 'Gasket', categoryId: null, manufacturerId: null } })], true, { can: true });
+      const asked = render([line(), withoutItem({ id: 2, newItem: { code: '', name: 'Gasket', productGroupId: null, manufacturerId: null } })], true, { can: true });
 
       expect(() => buttonByName(none.element, NAME)).toThrow();
       expect(buttonByName(some.element, NAME)).toBeTruthy();
@@ -292,7 +292,8 @@ describe('RfqLines', () => {
       for (const [basis, words] of [
         ['item', 'Suppliers named on the item'],
         ['manufacturer', "Suppliers found through the item's manufacturer"],
-        ['category', "Suppliers found through the item's category"],
+        ['sub_group', "Suppliers found through the item's sub group"],
+        ['main_group', "Suppliers found through the item's main group"],
       ] as const) {
         const { element } = render([line({ suppliers: { basis, suppliers: [{ id: 3, code: 'SED-S003' }] } })]);
 
@@ -446,7 +447,7 @@ describe('RfqLines', () => {
   it('has no accessibility violations', async () => {
     const { element } = render([
       line(),
-      line({ id: 2, itemId: null, itemCode: null, itemName: null, suppliers: null, newItem: { code: 'SED-I010', name: 'Gasket', categoryId: null, manufacturerId: null } }),
+      line({ id: 2, itemId: null, itemCode: null, itemName: null, suppliers: null, newItem: { code: 'SED-I010', name: 'Gasket', productGroupId: null, manufacturerId: null } }),
       line({ id: 3, suppliers: { basis: null, suppliers: [] } }),
     ]);
 

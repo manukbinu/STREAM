@@ -17,7 +17,7 @@ const NOTHING: NewItemsOutcome = { made: 0, left: 0 };
 /**
  * Completes an RFQ that was made from a customer's files: every line whose item the company does not have yet gets its item made in the item's own window, one
  * window after another, each started with what the file said of it (the name, the specification, the unit, the manufacturer and its part number, the customer's
- * number for it). What the file did not say (the category, the suppliers, the rest) is for the person to fill in before they save. When the last window has been
+ * number for it). What the file did not say (the group, the suppliers, the rest) is for the person to fill in before they save. When the last window has been
  * saved, the RFQ is saved once with every new item named on its lines, so that nothing is left for the RFQ's own window to ask.
  *
  * Closing a window without saving leaves its line without an item, as it was before; when more windows are waiting the person is asked whether to go on to the

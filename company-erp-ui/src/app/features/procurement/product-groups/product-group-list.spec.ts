@@ -143,14 +143,14 @@ describe('ProductGroupList', () => {
     it('lists each group with its number, description and type, the groups above it, and its status, a deleted one as deleted', async () => {
       const { element } = await loaded();
 
-      expect(headingText(element)).toBe('Product groups');
-      for (const text of ['Workshop supplies', 'Cutting tools', 'Hand saws', 'Main group', 'Sub group', 'Product group', 'Active', 'Inactive', 'Deleted']) {
+      expect(headingText(element)).toBe('Item groups');
+      for (const text of ['Workshop supplies', 'Cutting tools', 'Hand saws', 'Main group', 'Sub group', 'Item group', 'Active', 'Inactive', 'Deleted']) {
         expect(textOf(element)).toContain(text);
       }
       expect([...element.querySelectorAll('th')].map((heading) => heading.textContent?.trim())).toEqual(expect.arrayContaining(['Number', 'Description', 'Type', 'Main group', 'Sub group', 'Status']));
     });
 
-    it('says the main group and the sub group of a product group by their numbers, and nothing for a main group', async () => {
+    it('says the main group and the sub group of a item group by their numbers, and nothing for a main group', async () => {
       const { element } = await loaded();
 
       // The number is the row's heading cell; the table also holds a hidden skeleton of rows that shows while it loads.
@@ -181,9 +181,9 @@ describe('ProductGroupList', () => {
     });
 
     it('opens at a type from the address', async () => {
-      await open('/product-groups?level=product');
+      await open('/product-groups?level=main');
 
-      await vi.waitFor(() => expect(lastAsk()).toMatchObject({ level: 'product' }));
+      await vi.waitFor(() => expect(lastAsk()).toMatchObject({ level: 'main' }));
     });
 
     it('offers the main groups to narrow it to, by number, and asks for the group and everything under it', async () => {
@@ -215,11 +215,11 @@ describe('ProductGroupList', () => {
   });
 
   describe('adding, looking, changing and deleting', () => {
-    it('opens the window to add one, with no branch chosen: product groups belong to the company', async () => {
+    it('opens the window to add one, with no branch chosen: item groups belong to the company', async () => {
       branchId.set(null);
       const { element } = await loaded();
 
-      buttonByName(element, 'Add product group').click();
+      buttonByName(element, 'Add item group').click();
 
       await vi.waitFor(() => expect(opened).toEqual([{ mode: 'create' }]));
     });
@@ -253,7 +253,7 @@ describe('ProductGroupList', () => {
       withheld.add('procurement.basic.product-groups.product-group.create');
       const { element } = await loaded();
 
-      expect(() => buttonByName(element, 'Add product group')).toThrow();
+      expect(() => buttonByName(element, 'Add item group')).toThrow();
       expect(() => buttonByName(element, 'Import')).toThrow();
     });
   });
@@ -266,7 +266,7 @@ describe('ProductGroupList', () => {
 
       await vi.waitFor(() => expect(windows).toHaveLength(1));
       expect(windows[0].component).toBe(ProductGroupImportDialog);
-      expect(windows[0].config).toEqual({ title: 'Import product groups', mode: 'create', size: 'auto' });
+      expect(windows[0].config).toEqual({ title: 'Import item groups', mode: 'create', size: 'auto' });
     });
 
     it('reads the list and the main groups again when something was imported', async () => {
@@ -314,7 +314,7 @@ describe('ProductGroupList', () => {
   });
 
   describe('printing and exporting', () => {
-    const MENU = 'Print or export product groups';
+    const MENU = 'Print or export item groups';
     const PRINT = 'procurement.basic.product-groups.product-group.print';
     const EXPORT = 'procurement.basic.product-groups.product-group.export';
 
@@ -335,17 +335,17 @@ describe('ProductGroupList', () => {
     });
 
     it('prints what the list shows, with its type, main group, search, status and sort and without its paging', async () => {
-      const { element } = await show('/product-groups?level=product&mainGroupId=10&q=saw&status=active&sort=number:desc&page=3');
+      const { element } = await show('/product-groups?level=sub&mainGroupId=10&q=saw&status=active&sort=number:desc&page=3');
 
       await chooseFromExportMenu(element, MENU, 'Print');
 
       await vi.waitFor(() => expect(exporter.openInNewTab).toHaveBeenCalledTimes(1));
-      expect(exporter.openInNewTab).toHaveBeenCalledWith('/api/v1/procurement/product-groups/print', 'Product groups.pdf', {
+      expect(exporter.openInNewTab).toHaveBeenCalledWith('/api/v1/procurement/product-groups/print', 'Item groups.pdf', {
         sortBy: 'number',
         sortDirection: 'desc',
         search: 'saw',
         status: 'active',
-        level: 'product',
+        level: 'sub',
         mainGroupId: '10',
       });
       expect(exporter.download).not.toHaveBeenCalled();
@@ -357,12 +357,12 @@ describe('ProductGroupList', () => {
 
       await chooseFromExportMenu(element, MENU, 'Download PDF');
       await vi.waitFor(() => expect(exporter.download).toHaveBeenCalledTimes(1));
-      expect(exporter.download).toHaveBeenLastCalledWith('/api/v1/procurement/product-groups/export', 'Product groups.pdf', { ...asked, format: 'pdf' });
+      expect(exporter.download).toHaveBeenLastCalledWith('/api/v1/procurement/product-groups/export', 'Item groups.pdf', { ...asked, format: 'pdf' });
 
       await vi.waitFor(() => expect(document.querySelector('.cdk-overlay-container [role="menu"]')).toBeNull());
       await chooseFromExportMenu(element, MENU, 'Download Excel');
       await vi.waitFor(() => expect(exporter.download).toHaveBeenCalledTimes(2));
-      expect(exporter.download).toHaveBeenLastCalledWith('/api/v1/procurement/product-groups/export', 'Product groups.xlsx', { ...asked, format: 'xlsx' });
+      expect(exporter.download).toHaveBeenLastCalledWith('/api/v1/procurement/product-groups/export', 'Item groups.xlsx', { ...asked, format: 'xlsx' });
     });
 
     it('offers only Print to a person who may print and not export', async () => {

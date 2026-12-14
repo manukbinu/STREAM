@@ -75,9 +75,6 @@ public static class ProductGroupListReader
         ["SG"] = ProductGroupLevel.Sub,
         ["SUB"] = ProductGroupLevel.Sub,
         ["SUB GROUP"] = ProductGroupLevel.Sub,
-        ["PG"] = ProductGroupLevel.Product,
-        ["PRODUCT"] = ProductGroupLevel.Product,
-        ["PRODUCT GROUP"] = ProductGroupLevel.Product,
     };
 
     /// <summary>Reads the list, or says nothing (null) when the document is not a workbook with the header row of one.</summary>
@@ -189,8 +186,8 @@ public static class ProductGroupListReader
                 "row_unknown_kind",
                 ReadSeverity.Warning,
                 kindText.Length == 0
-                    ? $"Row {row} is left out: it does not say whether it is a main group (MG), a sub group (SG) or a product group (PG)."
-                    : $"Row {row} is left out: '{kindText}' is not MG, SG or PG.");
+                    ? $"Row {row} is left out: it does not say whether it is a main group (MG) or a sub group (SG)."
+                    : $"Row {row} is left out: '{kindText}' is not MG or SG.");
         }
 
         if (number is null)

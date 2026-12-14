@@ -52,7 +52,9 @@ describe('SupplierItems', () => {
     const { element } = render();
 
     expect(textOf(element)).toContain('No items named');
-    expect(textOf(element)).toContain('Items this supplier is not named for are asked of it through their manufacturer or category.');
+    expect(textOf(element)).toContain(
+      'Items this supplier is not named for are asked of it through their manufacturer, sub group or main group.',
+    );
   });
 
   it('shows each item by its ID and name, and says so for one that is switched off', () => {

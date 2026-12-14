@@ -5,12 +5,12 @@ import { RecordsApi } from '@erp/core/records';
 import { map, type Observable } from 'rxjs';
 import type { RfqEnquiryPlan, SaveEnquiryPlanInput } from './rfq-enquiry-models';
 import type {
-  CategoryChoice,
   CustomerChoice,
   ImportOptions,
   ImportRfqInput,
   ItemChoice,
   ManufacturerChoice,
+  ProductGroupChoice,
   RfqDetail,
   RfqFile,
   RfqImportDetail,
@@ -107,8 +107,11 @@ export class RfqsApi extends RecordsApi<RfqSummary, RfqDetail, RfqInput> {
     return this.http.get<readonly UnitChoice[]>(`${API_PREFIX}/procurement/units-of-measure/options`);
   }
 
-  categories(): Observable<readonly CategoryChoice[]> {
-    return this.http.get<readonly CategoryChoice[]>(`${API_PREFIX}/procurement/item-categories/options`);
+  /** The main groups and sub groups a new item can be listed under. */
+  productGroups(): Observable<readonly ProductGroupChoice[]> {
+    return this.http.get<readonly ProductGroupChoice[]>(
+      `${API_PREFIX}/procurement/product-groups/options`,
+    );
   }
 
   manufacturers(): Observable<readonly ManufacturerChoice[]> {

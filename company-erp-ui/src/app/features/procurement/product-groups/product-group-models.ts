@@ -1,16 +1,16 @@
 import type { BadgeTone } from '@erp/ui';
 
-/** The three levels of the list, as the server spells them: a main group holds sub groups, and a sub group holds product groups. */
+/** The three levels of the list, as the server spells them: a main group holds sub groups, and a sub group holds item groups. */
 export type ProductGroupLevel = 'main' | 'sub' | 'product';
 
-/** The groups another group can sit under: a sub group sits under a main group, and a product group under a sub group. */
+/** The groups another group can sit under: a sub group sits under a main group, and a item group under a sub group. */
 export type ParentLevel = 'main' | 'sub';
 
 /** What each level is called on screen. */
 export const LEVEL_LABELS: Readonly<Record<ProductGroupLevel, string>> = {
   main: 'Main group',
   sub: 'Sub group',
-  product: 'Product group',
+  product: 'Item group',
 };
 
 /** The colour of each level's badge: a kind of group, not a status. */
@@ -27,7 +27,6 @@ export const LEVEL_FILTER_OPTIONS: readonly { readonly value: LevelFilter; reado
   { value: 'all', label: 'All types' },
   { value: 'main', label: 'Main groups' },
   { value: 'sub', label: 'Sub groups' },
-  { value: 'product', label: 'Product groups' },
 ];
 
 export const LEVEL_FILTER_VALUES: readonly LevelFilter[] = LEVEL_FILTER_OPTIONS.map((option) => option.value);
@@ -39,7 +38,7 @@ export interface GroupReference {
   readonly description: string;
 }
 
-/** A product group as the API sends it: a row of the list and the record itself. */
+/** A item group as the API sends it: a row of the list and the record itself. */
 export interface ProductGroup {
   readonly id: number;
   readonly level: ProductGroupLevel;
@@ -48,11 +47,11 @@ export interface ProductGroup {
   readonly isActive: boolean;
   readonly isDeleted: boolean;
   readonly version: number;
-  /** The group it sits under: its main group for a sub group, its sub group for a product group; none for a main group. */
+  /** The group it sits under: its main group for a sub group, its sub group for a item group; none for a main group. */
   readonly parentId: number | null;
-  /** The main group it belongs to: its own parent for a sub group, its sub group's parent for a product group; none for a main group. */
+  /** The main group it belongs to: its own parent for a sub group, its sub group's parent for a item group; none for a main group. */
   readonly mainGroup: GroupReference | null;
-  /** The sub group a product group sits under; none for the other two. */
+  /** The sub group a item group sits under; none for the other two. */
   readonly subGroup: GroupReference | null;
 }
 
@@ -85,7 +84,7 @@ export interface ProductGroupImportRemark {
   readonly message: string;
 }
 
-/** What reading an Excel list of product groups found, and, once it is imported, what was done. */
+/** What reading an Excel list of item groups found, and, once it is imported, what was done. */
 export interface ProductGroupImportResult {
   /** False for a check, which saves nothing; true once the groups are saved. */
   readonly committed: boolean;

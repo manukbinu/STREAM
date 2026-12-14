@@ -31,8 +31,22 @@
       <erp-form-grid>
         <erp-text-input label="Item ID" formControlName="newItemCode" required maxlength="30" autocomplete="off" [hint]="codeHint()" />
         <erp-text-input label="Item name" formControlName="newItemName" required maxlength="200" />
-        <erp-select label="Category" formControlName="newItemCategoryId" [options]="categoryOptions()" [loading]="categoriesLoading()" searchable clearable />
-        <erp-select label="Manufacturer" formControlName="newItemManufacturerId" [options]="manufacturerOptions()" [loading]="manufacturersLoading()" searchable clearable />
+        <erp-select
+          label="Group"
+          formControlName="newItemProductGroupId"
+          [options]="groupOptions()"
+          [loading]="groupsLoading()"
+          searchable
+          clearable
+        />
+        <erp-select
+          label="Manufacturer"
+          formControlName="newItemManufacturerId"
+          [options]="manufacturerOptions()"
+          [loading]="manufacturersLoading()"
+          searchable
+          clearable
+        />
       </erp-form-grid>
     }
   </erp-form-section>

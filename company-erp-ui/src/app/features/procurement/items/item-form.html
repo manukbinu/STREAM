@@ -17,12 +17,59 @@
           <erp-form-grid>
             <erp-text-input label="Item ID" formControlName="code" required maxlength="30" autocomplete="off" [hint]="codeHint()" />
             <erp-text-input label="Name" formControlName="name" required maxlength="200" />
-            <erp-textarea label="Specification" formControlName="specification" [rows]="8" [maxlength]="4000" counter erpFormSpan="full" />
-            <erp-select label="Category" formControlName="categoryId" [options]="categoryOptions()" searchable clearable [readonly]="viewing" />
-            <erp-select label="Unit of measure" formControlName="unitId" [options]="unitOptions()" searchable clearable [readonly]="viewing" />
-            <erp-select label="Manufacturer" formControlName="manufacturerId" [options]="manufacturerOptions()" searchable clearable [readonly]="viewing" />
-            <erp-text-input label="Manufacturer part number" formControlName="manufacturerPartNumber" maxlength="100" autocomplete="off" />
-            <erp-switch label="Status" onText="Active" offText="Inactive" formControlName="isActive" />
+            <erp-textarea
+              label="Specification"
+              formControlName="specification"
+              [rows]="8"
+              [maxlength]="4000"
+              counter
+              erpFormSpan="full"
+            />
+            <erp-select
+              label="Main group"
+              formControlName="mainGroupId"
+              [options]="mainGroupOptions()"
+              searchable
+              clearable
+              [readonly]="viewing"
+            />
+            <erp-select
+              label="Sub group"
+              formControlName="subGroupId"
+              [options]="subGroupOptions()"
+              [emptyText]="subGroupEmpty()"
+              searchable
+              clearable
+              [readonly]="viewing"
+            />
+            <erp-select
+              label="Unit of measure"
+              formControlName="unitId"
+              [options]="unitOptions()"
+              searchable
+              clearable
+              [readonly]="viewing"
+            />
+            <erp-select
+              label="Manufacturer"
+              formControlName="manufacturerId"
+              [options]="manufacturerOptions()"
+              searchable
+              clearable
+              [readonly]="viewing"
+            />
+            <erp-text-input
+              label="Manufacturer part number"
+              formControlName="manufacturerPartNumber"
+              maxlength="100"
+              autocomplete="off"
+            />
+            <erp-switch
+              label="Status"
+              onText="Active"
+              offText="Inactive"
+              formControlName="isActive"
+            />
           </erp-form-grid>
         </ng-container>
       </ng-template>

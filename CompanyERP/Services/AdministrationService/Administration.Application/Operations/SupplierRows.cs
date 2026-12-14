@@ -1,4 +1,5 @@
 using CompanyERP.Administration.Application.Abstractions;
+using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Administration.Domain.Procurement;
@@ -67,13 +68,15 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             }
         }
 
-        if (input.ItemCategoryIds is { } categories)
+        // The groups a supplier deals in are main groups and sub groups: the third level is the list of the items themselves.
+        if (input.ProductGroupIds is { } groups)
         {
-            var held = await db.SupplierItemCategories.Where(link => link.SupplierId == currentId).Select(link => link.ItemCategoryId).ToListAsync(cancellationToken);
-            var added = categories.Distinct().Where(id => !held.Contains(id)).ToList();
-            if (added.Count > 0 && await db.ItemCategories.CountAsync(candidate => added.Contains(candidate.Id) && candidate.IsActive, cancellationToken) != added.Count)
+            var held = await db.SupplierProductGroups.Where(link => link.SupplierId == currentId).Select(link => link.ProductGroupId).ToListAsync(cancellationToken);
+            var added = groups.Distinct().Where(id => !held.Contains(id)).ToList();
+            if (added.Count > 0
+                && await db.ProductGroups.CountAsync(candidate => added.Contains(candidate.Id) && candidate.IsActive && candidate.Level != ProductGroupLevel.Product, cancellationToken) != added.Count)
             {
-                return SupplierErrors.OnField("supplier.item_category_unavailable", "itemCategoryIds", "Some of these item categories cannot be chosen.");
+                return SupplierErrors.OnField("supplier.product_group_unavailable", "productGroupIds", "Some of these groups cannot be chosen. Choose main groups or sub groups.");
             }
         }
 
@@ -222,9 +225,9 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             await ApplyManufacturersAsync(supplier, [.. manufacturers.Distinct()], change, cancellationToken);
         }
 
-        if (input.ItemCategoryIds is { } categories)
+        if (input.ProductGroupIds is { } groups)
         {
-            await ApplyItemCategoriesAsync(supplier, [.. categories.Distinct()], change, cancellationToken);
+            await ApplyProductGroupsAsync(supplier, [.. groups.Distinct()], change, cancellationToken);
         }
 
         if (input.ItemIds is { } items)
@@ -384,31 +387,29 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             held.Where(link => !removed.Contains(link)).Select(link => link.ManufacturerId).Concat(added).Select(manufacturerId => names.GetValueOrDefault(manufacturerId)).ToList());
     }
 
-    private async Task ApplyItemCategoriesAsync(Supplier supplier, List<long> wanted, RelatedChange change, CancellationToken cancellationToken)
+    private async Task ApplyProductGroupsAsync(Supplier supplier, List<long> wanted, RelatedChange change, CancellationToken cancellationToken)
     {
         var id = supplier.Id;
-        var held = await db.SupplierItemCategories.Where(link => link.SupplierId == id).ToListAsync(cancellationToken);
-        var removed = held.Where(link => !wanted.Contains(link.ItemCategoryId)).ToList();
-        var added = wanted.Where(categoryId => held.All(link => link.ItemCategoryId != categoryId)).ToList();
+        var held = await db.SupplierProductGroups.Where(link => link.SupplierId == id).ToListAsync(cancellationToken);
+        var removed = held.Where(link => !wanted.Contains(link.ProductGroupId)).ToList();
+        var added = wanted.Where(groupId => held.All(link => link.ProductGroupId != groupId)).ToList();
         if (removed.Count == 0 && added.Count == 0)
         {
             return;
         }
 
-        db.SupplierItemCategories.RemoveRange(removed);
-        foreach (var categoryId in added)
+        db.SupplierProductGroups.RemoveRange(removed);
+        foreach (var groupId in added)
         {
-            db.SupplierItemCategories.Add(SupplierItemCategory.Create(supplier, categoryId));
+            db.SupplierProductGroups.Add(SupplierProductGroup.Create(supplier, groupId));
         }
 
-        var named = held.Select(link => link.ItemCategoryId).Concat(wanted).Distinct().ToList();
-        var names = await db.ItemCategoriesIncludingDeleted().AsNoTracking()
-            .Where(category => named.Contains(category.Id))
-            .ToDictionaryAsync(category => category.Id, category => category.Name, cancellationToken);
+        var named = held.Select(link => (long?)link.ProductGroupId).Concat(wanted.Select(groupId => (long?)groupId)).Distinct().ToList();
+        var names = await db.ProductGroupLabelsAsync(named, cancellationToken);
         change.Add(
-            "item categories",
-            held.Select(link => names.GetValueOrDefault(link.ItemCategoryId)).ToList(),
-            held.Where(link => !removed.Contains(link)).Select(link => link.ItemCategoryId).Concat(added).Select(categoryId => names.GetValueOrDefault(categoryId)).ToList());
+            "product groups",
+            held.Select(link => names.GetValueOrDefault(link.ProductGroupId)).ToList(),
+            held.Where(link => !removed.Contains(link)).Select(link => link.ProductGroupId).Concat(added).Select(groupId => names.GetValueOrDefault(groupId)).ToList());
     }
 
     /// <summary>

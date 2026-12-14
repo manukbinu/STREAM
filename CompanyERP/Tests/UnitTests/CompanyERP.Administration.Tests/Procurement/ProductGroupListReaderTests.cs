@@ -17,26 +17,24 @@ public sealed class ProductGroupListReaderTests
     private static string[] Row(string mainGroup, string subGroup, string number, string description, string kind) => [mainGroup, subGroup, number, description, kind];
 
     [Fact]
-    public void The_three_kinds_of_row_are_read_with_their_numbers_their_descriptions_and_where_they_say_they_sit()
+    public void The_two_kinds_of_row_are_read_with_their_numbers_their_descriptions_and_where_they_say_they_sit()
     {
         var reading = ProductGroupListReader.Read(Sheet(
             Header,
             Row("10", "", "10", "Hand tools", "MG"),
             Row("10", "1010", "1010", "Wrenches", "SG"),
-            Row("10", "1010", "101010", "Spanners", "PG"),
-            Row("10", "1010", "101020", "Sockets", "PG")))!;
+            Row("11", "", "11", "Power tools", "MG")))!;
 
-        reading.RowsRead.ShouldBe(4);
-        (reading.Main, reading.Sub, reading.Product, reading.Refused).ShouldBe((1, 1, 2, 0));
+        reading.RowsRead.ShouldBe(3);
+        (reading.Main, reading.Sub, reading.Product, reading.Refused).ShouldBe((2, 1, 0, 0));
         reading.Remarks.ShouldBeEmpty();
         reading.Rows.Select(row => (row.Row, row.Level, row.Number, row.Description, row.MainGroupNumber, row.SubGroupNumber)).ShouldBe(
         [
             (2, ProductGroupLevel.Main, "10", "Hand tools", "10", null),
             (3, ProductGroupLevel.Sub, "1010", "Wrenches", "10", "1010"),
-            (4, ProductGroupLevel.Product, "101010", "Spanners", "10", "1010"),
-            (5, ProductGroupLevel.Product, "101020", "Sockets", "10", "1010"),
+            (4, ProductGroupLevel.Main, "11", "Power tools", "11", null),
         ]);
-        reading.Numbers.ShouldBe(["10", "1010", "101010", "101020"], ignoreOrder: true);
+        reading.Numbers.ShouldBe(["10", "1010", "11"], ignoreOrder: true);
     }
 
     [Fact]
@@ -47,12 +45,12 @@ public sealed class ProductGroupListReaderTests
             ["", "", "", "", ""],
             ["Description", "Type", "Main group", "Number", "Sub group"],
             ["Wrenches", "sg", "10", "1010", ""],
-            ["Spanners", "Product group", "10", "101010", "1010"]))!;
+            ["Power tools", "main", "11", "11", ""]))!;
 
         reading.Rows.Select(row => (row.Row, row.Level, row.Number, row.MainGroupNumber, row.SubGroupNumber)).ShouldBe(
         [
             (4, ProductGroupLevel.Sub, "1010", "10", null),
-            (5, ProductGroupLevel.Product, "101010", "10", "1010"),
+            (5, ProductGroupLevel.Main, "11", "11", null),
         ]);
     }
 
@@ -61,11 +59,11 @@ public sealed class ProductGroupListReaderTests
     {
         var reading = ProductGroupListReader.Read(Sheet(
             Header,
-            Row("10", "1010", "101010", "  Open  end spanners \t", "PG "),
-            Row("10", "1010", "101020", "Sockets", " pg")))!;
+            Row("10", "", "10", "  Hand  tools \t", "MG "),
+            Row("10", "1010", "1010", "Wrenches", " sg")))!;
 
-        reading.Rows.Select(row => row.Description).ShouldBe(["Open end spanners", "Sockets"]);
-        reading.Rows.ShouldAllBe(row => row.Level == ProductGroupLevel.Product);
+        reading.Rows.Select(row => row.Description).ShouldBe(["Hand tools", "Wrenches"]);
+        reading.Rows.Select(row => row.Level).ShouldBe([ProductGroupLevel.Main, ProductGroupLevel.Sub]);
     }
 
     [Fact]
@@ -126,6 +124,27 @@ public sealed class ProductGroupListReaderTests
         ]);
         reading.Remarks[1].Message.ShouldContain("'XX'");
         reading.Numbers.ShouldContain("11", "a row that is left out still names its number: the group is not 'missing from the list'");
+    }
+
+    [Theory]
+    [InlineData("PG")]
+    [InlineData("PRODUCT")]
+    [InlineData("Product group")]
+    public void A_row_of_the_old_third_level_is_left_out_with_a_remark_and_the_others_are_read(string kind)
+    {
+        var reading = ProductGroupListReader.Read(Sheet(
+            Header,
+            Row("10", "", "10", "Hand tools", "MG"),
+            Row("10", "1010", "101010", "Spanners", kind),
+            Row("10", "1010", "1010", "Wrenches", "SG")))!;
+
+        reading.RowsRead.ShouldBe(3);
+        (reading.Main, reading.Sub, reading.Product, reading.Refused).ShouldBe((1, 1, 0, 1));
+        reading.Rows.Select(row => row.Number).ShouldBe(["10", "1010"]);
+        var remark = reading.Remarks.ShouldHaveSingleItem();
+        (remark.Row, remark.Code, remark.Severity).ShouldBe((3, "row_unknown_kind", ReadSeverity.Warning));
+        remark.Message.ShouldContain("is not MG or SG");
+        reading.Numbers.ShouldContain("101010");
     }
 
     [Fact]

@@ -10,7 +10,7 @@ import { ITEM_START } from './item-start';
  * when they closed it without saving. It is the Procurement side of `ITEM_CREATOR` (docs/adr/0053): the application's root hands it to the screens that need an
  * item made without importing this feature.
  *
- * The window is the item's own, with every tab and every check of an item added from the list, so whatever the file did not say (the category, the suppliers, the
+ * The window is the item's own, with every tab and every check of an item added from the list, so whatever the file did not say (the main group and sub group, the suppliers, the
  * rest) is for the person to fill in. It has no Save and New: whoever asked opens the next window, if there is one, when this one has closed.
  */
 export async function createItem(parent: Injector, request: NewItemRequest): Promise<MadeItem | undefined> {

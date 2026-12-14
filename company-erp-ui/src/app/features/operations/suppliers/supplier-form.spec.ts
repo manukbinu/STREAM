@@ -56,9 +56,9 @@ const SUPPLIER: SupplierDetail = {
   contacts: [{ id: 11, name: 'Aisha', number: '050 1', designation: 'Sales', email: null }],
   documents: [],
   manufacturerIds: [6],
-  itemCategoryIds: [4],
+  productGroupIds: [4],
   manufacturers: [{ id: 6, name: 'Acme Fasteners' }],
-  itemCategories: [{ id: 4, name: 'Fasteners' }],
+  productGroups: [{ id: 4, name: '12 — Fasteners' }],
   itemIds: [31],
   items: [{ id: 31, code: 'ITM-00031', name: 'Hex bolt M8', isActive: true }],
   branchId: 2,
@@ -78,7 +78,7 @@ describe('SupplierForm', () => {
   const nextCode = vi.fn();
   const duplicates = vi.fn();
   const manufacturers = vi.fn();
-  const itemCategories = vi.fn();
+  const productGroups = vi.fn();
   const findItems = vi.fn();
 
   beforeEach(() => {
@@ -93,10 +93,10 @@ describe('SupplierForm', () => {
         { id: 7, name: 'Bolt & Co' },
       ]),
     );
-    itemCategories.mockReset().mockReturnValue(
+    productGroups.mockReset().mockReturnValue(
       of([
-        { id: 4, name: 'Fasteners' },
-        { id: 5, name: 'Pipes' },
+        { id: 4, name: '12 — Fasteners' },
+        { id: 5, name: '14 — Pipes' },
       ]),
     );
     findItems.mockReset().mockReturnValue(
@@ -121,7 +121,7 @@ describe('SupplierForm', () => {
             paymentSchedules: () => of([{ id: 3, name: '30 Days' }]),
             terms: () => of([{ id: 8, title: 'Supply terms', body: 'Deliver to our yard.' }]),
             manufacturers,
-            itemCategories,
+            productGroups,
             findItems,
           },
         },
@@ -210,7 +210,7 @@ describe('SupplierForm', () => {
       documents: [],
       // Both lists are sent even when the supplier deals in nothing, so that the server never has to guess.
       manufacturerIds: [],
-      itemCategoryIds: [],
+      productGroupIds: [],
       itemIds: [],
     });
   });
@@ -286,7 +286,7 @@ describe('SupplierForm', () => {
       contacts: SUPPLIER.contacts,
       documents: [],
       manufacturerIds: [6],
-      itemCategoryIds: [4],
+      productGroupIds: [4],
       itemIds: [31],
       version: 41,
     });
@@ -371,22 +371,32 @@ describe('SupplierForm', () => {
     const tab = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((each) => textOf(each).startsWith(name)) as HTMLButtonElement;
     const selectedTab = () => textOf(dialog().querySelector('[role="tab"][aria-selected="true"]') as Element);
 
-    it('says how an enquiry finds its suppliers, and shows the manufacturers and item categories the supplier deals in by name', async () => {
+    it('says how an enquiry finds its suppliers, and shows the manufacturers and product groups the supplier deals in by name', async () => {
       await open('edit', SUPPLIER);
 
       expect(textOf(dialog())).toContain(
-        'An enquiry for an item goes to the suppliers named on the item; if none, to the ones that deal in its manufacturer; if none, to the ones that deal in its category.',
+        'An enquiry for an item goes to the suppliers named on the item; if none, to the ones that deal in its manufacturer; if none, to the ones that deal in its sub group; if none, to the ones that deal in its main group.',
       );
-      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
-      expect(chipsOf(dialog(), 'Item categories it deals in')).toEqual(['Fasteners']);
+      await vi.waitFor(() =>
+        expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']),
+      );
+      expect(chipsOf(dialog(), 'Main groups and sub groups it deals in')).toEqual([
+        '12 — Fasteners',
+      ]);
       expect(textOf(tab('Supplies'))).toBe('Supplies 3');
     });
 
-    it('offers the manufacturers and the item categories that are active, and nothing else', async () => {
+    it('offers the manufacturers and the groups that are active, and nothing else', async () => {
       await open('edit', SUPPLIER);
 
-      expect(await optionsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners', 'Bolt & Co']);
-      expect(await optionsOf(dialog(), 'Item categories it deals in')).toEqual(['Fasteners', 'Pipes']);
+      expect(await optionsOf(dialog(), 'Manufacturers it deals in')).toEqual([
+        'Acme Fasteners',
+        'Bolt & Co',
+      ]);
+      expect(await optionsOf(dialog(), 'Main groups and sub groups it deals in')).toEqual([
+        '12 — Fasteners',
+        '14 — Pipes',
+      ]);
     });
 
     it('sends the ones that were chosen and the ones that were taken away, both lists whole', async () => {
@@ -395,11 +405,14 @@ describe('SupplierForm', () => {
       await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
 
       await chooseMany(dialog(), 'Manufacturers it deals in', 'Bolt & Co');
-      await chooseMany(dialog(), 'Item categories it deals in', 'Fasteners');
+      await chooseMany(dialog(), 'Main groups and sub groups it deals in', 'Fasteners');
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
 
-      expect(update.mock.calls[0][1]).toMatchObject({ manufacturerIds: [6, 7], itemCategoryIds: [] });
+      expect(update.mock.calls[0][1]).toMatchObject({
+        manufacturerIds: [6, 7],
+        productGroupIds: [],
+      });
     });
 
     it('keeps a manufacturer it deals in that is no longer offered, by its name, so that it can be seen and taken away', async () => {
@@ -446,8 +459,12 @@ describe('SupplierForm', () => {
     it('is only looked at in a view', async () => {
       await open('view', SUPPLIER);
 
-      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
-      expect(chipsOf(dialog(), 'Item categories it deals in')).toEqual(['Fasteners']);
+      await vi.waitFor(() =>
+        expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']),
+      );
+      expect(chipsOf(dialog(), 'Main groups and sub groups it deals in')).toEqual([
+        '12 — Fasteners',
+      ]);
     });
 
     describe('the items it is named for', () => {

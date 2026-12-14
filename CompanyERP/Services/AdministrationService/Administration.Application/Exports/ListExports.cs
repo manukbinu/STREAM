@@ -19,7 +19,6 @@ namespace CompanyERP.Administration.Application.Exports;
 public static class ExportLists
 {
     public const string UnitsOfMeasure = "units-of-measure";
-    public const string ItemCategories = "item-categories";
     public const string Manufacturers = "manufacturers";
     public const string ProductGroups = "product-groups";
     public const string Items = "items";
@@ -27,7 +26,7 @@ public static class ExportLists
 }
 
 /// <summary>What a list was filtered by, exactly as its screen sent it: the page is ignored (everything is taken), the sort and the search are kept.</summary>
-public sealed record ListExportFilters(PageRequest Page, string? Status, long? CategoryId, long? ManufacturerId, long? CustomerId, string? Level = null, long? MainGroupId = null);
+public sealed record ListExportFilters(PageRequest Page, string? Status, long? ProductGroupId, long? ManufacturerId, long? CustomerId, string? Level = null, long? MainGroupId = null);
 
 /// <summary>Every row of a list, as the list itself would show them (same query, same filters, same rights over branches), as a file: <c>xlsx</c> or <c>pdf</c>; or, to print, the PDF shown in the browser.</summary>
 public sealed record ExportListQuery(string List, ListExportFilters Filters, string? Format, bool Inline) : IRequest<RecordFileContent>;
@@ -102,23 +101,6 @@ internal sealed class UnitsExportSource(IHandler<ListUnitsOfMeasureQuery, PagedR
     }
 }
 
-internal sealed class ItemCategoriesExportSource(IHandler<ListItemCategoriesQuery, PagedResult<ItemCategoryDetail>> list) : IListExportSource
-{
-    public string List => ExportLists.ItemCategories;
-
-    public string Title => "Item categories";
-
-    public IReadOnlyList<TableColumn> Columns { get; } = [new("Name", 3), new("Status", 1)];
-
-    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
-    {
-        var result = await list.HandleAsync(new ListItemCategoriesQuery(page, filters.Status), cancellationToken);
-        return result.IsFailure
-            ? result.Error
-            : new ExportPage(result.Value.TotalCount, [.. result.Value.Items.Select(category => ExportText.Cells(category.Name, ExportText.Status(category.IsActive, category.IsDeleted)))]);
-    }
-}
-
 internal sealed class ProductGroupsExportSource(IHandler<ListProductGroupsQuery, PagedResult<ProductGroupDetail>> list) : IListExportSource
 {
     public string List => ExportLists.ProductGroups;
@@ -183,16 +165,27 @@ internal sealed class ItemsExportSource(IHandler<ListItemsQuery, PagedResult<Ite
     public string Title => "Items";
 
     public IReadOnlyList<TableColumn> Columns { get; } =
-        [new("Item ID", 1.2), new("Name", 3), new("Category", 1.6), new("Unit", 0.8), new("Manufacturer", 1.8), new("Part number", 1.6), new("Status", 1)];
+        [new("Item ID", 1.2), new("Name", 3), new("Main group", 1.6), new("Sub group", 1.6), new("Unit", 0.8), new("Manufacturer", 1.8), new("Part number", 1.6), new("Status", 1)];
+
+    /// <summary>A group as the screen words it: its number, a dash, its description.</summary>
+    private static string? GroupText(ProductGroupReference? group) => group is null ? null : $"{group.Number} — {group.Description}";
 
     public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
     {
-        var result = await list.HandleAsync(new ListItemsQuery(page, filters.Status, filters.CategoryId, filters.ManufacturerId), cancellationToken);
+        var result = await list.HandleAsync(new ListItemsQuery(page, filters.Status, filters.ProductGroupId, filters.ManufacturerId), cancellationToken);
         return result.IsFailure
             ? result.Error
             : new ExportPage(
                 result.Value.TotalCount,
-                [.. result.Value.Items.Select(item => ExportText.Cells(item.Code, item.Name, item.Category, item.Unit, item.Manufacturer, item.ManufacturerPartNumber, ExportText.Status(item.IsActive, item.IsDeleted)))]);
+                [.. result.Value.Items.Select(item => ExportText.Cells(
+                    item.Code,
+                    item.Name,
+                    GroupText(item.MainGroup),
+                    GroupText(item.SubGroup),
+                    item.Unit,
+                    item.Manufacturer,
+                    item.ManufacturerPartNumber,
+                    ExportText.Status(item.IsActive, item.IsDeleted)))]);
     }
 }
 
@@ -326,9 +319,9 @@ internal sealed class ExportListHandler(
             notes.Add($"Status: {query.Filters.Status.Trim()}");
         }
 
-        if (query.Filters.CategoryId is not null)
+        if (query.Filters.ProductGroupId is not null)
         {
-            notes.Add("Filtered by category");
+            notes.Add("Filtered by group");
         }
 
         if (query.Filters.ManufacturerId is not null)

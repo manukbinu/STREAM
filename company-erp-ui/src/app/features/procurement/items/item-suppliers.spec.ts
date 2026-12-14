@@ -56,20 +56,36 @@ describe('ItemSuppliers', () => {
     expect(textOf(element)).toContain('No supplier is named on this item, so these are the suppliers that deal in its manufacturer.');
   });
 
-  it('says that the suppliers of the category are asked when neither the item nor its manufacturer has any', async () => {
-    answer({ basis: 'category', suppliers: SUPPLIERS });
+  it('says that the suppliers of the sub group are asked when neither the item nor its manufacturer has any', async () => {
+    answer({ basis: 'sub_group', suppliers: SUPPLIERS });
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
-    expect(textOf(element)).toContain('No supplier is named on this item or its manufacturer, so these are the suppliers that deal in its category.');
+    expect(textOf(element)).toContain(
+      'No supplier is named on this item or its manufacturer, so these are the suppliers that deal in its sub group.',
+    );
+  });
+
+  it('says that the suppliers of the main group are asked when nobody is named on the item, its manufacturer or its sub group', async () => {
+    answer({ basis: 'main_group', suppliers: SUPPLIERS });
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
+    expect(textOf(element)).toContain(
+      'No supplier is named on this item, its manufacturer or its sub group, so these are the suppliers that deal in its main group.',
+    );
   });
 
   it('says what to do when nobody is found, and lists nobody', async () => {
     answer({ basis: null, suppliers: [] });
     const { element } = await render();
 
-    await vi.waitFor(() => expect(textOf(element)).toContain('No supplier is found for this item yet.'));
-    expect(textOf(element)).toContain('Name a supplier here, or link suppliers to the manufacturer or category on the Supplier window.');
+    await vi.waitFor(() =>
+      expect(textOf(element)).toContain('No supplier is found for this item yet.'),
+    );
+    expect(textOf(element)).toContain(
+      'Name a supplier here, or link suppliers to the manufacturer or to a main group or sub group on the Supplier window.',
+    );
     expect(element.querySelectorAll('li').length).toBe(0);
   });
 

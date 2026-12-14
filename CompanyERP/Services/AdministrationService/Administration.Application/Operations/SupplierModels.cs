@@ -73,9 +73,9 @@ public sealed record SupplierDetail(
     IReadOnlyList<SupplierContactDetail> Contacts,
     IReadOnlyList<SupplierDocumentDetail> Documents,
     IReadOnlyList<long> ManufacturerIds,
-    IReadOnlyList<long> ItemCategoryIds,
+    IReadOnlyList<long> ProductGroupIds,
     IReadOnlyList<SupplierSupplyDetail> Manufacturers,
-    IReadOnlyList<SupplierSupplyDetail> ItemCategories,
+    IReadOnlyList<SupplierSupplyDetail> ProductGroups,
     IReadOnlyList<long> ItemIds,
     IReadOnlyList<SupplierItemDetail> Items,
     long BranchId,
@@ -86,8 +86,8 @@ public sealed record SupplierDetail(
     uint Version);
 
 /// <summary>
-/// A manufacturer or an item category the supplier deals in, with its name whether or not it is still offered, so that the window can name what the supplier already has
-/// when it has since been switched off (it cannot be deleted while a supplier deals in it).
+/// A manufacturer or a product group (a main group or a sub group) the supplier deals in, with its name (a group's number and description) whether or not it is still offered, so that
+/// the window can name what the supplier already has when it has since been switched off (it cannot be deleted while a supplier deals in it).
 /// </summary>
 public sealed record SupplierSupplyDetail(long Id, string Name);
 
@@ -230,8 +230,8 @@ public record SupplierInput
     /// <summary>The manufacturers the supplier deals in. Left out (null), the supplier keeps the ones it has, so a client that does not know the list cannot wipe it; an empty list takes them all away.</summary>
     public IReadOnlyList<long>? ManufacturerIds { get; init; }
 
-    /// <summary>The item categories the supplier deals in. Left out (null), the supplier keeps the ones it has; an empty list takes them all away.</summary>
-    public IReadOnlyList<long>? ItemCategoryIds { get; init; }
+    /// <summary>The main groups and sub groups the supplier deals in. Left out (null), the supplier keeps the ones it has; an empty list takes them all away.</summary>
+    public IReadOnlyList<long>? ProductGroupIds { get; init; }
 
     /// <summary>
     /// The items the supplier is named for: the same list as the suppliers named on an item, written from the supplier's side. Left out (null), the supplier keeps the ones it has; an

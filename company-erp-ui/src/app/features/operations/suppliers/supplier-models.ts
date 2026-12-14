@@ -35,7 +35,7 @@ export interface BankAccount {
 }
 
 /** A supplier with everything that belongs to it. */
-/** A manufacturer or an item category as the Supplies tab offers it, or as a supplier already has it. Procurement keeps them. */
+/** A manufacturer, or a main group or sub group of the product groups (named by its number and description), as the Supplies tab offers it, or as a supplier already has it. Procurement keeps them. */
 export interface SupplyChoice {
   readonly id: number;
   readonly name: string;
@@ -83,12 +83,12 @@ export interface SupplierDetail {
   readonly terms: readonly TermsText[];
   readonly contacts: readonly ContactRow[];
   readonly documents: readonly DocumentRow[];
-  /** The manufacturers and the item categories the supplier deals in, which Procurement keeps. */
+  /** The manufacturers and the product groups (main groups and sub groups) the supplier deals in, which Procurement keeps. */
   readonly manufacturerIds: readonly number[];
-  readonly itemCategoryIds: readonly number[];
+  readonly productGroupIds: readonly number[];
   /** The same, by name, whether or not each is still offered: one a supplier deals in is switched off, never deleted. */
   readonly manufacturers: readonly SupplyChoice[];
-  readonly itemCategories: readonly SupplyChoice[];
+  readonly productGroups: readonly SupplyChoice[];
   /** The items the supplier is named for: the same list as the suppliers named in each item's own window, read from this side. */
   readonly itemIds: readonly number[];
   readonly items: readonly SupplierItem[];
@@ -132,11 +132,11 @@ export interface SupplierInput {
     readonly remarks: string | null;
   }[];
   /**
-   * The manufacturers and the item categories the supplier deals in: the whole lists. Left out, the server keeps the ones the supplier has; an
+   * The manufacturers and the product groups the supplier deals in: the whole lists. Left out, the server keeps the ones the supplier has; an
    * empty list takes them all away. The form always sends both.
    */
   readonly manufacturerIds?: readonly number[];
-  readonly itemCategoryIds?: readonly number[];
+  readonly productGroupIds?: readonly number[];
   /**
    * The items the supplier is named for: the whole list, which is the items' own (it changes what those items are asked of). Left out, the server keeps it; the form leaves it
    * out for a person who may not change items, because the server refuses a change to it.

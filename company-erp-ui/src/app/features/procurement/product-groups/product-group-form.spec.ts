@@ -59,7 +59,7 @@ describe('ProductGroupForm', () => {
 
   async function open(mode: 'create' | 'edit' | 'view', record: ProductGroup | null = null, saveAndNew = false) {
     const ref = TestBed.inject(ModalService).open<ProductGroupForm, ProductGroup, RecordModalData<ProductGroup>>(ProductGroupForm, {
-      title: 'Product group',
+      title: 'Item group',
       mode,
       saveAndNew,
       data: { id: record?.id ?? null, record },
@@ -77,36 +77,35 @@ describe('ProductGroupForm', () => {
   describe('how it opens', () => {
     it('is added from the list with Save and New offered, and says who it is by its number', () => {
       expect(productGroupModal.saveAndNew).toBe(true);
-      expect(productGroupModal.header('create', null).title).toBe('Add product group');
-      expect(productGroupModal.header('edit', SAWS).title).toBe('Edit product group');
-      expect(productGroupModal.header('view', SAWS)).toMatchObject({ title: 'Product group', recordLabel: '101010' });
+      expect(productGroupModal.header('create', null).title).toBe('Add item group');
+      expect(productGroupModal.header('edit', SAWS).title).toBe('Edit item group');
+      expect(productGroupModal.header('view', SAWS)).toMatchObject({ title: 'Item group', recordLabel: '101010' });
       expect(productGroupModal.header('edit', { ...SAWS, isActive: false }).status).toEqual({ label: 'Inactive', tone: 'warning' });
       expect(productGroupModal.header('view', { ...SAWS, isDeleted: true }).status).toEqual({ label: 'Deleted', tone: 'neutral' });
     });
 
-    it('starts as an active product group with nothing typed, and asks for the sub groups and the main groups to choose from', async () => {
+    it('starts as an active sub group with nothing typed, and asks for the main groups to choose from', async () => {
       await open('create');
 
-      expect(type('Product group')?.getAttribute('aria-checked')).toBe('true');
-      expect(type('Sub group')?.getAttribute('aria-checked')).toBe('false');
+      expect(type('Sub group')?.getAttribute('aria-checked')).toBe('true');
+      expect(type('Main group')?.getAttribute('aria-checked')).toBe('false');
       expect(toggle().checked).toBe(true);
       expect(field('Number').value).toBe('');
-      expect(select('Sub group')).toBeTruthy();
+      expect(select('Main group')).toBeTruthy();
       expect(options).toHaveBeenCalledWith('main');
-      expect(options).toHaveBeenCalledWith('sub');
     });
 
-    it('offers the three types, and says what each holds', async () => {
+    it('offers a new group only the main group and the sub group, and says what each holds', async () => {
       await open('create');
 
-      expect([...dialog().querySelectorAll('[role="radio"]')].map((choice) => textOf(choice))).toEqual(['Main group', 'Sub group', 'Product group']);
-      expect(textOf(dialog())).toContain('A main group holds sub groups, and a sub group holds product groups.');
+      expect([...dialog().querySelectorAll('[role="radio"]')].map((choice) => textOf(choice))).toEqual(['Main group', 'Sub group']);
+      expect(textOf(dialog())).toContain('A main group holds sub groups.');
     });
   });
 
   describe('what each type sits under', () => {
-    it('puts a product group under a sub group, offered by number with the main group it belongs to', async () => {
-      await open('create');
+    it('puts an item group under a sub group, offered by number with the main group it belongs to', async () => {
+      await open('edit', SAWS);
 
       const trigger = select('Sub group')?.querySelector<HTMLButtonElement>('button[role="combobox"]');
       trigger?.click();
@@ -121,8 +120,7 @@ describe('ProductGroupForm', () => {
     });
 
     it('shows the main group that follows the sub group chosen, as a value that cannot be typed', async () => {
-      await open('create');
-      expect(shown('Main group')).toContain('—');
+      await open('edit', SAWS);
 
       await chooseOption(dialog(), 'Sub group', '2010');
 
@@ -134,7 +132,7 @@ describe('ProductGroupForm', () => {
     it('puts a sub group under a main group, and asks for it by that name', async () => {
       await open('create');
 
-      await choose('Sub group', () => select('Main group') !== undefined);
+      expect(select('Main group')).toBeTruthy();
 
       expect(select('Sub group')).toBeUndefined();
       // The main group is chosen here, not shown beside a sub group.
@@ -146,7 +144,7 @@ describe('ProductGroupForm', () => {
     it('puts a main group under nothing: no group is asked for', async () => {
       await open('create');
 
-      await choose('Main group', () => select('Sub group') === undefined);
+      await choose('Main group', () => select('Main group') === undefined);
 
       expect(select('Main group')).toBeUndefined();
       expect(dialog().querySelector('button[role="combobox"]')).toBeNull();
@@ -154,13 +152,14 @@ describe('ProductGroupForm', () => {
 
     it('forgets the group that was chosen when the type is changed, because the next type sits under another kind of group', async () => {
       await open('create');
-      await chooseOption(dialog(), 'Sub group', '1010');
-      await vi.waitFor(() => expect(textOf(select('Sub group') as HTMLElement)).toContain('1010 — Cutting tools'));
+      await chooseOption(dialog(), 'Main group', 'Site equipment');
+      await vi.waitFor(() => expect(textOf(select('Main group') as HTMLElement)).toContain('20 — Site equipment'));
 
+      await choose('Main group', () => select('Main group') === undefined);
       await choose('Sub group', () => select('Main group') !== undefined);
 
       expect(textOf(select('Main group') as HTMLElement)).toContain('Choose a main group');
-      expect(textOf(select('Main group') as HTMLElement)).not.toContain('1010');
+      expect(textOf(select('Main group') as HTMLElement)).not.toContain('Site equipment');
     });
   });
 
@@ -172,13 +171,13 @@ describe('ProductGroupForm', () => {
 
       await vi.waitFor(() => expect(textOf(dialog())).toContain('Number is required.'));
       expect(textOf(dialog())).toContain('Description is required.');
-      expect(textOf(select('Sub group') as HTMLElement)).toContain('This field is required.');
+      expect(textOf(select('Main group') as HTMLElement)).toContain('This field is required.');
       expect(create).not.toHaveBeenCalled();
     });
 
     it('asks for no group above a main group', async () => {
       await open('create');
-      await choose('Main group', () => select('Sub group') === undefined);
+      await choose('Main group', () => select('Main group') === undefined);
 
       buttonByName(dialog(), 'Save').click();
 
@@ -199,17 +198,17 @@ describe('ProductGroupForm', () => {
       expect(create).not.toHaveBeenCalled();
     });
 
-    it('sends a product group with its sub group, the words trimmed', async () => {
+    it('sends a new group with the group above it, the words trimmed', async () => {
       create.mockReturnValue(of(SAWS));
       const ref = await open('create');
 
-      typeInto(field('Number'), ' 101010 ');
-      typeInto(field('Description'), '  Hand saws ');
-      await chooseOption(dialog(), 'Sub group', '1010');
+      typeInto(field('Number'), ' 2020 ');
+      typeInto(field('Description'), '  Measuring ');
+      await chooseOption(dialog(), 'Main group', 'Site equipment');
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
 
-      expect(create).toHaveBeenCalledWith({ level: 'product', number: '101010', description: 'Hand saws', parentId: 11, isActive: true });
+      expect(create).toHaveBeenCalledWith({ level: 'sub', number: '2020', description: 'Measuring', parentId: 20, isActive: true });
     });
 
     it('sends a sub group with its main group', async () => {
@@ -230,7 +229,7 @@ describe('ProductGroupForm', () => {
       create.mockReturnValue(of(WORKSHOP_SUPPLIES));
       const ref = await open('create');
 
-      await choose('Main group', () => select('Sub group') === undefined);
+      await choose('Main group', () => select('Main group') === undefined);
       typeInto(field('Number'), '30');
       typeInto(field('Description'), 'Safety');
       toggle().click();
@@ -276,7 +275,7 @@ describe('ProductGroupForm', () => {
       await open('edit', SAWS);
 
       expect(dialog().querySelectorAll('[role="radio"]')).toHaveLength(0);
-      expect(textOf(dialog().querySelector('erp-segmented-control') as HTMLElement)).toContain('Product group');
+      expect(textOf(dialog().querySelector('erp-segmented-control') as HTMLElement)).toContain('Item group');
     });
 
     it('may be moved under another group of the same kind', async () => {
@@ -290,7 +289,7 @@ describe('ProductGroupForm', () => {
       expect(update).toHaveBeenCalledWith(31, expect.objectContaining({ parentId: 21, version: 6 }));
     });
 
-    it('asks only for the groups it can sit under: the sub groups for a product group, the main groups for a sub group, none for a main group', async () => {
+    it('asks only for the groups it can sit under: the sub groups for a item group, the main groups for a sub group, none for a main group', async () => {
       await open('edit', SAWS);
       expect(options.mock.calls).toEqual([['sub']]);
       TestBed.inject(ModalService).closeAll();
@@ -308,7 +307,7 @@ describe('ProductGroupForm', () => {
       expect(dialog().querySelector('button[role="combobox"]')).toBeNull();
     });
 
-    it('still shows the sub group a product group sits under after that was switched off and is no longer offered', async () => {
+    it('still shows the sub group a item group sits under after that was switched off and is no longer offered', async () => {
       const retired: GroupReference = { id: 99, number: '3010', description: 'Retired range' };
       await open('edit', { ...SAWS, parentId: 99, subGroup: retired, mainGroup: SITE });
 
@@ -345,12 +344,12 @@ describe('ProductGroupForm', () => {
     const refusal = (code: string, detail: string, status = 409) => throwError(() => new HttpErrorResponse({ status, error: { code, detail } }));
 
     it('puts a taken number beside its box', async () => {
-      update.mockReturnValue(refusal('product_group.number_taken', 'Another product group already has this number.'));
+      update.mockReturnValue(refusal('product_group.number_taken', 'Another item group already has this number.'));
       await open('edit', SAWS);
 
       buttonByName(dialog(), 'Save').click();
 
-      await vi.waitFor(() => expect(textOf(dialog())).toContain('Another product group already has this number.'));
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Another item group already has this number.'));
       expect(field('Number').getAttribute('aria-invalid')).toBe('true');
     });
 
@@ -369,13 +368,13 @@ describe('ProductGroupForm', () => {
 
       await open('create');
 
-      expect(select('Sub group')).toBeTruthy();
+      expect(select('Main group')).toBeTruthy();
       expect(dialog().querySelector('form')).not.toBeNull();
     });
   });
 
   describe('accessibility', () => {
-    it('has no violations when it adds a product group', async () => {
+    it('has no violations when it adds a item group', async () => {
       await open('create');
 
       await expectNoAxeViolations(dialog());

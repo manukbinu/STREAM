@@ -15,7 +15,7 @@ internal sealed record ItemRow(
     long Id,
     string Code,
     string Name,
-    long? CategoryId,
+    long? ProductGroupId,
     long? UnitId,
     long? ManufacturerId,
     string? ManufacturerPartNumber,
@@ -37,9 +37,14 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
             _ => rows,
         };
 
-        if (query.CategoryId is { } category)
+        if (query.ProductGroupId is { } group)
         {
-            rows = rows.Where(row => row.CategoryId == category);
+            // A main group holds the items of its sub groups too. The sub groups are read apart, with the deleted ones: lifting the deletion filter inside this query would lift it for the items.
+            var subIds = await db.ProductGroupsIncludingDeleted().AsNoTracking()
+                .Where(sub => sub.ParentId == group)
+                .Select(sub => sub.Id)
+                .ToListAsync(cancellationToken);
+            rows = rows.Where(row => row.ProductGroupId == group || (row.ProductGroupId != null && subIds.Contains(row.ProductGroupId.Value)));
         }
 
         if (query.ManufacturerId is { } manufacturer)
@@ -72,7 +77,7 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
                 row.Id,
                 row.Code,
                 row.Name,
-                row.CategoryId,
+                row.ProductGroupId,
                 row.UnitId,
                 row.ManufacturerId,
                 row.ManufacturerPartNumber,
@@ -82,7 +87,7 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
             query.Page,
             cancellationToken);
 
-        var categories = await db.CategoryNamesAsync(page.Items.Select(item => item.CategoryId), cancellationToken);
+        var groups = await db.GroupsOfAsync(page.Items.Select(item => item.ProductGroupId), cancellationToken);
         var units = await db.UnitCodesAsync(page.Items.Select(item => item.UnitId), cancellationToken);
         var manufacturers = await db.ManufacturerNamesAsync(page.Items.Select(item => item.ManufacturerId), cancellationToken);
         var items = page.Items
@@ -90,8 +95,9 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
                 item.Id,
                 item.Code,
                 item.Name,
-                item.CategoryId,
-                item.CategoryId is { } categoryId ? categories.GetValueOrDefault(categoryId) : null,
+                item.ProductGroupId,
+                ItemReads.GroupOf(groups, item.ProductGroupId).MainGroup,
+                ItemReads.GroupOf(groups, item.ProductGroupId).SubGroup,
                 item.UnitId,
                 item.UnitId is { } unitId ? units.GetValueOrDefault(unitId) : null,
                 item.ManufacturerId,
@@ -156,6 +162,9 @@ internal sealed class GetItemSuppliersHandler(IAdministrationDb db, SupplierReso
 
 internal static class ItemReads
 {
+    public static ItemGroups GroupOf(IReadOnlyDictionary<long, ItemGroups> groups, long? id) =>
+        id is { } known && groups.TryGetValue(known, out var found) ? found : ItemGroups.None;
+
     public static async Task<ItemDetail> DetailAsync(IAdministrationDb db, BranchReach reach, Item item, uint version, CancellationToken cancellationToken)
     {
         var id = item.Id;
@@ -184,7 +193,7 @@ internal static class ItemReads
             .Select(supplier => new ItemSupplierDetail(supplier.Id, supplier.Code))
             .ToList();
 
-        var categories = await db.CategoryNamesAsync([item.CategoryId], cancellationToken);
+        var groups = await db.GroupsOfAsync([item.ProductGroupId], cancellationToken);
         var units = await db.UnitCodesAsync([item.UnitId], cancellationToken);
         var manufacturers = await db.ManufacturerNamesAsync([item.ManufacturerId], cancellationToken);
 
@@ -193,8 +202,9 @@ internal static class ItemReads
             item.Code,
             item.Name,
             item.Specification,
-            item.CategoryId,
-            item.CategoryId is { } categoryId ? categories.GetValueOrDefault(categoryId) : null,
+            item.ProductGroupId,
+            GroupOf(groups, item.ProductGroupId).MainGroup,
+            GroupOf(groups, item.ProductGroupId).SubGroup,
             item.UnitId,
             item.UnitId is { } unitId ? units.GetValueOrDefault(unitId) : null,
             item.ManufacturerId,

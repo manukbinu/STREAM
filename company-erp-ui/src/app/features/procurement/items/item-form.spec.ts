@@ -20,8 +20,9 @@ const ITEM: ItemDetail = {
   code: 'SED-I001',
   name: 'Hex bolt M8',
   specification: 'Stainless steel, 40 mm.',
-  categoryId: 4,
-  category: 'Fasteners',
+  productGroupId: 8,
+  mainGroup: { id: 4, number: '12', description: 'Fasteners' },
+  subGroup: { id: 8, number: '1210', description: 'Bolts' },
   unitId: 2,
   unit: 'PCS',
   manufacturerId: 6,
@@ -36,7 +37,35 @@ const ITEM: ItemDetail = {
   version: 41,
 };
 
-const refusal = (status: number, error: unknown) => throwError(() => new HttpErrorResponse({ status, error }));
+/** The main groups and sub groups the company offers, as the server lists them. */
+const GROUPS = [
+  { id: 4, level: 'main', number: '12', description: 'Fasteners', mainGroup: null },
+  { id: 5, level: 'main', number: '14', description: 'Pipes', mainGroup: null },
+  {
+    id: 8,
+    level: 'sub',
+    number: '1210',
+    description: 'Bolts',
+    mainGroup: { id: 4, number: '12', description: 'Fasteners' },
+  },
+  {
+    id: 9,
+    level: 'sub',
+    number: '1220',
+    description: 'Nuts',
+    mainGroup: { id: 4, number: '12', description: 'Fasteners' },
+  },
+  {
+    id: 10,
+    level: 'sub',
+    number: '1410',
+    description: 'Steel pipes',
+    mainGroup: { id: 5, number: '14', description: 'Pipes' },
+  },
+];
+
+const refusal = (status: number, error: unknown) =>
+  throwError(() => new HttpErrorResponse({ status, error }));
 
 /** What a customer's file said of an item the company does not have: the item's window is opened with it by another screen. */
 const START: NewItemRequest = {
@@ -55,7 +84,7 @@ describe('ItemForm', () => {
   const create = vi.fn();
   const update = vi.fn();
   const nextCode = vi.fn();
-  const categories = vi.fn();
+  const productGroups = vi.fn();
   const units = vi.fn();
   const manufacturers = vi.fn();
   const customers = vi.fn();
@@ -66,12 +95,7 @@ describe('ItemForm', () => {
     create.mockReset();
     update.mockReset();
     nextCode.mockReset().mockReturnValue(of('SED-I002'));
-    categories.mockReset().mockReturnValue(
-      of([
-        { id: 4, name: 'Fasteners' },
-        { id: 5, name: 'Pipes' },
-      ]),
-    );
+    productGroups.mockReset().mockReturnValue(of(GROUPS));
     units.mockReset().mockReturnValue(
       of([
         { id: 2, code: 'PCS', name: 'Pieces' },
@@ -99,7 +123,20 @@ describe('ItemForm', () => {
     suppliersOf.mockReset().mockReturnValue(of({ basis: 'item', suppliers: [{ id: 3, code: 'SED-S003' }] }));
     TestBed.configureTestingModule({
       providers: [
-        { provide: ItemsApi, useValue: { create, update, nextCode, categories, units, manufacturers, customers, supplierIds, suppliersOf } },
+        {
+          provide: ItemsApi,
+          useValue: {
+            create,
+            update,
+            nextCode,
+            productGroups,
+            units,
+            manufacturers,
+            customers,
+            supplierIds,
+            suppliersOf,
+          },
+        },
         { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
       ],
     });
@@ -230,7 +267,7 @@ describe('ItemForm', () => {
       expect(create).not.toHaveBeenCalled();
     });
 
-    it('sends an item with nothing chosen: no category, unit or manufacturer, and both lists empty', async () => {
+    it('sends an item with nothing chosen: no group, unit or manufacturer, and both lists empty', async () => {
       create.mockReturnValue(of(ITEM));
       const ref = await open('create');
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
@@ -243,7 +280,7 @@ describe('ItemForm', () => {
         code: 'SED-I002',
         name: 'Hex bolt',
         specification: null,
-        categoryId: null,
+        productGroupId: null,
         unitId: null,
         manufacturerId: null,
         manufacturerPartNumber: null,
@@ -253,14 +290,15 @@ describe('ItemForm', () => {
       });
     });
 
-    it('offers the categories, the units and the manufacturers, and sends the ones chosen', async () => {
+    it('offers the main groups, the sub groups of the one chosen, the units and the manufacturers, and sends the sub group chosen', async () => {
       create.mockReturnValue(of(ITEM));
       const ref = await open('create');
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
 
       typeInto(field('Name'), 'Hex bolt');
       typeInto(field('Specification'), '  Stainless steel.\nM8 x 40.  ');
-      await chooseOption(dialog(), 'Category', 'Pipes');
+      await chooseOption(dialog(), 'Main group', 'Pipes');
+      await chooseOption(dialog(), 'Sub group', 'Steel pipes');
       await chooseOption(dialog(), 'Unit of measure', 'KG');
       await chooseOption(dialog(), 'Manufacturer', 'Bolt & Co');
       typeInto(field('Manufacturer part number'), ' BC-9 ');
@@ -269,11 +307,71 @@ describe('ItemForm', () => {
 
       expect(create.mock.calls[0][0]).toMatchObject({
         specification: 'Stainless steel.\nM8 x 40.',
-        categoryId: 5,
+        productGroupId: 10,
         unitId: 3,
         manufacturerId: 7,
         manufacturerPartNumber: 'BC-9',
       });
+    });
+
+    const subGroupTrigger = () =>
+      [...dialog().querySelectorAll<HTMLButtonElement>('button[role="combobox"]')].find((each) =>
+        textOf(each.closest('erp-select') as HTMLElement).startsWith('Sub group'),
+      );
+    const shownOptions = () =>
+      [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="option"]')].map(
+        (option) => textOf(option),
+      );
+
+    it('offers the sub groups of the main group chosen and no others', async () => {
+      await open('create');
+      await chooseOption(dialog(), 'Main group', 'Fasteners');
+
+      subGroupTrigger()?.click();
+
+      await vi.waitFor(() => expect(shownOptions()).toHaveLength(2));
+      expect(shownOptions()).toEqual(['1210 — Bolts', '1220 — Nuts']);
+    });
+
+    it('offers no sub group until a main group is chosen, and says so', async () => {
+      await open('create');
+
+      subGroupTrigger()?.click();
+
+      await vi.waitFor(() =>
+        expect(textOf(document.querySelector('.cdk-overlay-container') as HTMLElement)).toContain(
+          'Choose a main group first.',
+        ),
+      );
+      expect(shownOptions()).toEqual([]);
+    });
+
+    it('sends the main group alone when no sub group is chosen', async () => {
+      create.mockReturnValue(of(ITEM));
+      const ref = await open('create');
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      typeInto(field('Name'), 'Hex bolt');
+      await chooseOption(dialog(), 'Main group', 'Pipes');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0]).toMatchObject({ productGroupId: 5 });
+    });
+
+    it('leaves the sub group empty when another main group is chosen', async () => {
+      create.mockReturnValue(of(ITEM));
+      const ref = await open('create');
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      typeInto(field('Name'), 'Hex bolt');
+      await chooseOption(dialog(), 'Main group', 'Fasteners');
+      await chooseOption(dialog(), 'Sub group', 'Nuts');
+      await chooseOption(dialog(), 'Main group', 'Pipes');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0]).toMatchObject({ productGroupId: 5 });
     });
 
     it('offers a unit by its code, with its name beside it', async () => {
@@ -362,7 +460,7 @@ describe('ItemForm', () => {
         code: 'SED-I002',
         name: 'BREATHER, OLTC, POWER TRANSFORMER',
         specification: 'Class: BREATHER\nDehydrating breather, 2.5 kg.',
-        categoryId: null,
+        productGroupId: null,
         unitId: 3,
         manufacturerId: 7,
         manufacturerPartNumber: 'EC2DA',
@@ -389,7 +487,7 @@ describe('ItemForm', () => {
       expect(textOf(tab('Customer part numbers'))).toContain('1');
     });
 
-    it('leaves the suppliers, and the category, for the person to choose', async () => {
+    it('leaves the suppliers, and the groups, for the person to choose', async () => {
       await openStarted(START);
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
 
@@ -405,11 +503,16 @@ describe('ItemForm', () => {
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
 
       typeInto(field('Name'), 'Dehydrating breather');
-      await chooseOption(dialog(), 'Category', 'Pipes');
+      await chooseOption(dialog(), 'Main group', 'Pipes');
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
 
-      expect(create.mock.calls[0][0]).toMatchObject({ name: 'Dehydrating breather', categoryId: 5, unitId: 3, manufacturerId: 7 });
+      expect(create.mock.calls[0][0]).toMatchObject({
+        name: 'Dehydrating breather',
+        productGroupId: 5,
+        unitId: 3,
+        manufacturerId: 7,
+      });
     });
 
     it('says nothing of the manufacturer when one of the company\'s was found for it', async () => {
@@ -495,7 +598,7 @@ describe('ItemForm', () => {
         code: 'SED-I001',
         name: 'Hex bolt M8 x 40',
         specification: 'Stainless steel, 40 mm.',
-        categoryId: 4,
+        productGroupId: 8,
         unitId: 2,
         manufacturerId: 6,
         manufacturerPartNumber: 'AF-100',
@@ -517,20 +620,38 @@ describe('ItemForm', () => {
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
 
-      expect(update.mock.calls[0][1]).toMatchObject({ isActive: false, categoryId: null, unitId: null, manufacturerId: null });
+      expect(update.mock.calls[0][1]).toMatchObject({
+        isActive: false,
+        productGroupId: null,
+        unitId: null,
+        manufacturerId: null,
+      });
     });
 
-    it('keeps the category, unit and manufacturer it has even when they are no longer offered', async () => {
+    it('keeps the groups, unit and manufacturer it has even when they are no longer offered', async () => {
       update.mockReturnValue(of(ITEM));
-      const ref = await open('edit', { ...ITEM, categoryId: 9, category: 'Retired category', unitId: 8, unit: 'OLD', manufacturerId: 12, manufacturer: 'Retired Maker' });
+      const ref = await open('edit', {
+        ...ITEM,
+        productGroupId: 19,
+        mainGroup: { id: 17, number: '90', description: 'Retired main group' },
+        subGroup: { id: 19, number: '9010', description: 'Retired sub group' },
+        unitId: 8,
+        unit: 'OLD',
+        manufacturerId: 12,
+        manufacturer: 'Retired Maker',
+      });
 
-      for (const text of ['Retired category', 'OLD', 'Retired Maker']) {
+      for (const text of ['Retired main group', 'Retired sub group', 'OLD', 'Retired Maker']) {
         expect(textOf(dialog())).toContain(text);
       }
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
 
-      expect(update.mock.calls[0][1]).toMatchObject({ categoryId: 9, unitId: 8, manufacturerId: 12 });
+      expect(update.mock.calls[0][1]).toMatchObject({
+        productGroupId: 19,
+        unitId: 8,
+        manufacturerId: 12,
+      });
     });
 
     it('keeps a supplier the item names even when it is no longer offered, by its ID', async () => {
@@ -615,14 +736,19 @@ describe('ItemForm', () => {
       expect(field('Item ID').getAttribute('aria-invalid')).toBe('true');
     });
 
-    it('puts what the server says about the category, the unit or the manufacturer beside the one it is about, and marks the tab that holds it', async () => {
-      update.mockReturnValue(refusal(400, { code: 'item.category_unavailable', errors: { categoryId: ['This category cannot be chosen.'] } }));
+    it('puts what the server says about the group, the unit or the manufacturer beside the one it is about, and marks the tab that holds it', async () => {
+      update.mockReturnValue(
+        refusal(400, {
+          code: 'item.product_group_unavailable',
+          errors: { productGroupId: ['This group cannot be chosen.'] },
+        }),
+      );
       await open('edit', ITEM);
       showTab('Suppliers');
 
       buttonByName(dialog(), 'Save').click();
 
-      await vi.waitFor(() => expect(textOf(dialog())).toContain('This category cannot be chosen.'));
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('This group cannot be chosen.'));
       await vi.waitFor(() => expect(tab('Details').hasAttribute('data-error')).toBe(true));
       expect(tab('Suppliers').hasAttribute('data-error')).toBe(false);
     });
@@ -664,13 +790,22 @@ describe('ItemForm', () => {
     it('shows the item and offers nothing to change, and asks for no choices because there is none to make', async () => {
       await open('view', ITEM);
 
-      for (const text of ['Hex bolt M8', 'Stainless steel, 40 mm.', 'Fasteners', 'PCS', 'Acme Fasteners', 'AF-100', 'SED-S003']) {
+      for (const text of [
+        'Hex bolt M8',
+        'Stainless steel, 40 mm.',
+        'Fasteners',
+        'Bolts',
+        'PCS',
+        'Acme Fasteners',
+        'AF-100',
+        'SED-S003',
+      ]) {
         expect(textOf(dialog())).toContain(text);
       }
       expect(chipsOf(dialog(), 'Suppliers named for this item')).toEqual(['SED-S003']);
       expect(textOf(dialog())).not.toContain('Add customer part number');
       expect(() => buttonByName(dialog(), 'Save')).toThrow();
-      for (const call of [categories, units, manufacturers, customers, supplierIds, nextCode]) {
+      for (const call of [productGroups, units, manufacturers, customers, supplierIds, nextCode]) {
         expect(call).not.toHaveBeenCalled();
       }
     });
@@ -700,11 +835,12 @@ describe('ItemForm', () => {
   });
 
   it('keeps the choices it offers when something it asks for cannot be had', async () => {
-    categories.mockReturnValue(refusal(500, { code: 'server.error', detail: 'Failed.' }));
+    productGroups.mockReturnValue(refusal(500, { code: 'server.error', detail: 'Failed.' }));
     await open('edit', ITEM);
 
-    // The category the item has is still shown, from the item itself.
+    // The groups the item has are still shown, from the item itself.
     expect(textOf(dialog())).toContain('Fasteners');
+    expect(textOf(dialog())).toContain('Bolts');
   });
 
   it('has no accessibility violations', async () => {

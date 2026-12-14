@@ -48,7 +48,7 @@ const MAKING: RfqLineRow = {
   itemCode: null,
   itemName: null,
   suppliers: null,
-  newItem: { code: 'SED-I010', name: 'Gasket 80 mm', categoryId: 7, manufacturerId: 6 },
+  newItem: { code: 'SED-I010', name: 'Gasket 80 mm', productGroupId: 7, manufacturerId: 6 },
 };
 
 describe('quantity', () => {
@@ -99,7 +99,7 @@ describe('RfqLineDialog', () => {
   const suppliersOfItem = vi.fn();
   const nextItemCode = vi.fn();
   const units = vi.fn();
-  const categories = vi.fn();
+  const productGroups = vi.fn();
   const manufacturers = vi.fn();
   let allowed: (code: string) => boolean = () => true;
 
@@ -114,10 +114,23 @@ describe('RfqLineDialog', () => {
         { id: 3, code: 'KG', name: 'Kilogram' },
       ]),
     );
-    categories.mockReset().mockReturnValue(
+    productGroups.mockReset().mockReturnValue(
       of([
-        { id: 7, name: 'Gaskets' },
-        { id: 8, name: 'Fasteners' },
+        { id: 6, level: 'main', number: '14', description: 'Sealing', mainGroup: null },
+        {
+          id: 7,
+          level: 'sub',
+          number: '1410',
+          description: 'Gaskets',
+          mainGroup: { id: 6, number: '14', description: 'Sealing' },
+        },
+        {
+          id: 8,
+          level: 'sub',
+          number: '1420',
+          description: 'Fasteners',
+          mainGroup: { id: 6, number: '14', description: 'Sealing' },
+        },
       ]),
     );
     manufacturers.mockReset().mockReturnValue(
@@ -128,7 +141,17 @@ describe('RfqLineDialog', () => {
     );
     TestBed.configureTestingModule({
       providers: [
-        { provide: RfqsApi, useValue: { findItems, suppliersOfItem, nextItemCode, units, categories, manufacturers } },
+        {
+          provide: RfqsApi,
+          useValue: {
+            findItems,
+            suppliersOfItem,
+            nextItemCode,
+            units,
+            productGroups,
+            manufacturers,
+          },
+        },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
       ],
     });
@@ -293,7 +316,8 @@ describe('RfqLineDialog', () => {
 
     it.each([
       ['item', 'named on the item'],
-      ['category', "through the item's category"],
+      ['sub_group', "through the item's sub group"],
+      ['main_group', "through the item's main group"],
     ] as const)('says when they are found %s', async (basis, words) => {
       suppliersOfItem.mockReturnValue(of({ basis, suppliers: [{ id: 3, code: 'SED-S003' }] }));
       await open();
@@ -396,17 +420,21 @@ describe('RfqLineDialog', () => {
 
     it('lets the answer for the item chosen last count, not one that arrives late for an earlier one', async () => {
       const first = new Subject<SupplierResolution>();
-      suppliersOfItem.mockImplementation((id: number) => (id === 4 ? first : of({ basis: 'category', suppliers: [{ id: 9, code: 'SED-S009' }] })));
+      suppliersOfItem.mockImplementation((id: number) =>
+        id === 4 ? first : of({ basis: 'sub_group', suppliers: [{ id: 9, code: 'SED-S009' }] }),
+      );
       await open();
       await chooseItem('bolt', 'SED-I004');
       await vi.waitFor(() => expect(asked()).toBe('Looking for suppliers…'));
 
       await chooseItem('nut', 'SED-I005');
-      await vi.waitFor(() => expect(asked()).toBe("Asked of: SED-S009 — through the item's category"));
+      await vi.waitFor(() =>
+        expect(asked()).toBe("Asked of: SED-S009 — through the item's sub group"),
+      );
       first.next(SUPPLIERS);
       first.complete();
 
-      expect(asked()).toBe("Asked of: SED-S009 — through the item's category");
+      expect(asked()).toBe("Asked of: SED-S009 — through the item's sub group");
     });
 
     it('shows the item a line already has, and the suppliers it knows, without asking for them again', async () => {
@@ -458,14 +486,14 @@ describe('RfqLineDialog', () => {
 
       expect(hasText('Item name')).toBe(false);
       expect(nextItemCode).not.toHaveBeenCalled();
-      expect(categories).not.toHaveBeenCalled();
+      expect(productGroups).not.toHaveBeenCalled();
       expect(manufacturers).not.toHaveBeenCalled();
       save();
       const saved = await lastValueFrom(ref.closed);
       expect(saved?.newItem).toBeNull();
     });
 
-    it('shows its ID, name, category and manufacturer, with the next free ID and the description for a name, and says what is made when', async () => {
+    it('shows its ID, name, group and manufacturer, with the next free ID and the description for a name, and says what is made when', async () => {
       await open();
       typeInto(field('Description'), 'Gasket 80 mm');
 
@@ -474,10 +502,14 @@ describe('RfqLineDialog', () => {
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
       expect(field('Item name').value).toBe('Gasket 80 mm');
       expect(hasText('The next free number. You can change it.')).toBe(true);
-      expect(hasText("The item is made when you save the RFQ, with this line's specification, unit and part number, and the customer's material number is remembered on it so the next RFQ finds it by itself.")).toBe(true);
-      expect(selectText('Category')).toContain('Category');
+      expect(
+        hasText(
+          "The item is made when you save the RFQ, with this line's specification, unit and part number, and the customer's material number is remembered on it so the next RFQ finds it by itself.",
+        ),
+      ).toBe(true);
+      expect(selectText('Group')).toContain('Group');
       expect(selectText('Manufacturer')).toContain('Manufacturer');
-      expect(categories).toHaveBeenCalledOnce();
+      expect(productGroups).toHaveBeenCalledOnce();
       expect(manufacturers).toHaveBeenCalledOnce();
     });
 
@@ -519,14 +551,14 @@ describe('RfqLineDialog', () => {
       await vi.waitFor(() => expect(hasText('An item ID is letters, digits, hyphens and underscores, with no spaces.')).toBe(true));
     });
 
-    it('saves the line asking for it, with the category and manufacturer chosen, and no item', async () => {
+    it('saves the line asking for it, with the group and manufacturer chosen, and no item', async () => {
       const ref = await open();
       await fillInTheBasics('Gasket 80 mm', '4');
       makeItem()?.click();
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
       typeInto(field('Item name'), '  Gasket   80 mm  ');
-      await vi.waitFor(() => expect(categories).toHaveBeenCalled());
-      await chooseOption(dialog(), 'Category', 'Gaskets');
+      await vi.waitFor(() => expect(productGroups).toHaveBeenCalled());
+      await chooseOption(dialog(), 'Group', 'Gaskets');
       await chooseOption(dialog(), 'Manufacturer', 'Seal Co');
 
       save();
@@ -537,7 +569,7 @@ describe('RfqLineDialog', () => {
         itemCode: null,
         itemName: null,
         suppliers: null,
-        newItem: { code: 'SED-I002', name: 'Gasket 80 mm', categoryId: 7, manufacturerId: 9 },
+        newItem: { code: 'SED-I002', name: 'Gasket 80 mm', productGroupId: 7, manufacturerId: 9 },
       });
     });
 

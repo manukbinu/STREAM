@@ -21,7 +21,21 @@
       [activeCount]="query.activeFilterCount()"
       (clear)="query.clearFilters()"
     >
-      <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+      <erp-select
+        label="Group"
+        size="sm"
+        searchable
+        [options]="groupOptions()"
+        [value]="query.filters.productGroupId()"
+        (valueChange)="query.setFilter('productGroupId', $event)"
+      />
+      <erp-select
+        label="Status"
+        size="sm"
+        [options]="statusOptions"
+        [value]="query.filters.status()"
+        (valueChange)="query.setFilter('status', $event)"
+      />
     </erp-filter-bar>
 
     <erp-data-table
@@ -43,8 +57,19 @@
       <erp-column id="name" header="Name" sortable>
         <ng-template erpCell let-row>{{ row.name }}</ng-template>
       </erp-column>
-      <erp-column id="category" header="Category" hideBelow="md">
-        <ng-template erpCell let-row>{{ row.category }}</ng-template>
+      <erp-column id="mainGroup" header="Main group" hideBelow="lg">
+        <ng-template erpCell let-row>
+          @if (row.mainGroup) {
+            {{ groupText(row.mainGroup) }}
+          }
+        </ng-template>
+      </erp-column>
+      <erp-column id="subGroup" header="Sub group" hideBelow="md">
+        <ng-template erpCell let-row>
+          @if (row.subGroup) {
+            {{ groupText(row.subGroup) }}
+          }
+        </ng-template>
       </erp-column>
       <erp-column id="unit" header="Unit" hideBelow="md">
         <ng-template erpCell let-row>{{ row.unit }}</ng-template>

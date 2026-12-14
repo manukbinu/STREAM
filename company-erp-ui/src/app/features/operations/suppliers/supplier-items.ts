@@ -33,7 +33,7 @@ const ACTIONS: readonly RowAction[] = [{ id: 'remove', label: 'Remove', icon: 't
       [rows]="rows()"
       [rowKey]="rowKey"
       emptyTitle="No items named"
-      emptyDescription="Items this supplier is not named for are asked of it through their manufacturer or category."
+      emptyDescription="Items this supplier is not named for are asked of it through their manufacturer, sub group or main group."
     >
       <erp-column id="code" header="Item ID" primary>
         <ng-template erpCell let-row>{{ row.code }}</ng-template>

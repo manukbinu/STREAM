@@ -30,9 +30,9 @@ import {
   BASIS_WORDS,
   MAX_DETAILS,
   idsOnly,
-  type CategoryChoice,
   type ItemChoice,
   type ManufacturerChoice,
+  type ProductGroupChoice,
   type RfqLineRow,
   type SupplierResolution,
   type UnitChoice,
@@ -156,12 +156,27 @@ export class RfqLineDialog {
     makeNewItem: new FormControl((this.line?.newItem ?? null) !== null, { nonNullable: true }),
     newItemCode: new FormControl(this.line?.newItem?.code ?? '', { nonNullable: true }),
     newItemName: new FormControl(this.line?.newItem?.name ?? '', { nonNullable: true }),
-    newItemCategoryId: new FormControl<number | null>(this.line?.newItem?.categoryId ?? null),
-    newItemManufacturerId: new FormControl<number | null>(this.line?.newItem?.manufacturerId ?? null),
-    specification: new FormControl(this.line?.specification ?? '', { nonNullable: true, validators: [Validators.maxLength(4000)] }),
-    manufacturerName: new FormControl(this.line?.manufacturerName ?? '', { nonNullable: true, validators: [Validators.maxLength(200)] }),
-    partNumber: new FormControl(this.line?.partNumber ?? '', { nonNullable: true, validators: [Validators.maxLength(100)] }),
-    details: new FormArray<DetailGroup>((this.line?.details ?? []).map((detail) => detailGroup(detail.label, detail.value))),
+    newItemProductGroupId: new FormControl<number | null>(
+      this.line?.newItem?.productGroupId ?? null,
+    ),
+    newItemManufacturerId: new FormControl<number | null>(
+      this.line?.newItem?.manufacturerId ?? null,
+    ),
+    specification: new FormControl(this.line?.specification ?? '', {
+      nonNullable: true,
+      validators: [Validators.maxLength(4000)],
+    }),
+    manufacturerName: new FormControl(this.line?.manufacturerName ?? '', {
+      nonNullable: true,
+      validators: [Validators.maxLength(200)],
+    }),
+    partNumber: new FormControl(this.line?.partNumber ?? '', {
+      nonNullable: true,
+      validators: [Validators.maxLength(100)],
+    }),
+    details: new FormArray<DetailGroup>(
+      (this.line?.details ?? []).map((detail) => detailGroup(detail.label, detail.value)),
+    ),
   });
   protected readonly details = this.form.controls.details;
 
@@ -181,13 +196,17 @@ export class RfqLineDialog {
 
   private readonly units = signal<readonly UnitChoice[] | null>(null);
   /** Units that are not on offer and are held all the same: the line's own, and the one an item brings. */
-  private readonly extraUnits = signal<readonly { readonly id: number; readonly code: string }[]>(this.line?.unitId ? [{ id: this.line.unitId, code: this.line.unitCode ?? String(this.line.unitId) }] : []);
-  private readonly categories = signal<readonly CategoryChoice[] | null>(null);
+  private readonly extraUnits = signal<readonly { readonly id: number; readonly code: string }[]>(
+    this.line?.unitId
+      ? [{ id: this.line.unitId, code: this.line.unitCode ?? String(this.line.unitId) }]
+      : [],
+  );
+  private readonly groups = signal<readonly ProductGroupChoice[] | null>(null);
   private readonly manufacturers = signal<readonly ManufacturerChoice[] | null>(null);
   private choicesAsked = false;
 
   protected readonly unitsLoading = computed(() => this.units() === null);
-  protected readonly categoriesLoading = computed(() => this.categories() === null);
+  protected readonly groupsLoading = computed(() => this.groups() === null);
   protected readonly manufacturersLoading = computed(() => this.manufacturers() === null);
   /** A unit is chosen by its code, with its name beside it in the list. */
   protected readonly unitOptions = computed<readonly SelectOption<number>[]>(() => {
@@ -195,8 +214,20 @@ export class RfqLineDialog {
     const held = this.extraUnits().filter((unit) => !offered.some((option) => option.value === unit.id)).map((unit) => ({ value: unit.id, label: unit.code }));
     return [...offered, ...held];
   });
-  protected readonly categoryOptions = computed<readonly SelectOption<number>[]>(() => (this.categories() ?? []).map((category) => ({ value: category.id, label: category.name })));
-  protected readonly manufacturerOptions = computed<readonly SelectOption<number>[]>(() => (this.manufacturers() ?? []).map((maker) => ({ value: maker.id, label: maker.name })));
+  /** The main groups and sub groups by number; a sub group says, under its label, which main group it belongs to. */
+  protected readonly groupOptions = computed<readonly SelectOption<number>[]>(() =>
+    (this.groups() ?? []).map((group) => ({
+      value: group.id,
+      label: `${group.number} — ${group.description}`,
+      description:
+        group.mainGroup === null
+          ? undefined
+          : `${group.mainGroup.number} — ${group.mainGroup.description}`,
+    })),
+  );
+  protected readonly manufacturerOptions = computed<readonly SelectOption<number>[]>(() =>
+    (this.manufacturers() ?? []).map((maker) => ({ value: maker.id, label: maker.name })),
+  );
 
   // --- the item ----------------------------------------------------------------------------------------------------------------
 
@@ -340,7 +371,7 @@ export class RfqLineDialog {
     );
   }
 
-  /** The categories and manufacturers a new item can have, asked for the first time one is wanted. */
+  /** The groups and manufacturers a new item can have, asked for the first time one is wanted. */
   private loadChoices(): void {
     if (this.choicesAsked) {
       return;
@@ -348,12 +379,12 @@ export class RfqLineDialog {
 
     this.choicesAsked = true;
     this.api
-      .categories()
+      .productGroups()
       .pipe(
-        catchError(() => of<readonly CategoryChoice[]>([])),
+        catchError(() => of<readonly ProductGroupChoice[]>([])),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((categories) => this.categories.set(categories));
+      .subscribe((groups) => this.groups.set(groups));
     this.api
       .manufacturers()
       .pipe(
@@ -421,7 +452,12 @@ export class RfqLineDialog {
         itemCode: item?.code ?? null,
         itemName: item?.name ?? null,
         newItem: making
-          ? { code, name: value.newItemName.trim().replace(/\s+/g, ' '), categoryId: value.newItemCategoryId, manufacturerId: value.newItemManufacturerId }
+          ? {
+              code,
+              name: value.newItemName.trim().replace(/\s+/g, ' '),
+              productGroupId: value.newItemProductGroupId,
+              manufacturerId: value.newItemManufacturerId,
+            }
           : null,
         customerMaterialNumber: textOrNull(value.customerMaterialNumber),
         description: value.description.trim(),

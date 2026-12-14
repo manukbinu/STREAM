@@ -24,7 +24,7 @@ const EXPORT = 'demo.items.export';
   `,
 })
 class Host {
-  readonly query = signal<ExportParams>({ page: 3, pageSize: 25, sortBy: 'code', sortDirection: 'asc', search: 'bolt', status: 'all', categoryId: 4 });
+  readonly query = signal<ExportParams>({ page: 3, pageSize: 25, sortBy: 'code', sortDirection: 'asc', search: 'bolt', status: 'all', productGroupId: 4 });
   readonly params = () => this.query();
   readonly printPermission = signal<string | undefined>(PRINT);
   readonly exportPermission = signal<string | undefined>(EXPORT);
@@ -164,7 +164,7 @@ describe('ExportMenu', () => {
 
       await choose('Print');
 
-      expect(openInNewTab).toHaveBeenCalledExactlyOnceWith('/api/v1/procurement/items/print', 'Items.pdf', { sortBy: 'code', sortDirection: 'asc', search: 'bolt', status: 'all', categoryId: 4 });
+      expect(openInNewTab).toHaveBeenCalledExactlyOnceWith('/api/v1/procurement/items/print', 'Items.pdf', { sortBy: 'code', sortDirection: 'asc', search: 'bolt', status: 'all', productGroupId: 4 });
       expect(download).not.toHaveBeenCalled();
       expect(toasts()).toEqual([]);
     });
@@ -188,7 +188,7 @@ describe('ExportMenu', () => {
 
       await choose('Download PDF');
 
-      expect(download).toHaveBeenCalledExactlyOnceWith('/api/v1/procurement/items/export', 'Items.pdf', { sortBy: 'code', sortDirection: 'asc', search: 'bolt', status: 'all', categoryId: 4, format: 'pdf' });
+      expect(download).toHaveBeenCalledExactlyOnceWith('/api/v1/procurement/items/export', 'Items.pdf', { sortBy: 'code', sortDirection: 'asc', search: 'bolt', status: 'all', productGroupId: 4, format: 'pdf' });
       expect(toasts()).toEqual([['success', 'Saved as Items 2026-12-13.pdf.']]);
     });
 
@@ -222,7 +222,7 @@ describe('ExportMenu', () => {
       await open(element);
       await choose('Print');
 
-      expect(openInNewTab.mock.calls.map((call) => call[2])).toEqual([{ sortBy: 'code', sortDirection: 'asc', search: 'bolt', status: 'all', categoryId: 4 }, { search: 'nut' }]);
+      expect(openInNewTab.mock.calls.map((call) => call[2])).toEqual([{ sortBy: 'code', sortDirection: 'asc', search: 'bolt', status: 'all', productGroupId: 4 }, { search: 'nut' }]);
     });
   });
 

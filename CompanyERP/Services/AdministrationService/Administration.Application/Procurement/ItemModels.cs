@@ -11,8 +11,9 @@ public sealed record ItemSummary(
     long Id,
     string Code,
     string Name,
-    long? CategoryId,
-    string? Category,
+    long? ProductGroupId,
+    ProductGroupReference? MainGroup,
+    ProductGroupReference? SubGroup,
     long? UnitId,
     string? Unit,
     long? ManufacturerId,
@@ -30,7 +31,8 @@ public sealed record ItemSupplierDetail(long Id, string Code);
 
 /// <summary>
 /// The suppliers an enquiry for an item goes to, and where they were found: <c>item</c> (the item names them), <c>manufacturer</c> (the item names none, so the ones that deal
-/// in its manufacturer), <c>category</c> (nor does its manufacturer, so the ones that deal in its category), or null when nobody was found.
+/// in its manufacturer), <c>sub_group</c> (nor does its manufacturer, so the ones that deal in its sub group), <c>main_group</c> (nor does its sub group, so the ones that deal in its
+/// main group), or null when nobody was found.
 /// </summary>
 public sealed record ItemSupplierResolution(string? Basis, IReadOnlyList<ItemSupplierDetail> Suppliers);
 
@@ -40,8 +42,9 @@ public sealed record ItemDetail(
     string Code,
     string Name,
     string? Specification,
-    long? CategoryId,
-    string? Category,
+    long? ProductGroupId,
+    ProductGroupReference? MainGroup,
+    ProductGroupReference? SubGroup,
     long? UnitId,
     string? Unit,
     long? ManufacturerId,
@@ -78,7 +81,8 @@ public record ItemInput
 
     public string? Specification { get; init; }
 
-    public long? CategoryId { get; init; }
+    /// <summary>The sub group the item is listed under, or its main group when it has no sub group. A group of the third level is never chosen: those are the items.</summary>
+    public long? ProductGroupId { get; init; }
 
     public long? UnitId { get; init; }
 
@@ -98,7 +102,8 @@ public sealed record UpdateItemInput : ItemInput
     public uint? Version { get; init; }
 }
 
-public sealed record ListItemsQuery(PageRequest Page, string? Status, long? CategoryId, long? ManufacturerId) : IQuery<PagedResult<ItemSummary>>;
+/// <param name="ProductGroupId">A sub group: its items. A main group: its items and those of its sub groups.</param>
+public sealed record ListItemsQuery(PageRequest Page, string? Status, long? ProductGroupId, long? ManufacturerId) : IQuery<PagedResult<ItemSummary>>;
 
 public sealed record GetItemQuery(long Id, bool IncludeDeleted = false) : IQuery<ItemDetail>;
 
@@ -150,7 +155,7 @@ internal static class ItemErrors
         input.Code ?? string.Empty,
         input.Name ?? string.Empty,
         input.Specification,
-        input.CategoryId,
+        input.ProductGroupId,
         input.UnitId,
         input.ManufacturerId,
         input.ManufacturerPartNumber);

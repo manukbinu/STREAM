@@ -92,18 +92,18 @@ public sealed class ProcurementDomainTests
     [Fact]
     public void Switching_an_entry_off_and_on_is_logged_once_each_and_only_when_it_changes_something()
     {
-        var category = ItemCategory.Create("Relief valve");
+        var group = ProductGroup.Create(ProductGroupLevel.Main, "12", "Relief valve", null);
 
-        category.Activate().ShouldBeFalse("it is on already");
-        category.TakeRaisedActivities().ShouldBeEmpty();
+        group.Activate().ShouldBeFalse("it is on already");
+        group.TakeRaisedActivities().ShouldBeEmpty();
 
-        category.Deactivate().ShouldBeTrue();
-        category.IsActive.ShouldBeFalse();
-        category.TakeRaisedActivities().ShouldHaveSingleItem().ActivityType.ShouldBe(ActivityNames.ChangeStatus);
+        group.Deactivate().ShouldBeTrue();
+        group.IsActive.ShouldBeFalse();
+        group.TakeRaisedActivities().ShouldHaveSingleItem().ActivityType.ShouldBe(ActivityNames.ChangeStatus);
 
-        category.Deactivate().ShouldBeFalse("it is off already");
-        category.Activate().ShouldBeTrue();
-        category.TakeRaisedActivities().ShouldHaveSingleItem().Description.ShouldBe("Activated Item category 'Relief valve'");
+        group.Deactivate().ShouldBeFalse("it is off already");
+        group.Activate().ShouldBeTrue();
+        group.TakeRaisedActivities().ShouldHaveSingleItem().Description.ShouldBe("Activated Main group '12 Relief valve'");
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class ProcurementDomainTests
     // ---- item ------------------------------------------------------------------------------------------------------------------
 
     private static ItemProfile Profile(string code = "ITM-0001", string name = "Breather, OLTC, silica gel") =>
-        new(code, name, "  FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY ", CategoryId: 7, UnitId: 3, ManufacturerId: 5, ManufacturerPartNumber: " EC2DA ");
+        new(code, name, "  FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY ", ProductGroupId: 7, UnitId: 3, ManufacturerId: 5, ManufacturerPartNumber: " EC2DA ");
 
     [Fact]
     public void An_item_keeps_what_is_typed_tidied_and_its_id_is_looked_up_in_capitals()
@@ -144,7 +144,7 @@ public sealed class ProcurementDomainTests
         item.NormalizedCode.ShouldBe("ITM-0001");
         item.Name.ShouldBe("Breather, OLTC, silica gel");
         item.Specification.ShouldBe("FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY", "the specification keeps its own lines");
-        item.CategoryId.ShouldBe(7);
+        item.ProductGroupId.ShouldBe(7);
         item.UnitId.ShouldBe(3);
         item.ManufacturerId.ShouldBe(5);
         item.ManufacturerPartNumber.ShouldBe("EC2DA");
@@ -153,11 +153,11 @@ public sealed class ProcurementDomainTests
     }
 
     [Fact]
-    public void An_item_needs_neither_category_unit_nor_manufacturer()
+    public void An_item_needs_neither_product_group_unit_nor_manufacturer()
     {
         var item = Item.Create(new ItemProfile("ITM-0002", "Gasket"));
 
-        item.CategoryId.ShouldBeNull();
+        item.ProductGroupId.ShouldBeNull();
         item.UnitId.ShouldBeNull();
         item.ManufacturerId.ShouldBeNull();
         item.Specification.ShouldBeNull();
@@ -195,7 +195,7 @@ public sealed class ProcurementDomainTests
     [Fact]
     public void The_masters_are_logged_under_procurement_basic_and_their_helper_columns_stay_out_of_the_log()
     {
-        foreach (var type in new[] { typeof(Item), typeof(UnitOfMeasure), typeof(ItemCategory), typeof(Manufacturer), typeof(ProductGroup) })
+        foreach (var type in new[] { typeof(Item), typeof(UnitOfMeasure), typeof(Manufacturer), typeof(ProductGroup) })
         {
             var scope = type.GetCustomAttribute<ActivityScopeAttribute>().ShouldNotBeNull(type.Name);
             scope.Module.ShouldBe("Procurement");
@@ -208,7 +208,7 @@ public sealed class ProcurementDomainTests
         }
 
         // What belongs to a master is logged through it, never row by row.
-        foreach (var child in new[] { typeof(UnitAlias), typeof(ManufacturerAlias), typeof(ItemCustomerCode), typeof(ItemSupplier), typeof(SupplierManufacturer), typeof(SupplierItemCategory) })
+        foreach (var child in new[] { typeof(UnitAlias), typeof(ManufacturerAlias), typeof(ItemCustomerCode), typeof(ItemSupplier), typeof(SupplierManufacturer), typeof(SupplierProductGroup) })
         {
             child.IsDefined(typeof(NotAuditedAttribute), inherit: false).ShouldBeTrue(child.Name);
         }
@@ -224,9 +224,9 @@ public sealed class ProcurementDomainTests
     // ---- which suppliers an item is asked of -----------------------------------------------------------------------------------
 
     [Fact]
-    public void The_suppliers_named_on_the_item_win_over_those_of_its_manufacturer_and_category()
+    public void The_suppliers_named_on_the_item_win_over_those_of_its_manufacturer_and_groups()
     {
-        var supply = SupplierResolution.Resolve(own: [9, 4], viaManufacturer: [1, 2], viaCategory: [3]);
+        var supply = SupplierResolution.Resolve(own: [9, 4], viaManufacturer: [1, 2], viaSubGroup: [3], viaMainGroup: [5]);
 
         supply.Basis.ShouldBe(SupplyBasis.Item);
         supply.SupplierIds.ShouldBe([4, 9]);
@@ -235,25 +235,34 @@ public sealed class ProcurementDomainTests
     [Fact]
     public void An_item_that_names_none_is_asked_of_the_suppliers_of_its_manufacturer()
     {
-        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [2, 1, 2], viaCategory: [3]);
+        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [2, 1, 2], viaSubGroup: [3], viaMainGroup: [5]);
 
         supply.Basis.ShouldBe(SupplyBasis.Manufacturer);
         supply.SupplierIds.ShouldBe([1, 2], "each once, in order");
     }
 
     [Fact]
-    public void An_item_whose_manufacturer_has_none_is_asked_of_the_suppliers_of_its_category()
+    public void An_item_whose_manufacturer_has_none_is_asked_of_the_suppliers_of_its_sub_group()
     {
-        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [], viaCategory: [3, 8]);
+        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [], viaSubGroup: [3, 8], viaMainGroup: [5]);
 
-        supply.Basis.ShouldBe(SupplyBasis.Category);
+        supply.Basis.ShouldBe(SupplyBasis.SubGroup);
         supply.SupplierIds.ShouldBe([3, 8]);
+    }
+
+    [Fact]
+    public void An_item_whose_sub_group_has_none_is_asked_of_the_suppliers_of_its_main_group()
+    {
+        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [], viaSubGroup: [], viaMainGroup: [8, 5]);
+
+        supply.Basis.ShouldBe(SupplyBasis.MainGroup);
+        supply.SupplierIds.ShouldBe([5, 8]);
     }
 
     [Fact]
     public void An_item_nobody_is_found_for_is_asked_of_nobody_and_says_so()
     {
-        var supply = SupplierResolution.Resolve([], [], []);
+        var supply = SupplierResolution.Resolve([], [], [], []);
 
         supply.Basis.ShouldBeNull();
         supply.SupplierIds.ShouldBeEmpty();

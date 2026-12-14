@@ -16,10 +16,11 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
     /// <summary>Why the form cannot be saved, or null.</summary>
     public async Task<Error?> RefusalAsync(ItemInput input, Item? current, CancellationToken cancellationToken)
     {
-        if (input.CategoryId is { } category && category != current?.CategoryId
-            && !await db.ItemCategories.AnyAsync(candidate => candidate.Id == category && candidate.IsActive, cancellationToken))
+        // A group is a main group or a sub group, switched on: the third level is the list of the items themselves. One the item is listed under already may stay.
+        if (input.ProductGroupId is { } group && group != current?.ProductGroupId
+            && !await db.ProductGroups.AnyAsync(candidate => candidate.Id == group && candidate.IsActive && candidate.Level != ProductGroupLevel.Product, cancellationToken))
         {
-            return ProcurementErrors.OnField("item.category_unavailable", "categoryId", "This category cannot be chosen.");
+            return ProcurementErrors.OnField("item.product_group_unavailable", "productGroupId", "This group cannot be chosen. Choose a main group or a sub group.");
         }
 
         if (input.UnitId is { } unit && unit != current?.UnitId

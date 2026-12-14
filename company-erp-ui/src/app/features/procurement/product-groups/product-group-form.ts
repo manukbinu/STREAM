@@ -34,9 +34,9 @@ function withHeld(offered: readonly SelectOption<number>[], id: number | null | 
 const KEPT_ON_SAVE_AND_NEW = ['level', 'parentId'] as const;
 
 /**
- * A product group: a main group, a sub group or a product group, with its number and description. A sub group is chosen a main group to sit under, and
- * a product group a sub group (and says which main group that is). The type is chosen when the group is added and cannot be changed afterwards, so a
- * saved group shows it and does not offer to change it. A new group starts as a product group, the kind there are most of.
+ * A item group: a main group, a sub group or a item group, with its number and description. A sub group is chosen a main group to sit under, and
+ * a item group a sub group (and says which main group that is). The type is chosen when the group is added and cannot be changed afterwards, so a
+ * saved group shows it and does not offer to change it. A new group starts as a sub group, and the third level is not offered when adding.
  */
 @Component({
   selector: 'erp-product-group-form',
@@ -52,13 +52,14 @@ export class ProductGroupForm {
   protected readonly viewing = this.context.mode === 'view';
   protected readonly creating = this.context.mode === 'create';
   protected readonly canEdit = computed(() => this.permissions.can(PROCUREMENT_PERMISSIONS.productGroup.edit));
-  protected readonly successMessage = this.creating ? 'Product group added.' : 'Product group saved.';
+  protected readonly successMessage = this.creating ? 'Item group added.' : 'Item group saved.';
 
-  protected readonly levelChoices = LEVEL_CHOICES;
+  /** A new group is a main group or a sub group; the third level is shown only on a group that already has it. */
+  protected readonly levelChoices = this.creating ? LEVEL_CHOICES.filter((choice) => choice.value !== 'product') : LEVEL_CHOICES;
   protected readonly kept = KEPT_ON_SAVE_AND_NEW;
 
   protected readonly form = new FormGroup({
-    level: new FormControl<ProductGroupLevel>('product', { nonNullable: true }),
+    level: new FormControl<ProductGroupLevel>('sub', { nonNullable: true }),
     number: new FormControl('', { nonNullable: true, validators: [requiredText, Validators.maxLength(20)] }),
     description: new FormControl('', { nonNullable: true, validators: [requiredText, Validators.maxLength(500)] }),
     parentId: new FormControl<number | null>(null),
@@ -96,7 +97,7 @@ export class ProductGroupForm {
     return withHeld(options, held.parentId, reference === null ? null : groupLabel(reference));
   });
 
-  /** Shown, never saved: the main group of the sub group a product group sits under, which follows the sub group chosen. */
+  /** Shown, never saved: the main group of the sub group a item group sits under, which follows the sub group chosen. */
   protected readonly mainGroupShown = new FormControl('—', { nonNullable: true });
   private readonly mainGroupText = computed(() => {
     if (this.level() !== 'product') {
@@ -110,7 +111,7 @@ export class ProductGroupForm {
   });
 
   constructor() {
-    // A group is put under one only while it has to be: the choice is asked for and required for a sub group and a product group.
+    // A group is put under one only while it has to be: the choice is asked for and required for a sub group and a item group.
     effect(() => {
       const parent = this.form.controls.parentId;
       parent.setValidators(this.needsParent() ? [Validators.required] : []);

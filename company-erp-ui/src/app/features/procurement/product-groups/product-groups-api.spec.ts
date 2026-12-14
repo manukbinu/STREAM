@@ -22,7 +22,7 @@ const RESULT: ProductGroupImportResult = {
   remarksTotal: 0,
 };
 
-describe('the calls of the product groups', () => {
+describe('the calls of the item groups', () => {
   let http: HttpTestingController;
   let api: ProductGroupsApi;
 

@@ -7,7 +7,7 @@ import { catchError, firstValueFrom, map, of, switchMap, tap } from 'rxjs';
 import type { ProductGroupImportRemark, ProductGroupImportResult } from './product-group-models';
 import { ProductGroupsApi } from './product-groups-api';
 
-/** What a list of product groups is kept in: an Excel workbook of either format. */
+/** What a list of item groups is kept in: an Excel workbook of either format. */
 export const IMPORT_FILE_ACCEPT = '.xlsx,.xls';
 
 const NUMBER = new Intl.NumberFormat('en-US');
@@ -40,11 +40,11 @@ function refusal(error: unknown): FormSaveResult<ProductGroupImportResult> {
 /** What was done, for the toast: every number is what the server saved, not what the check said it would. */
 function doneText(result: ProductGroupImportResult): string {
   const left = result.refused > 0 ? ` ${count(result.refused, 'row')} could not be loaded.` : '';
-  return `Product groups imported: ${n(result.added)} added, ${n(result.changed)} changed.${left}`;
+  return `Item groups imported: ${n(result.added)} added, ${n(result.changed)} changed.${left}`;
 }
 
 /**
- * Imports an Excel list of product groups. As soon as a file is chosen it is sent to be read, and the window says what importing it would do: how many groups of
+ * Imports an Excel list of item groups. As soon as a file is chosen it is sent to be read, and the window says what importing it would do: how many groups of
  * each kind it holds, how many are new, how many differ from what the company has, how many are the same, and which rows cannot be loaded or are to be looked at
  * (nothing is saved by the reading). Import then saves it: the groups the file has and the company lacks are added and the ones it says otherwise about are changed;
  * nothing is deleted, and a group the file does not list is left as it is. Importing a list again adds nothing.
@@ -140,7 +140,7 @@ export class ProductGroupImportDialog {
   };
 
   protected readonly readLine = (found: ProductGroupImportResult): string =>
-    `${count(found.rowsRead, 'row')} read: ${count(found.main, 'main group')}, ${count(found.sub, 'sub group')}, ${count(found.product, 'product group')}.`;
+    `${count(found.rowsRead, 'row')} read: ${count(found.main, 'main group')}, ${count(found.sub, 'sub group')}.`;
 
   protected readonly planLine = (found: ProductGroupImportResult): string =>
     `${n(found.added)} will be added, ${n(found.changed)} changed, ${n(found.unchanged)} ${found.unchanged === 1 ? 'is' : 'are'} already the same, ${n(found.refused)} cannot be loaded.`;

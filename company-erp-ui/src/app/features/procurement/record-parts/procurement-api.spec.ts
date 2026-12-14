@@ -3,7 +3,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach } from 'vitest';
-import { ItemCategoriesApi } from '../item-categories/item-categories-api';
 import { ItemsApi } from '../items/items-api';
 import { ManufacturersApi } from '../manufacturers/manufacturers-api';
 import { ProductGroupsApi } from '../product-groups/product-groups-api';
@@ -22,9 +21,8 @@ describe('the calls of the Procurement lists', () => {
 
   describe.each([
     ['units of measure', 'units-of-measure', UnitsOfMeasureApi],
-    ['item categories', 'item-categories', ItemCategoriesApi],
     ['manufacturers', 'manufacturers', ManufacturersApi],
-    ['product groups', 'product-groups', ProductGroupsApi],
+    ['item groups', 'product-groups', ProductGroupsApi],
     ['items', 'items', ItemsApi],
   ] as const)('%s', (_name, resource, api) => {
     const base = `/api/v1/procurement/${resource}`;

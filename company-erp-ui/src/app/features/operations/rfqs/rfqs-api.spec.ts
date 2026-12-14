@@ -245,13 +245,13 @@ describe('RfqsApi', () => {
     it('asks the customers where Operations keeps them, and the rest where Procurement keeps them', () => {
       api.customers().subscribe();
       api.units().subscribe();
-      api.categories().subscribe();
+      api.productGroups().subscribe();
       api.manufacturers().subscribe();
 
       for (const url of [
         '/api/v1/operations/customers/options',
         '/api/v1/procurement/units-of-measure/options',
-        '/api/v1/procurement/item-categories/options',
+        '/api/v1/procurement/product-groups/options',
         '/api/v1/procurement/manufacturers/options',
       ]) {
         const request = http.expectOne(url);

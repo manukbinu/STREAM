@@ -17,7 +17,7 @@ namespace CompanyERP.Services.IntegrationTests;
 public sealed class ListExportTests(PlatformFixture platform)
 {
     private const string Units = "/api/v1/procurement/units-of-measure";
-    private const string Categories = "/api/v1/procurement/item-categories";
+    private const string Groups = "/api/v1/procurement/product-groups";
     private const string Makers = "/api/v1/procurement/manufacturers";
     private const string Items = "/api/v1/procurement/items";
     private const string Rfqs = "/api/v1/operations/rfqs";
@@ -31,7 +31,7 @@ public sealed class ListExportTests(PlatformFixture platform)
     private static string[] Keeper() =>
     [
         .. Everything(PermissionCodes.Procurement.Basic.Items.Item.Page),
-        .. Everything(PermissionCodes.Procurement.Basic.ItemCategories.ItemCategory.Page),
+        .. Everything(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
         .. Everything(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
         .. Everything(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
         .. Everything(PermissionCodes.Operations.Activity.Rfqs.Rfq.Page),
@@ -39,7 +39,7 @@ public sealed class ListExportTests(PlatformFixture platform)
         .. Everything(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
     ];
 
-    private sealed record World(AdminPerson Person, long Company, long Branch, long Unit, long Category, long Maker);
+    private sealed record World(AdminPerson Person, long Company, long Branch, long Unit, long Sub, long Maker);
 
     private async Task<World> SetUpAsync()
     {
@@ -49,9 +49,10 @@ public sealed class ListExportTests(PlatformFixture platform)
         var branch = (await person.MakeBranchAsync(company)).Id();
         var world = new World(person, company, branch, 0, 0, 0);
         var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each", aliases = new[] { "Pieces", "PCS" } });
-        var category = await CreateAsync(world, Categories, new { name = "Valves" });
+        var main = await CreateAsync(world, Groups, new { level = "main", number = "12", description = "Valves" });
+        var sub = await CreateAsync(world, Groups, new { level = "sub", number = "1220", description = "Relief valves", parentId = main.Id() });
         var maker = await CreateAsync(world, Makers, new { name = "COMEM", countryCode = "IT", aliases = new[] { "COMEM S.p.A." } });
-        return world with { Unit = unit.Id(), Category = category.Id(), Maker = maker.Id() };
+        return world with { Unit = unit.Id(), Sub = sub.Id(), Maker = maker.Id() };
     }
 
     private static async Task<JsonElement> CreateAsync(World world, string url, object body)
@@ -101,7 +102,7 @@ public sealed class ListExportTests(PlatformFixture platform)
         var world = await SetUpAsync();
         foreach (var (code, name) in new[] { ("ITM-0001", "Valve, relief"), ("ITM-0002", "Gasket, flange"), ("ITM-0003", "Valve, ball"), ("ITM-0004", "Valve, gate") })
         {
-            await CreateAsync(world, Items, new { code, name, unitId = world.Unit, categoryId = world.Category, manufacturerId = world.Maker, manufacturerPartNumber = $"PN-{code}" });
+            await CreateAsync(world, Items, new { code, name, unitId = world.Unit, productGroupId = world.Sub, manufacturerId = world.Maker, manufacturerPartNumber = $"PN-{code}" });
         }
 
         var query = "search=valve&sortBy=name&sortDirection=desc";
@@ -114,9 +115,9 @@ public sealed class ListExportTests(PlatformFixture platform)
         response.Content.Headers.ContentDisposition?.FileName?.Trim('"').ShouldStartWith("Items ");
         var (headings, rows) = Table(await LoadAsync("items.xlsx", Xlsx, bytes), "Item ID");
 
-        headings.ShouldBe(["Item ID", "Name", "Category", "Unit", "Manufacturer", "Part number", "Status"]);
+        headings.ShouldBe(["Item ID", "Name", "Main group", "Sub group", "Unit", "Manufacturer", "Part number", "Status"]);
         rows.Select(row => row[0]).ShouldBe([.. listed.Select(item => item.Text("code")!)], "the same rows in the same order as the list");
-        rows[0].ShouldBe(["ITM-0001", "Valve, relief", "Valves", "EA", "COMEM", "PN-ITM-0001", "Active"], "what the screen shows: the names, not the ids");
+        rows[0].ShouldBe(["ITM-0001", "Valve, relief", "12 — Valves", "1220 — Relief valves", "EA", "COMEM", "PN-ITM-0001", "Active"], "what the screen shows: the names, not the ids");
         rows.Select(row => row[1]).ShouldNotContain("Gasket, flange", "the search of the screen is kept");
 
         var sheetText = string.Join('\n', (await LoadAsync("items.xlsx", Xlsx, bytes)).Sheets[0].Rows.SelectMany(row => row.Select(cell => cell.Text)));
@@ -129,7 +130,7 @@ public sealed class ListExportTests(PlatformFixture platform)
     {
         var world = await SetUpAsync();
         await CreateAsync(world, Units, new { code = "M", name = "Metre", isActive = false });
-        await CreateAsync(world, Categories, new { name = "Gaskets" });
+        await CreateAsync(world, Groups, new { level = "main", number = "14", description = "Gaskets" });
         await CreateAsync(world, Makers, new { name = "Expo Technologies", countryCode = "GB" });
         await AdministrationDatabase.SeedEmiratesAsync(platform.Administration.Services, NullLogger.Instance, Ct);
         await CreateAsync(world, Makers, new { name = "Gulf Valves", countryCode = "AE", emirateCode = "DXB" });
@@ -142,8 +143,8 @@ public sealed class ListExportTests(PlatformFixture platform)
         var (allUnits, _) = await GetFileAsync(world.Person, world, $"{Units}/export?format=xlsx&sortBy=code");
         Table(await LoadAsync("u.xlsx", Xlsx, allUnits), "Code").Rows.Select(row => (row[0], row[2])).ShouldBe([("EA", "PCS, Pieces"), ("M", string.Empty)]);
 
-        var (categories, _) = await GetFileAsync(world.Person, world, $"{Categories}/export?format=xlsx&sortBy=name");
-        Table(await LoadAsync("c.xlsx", Xlsx, categories), "Name").Rows.Select(row => row[0]).ShouldBe(["Gaskets", "Valves"]);
+        var (groups, _) = await GetFileAsync(world.Person, world, $"{Groups}/export?format=xlsx&sortBy=number");
+        Table(await LoadAsync("g.xlsx", Xlsx, groups), "Number").Rows.Select(row => (row[0], row[1])).ShouldBe([("12", "Valves"), ("1220", "Relief valves"), ("14", "Gaskets")]);
 
         var (makers, _) = await GetFileAsync(world.Person, world, $"{Makers}/export?format=xlsx&sortBy=name");
         var makerTable = Table(await LoadAsync("m.xlsx", Xlsx, makers), "Name");
@@ -273,17 +274,17 @@ public sealed class ListExportTests(PlatformFixture platform)
         var world = await SetUpAsync();
         for (var number = 0; number < 101; number++)
         {
-            await CreateAsync(world, Categories, new { name = number < 3 ? $"Wanted {number}" : $"Other {number:D3}" });
+            await CreateAsync(world, Groups, new { level = "main", number = $"9{number:D3}", description = number < 3 ? $"Wanted {number}" : $"Other {number:D3}" });
         }
 
-        using var refused = await world.Person.GetAsync($"{Categories}/export?format=xlsx", world.Company, world.Branch);
-        (await refused.ProblemAsync(HttpStatusCode.UnprocessableEntity, "export.too_many_rows")).Text("detail")!.ShouldContain("102");
+        using var refused = await world.Person.GetAsync($"{Groups}/export?format=xlsx", world.Company, world.Branch);
+        (await refused.ProblemAsync(HttpStatusCode.UnprocessableEntity, "export.too_many_rows")).Text("detail")!.ShouldContain("103");
 
-        using var print = await world.Person.GetAsync($"{Categories}/print", world.Company, world.Branch);
+        using var print = await world.Person.GetAsync($"{Groups}/print", world.Company, world.Branch);
         await print.ProblemAsync(HttpStatusCode.UnprocessableEntity, "export.too_many_rows");
 
         // Narrowed by the search, it comes out, all of it.
-        var (bytes, _) = await GetFileAsync(world.Person, world, $"{Categories}/export?format=xlsx&search=Wanted&sortBy=name");
-        Table(await LoadAsync("c.xlsx", Xlsx, bytes), "Name").Rows.Select(row => row[0]).ShouldBe(["Wanted 0", "Wanted 1", "Wanted 2"]);
+        var (bytes, _) = await GetFileAsync(world.Person, world, $"{Groups}/export?format=xlsx&search=Wanted&sortBy=number");
+        Table(await LoadAsync("g.xlsx", Xlsx, bytes), "Number").Rows.Select(row => row[1]).ShouldBe(["Wanted 0", "Wanted 1", "Wanted 2"]);
     }
 }

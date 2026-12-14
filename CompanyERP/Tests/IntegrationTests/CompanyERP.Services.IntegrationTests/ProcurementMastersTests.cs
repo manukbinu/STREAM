@@ -8,14 +8,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace CompanyERP.Services.IntegrationTests;
 
 /// <summary>
-/// The basic data of Procurement (<c>/api/v1/procurement/*</c>) through real HTTP, on the real database: the units of measure, item categories, manufacturers and items, which belong
+/// The basic data of Procurement (<c>/api/v1/procurement/*</c>) through real HTTP, on the real database: the units of measure, product groups, manufacturers and items, which belong
 /// to the company and not to a branch; the suppliers an enquiry for an item goes to; and the rule that a supplier is shown to those who work with items by its ID and nothing else.
 /// </summary>
 [Collection(SharedPlatform.Name)]
 public sealed class ProcurementMastersTests(PlatformFixture platform)
 {
     private const string Units = "/api/v1/procurement/units-of-measure";
-    private const string Categories = "/api/v1/procurement/item-categories";
+    private const string Groups = "/api/v1/procurement/product-groups";
     private const string Manufacturers = "/api/v1/procurement/manufacturers";
     private const string Items = "/api/v1/procurement/items";
     private const string Suppliers = "/api/v1/operations/suppliers";
@@ -27,7 +27,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     private static string[] Keeper() =>
     [
         .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
-        .. Records(PermissionCodes.Procurement.Basic.ItemCategories.ItemCategory.Page),
+        .. Records(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
         .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
         .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
         .. Records(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
@@ -132,6 +132,34 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
 
     private static async Task<JsonElement> DeactivateSupplierAsync(World world, long id) => await PostAsync(world, $"{At(Suppliers, id)}/deactivate", new { reason = "No longer trading" });
 
+    /// <summary>A main group: what an item, or a supplier, is listed under. Groups belong to the company, so no branch is needed.</summary>
+    private static Task<JsonElement> MainGroupAsync(World world, string number = "12", string description = "Air conditioning", bool withBranch = true) =>
+        CreateAsync(world, Groups, new { level = "main", number, description }, withBranch);
+
+    /// <summary>A sub group under a main group.</summary>
+    private static Task<JsonElement> SubGroupAsync(World world, JsonElement main, string number = "1220", string description = "Breathers", bool active = true, bool withBranch = true) =>
+        CreateAsync(world, Groups, new { level = "sub", number, description, parentId = main.Id(), isActive = active }, withBranch);
+
+    /// <summary>
+    /// A group of the third level, which is the list of the products, which are the items: an item, or a supplier, is never listed under one. The API no longer makes one (the customer's
+    /// products are the items), so it is put in the table as the first list of the customer's was, by a person with a database client.
+    /// </summary>
+    private static async Task<long> ThirdLevelGroupAsync(World world, JsonElement sub, string number = "122010")
+    {
+        var id = long.Parse((await AdminDb.RowsAsync("SELECT nextval('administration.id_hilo')"))[0][0], CultureInfo.InvariantCulture);
+        await AdminDb.ExecuteAsync(
+            """
+            INSERT INTO administration.product_groups (id, created_by, created_at, is_deleted, company_id, level, number, normalized_number, description, parent_id, is_active)
+            VALUES (@id, @by, now(), false, @company, 'Product', @number, @number, 'Breather, silica gel', @parent, true)
+            """,
+            ("id", id),
+            ("by", world.Person.UserId),
+            ("company", world.Company),
+            ("number", number),
+            ("parent", sub.Id()));
+        return id;
+    }
+
     // ---- units of measure ------------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -219,28 +247,27 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         await DeleteAsync(world, Units, unit.Id());
     }
 
-    // ---- item categories and manufacturers -------------------------------------------------------------------------------------
+    // ---- product groups and manufacturers --------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task An_item_category_is_unique_by_name_and_cannot_be_deleted_while_an_item_or_a_supplier_uses_it()
+    public async Task A_product_group_cannot_be_deleted_while_an_item_or_a_supplier_is_listed_under_it()
     {
         var world = await SetUpAsync();
-        var category = await CreateAsync(world, Categories, new { name = "Relief valve" });
+        var main = await MainGroupAsync(world);
+        var sub = await SubGroupAsync(world, main, description: "Relief valves");
+        (await IdsAsync(world, $"{Groups}/options")).ShouldBe([main.Id(), sub.Id()], "a dropdown offers the main groups and the sub groups");
 
-        await RefusedAsync(world, Categories, new { name = "  RELIEF   valve " }, HttpStatusCode.Conflict, "item_category.name_taken");
-        (await IdsAsync(world, $"{Categories}/options")).ShouldContain(category.Id());
-
-        var item = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Valve", categoryId = category.Id() });
-        await DeleteRefusedAsync(world, Categories, category.Id(), "item_category.in_use");
+        var item = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Valve", productGroupId = sub.Id() });
+        await DeleteRefusedAsync(world, Groups, sub.Id(), "product_group.used_by_items");
         await DeleteAsync(world, Items, item.Id());
 
-        var supplier = await SupplierAsync(world, links: new { itemCategoryIds = new[] { category.Id() } });
-        await DeleteRefusedAsync(world, Categories, category.Id(), "item_category.in_use");
-        await SaveAsync(world, Suppliers, supplier.Id(), new { code = supplier.StringProperty("code"), name = "Falcon Fittings", activeFrom = Since, itemCategoryIds = Array.Empty<long>(), version = supplier.Version() });
+        var supplier = await SupplierAsync(world, links: new { productGroupIds = new[] { sub.Id() } });
+        await DeleteRefusedAsync(world, Groups, sub.Id(), "product_group.used_by_items");
+        await SaveAsync(world, Suppliers, supplier.Id(), new { code = supplier.StringProperty("code"), name = "Falcon Fittings", activeFrom = Since, productGroupIds = Array.Empty<long>(), version = supplier.Version() });
 
-        await DeleteAsync(world, Categories, category.Id());
-        var restored = await PostAsync(world, $"{At(Categories, category.Id())}/restore");
-        restored.StringProperty("name").ShouldBe("Relief valve");
+        await DeleteAsync(world, Groups, sub.Id());
+        var restored = await PostAsync(world, $"{At(Groups, sub.Id())}/restore");
+        restored.StringProperty("description").ShouldBe("Relief valves");
     }
 
     [Fact]
@@ -289,10 +316,11 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     // ---- items -----------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task An_item_is_added_with_its_category_unit_manufacturer_customers_numbers_and_suppliers_and_found_by_any_of_them()
+    public async Task An_item_is_added_with_its_main_group_and_sub_group_unit_manufacturer_customers_numbers_and_suppliers_and_found_by_any_of_them()
     {
         var world = await SetUpAsync();
-        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var main = await MainGroupAsync(world);
+        var sub = await SubGroupAsync(world, main);
         var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each" });
         var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
         var customer = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Gulf Gas" });
@@ -303,7 +331,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
             code = "ITM-00007",
             name = "BREATHER, OLTC,PWR XFMR,SILICAGEL,AIR",
             specification = "FILTER MEDIA :SILICA GEL\nMATERIAL :ALUMINIUM ALLOY",
-            categoryId = category.Id(),
+            productGroupId = sub.Id(),
             unitId = unit.Id(),
             manufacturerId = manufacturer.Id(),
             manufacturerPartNumber = "EC2DA",
@@ -311,7 +339,11 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
             supplierIds = new[] { supplier.Id() },
         });
 
-        item.StringProperty("category").ShouldBe("Breather");
+        item.GetProperty("productGroupId").GetInt64().ShouldBe(sub.Id());
+        item.GetProperty("mainGroup").StringProperty("number").ShouldBe("12");
+        item.GetProperty("mainGroup").StringProperty("description").ShouldBe("Air conditioning");
+        item.GetProperty("subGroup").StringProperty("number").ShouldBe("1220");
+        item.GetProperty("subGroup").StringProperty("description").ShouldBe("Breathers");
         item.StringProperty("unit").ShouldBe("EA");
         item.StringProperty("manufacturer").ShouldBe("COMEM");
         item.StringProperty("specification").ShouldBe("FILTER MEDIA :SILICA GEL\nMATERIAL :ALUMINIUM ALLOY");
@@ -348,14 +380,15 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task An_item_is_found_in_the_list_by_its_id_name_part_number_or_a_customers_number_and_shows_what_it_is_made_of()
     {
         var world = await SetUpAsync();
-        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var main = await MainGroupAsync(world);
+        var sub = await SubGroupAsync(world, main);
         var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
         var customer = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Gulf Gas" });
         var item = await CreateAsync(world, Items, new
         {
             code = "ITM-00020",
             name = "Silica gel breather",
-            categoryId = category.Id(),
+            productGroupId = sub.Id(),
             manufacturerId = manufacturer.Id(),
             manufacturerPartNumber = "EC5DA",
             customerCodes = new[] { new { customerId = customer.Id(), materialNumber = "120013162015" } },
@@ -370,11 +403,17 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         }
 
         var row = await RowAsync(world, Items, item.Id());
-        row.StringProperty("category").ShouldBe("Breather");
+        row.GetProperty("mainGroup").StringProperty("description").ShouldBe("Air conditioning");
+        row.GetProperty("subGroup").StringProperty("description").ShouldBe("Breathers");
         row.StringProperty("manufacturer").ShouldBe("COMEM");
         row.StringProperty("manufacturerPartNumber").ShouldBe("EC5DA");
         (await IdsAsync(world, $"{Items}?manufacturerId={manufacturer.Id()}")).ShouldBe([item.Id()]);
-        (await IdsAsync(world, $"{Items}?categoryId={category.Id()}")).ShouldBe([item.Id()]);
+
+        // By group: a sub group holds its own items, a main group holds those of every sub group under it, and another group holds none of them.
+        (await IdsAsync(world, $"{Items}?productGroupId={sub.Id()}")).ShouldBe([item.Id()]);
+        (await IdsAsync(world, $"{Items}?productGroupId={main.Id()}")).ShouldBe([item.Id()]);
+        var elsewhere = await SubGroupAsync(world, main, "1230", "Other things");
+        (await IdsAsync(world, $"{Items}?productGroupId={elsewhere.Id()}")).ShouldBeEmpty();
     }
 
     [Fact]
@@ -432,21 +471,31 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task An_item_chooses_only_what_exists_and_is_offered_and_keeps_what_it_has_when_that_is_switched_off()
     {
         var world = await SetUpAsync();
-        var category = await CreateAsync(world, Categories, new { name = "Breather" });
-        var inactive = await CreateAsync(world, Categories, new { name = "Old", isActive = false });
+        var main = await MainGroupAsync(world);
+        var sub = await SubGroupAsync(world, main);
+        var inactive = await SubGroupAsync(world, main, "1299", "Old", active: false);
+        var product = await ThirdLevelGroupAsync(world, sub);
 
-        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", categoryId = inactive.Id() }, HttpStatusCode.BadRequest, "item.category_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", productGroupId = inactive.Id() }, HttpStatusCode.BadRequest, "item.product_group_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", productGroupId = product }, HttpStatusCode.BadRequest, "item.product_group_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", productGroupId = 123_456_789L }, HttpStatusCode.BadRequest, "item.product_group_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = 123_456_789L }, HttpStatusCode.BadRequest, "item.unit_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerId = 123_456_789L }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", customerCodes = new[] { new { customerId = 123_456_789L, materialNumber = "1" } } }, HttpStatusCode.BadRequest, "item.customer_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", supplierIds = new[] { 123_456_789L } }, HttpStatusCode.BadRequest, "item.supplier_unavailable");
 
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", categoryId = category.Id() });
-        await PostAsync(world, $"{At(Categories, category.Id())}/deactivate");
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", productGroupId = sub.Id() });
+        await PostAsync(world, $"{At(Groups, sub.Id())}/deactivate");
 
-        // The category is switched off now, and the item still has it.
-        var saved = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", categoryId = category.Id(), version = item.Version() });
-        saved.GetProperty("categoryId").GetInt64().ShouldBe(category.Id());
+        // The group is switched off now, and the item still has it.
+        var saved = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", productGroupId = sub.Id(), version = item.Version() });
+        saved.GetProperty("productGroupId").GetInt64().ShouldBe(sub.Id());
+        saved.GetProperty("subGroup").StringProperty("number").ShouldBe("1220");
+
+        // An item with no sub group is listed under a main group alone, and has no sub group.
+        var direct = await CreateAsync(world, Items, new { code = "ITM-2", name = "Direct", productGroupId = main.Id() });
+        direct.GetProperty("mainGroup").Id().ShouldBe(main.Id());
+        direct.GetProperty("subGroup").ValueKind.ShouldBe(JsonValueKind.Null);
         (await PostAsync(world, $"{At(Items, item.Id())}/deactivate")).GetProperty("isActive").GetBoolean().ShouldBeFalse();
     }
 
@@ -455,11 +504,11 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     {
         var world = await SetUpAsync();
 
-        // No branch: a unit, a category, a manufacturer and an item are all added, and read, with the company alone.
+        // No branch: a unit, a product group, a manufacturer and an item are all added, and read, with the company alone.
         var unit = await CreateAsync(world, Units, new { code = UnitCode(), name = "Each" }, withBranch: false);
-        var category = await CreateAsync(world, Categories, new { name = "Breather" }, withBranch: false);
+        var group = await MainGroupAsync(world, withBranch: false);
         var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" }, withBranch: false);
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = unit.Id(), categoryId = category.Id(), manufacturerId = manufacturer.Id() }, withBranch: false);
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = unit.Id(), productGroupId = group.Id(), manufacturerId = manufacturer.Id() }, withBranch: false);
         using (var read = await world.Person.GetAsync(At(Items, item.Id()), world.Company))
         {
             read.StatusCode.ShouldBe(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(Ct));
@@ -475,7 +524,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         // Another company sees none of it, and may use the same IDs and names.
         var otherCompany = (await world.Person.MakeCompanyAsync()).Id();
         world.Person.UseCompany(otherCompany);
-        foreach (var url in new[] { At(Items, item.Id()), At(Units, unit.Id()), At(Categories, category.Id()), At(Manufacturers, manufacturer.Id()) })
+        foreach (var url in new[] { At(Items, item.Id()), At(Units, unit.Id()), At(Groups, group.Id()), At(Manufacturers, manufacturer.Id()) })
         {
             using var response = await world.Person.GetAsync(url, otherCompany);
             response.StatusCode.ShouldBe(HttpStatusCode.NotFound, url);
@@ -496,7 +545,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var reader = await AdminPerson.CreateAsync(platform);
         reader.UseCompany(world.Company);
         reader.AddBranch(world.Company, world.Branch);
-        foreach (var url in new[] { Items, Units, Categories, Manufacturers, At(Units, unit.Id()) })
+        foreach (var url in new[] { Items, Units, Groups, Manufacturers, At(Units, unit.Id()) })
         {
             using var list = await reader.GetAsync(url, world.Company, world.Branch);
             await list.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
@@ -505,7 +554,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         using var refused = await reader.PostAsync(Units, new { code = UnitCode(), name = "Metre" }, world.Company, world.Branch);
         await refused.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
 
-        foreach (var url in new[] { $"{Units}/options", $"{Categories}/options", $"{Manufacturers}/options", $"{Customers}/options", $"{Suppliers}/id-options" })
+        foreach (var url in new[] { $"{Units}/options", $"{Groups}/options", $"{Manufacturers}/options", $"{Customers}/options", $"{Suppliers}/id-options" })
         {
             using var options = await reader.GetAsync(url, world.Company, world.Branch);
             options.StatusCode.ShouldBe(HttpStatusCode.OK, $"{url}: whoever fills in a form needs the dropdown");
@@ -559,26 +608,28 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     // ---- suppliers: who is asked, and shown by ID only -------------------------------------------------------------------------
 
     [Fact]
-    public async Task A_supplier_names_the_manufacturers_and_categories_it_deals_in_and_a_form_that_leaves_them_out_keeps_them()
+    public async Task A_supplier_names_the_manufacturers_and_product_groups_it_deals_in_and_a_form_that_leaves_them_out_keeps_them()
     {
         var world = await SetUpAsync();
         var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
-        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var main = await MainGroupAsync(world);
+        var sub = await SubGroupAsync(world, main);
+        var product = await ThirdLevelGroupAsync(world, sub);
 
-        var supplier = await SupplierAsync(world, links: new { manufacturerIds = new[] { manufacturer.Id() }, itemCategoryIds = new[] { category.Id() } });
+        var supplier = await SupplierAsync(world, links: new { manufacturerIds = new[] { manufacturer.Id() }, productGroupIds = new[] { sub.Id() } });
         LongsOf(supplier, "manufacturerIds").ShouldBe([manufacturer.Id()]);
-        LongsOf(supplier, "itemCategoryIds").ShouldBe([category.Id()]);
+        LongsOf(supplier, "productGroupIds").ShouldBe([sub.Id()]);
         var code = supplier.StringProperty("code");
 
         // A client that does not know the two lists cannot wipe them.
         var kept = await SaveAsync(world, Suppliers, supplier.Id(), new { code, name = "Falcon Fittings (renamed)", activeFrom = Since, version = supplier.Version() });
         LongsOf(kept, "manufacturerIds").ShouldBe([manufacturer.Id()]);
-        LongsOf(kept, "itemCategoryIds").ShouldBe([category.Id()]);
+        LongsOf(kept, "productGroupIds").ShouldBe([sub.Id()]);
 
         // An empty list takes one of them away and leaves the other.
         var cleared = await SaveAsync(world, Suppliers, supplier.Id(), new { code, name = "Falcon Fittings", activeFrom = Since, manufacturerIds = Array.Empty<long>(), version = kept.Version() });
         LongsOf(cleared, "manufacturerIds").ShouldBeEmpty();
-        LongsOf(cleared, "itemCategoryIds").ShouldBe([category.Id()]);
+        LongsOf(cleared, "productGroupIds").ShouldBe([sub.Id()]);
 
         // A choice that is new must exist and be offered.
         await PostAsync(world, $"{At(Manufacturers, manufacturer.Id())}/deactivate");
@@ -593,9 +644,18 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
             world,
             Suppliers,
             supplier.Id(),
-            new { code, name = "Falcon Fittings", activeFrom = Since, itemCategoryIds = new[] { 123_456_789L }, version = cleared.Version() },
+            new { code, name = "Falcon Fittings", activeFrom = Since, productGroupIds = new[] { 123_456_789L }, version = cleared.Version() },
             HttpStatusCode.BadRequest,
-            "supplier.item_category_unavailable");
+            "supplier.product_group_unavailable");
+
+        // Nor can a group of the third level: those are the items.
+        await RefusedSaveAsync(
+            world,
+            Suppliers,
+            supplier.Id(),
+            new { code, name = "Falcon Fittings", activeFrom = Since, productGroupIds = new[] { product }, version = cleared.Version() },
+            HttpStatusCode.BadRequest,
+            "supplier.product_group_unavailable");
     }
 
     [Fact]
@@ -603,31 +663,34 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     {
         var world = await SetUpAsync();
         var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
-        var category = await CreateAsync(world, Categories, new { name = "Breather" });
-        var supplier = await SupplierAsync(world, links: new { manufacturerIds = new[] { manufacturer.Id() }, itemCategoryIds = new[] { category.Id() } });
+        var main = await MainGroupAsync(world);
+        var sub = await SubGroupAsync(world, main);
+        var supplier = await SupplierAsync(world, links: new { manufacturerIds = new[] { manufacturer.Id() }, productGroupIds = new[] { sub.Id() } });
 
-        // A manufacturer or a category a supplier deals in cannot be deleted, so it is switched off; the supplier's window must still say what it is.
+        // A manufacturer or a product group a supplier deals in cannot be deleted, so it is switched off; the supplier's window must still say what it is.
         await PostAsync(world, $"{At(Manufacturers, manufacturer.Id())}/deactivate");
-        await PostAsync(world, $"{At(Categories, category.Id())}/deactivate");
+        await PostAsync(world, $"{At(Groups, sub.Id())}/deactivate");
         (await IdsAsync(world, $"{Manufacturers}/options")).ShouldNotContain(manufacturer.Id());
 
         var read = await ReadAsync(world, At(Suppliers, supplier.Id()));
         LongsOf(read, "manufacturerIds").ShouldBe([manufacturer.Id()]);
-        LongsOf(read, "itemCategoryIds").ShouldBe([category.Id()]);
+        LongsOf(read, "productGroupIds").ShouldBe([sub.Id()]);
         read.GetProperty("manufacturers").EnumerateArray().Select(row => (row.Id(), row.StringProperty("name"))).ShouldBe([(manufacturer.Id(), "COMEM")]);
-        read.GetProperty("itemCategories").EnumerateArray().Select(row => (row.Id(), row.StringProperty("name"))).ShouldBe([(category.Id(), "Breather")]);
+        read.GetProperty("productGroups").EnumerateArray().Select(row => (row.Id(), row.StringProperty("name"))).ShouldBe([(sub.Id(), "1220 — Breathers")]);
     }
 
     [Fact]
-    public async Task An_enquiry_for_an_item_goes_to_the_suppliers_named_on_it_then_to_its_manufacturers_then_to_its_categorys_and_never_to_one_that_is_switched_off()
+    public async Task An_enquiry_for_an_item_goes_to_the_suppliers_named_on_it_then_to_its_manufacturers_then_to_its_sub_groups_then_to_its_main_groups_and_never_to_one_that_is_switched_off()
     {
         var world = await SetUpAsync();
         var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
-        var category = await CreateAsync(world, Categories, new { name = "Breather" });
+        var main = await MainGroupAsync(world);
+        var sub = await SubGroupAsync(world, main);
         var named = await SupplierAsync(world, "Named Supplier");
         var viaManufacturer = await SupplierAsync(world, "Manufacturer Supplier", new { manufacturerIds = new[] { manufacturer.Id() } });
-        var viaCategory = await SupplierAsync(world, "Category Supplier", new { itemCategoryIds = new[] { category.Id() } });
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", categoryId = category.Id(), manufacturerId = manufacturer.Id() });
+        var viaSub = await SupplierAsync(world, "Sub Group Supplier", new { productGroupIds = new[] { sub.Id() } });
+        var viaMain = await SupplierAsync(world, "Main Group Supplier", new { productGroupIds = new[] { main.Id() } });
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturerId = manufacturer.Id() });
         var suppliersUrl = $"{At(Items, item.Id())}/suppliers";
 
         async Task AskedAsync(string? basis, params string?[] codes)
@@ -640,7 +703,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         await AskedAsync("manufacturer", viaManufacturer.StringProperty("code"));
 
         // Naming a supplier on the item narrows the enquiry to it.
-        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", categoryId = category.Id(), manufacturerId = manufacturer.Id(), supplierIds = new[] { named.Id() }, version = item.Version() });
+        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturerId = manufacturer.Id(), supplierIds = new[] { named.Id() }, version = item.Version() });
         await AskedAsync("item", named.StringProperty("code"));
 
         // A supplier that is switched off is not asked, and the next level is.
@@ -648,9 +711,16 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         await AskedAsync("manufacturer", viaManufacturer.StringProperty("code"));
 
         await DeactivateSupplierAsync(world, viaManufacturer.Id());
-        await AskedAsync("category", viaCategory.StringProperty("code"));
+        await AskedAsync("sub_group", viaSub.StringProperty("code"));
 
-        await DeactivateSupplierAsync(world, viaCategory.Id());
+        // An item listed directly under a main group is asked of that group's suppliers.
+        var direct = await CreateAsync(world, Items, new { code = "ITM-2", name = "Direct", productGroupId = main.Id() });
+        (await ReadAsync(world, $"{At(Items, direct.Id())}/suppliers")).StringProperty("basis").ShouldBe("main_group");
+
+        await DeactivateSupplierAsync(world, viaSub.Id());
+        await AskedAsync("main_group", viaMain.StringProperty("code"));
+
+        await DeactivateSupplierAsync(world, viaMain.Id());
         await AskedAsync(null);
 
         using var missing = await world.Person.GetAsync($"{At(Items, 123_456_789L)}/suppliers", world.Company, world.Branch);

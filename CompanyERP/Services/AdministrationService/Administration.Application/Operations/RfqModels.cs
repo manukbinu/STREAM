@@ -101,7 +101,7 @@ public sealed record RfqDetail(
     uint Version);
 
 /// <summary>
-/// An item to be made for a line that has none, when the RFQ is saved: the ID and name to give it (the ID may be left out, and the next one the company's items follow is given), and what kind of thing it is and who makes it. Its specification, unit of
+/// An item to be made for a line that has none, when the RFQ is saved: the ID and name to give it (the ID may be left out, and the next one the company's items follow is given), and the main group or sub group it is listed under and who makes it. Its specification, unit of
 /// measure and manufacturer's part number are the line's own, and the customer's material number on the line is remembered on it.
 /// </summary>
 public sealed record NewRfqItemInput
@@ -110,7 +110,7 @@ public sealed record NewRfqItemInput
 
     public string? Name { get; init; }
 
-    public long? CategoryId { get; init; }
+    public long? ProductGroupId { get; init; }
 
     public long? ManufacturerId { get; init; }
 }

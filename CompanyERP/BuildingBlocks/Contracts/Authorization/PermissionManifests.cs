@@ -388,23 +388,6 @@ public static class PermissionCodes
                 }
             }
 
-            public static class ItemCategories
-            {
-                public const string Menu = "procurement.basic.item-categories";
-
-                public static class ItemCategory
-                {
-                    public const string Page = "procurement.basic.item-categories.item-category";
-                    public const string View = Page + ".view";
-                    public const string Create = Page + ".create";
-                    public const string Edit = Page + ".edit";
-                    public const string Delete = Page + ".delete";
-                    public const string Restore = Page + ".restore";
-                    public const string Export = Page + ".export";
-                    public const string Print = Page + ".print";
-                }
-            }
-
             public static class Manufacturers
             {
                 public const string Menu = "procurement.basic.manufacturers";
@@ -558,19 +541,17 @@ public static class PermissionManifests
                 Node.Page("mail-configuration", "Mail configuration", [PermissionActions.View]).Route("/operations/mail-configuration")).Icon("mail")).Icon("wrench")).Icon("briefcase"));
 
     /// <summary>
-    /// Procurement: Basic holds the item and the three lists an item picks from (its category, its unit of measure, its manufacturer), which belong to the company and not to a
-    /// branch, and the product groups a customer sorts what it buys into. Activity, Report and Settings have no menus yet.
+    /// Procurement: Basic holds the item and the lists an item picks from (its main group and sub group, from the product groups a customer sorts what it buys into; its unit of
+    /// measure; its manufacturer), which belong to the company and not to a branch. Activity, Report and Settings have no menus yet.
     /// </summary>
     public static PermissionManifest Procurement { get; } = new(Node.Module("procurement", "Procurement",
         Node.Section("basic", "Basic",
             Node.Menu("items", "Item",
                 Node.Page("item", "Item", PermissionActions.Records).Route("/procurement/items")).Icon("package"),
-            Node.Menu("item-categories", "Item Category",
-                Node.Page("item-category", "Item Category", PermissionActions.Records).Route("/procurement/item-categories")).Icon("tags"),
+            Node.Menu("product-groups", "Item Group",
+                Node.Page("product-group", "Item Group", PermissionActions.Records).Route("/procurement/product-groups")).Icon("folder-tree"),
             Node.Menu("manufacturers", "Manufacturer",
                 Node.Page("manufacturer", "Manufacturer", PermissionActions.Records).Route("/procurement/manufacturers")).Icon("factory"),
-            Node.Menu("product-groups", "Product Group",
-                Node.Page("product-group", "Product Group", PermissionActions.Records).Route("/procurement/product-groups")).Icon("folder-tree"),
             Node.Menu("units-of-measure", "Unit of Measure",
                 Node.Page("unit-of-measure", "Unit of Measure", PermissionActions.Records).Route("/procurement/units-of-measure")).Icon("ruler")).Icon("layers"),
         Node.Section("activity", "Activity").Icon("clock"),

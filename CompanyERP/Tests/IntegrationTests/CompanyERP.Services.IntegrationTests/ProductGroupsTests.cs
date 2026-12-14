@@ -10,7 +10,7 @@ using CompanyERP.Services.IntegrationTests.Support;
 namespace CompanyERP.Services.IntegrationTests;
 
 /// <summary>
-/// The product groups of Procurement (<c>/api/v1/procurement/product-groups</c>) through real HTTP, on the real database: main groups, sub groups and product groups in one list, which belong to
+/// The product groups of Procurement (<c>/api/v1/procurement/product-groups</c>) through real HTTP, on the real database: main groups and sub groups in one list, which belong to
 /// the company and not to a branch; and the loading of a customer's list of them from an Excel file, which is checked first and then saved all or nothing. The groups and the lists are made up.
 /// </summary>
 [Collection(SharedPlatform.Name)]
@@ -100,23 +100,23 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         return [.. body.EnumerateArray()];
     }
 
-    /// <summary>The three kinds under one another: main 10, sub 1010, product 101010, and a second main group with a sub group of its own.</summary>
-    private sealed record Tree(JsonElement Main, JsonElement Sub, JsonElement Product, JsonElement OtherMain, JsonElement OtherSub);
+    /// <summary>The two kinds under one another: main 10 with sub groups 1010 and 1020, and a second main group with a sub group of its own.</summary>
+    private sealed record Tree(JsonElement Main, JsonElement Sub, JsonElement SecondSub, JsonElement OtherMain, JsonElement OtherSub);
 
     private static async Task<Tree> TreeAsync(World world)
     {
         var main = await AddAsync(world, "main", "10", "Hand tools");
         var sub = await AddAsync(world, "sub", "1010", "Wrenches", main.Id());
-        var product = await AddAsync(world, "product", "101010", "Open end spanners", sub.Id());
+        var secondSub = await AddAsync(world, "sub", "1020", "Pliers", main.Id());
         var otherMain = await AddAsync(world, "main", "20", "Power tools");
         var otherSub = await AddAsync(world, "sub", "2010", "Drills", otherMain.Id());
-        return new Tree(main, sub, product, otherMain, otherSub);
+        return new Tree(main, sub, secondSub, otherMain, otherSub);
     }
 
     // ---- the list ---------------------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task The_three_kinds_are_added_each_under_the_right_kind_and_every_group_is_shown_with_the_groups_above_it()
+    public async Task The_two_kinds_are_added_each_under_the_right_kind_and_every_group_is_shown_with_the_groups_above_it()
     {
         var world = await SetUpAsync();
         var tree = await TreeAsync(world);
@@ -130,13 +130,12 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         tree.Sub.GetProperty("mainGroup").Text("description").ShouldBe("Hand tools");
         IsNull(tree.Sub, "subGroup").ShouldBeTrue();
 
-        tree.Product.Text("level").ShouldBe("product");
-        tree.Product.GetProperty("parentId").GetInt64().ShouldBe(tree.Sub.Id());
-        tree.Product.GetProperty("subGroup").Text("number").ShouldBe("1010");
-        tree.Product.GetProperty("mainGroup").Text("number").ShouldBe("10");
-        tree.Product.GetProperty("isActive").GetBoolean().ShouldBeTrue();
+        tree.SecondSub.Text("level").ShouldBe("sub");
+        tree.SecondSub.GetProperty("parentId").GetInt64().ShouldBe(tree.Main.Id());
+        tree.SecondSub.GetProperty("mainGroup").Text("number").ShouldBe("10");
+        tree.SecondSub.GetProperty("isActive").GetBoolean().ShouldBeTrue();
 
-        (await GetAsync(world, At(tree.Product.Id()))).ShouldBeTheSameRecordAs(tree.Product);
+        (await GetAsync(world, At(tree.SecondSub.Id()))).ShouldBeTheSameRecordAs(tree.SecondSub);
     }
 
     [Fact]
@@ -145,23 +144,22 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         var world = await SetUpAsync();
         var tree = await TreeAsync(world);
 
-        (await NumbersAsync(world)).ShouldBe(["10", "1010", "101010", "20", "2010"]);
-        (await NumbersAsync(world, "sortBy=number&sortDirection=desc")).ShouldBe(["2010", "20", "101010", "1010", "10"]);
-        (await NumbersAsync(world, "sortBy=description")).ShouldBe(["2010", "10", "101010", "20", "1010"], "Drills, Hand tools, Open end spanners, Power tools, Wrenches");
-        (await NumbersAsync(world, "sortBy=level")).ShouldBe(["10", "20", "1010", "2010", "101010"], "main groups, then sub groups, then product groups, each by number");
+        (await NumbersAsync(world)).ShouldBe(["10", "1010", "1020", "20", "2010"]);
+        (await NumbersAsync(world, "sortBy=number&sortDirection=desc")).ShouldBe(["2010", "20", "1020", "1010", "10"]);
+        (await NumbersAsync(world, "sortBy=description")).ShouldBe(["2010", "10", "1020", "20", "1010"], "Drills, Hand tools, Pliers, Power tools, Wrenches");
+        (await NumbersAsync(world, "sortBy=level")).ShouldBe(["10", "20", "1010", "1020", "2010"], "main groups, then sub groups, each by number");
 
-        (await NumbersAsync(world, "search=spanner")).ShouldBe(["101010"]);
-        (await NumbersAsync(world, "search=1010")).ShouldBe(["1010", "101010"], "a number is searched for inside the number");
+        (await NumbersAsync(world, "search=pliers")).ShouldBe(["1020"]);
+        (await NumbersAsync(world, "search=010")).ShouldBe(["1010", "2010"], "a number is searched for inside the number");
         (await NumbersAsync(world, "search=%")).ShouldBeEmpty("what is typed in the search box is only ever text");
 
         (await NumbersAsync(world, "level=main")).ShouldBe(["10", "20"]);
-        (await NumbersAsync(world, "level=sub")).ShouldBe(["1010", "2010"]);
-        (await NumbersAsync(world, "level=product")).ShouldBe(["101010"]);
+        (await NumbersAsync(world, "level=sub")).ShouldBe(["1010", "1020", "2010"]);
         (await NumbersAsync(world, "level=all")).Count.ShouldBe(5);
 
-        (await NumbersAsync(world, $"mainGroupId={tree.Main.Id()}")).ShouldBe(["10", "1010", "101010"], "the main group and everything under it");
+        (await NumbersAsync(world, $"mainGroupId={tree.Main.Id()}")).ShouldBe(["10", "1010", "1020"], "the main group and everything under it");
         (await NumbersAsync(world, $"mainGroupId={tree.OtherMain.Id()}")).ShouldBe(["20", "2010"]);
-        (await NumbersAsync(world, $"mainGroupId={tree.Main.Id()}&level=sub")).ShouldBe(["1010"]);
+        (await NumbersAsync(world, $"mainGroupId={tree.Main.Id()}&level=sub")).ShouldBe(["1010", "1020"]);
 
         using var unknown = await world.Person.GetAsync($"{Groups}?level=bogus", world.Company);
         var problem = await unknown.ProblemAsync(HttpStatusCode.BadRequest, "validation_failed");
@@ -194,8 +192,6 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         // Where something is needed, or where nothing is allowed: the form's own mistake, said beside the field.
         var noParent = await RefusedAddAsync(world, new { level = "sub", number = "1011", description = "Pliers", parentId = (long?)null }, HttpStatusCode.BadRequest, "validation_failed");
         noParent.FieldErrors("parentId").ShouldBe(["Choose the main group."]);
-        var noProduct = await RefusedAddAsync(world, new { level = "product", number = "101011", description = "Cutters" }, HttpStatusCode.BadRequest, "validation_failed");
-        noProduct.FieldErrors("parentId").ShouldBe(["Choose the sub group."]);
         var mainWithParent = await RefusedAddAsync(world, new { level = "main", number = "30", description = "Other", parentId = tree.Main.Id() }, HttpStatusCode.BadRequest, "validation_failed");
         mainWithParent.FieldErrors("parentId").ShouldBe(["A main group sits under no other group."]);
         var noLevel = await RefusedAddAsync(world, new { level = "bogus", number = "30", description = "Other" }, HttpStatusCode.BadRequest, "validation_failed");
@@ -204,9 +200,21 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         // A group that is the wrong kind, or is not there.
         var wrongKind = await RefusedAddAsync(world, new { level = "sub", number = "1011", description = "Pliers", parentId = tree.Sub.Id() }, HttpStatusCode.BadRequest, "product_group.parent_unavailable");
         wrongKind.FieldErrors("parentId").ShouldBe(["This main group cannot be chosen."]);
-        await RefusedAddAsync(world, new { level = "product", number = "101011", description = "Cutters", parentId = tree.Main.Id() }, HttpStatusCode.BadRequest, "product_group.parent_unavailable");
-        await RefusedAddAsync(world, new { level = "product", number = "101011", description = "Cutters", parentId = tree.Product.Id() }, HttpStatusCode.BadRequest, "product_group.parent_unavailable");
         await RefusedAddAsync(world, new { level = "sub", number = "1011", description = "Pliers", parentId = 123_456_789L }, HttpStatusCode.BadRequest, "product_group.parent_unavailable");
+
+        (await NumbersAsync(world)).Count.ShouldBe(5, "nothing was added");
+    }
+
+    [Fact]
+    public async Task A_product_group_is_not_a_kind_that_can_be_added_any_more_whatever_it_is_said_to_sit_under()
+    {
+        var world = await SetUpAsync();
+        var tree = await TreeAsync(world);
+
+        var underSub = await RefusedAddAsync(world, new { level = "product", number = "101011", description = "Cutters", parentId = tree.Sub.Id() }, HttpStatusCode.BadRequest, "validation_failed");
+        underSub.FieldErrors("level").ShouldBe(["Choose main group or sub group."]);
+        var underNothing = await RefusedAddAsync(world, new { level = "product", number = "101011", description = "Cutters" }, HttpStatusCode.BadRequest, "validation_failed");
+        underNothing.FieldErrors("level").ShouldBe(["Choose main group or sub group."]);
 
         (await NumbersAsync(world)).Count.ShouldBe(5, "nothing was added");
     }
@@ -262,9 +270,8 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         moved.Text("description").ShouldBe("Wrenches and spanners");
         moved.GetProperty("parentId").GetInt64().ShouldBe(tree.OtherMain.Id());
         moved.GetProperty("mainGroup").Text("number").ShouldBe("20");
-        (await GetAsync(world, At(tree.Product.Id()))).GetProperty("mainGroup").Text("number").ShouldBe("20", "what sits under a group moves with it");
 
-        await RefusedSaveAsync(world, moved, new { level = "sub", number = "1010", description = "Wrenches", parentId = tree.Product.Id(), isActive = true, version = moved.Version() }, HttpStatusCode.BadRequest, "product_group.parent_unavailable");
+        await RefusedSaveAsync(world, moved, new { level = "sub", number = "1010", description = "Wrenches", parentId = tree.OtherSub.Id(), isActive = true, version = moved.Version() }, HttpStatusCode.BadRequest, "product_group.parent_unavailable");
         await RefusedSaveAsync(world, moved, new { level = "sub", number = "1010", description = "Wrenches", parentId = (long?)null, isActive = true, version = moved.Version() }, HttpStatusCode.BadRequest, "validation_failed");
 
         // A new number, but never one that is taken; a form that is out of date is told so.
@@ -287,7 +294,7 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
 
         (await OptionsAsync(world, "level=main")).Select(option => option.Text("number")).ShouldBe(["20"]);
         (await NumbersAsync(world, "status=inactive")).ShouldBe(["10"]);
-        (await NumbersAsync(world, "status=active")).ShouldBe(["1010", "101010", "20", "2010"]);
+        (await NumbersAsync(world, "status=active")).ShouldBe(["1010", "1020", "20", "2010"]);
 
         await RefusedAddAsync(world, new { level = "sub", number = "1011", description = "Pliers", parentId = tree.Main.Id() }, HttpStatusCode.BadRequest, "product_group.parent_unavailable");
 
@@ -305,36 +312,35 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         var world = await SetUpAsync();
         var tree = await TreeAsync(world);
 
-        foreach (var group in new[] { tree.Main, tree.Sub })
+        using (var refused = await world.Person.DeleteAsync(At(tree.Main.Id()), world.Company))
         {
-            using var refused = await world.Person.DeleteAsync(At(group.Id()), world.Company);
             await refused.ProblemAsync(HttpStatusCode.Conflict, "product_group.in_use");
         }
 
-        await DeleteAsync(world, tree.Product);
+        await DeleteAsync(world, tree.SecondSub);
         await DeleteAsync(world, tree.Sub);
         await DeleteAsync(world, tree.Main);
         (await NumbersAsync(world)).ShouldBe(["20", "2010"]);
-        (await NumbersAsync(world, "status=deleted")).ShouldBe(["10", "1010", "101010"]);
-        (await GetAsync(world, $"{At(tree.Product.Id())}?includeDeleted=true")).GetProperty("isDeleted").GetBoolean().ShouldBeTrue();
-        using (var gone = await world.Person.GetAsync(At(tree.Product.Id()), world.Company))
+        (await NumbersAsync(world, "status=deleted")).ShouldBe(["10", "1010", "1020"]);
+        (await GetAsync(world, $"{At(tree.SecondSub.Id())}?includeDeleted=true")).GetProperty("isDeleted").GetBoolean().ShouldBeTrue();
+        using (var gone = await world.Person.GetAsync(At(tree.SecondSub.Id()), world.Company))
         {
             await gone.ProblemAsync(HttpStatusCode.NotFound, "product_group.not_found");
         }
 
         // What sat under a group that is deleted is not brought back first.
-        using (var early = await world.Person.PostAsync($"{At(tree.Product.Id())}/restore", null, world.Company))
+        using (var early = await world.Person.PostAsync($"{At(tree.SecondSub.Id())}/restore", null, world.Company))
         {
             await early.ProblemAsync(HttpStatusCode.Conflict, "product_group.parent_deleted");
         }
 
-        foreach (var group in new[] { tree.Main, tree.Sub, tree.Product })
+        foreach (var group in new[] { tree.Main, tree.Sub, tree.SecondSub })
         {
             (await PostAsync(world, $"{At(group.Id())}/restore")).GetProperty("isDeleted").GetBoolean().ShouldBeFalse();
         }
 
-        (await NumbersAsync(world)).ShouldBe(["10", "1010", "101010", "20", "2010"]);
-        (await GetAsync(world, At(tree.Product.Id()))).GetProperty("mainGroup").Text("number").ShouldBe("10");
+        (await NumbersAsync(world)).ShouldBe(["10", "1010", "1020", "20", "2010"]);
+        (await GetAsync(world, At(tree.SecondSub.Id()))).GetProperty("mainGroup").Text("number").ShouldBe("10");
     }
 
     [Fact]
@@ -360,10 +366,9 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
 
         (await OptionsAsync(world, "level=main")).Select(option => option.Text("number")).ShouldBe(["10", "20"]);
         var subs = await OptionsAsync(world, "level=sub");
-        subs.Select(option => option.Text("number")).ShouldBe(["1010", "2010"], "the one that is switched off is not offered");
-        subs.Select(option => option.GetProperty("mainGroup").Text("number")).ShouldBe(["10", "20"]);
-        (await OptionsAsync(world, "level=product")).Select(option => option.Text("number")).ShouldBe(["101010"]);
-        (await OptionsAsync(world)).Select(option => option.Text("number")).ShouldBe(["10", "1010", "20", "2010"], "by default the kinds another group can sit under");
+        subs.Select(option => option.Text("number")).ShouldBe(["1010", "1020", "2010"], "the one that is switched off is not offered");
+        subs.Select(option => option.GetProperty("mainGroup").Text("number")).ShouldBe(["10", "10", "20"]);
+        (await OptionsAsync(world)).Select(option => option.Text("number")).ShouldBe(["10", "1010", "1020", "20", "2010"], "by default the kinds another group can sit under");
     }
 
     // ---- who may do what, and whose they are -----------------------------------------------------------------------------------------------
@@ -469,7 +474,7 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         [
             ["10", "Hand tools", "Main group", string.Empty, string.Empty, "Active"],
             ["1010", "Wrenches", "Sub group", "10", string.Empty, "Active"],
-            ["101010", "Open end spanners", "Product group", "10", "1010", "Active"],
+            ["1020", "Pliers", "Sub group", "10", string.Empty, "Active"],
             ["20", "Power tools", "Main group", string.Empty, string.Empty, "Active"],
             ["2010", "Drills", "Sub group", "20", string.Empty, "Inactive"],
         ]);
@@ -518,13 +523,11 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         Head,
         Line(10, null, "10", "Hand tools", "MG"),
         Line(10, 1010, "1010", "Wrenches", "SG"),
-        Line(10, 1010, "101010", "Open end spanners", "PG"),
-        Line(10, 1010, "101020", "Socket sets", "PG"),
-        Line(10, 1020, "1020", "Pliers", "SG"),
-        Line(10, 1020, "102010", "Cutters", "PG"),
+        Line(10, null, "1020", "Pliers", "SG"),
+        Line(10, null, "1030", "Cutters", "SG"),
         Line(20, null, "20", "Power tools", "MG"),
-        Line(20, 2010, "2010", "Drills", "SG"),
-        Line(20, 2010, "201010", "Hammer drills", "PG"),
+        Line(20, null, "2010", "Drills", "SG"),
+        Line(20, null, "2020", "Hammer drills", "SG"),
     ];
 
     private async Task<HttpResponseMessage> SendImportAsync(AdminPerson person, World world, byte[] content, string name, bool commit)
@@ -558,8 +561,8 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         var result = await ImportAsync(world, List(Hand()), commit: false);
 
         result.GetProperty("committed").GetBoolean().ShouldBeFalse();
-        Counts(result).ShouldBe((9, 9, 0, 0, 0, 0));
-        (result.GetProperty("main").GetInt32(), result.GetProperty("sub").GetInt32(), result.GetProperty("product").GetInt32()).ShouldBe((2, 3, 4));
+        Counts(result).ShouldBe((7, 7, 0, 0, 0, 0));
+        (result.GetProperty("main").GetInt32(), result.GetProperty("sub").GetInt32(), result.GetProperty("product").GetInt32()).ShouldBe((2, 5, 0));
         result.GetProperty("remarks").GetArrayLength().ShouldBe(0);
         result.GetProperty("remarksTotal").GetInt32().ShouldBe(0);
         (await NumbersAsync(world)).ShouldBeEmpty("a check changes nothing");
@@ -583,21 +586,19 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         var result = await ImportAsync(world, List(Hand()), commit: true);
 
         result.GetProperty("committed").GetBoolean().ShouldBeTrue();
-        Counts(result).ShouldBe((9, 9, 0, 0, 0, 0));
-        (await NumbersAsync(world)).ShouldBe(["10", "1010", "101010", "101020", "1020", "102010", "20", "2010", "201010"]);
+        Counts(result).ShouldBe((7, 7, 0, 0, 0, 0));
+        (await NumbersAsync(world)).ShouldBe(["10", "1010", "1020", "1030", "20", "2010", "2020"]);
 
         var loaded = (await ListAsync(world)).ToDictionary(group => group.Text("number")!);
         loaded["10"].Text("level").ShouldBe("main");
         loaded["1020"].GetProperty("mainGroup").Text("number").ShouldBe("10");
-        loaded["102010"].GetProperty("subGroup").Text("number").ShouldBe("1020");
-        loaded["102010"].GetProperty("mainGroup").Text("number").ShouldBe("10");
-        loaded["201010"].GetProperty("mainGroup").Text("number").ShouldBe("20");
+        loaded["2020"].GetProperty("mainGroup").Text("number").ShouldBe("20");
         loaded["2010"].Text("description").ShouldBe("Drills");
         loaded.Values.ShouldAllBe(group => group.GetProperty("isActive").GetBoolean());
 
         var again = await ImportAsync(world, List(Hand()), commit: true);
-        Counts(again).ShouldBe((9, 0, 0, 9, 0, 0), "the same list adds nothing and changes nothing");
-        (await NumbersAsync(world)).Count.ShouldBe(9);
+        Counts(again).ShouldBe((7, 0, 0, 7, 0, 0), "the same list adds nothing and changes nothing");
+        (await NumbersAsync(world)).Count.ShouldBe(7);
     }
 
     [Fact]
@@ -609,8 +610,8 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
 
         var result = await ImportAsync(world, List(reversed), commit: true);
 
-        Counts(result).ShouldBe((9, 9, 0, 0, 0, 0));
-        (await ListAsync(world)).Single(group => group.Text("number") == "201010").GetProperty("subGroup").Text("number").ShouldBe("2010");
+        Counts(result).ShouldBe((7, 7, 0, 0, 0, 0));
+        (await ListAsync(world)).Single(group => group.Text("number") == "2020").GetProperty("mainGroup").Text("number").ShouldBe("20");
     }
 
     [Fact]
@@ -619,11 +620,11 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         var world = await SetUpAsync();
         var rows = Hand().Concat(
         [
-            Line(10, 9999, "102020", "Strippers", "PG"),
-            Line(10, 1010, "101030", string.Empty, "PG"),
-            Line(10, 1010, "101040", "Mystery", "XX"),
-            Line(30, 3010, "301010", "Orphan", "PG"),
-            Line(10, 1010, "101010", "Said again, differently", "PG"),
+            Line(99, null, "102030", "Strippers", "SG"),
+            Line(10, null, "1040", string.Empty, "SG"),
+            Line(10, 1010, "101040", "A product group", "PG"),
+            Line(30, null, "3010", "Orphan", "SG"),
+            Line(10, null, "1010", "Said again, differently", "SG"),
         ]).ToArray();
 
         var checkedFirst = await ImportAsync(world, List(rows), commit: false);
@@ -631,16 +632,17 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
 
         foreach (var result in new[] { checkedFirst, committed })
         {
-            Counts(result).ShouldBe((14, 10, 0, 0, 4, 0));
+            Counts(result).ShouldBe((12, 8, 0, 0, 4, 0));
             RemarkCodes(result).ShouldBe(["number_twice", "parent_missing", "row_no_description", "row_unknown_kind", "parent_from_number"], ignoreOrder: true);
             result.GetProperty("remarks")[0].Text("severity").ShouldBe("warning", "the ones to look at first come first");
             result.GetProperty("remarks").EnumerateArray().Last().Text("severity").ShouldBe("check");
         }
 
-        (await NumbersAsync(world)).ShouldContain("102020");
-        (await ListAsync(world)).Single(group => group.Text("number") == "102020").GetProperty("subGroup").Text("number").ShouldBe("1020");
-        (await NumbersAsync(world)).ShouldNotContain("301010");
-        (await NumbersAsync(world)).Count.ShouldBe(10);
+        (await NumbersAsync(world)).ShouldContain("102030");
+        (await ListAsync(world)).Single(group => group.Text("number") == "102030").GetProperty("mainGroup").Text("number").ShouldBe("10");
+        (await NumbersAsync(world)).ShouldNotContain("3010");
+        (await NumbersAsync(world)).ShouldNotContain("101040", "a row of the old third kind is left out");
+        (await NumbersAsync(world)).Count.ShouldBe(8);
     }
 
     [Fact]
@@ -649,27 +651,27 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         var world = await SetUpAsync();
         await ImportAsync(world, List(Hand()), commit: true);
         var held = (await ListAsync(world)).ToDictionary(group => group.Text("number")!);
-        await PostAsync(world, $"{At(held["102010"].Id())}/deactivate");
+        await PostAsync(world, $"{At(held["1030"].Id())}/deactivate");
 
         var next = new object?[][]
         {
             Head,
             Line(10, null, "10", "Hand tools", "MG"),
             Line(10, 1010, "1010", "Wrenches and spanners", "SG"),
-            Line(10, 1010, "101010", "Open end spanners", "PG"),
-            Line(10, 1010, "102010", "Cutters", "PG"),
+            Line(20, null, "1020", "Pliers", "SG"),
+            Line(10, null, "1030", "Cutters", "SG"),
             Line(30, null, "30", "Garden tools", "MG"),
         };
         var result = await ImportAsync(world, List(next), commit: true);
 
-        Counts(result).ShouldBe((5, 1, 2, 2, 0, 5), "one added, two changed (a new description, another sub group above it), two as they were, five the list does not name");
+        Counts(result).ShouldBe((5, 1, 2, 2, 0, 3), "one added, two changed (a new description, another main group above it), two as they were, three the list does not name");
         RemarkCodes(result).ShouldBe(["description_changes", "moves"], ignoreOrder: true);
         var after = (await ListAsync(world)).ToDictionary(group => group.Text("number")!);
         after["1010"].Text("description").ShouldBe("Wrenches and spanners");
-        after["102010"].GetProperty("subGroup").Text("number").ShouldBe("1010");
-        after["102010"].GetProperty("isActive").GetBoolean().ShouldBeFalse("a list does not switch a group on");
+        after["1020"].GetProperty("mainGroup").Text("number").ShouldBe("20");
+        after["1030"].GetProperty("isActive").GetBoolean().ShouldBeFalse("a list does not switch a group on");
         after["20"].Text("description").ShouldBe("Power tools", "a group the list leaves out is left alone");
-        after.Count.ShouldBe(10);
+        after.Count.ShouldBe(8);
     }
 
     [Fact]
@@ -775,23 +777,19 @@ public sealed class ProductGroupsTests(PlatformFixture platform)
         {
             var mainNumber = (main * 10).ToString(CultureInfo.InvariantCulture);
             rows.Add(Line(mainNumber, null, mainNumber, $"Main group {mainNumber}", "MG"));
-            for (var sub = 1; sub <= 6; sub++)
+            for (var sub = 1; sub <= 36; sub++)
             {
                 var subNumber = $"{mainNumber}{sub * 10}";
                 rows.Add(Line(mainNumber, subNumber, subNumber, $"Sub group {subNumber}", "SG"));
-                for (var product = 1; product <= 5; product++)
-                {
-                    rows.Add(Line(mainNumber, subNumber, $"{subNumber}{product * 10}", $"Product group {subNumber}{product * 10}", "PG"));
-                }
             }
         }
 
         JsonElement result = default;
         var seen = await ActivityWatch.DuringAsync(platform, async () => result = await ImportAsync(world, List([.. rows]), commit: true));
 
-        Counts(result).ShouldBe((8 + 48 + 240, 296, 0, 0, 0, 0));
+        Counts(result).ShouldBe((8 + 8 * 36, 296, 0, 0, 0, 0));
         (await GetAsync(world, $"{Groups}?pageSize=1")).GetProperty("totalCount").GetInt64().ShouldBe(296);
-        (await NumbersAsync(world, "level=product")).Count.ShouldBe(200, "a page holds 200 rows at most");
+        (await NumbersAsync(world, "level=sub")).Count.ShouldBe(200, "a page holds 200 rows at most");
         var logged = seen.Where(entry => entry.Entity == "ProductGroup").ToList();
         logged.Count.ShouldBe(296, "each group is logged like one that was typed");
         logged.ShouldAllBe(entry => entry.Type == "Create" && entry.Module == "Procurement" && entry.Section == "Basic" && entry.CompanyId == world.Company);

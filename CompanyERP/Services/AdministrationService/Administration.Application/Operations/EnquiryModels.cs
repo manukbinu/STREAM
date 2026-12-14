@@ -5,7 +5,7 @@ namespace CompanyERP.Administration.Application.Operations;
 
 /// <summary>One of the RFQ's lines, as it is offered to one supplier. A supplier is known by its code only: no name, no address, no email.</summary>
 /// <param name="Included">Whether this supplier is asked about the line. A line the supplier supplies is asked by default; a person can leave it out.</param>
-/// <param name="Basis">How the supplier came to be offered for the line: <c>item</c>, <c>manufacturer</c> or <c>category</c>; null if it is only there because it was saved.</param>
+/// <param name="Basis">How the supplier came to be offered for the line: <c>item</c>, <c>manufacturer</c>, <c>sub_group</c> or <c>main_group</c>; null if it is only there because it was saved.</param>
 public sealed record EnquiryLinePlan(long RfqLineId, int LineNumber, string? ItemCode, string Description, decimal Quantity, string? UnitCode, bool Included, string? Basis);
 
 /// <summary>

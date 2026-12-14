@@ -105,8 +105,8 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>The manufacturers each supplier deals in.</summary>
     DbSet<SupplierManufacturer> SupplierManufacturers { get; }
 
-    /// <summary>The item categories each supplier deals in.</summary>
-    DbSet<SupplierItemCategory> SupplierItemCategories { get; }
+    /// <summary>The main groups and sub groups each supplier deals in.</summary>
+    DbSet<SupplierProductGroup> SupplierProductGroups { get; }
 
     // Procurement's basic data belongs to the working company, not to a branch, so a handler reads it as it is: no branch to reach through, and the company filter is the platform's.
 
@@ -118,12 +118,6 @@ public interface IAdministrationDb : IUnitOfWork
 
     /// <summary>The other names of the units of measure.</summary>
     DbSet<UnitAlias> UnitAliases { get; }
-
-    /// <summary>The item categories of the working company, not deleted.</summary>
-    DbSet<ItemCategory> ItemCategories { get; }
-
-    /// <summary>Every item category of the working company, deleted ones included.</summary>
-    IQueryable<ItemCategory> ItemCategoriesIncludingDeleted();
 
     /// <summary>The product groups of the working company (main groups, sub groups and product groups), not deleted.</summary>
     DbSet<ProductGroup> ProductGroups { get; }

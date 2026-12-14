@@ -36,14 +36,14 @@ describe('ItemsApi', () => {
   });
 
   it('asks the lists its form chooses from where they are kept: Procurement for what an item has, Operations for customers and suppliers', () => {
-    api.categories().subscribe();
+    api.productGroups().subscribe();
     api.units().subscribe();
     api.manufacturers().subscribe();
     api.customers().subscribe();
     api.supplierIds().subscribe();
 
     for (const url of [
-      '/api/v1/procurement/item-categories/options',
+      '/api/v1/procurement/product-groups/options',
       '/api/v1/procurement/units-of-measure/options',
       '/api/v1/procurement/manufacturers/options',
       '/api/v1/operations/customers/options',

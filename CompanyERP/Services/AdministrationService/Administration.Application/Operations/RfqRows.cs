@@ -243,7 +243,7 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
         Code = line.NewItem!.Code,
         Name = line.NewItem.Name,
         Specification = line.Specification,
-        CategoryId = line.NewItem.CategoryId,
+        ProductGroupId = line.NewItem.ProductGroupId,
         UnitId = line.UnitId,
         ManufacturerId = line.NewItem.ManufacturerId,
         ManufacturerPartNumber = line.PartNumber,

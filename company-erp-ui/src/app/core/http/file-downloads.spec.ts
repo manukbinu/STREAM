@@ -60,13 +60,13 @@ describe('FileDownloads', () => {
 
   describe('fetch', () => {
     it('asks for the file as bytes, with the parameters that have a value, and reads the name the server gave it', async () => {
-      const answer = downloads().fetch('/api/v1/procurement/items/export', { format: 'pdf', search: 'bolt', categoryId: 4, status: null, sortBy: undefined, q: '' });
+      const answer = downloads().fetch('/api/v1/procurement/items/export', { format: 'pdf', search: 'bolt', productGroupId: 4, status: null, sortBy: undefined, q: '' });
 
       const request = http().expectOne((candidate) => candidate.url === '/api/v1/procurement/items/export');
       expect(request.request.method).toBe('GET');
       expect(request.request.responseType).toBe('blob');
-      expect(request.request.params.keys().sort()).toEqual(['categoryId', 'format', 'search']);
-      expect(request.request.params.get('categoryId')).toBe('4');
+      expect(request.request.params.keys().sort()).toEqual(['format', 'productGroupId', 'search']);
+      expect(request.request.params.get('productGroupId')).toBe('4');
       request.flush(pdf(), { headers: { 'Content-Disposition': 'attachment; filename="Items 2026-12-13.pdf"' } });
 
       const file = await answer;

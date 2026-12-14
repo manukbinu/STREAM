@@ -15,7 +15,7 @@ const reading = (overrides: Partial<ProductGroupImportResult> = {}): ProductGrou
   rowsRead: 12,
   main: 2,
   sub: 3,
-  product: 7,
+  product: 0,
   added: 9,
   changed: 1,
   unchanged: 2,
@@ -59,7 +59,7 @@ describe('ProductGroupImportDialog', () => {
   const footer = () => [...dialog().querySelectorAll('footer button')].map((button) => textOf(button));
 
   async function open() {
-    const ref = TestBed.inject(ModalService).open<ProductGroupImportDialog, ProductGroupImportResult>(ProductGroupImportDialog, { title: 'Import product groups', mode: 'create', size: 'auto' });
+    const ref = TestBed.inject(ModalService).open<ProductGroupImportDialog, ProductGroupImportResult>(ProductGroupImportDialog, { title: 'Import item groups', mode: 'create', size: 'auto' });
     await vi.waitFor(() => expect(dialog().querySelector('form')).not.toBeNull());
     return ref;
   }
@@ -76,7 +76,7 @@ describe('ProductGroupImportDialog', () => {
     it('asks for an Excel file, says that nothing is saved until Import is pressed, and has Import as its primary button', async () => {
       await open();
 
-      expect(hasText('Import product groups')).toBe(true);
+      expect(hasText('Import item groups')).toBe(true);
       expect(hasText('Excel file')).toBe(true);
       expect(hasText('nothing is saved until you press Import')).toBe(true);
       expect(footer()).toEqual(['Cancel', 'Import']);
@@ -111,17 +111,17 @@ describe('ProductGroupImportDialog', () => {
       expect(checkImport).toHaveBeenCalledExactlyOnceWith(file);
       expect(doImport).not.toHaveBeenCalled();
       expect(hasText('Ready to import')).toBe(true);
-      expect(hasText('12 rows read: 2 main groups, 3 sub groups, 7 product groups.')).toBe(true);
+      expect(hasText('12 rows read: 2 main groups, 3 sub groups.')).toBe(true);
       expect(hasText('9 will be added, 1 changed, 2 are already the same, 0 cannot be loaded.')).toBe(true);
     });
 
     it('says a thousand with a separator', async () => {
-      checkImport.mockReturnValue(of(reading({ rowsRead: 1234, main: 1, sub: 1, product: 1232, added: 1, changed: 1, unchanged: 1230, refused: 1 })));
+      checkImport.mockReturnValue(of(reading({ rowsRead: 1234, main: 1, sub: 1, product: 0, added: 1, changed: 1, unchanged: 1230, refused: 1 })));
       await open();
 
       await choose();
 
-      expect(hasText('1,234 rows read: 1 main group, 1 sub group, 1,232 product groups.')).toBe(true);
+      expect(hasText('1,234 rows read: 1 main group, 1 sub group.')).toBe(true);
       expect(hasText('1 will be added, 1 changed, 1,230 are already the same, 1 cannot be loaded.')).toBe(true);
     });
 
@@ -131,7 +131,7 @@ describe('ProductGroupImportDialog', () => {
 
       await choose(workbook(), '1 row read');
 
-      expect(hasText('1 row read: 1 main group, 0 sub groups, 0 product groups.')).toBe(true);
+      expect(hasText('1 row read: 1 main group, 0 sub groups.')).toBe(true);
       expect(hasText('1 is already the same')).toBe(true);
     });
 
@@ -162,7 +162,7 @@ describe('ProductGroupImportDialog', () => {
       chooseFile(dialog(), workbook('first.xlsx'));
       await vi.waitFor(() => expect(hasText('Reading the file…')).toBe(true));
 
-      checkImport.mockReturnValue(of(reading({ rowsRead: 5, main: 1, sub: 1, product: 3, added: 5, changed: 0, unchanged: 0 })));
+      checkImport.mockReturnValue(of(reading({ rowsRead: 5, main: 1, sub: 4, product: 0, added: 5, changed: 0, unchanged: 0 })));
       chooseFile(dialog(), workbook('second.xlsx'));
       await vi.waitFor(() => expect(hasText('5 rows read')).toBe(true));
       first.next(reading({ rowsRead: 99 }));
@@ -280,7 +280,7 @@ describe('ProductGroupImportDialog', () => {
 
       expect(doImport).toHaveBeenCalledExactlyOnceWith(file);
       expect(done).toMatchObject({ committed: true, added: 9, changed: 1 });
-      expect(toasts()).toContain('Product groups imported: 9 added, 1 changed. 2 rows could not be loaded.');
+      expect(toasts()).toContain('Item groups imported: 9 added, 1 changed. 2 rows could not be loaded.');
     });
 
     it('does nothing while the file is still being read, and says to wait', async () => {
@@ -296,13 +296,13 @@ describe('ProductGroupImportDialog', () => {
     });
 
     it('stays open with the server\'s words when it refuses the import, and can be tried again', async () => {
-      doImport.mockReturnValueOnce(refusal(403, 'auth.permission_denied', 'You may not change product groups.'));
+      doImport.mockReturnValueOnce(refusal(403, 'auth.permission_denied', 'You may not change item groups.'));
       await open();
       await choose();
 
       importNow();
 
-      await vi.waitFor(() => expect(hasText('You may not change product groups.')).toBe(true));
+      await vi.waitFor(() => expect(hasText('You may not change item groups.')).toBe(true));
       expect(dialog()).toBeTruthy();
       expect(footer()).toEqual(['Cancel', 'Import']);
 
@@ -325,12 +325,12 @@ describe('ProductGroupImportDialog', () => {
 
   describe('a file that cannot be read', () => {
     it('says why in the server\'s own words, refuses Import, and goes on with another file', async () => {
-      checkImport.mockReturnValueOnce(refusal(400, 'product_group_import.layout_unknown', 'The first row must hold the headings of a product group list.'));
+      checkImport.mockReturnValueOnce(refusal(400, 'product_group_import.layout_unknown', 'The first row must hold the headings of a item group list.'));
       await open();
 
       await choose(workbook('wrong.xlsx'), 'The file could not be read');
 
-      expect(hasText('The first row must hold the headings of a product group list.')).toBe(true);
+      expect(hasText('The first row must hold the headings of a item group list.')).toBe(true);
       importNow();
       await vi.waitFor(() => expect(hasText('This file cannot be imported. Choose another.')).toBe(true));
       expect(doImport).not.toHaveBeenCalled();

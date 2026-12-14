@@ -25,3 +25,7 @@ Status: Accepted (2026-12-14).
 ## Consequences
 
 A customer's list of a thousand groups is loaded in one action by someone who may add them, and an updated list a year later is loaded the same way: what changed is changed and said, what is new is added, nothing is lost. A mistake in a list is found before anything is saved. The cost of keeping three kinds in one table is that the kind of a group and the kind of its parent are rules of the entity and the handlers, not of the table alone (the table checks only that a main group has no parent). Linking items and suppliers to product groups, and the customer's approved vendor list, are for later records and will refer to a group by its id.
+
+## Amendment (2026-12-14): the third level is dropped
+
+The customer needs only main groups and sub groups. A new group is a main group or a sub group: the API refuses level `product`, the list's filter and the window offer two types, and the Excel reader no longer recognises `PG`, `PRODUCT` or `PRODUCT GROUP` as a kind, so such a row is left out with `row_unknown_kind`. The enum value, the check constraint and the old third-level rows stay in the schema; the rows of the customer's own list were deleted through the API (soft delete, logged).

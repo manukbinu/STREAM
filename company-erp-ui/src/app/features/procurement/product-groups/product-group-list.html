@@ -1,21 +1,21 @@
 @if (hasCompany()) {
-  <erp-list-page heading="Product groups" description="How what your company buys is sorted: main groups, the sub groups in them, and the product groups in those.">
+  <erp-list-page heading="Item groups" description="How what your company buys is sorted: main groups and the sub groups in them.">
     <erp-export-menu
       erpListActions
       [url]="address"
-      subject="product groups"
-      fileName="Product groups"
+      subject="item groups"
+      fileName="Item groups"
       [params]="query.params"
       [printPermission]="permissions.print"
       [exportPermission]="permissions.export"
     />
     <erp-import-button erpListActions [permission]="permissions.create" (action)="importGroups()" />
-    <erp-add-button erpListActions label="Add product group" [permission]="permissions.create" (action)="records.create()" />
+    <erp-add-button erpListActions label="Add item group" [permission]="permissions.create" (action)="records.create()" />
 
     <erp-filter-bar
       erpListFilters
-      label="Filter product groups"
-      searchLabel="Search product groups"
+      label="Filter item groups"
+      searchLabel="Search item groups"
       searchPlaceholder="Number or description"
       [search]="query.search()"
       (searchChange)="query.setSearch($event)"
@@ -28,7 +28,7 @@
     </erp-filter-bar>
 
     <erp-data-table
-      label="Product groups"
+      label="Item groups"
       [rows]="list.rows()"
       [rowKey]="rowKey"
       [rowTone]="tone"
@@ -37,8 +37,8 @@
       [sort]="query.sort()"
       (sortChange)="query.setSort($event)"
       (retry)="list.reload()"
-      [emptyTitle]="query.activeFilterCount() > 0 ? 'No product group matches' : 'No product groups yet'"
-      [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : emptyText('Add the first product group, or import a list.')"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No item group matches' : 'No item groups yet'"
+      [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : emptyText('Add the first item group, or import a list.')"
     >
       <erp-column id="number" header="Number" sortable primary>
         <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.number }}</erp-record-link></ng-template>
@@ -64,12 +64,12 @@
         </ng-template>
       </erp-column>
 
-      <erp-add-button erpTableEmpty label="Add product group" [permission]="permissions.create" (action)="records.create()" />
+      <erp-add-button erpTableEmpty label="Add item group" [permission]="permissions.create" (action)="records.create()" />
     </erp-data-table>
 
     <erp-paginator
       erpListFooter
-      label="Product groups"
+      label="Item groups"
       [page]="query.page()"
       [pageSize]="query.pageSize()"
       [pageSizes]="query.pageSizes"
@@ -79,8 +79,8 @@
     />
   </erp-list-page>
 } @else {
-  <erp-list-page heading="Product groups" description="How what your company buys is sorted.">
-    <erp-empty-state icon="folder-tree" heading="Choose a company first" description="Product groups belong to a company. Choose the one you are working in.">
+  <erp-list-page heading="Item groups" description="How what your company buys is sorted.">
+    <erp-empty-state icon="folder-tree" heading="Choose a company first" description="Item groups belong to a company. Choose the one you are working in.">
       <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
     </erp-empty-state>
   </erp-list-page>

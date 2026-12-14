@@ -13,15 +13,63 @@ internal static class ProcurementErrors
         Error.Validation(code, message, new Dictionary<string, string[]> { [field] = [message] });
 }
 
+/// <summary>The main group an item is listed under and, if it has one, its sub group.</summary>
+internal sealed record ItemGroups(ProductGroupReference? MainGroup, ProductGroupReference? SubGroup)
+{
+    public static ItemGroups None { get; } = new(null, null);
+}
+
 internal static class ProcurementReads
 {
-    /// <summary>The names of these item categories, deleted ones included: an item shows the one it has.</summary>
-    public static async Task<IReadOnlyDictionary<long, string>> CategoryNamesAsync(this IAdministrationDb db, IEnumerable<long?> ids, CancellationToken cancellationToken)
+    /// <summary>
+    /// What an item shows of the group it is listed under, by that group's id: its main group and, when the group is a sub group, the sub group itself. The groups are read with the
+    /// deleted ones, because an item keeps naming the group it had. The groups and the main groups above them are read apart, so that lifting the deletion filter touches nothing else.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<long, ItemGroups>> GroupsOfAsync(this IAdministrationDb db, IEnumerable<long?> ids, CancellationToken cancellationToken)
     {
         var wanted = ids.OfType<long>().Distinct().ToList();
-        return wanted.Count == 0
-            ? new Dictionary<long, string>()
-            : await db.ItemCategoriesIncludingDeleted().AsNoTracking().Where(category => wanted.Contains(category.Id)).ToDictionaryAsync(category => category.Id, category => category.Name, cancellationToken);
+        if (wanted.Count == 0)
+        {
+            return new Dictionary<long, ItemGroups>();
+        }
+
+        var groups = await db.ProductGroupsIncludingDeleted().AsNoTracking()
+            .Where(group => wanted.Contains(group.Id))
+            .Select(group => new { group.Id, group.Level, group.Number, group.Description, group.ParentId })
+            .ToListAsync(cancellationToken);
+        var mainIds = groups.Where(group => group.Level == ProductGroupLevel.Sub).Select(group => group.ParentId).OfType<long>().Distinct().ToList();
+        var mains = mainIds.Count == 0
+            ? new Dictionary<long, ProductGroupReference>()
+            : await db.ProductGroupsIncludingDeleted().AsNoTracking()
+                .Where(group => mainIds.Contains(group.Id))
+                .Select(group => new ProductGroupReference(group.Id, group.Number, group.Description))
+                .ToDictionaryAsync(group => group.Id, cancellationToken);
+
+        return groups.ToDictionary(
+            group => group.Id,
+            group =>
+            {
+                var itself = new ProductGroupReference(group.Id, group.Number, group.Description);
+                return group.Level == ProductGroupLevel.Sub
+                    ? new ItemGroups(group.ParentId is { } main ? mains.GetValueOrDefault(main) : null, itself)
+                    : new ItemGroups(itself, null);
+            });
+    }
+
+    /// <summary>These product groups as the screens word them ("1220 — Breathers": their number, a dash, their description), deleted ones included.</summary>
+    public static async Task<IReadOnlyDictionary<long, string>> ProductGroupLabelsAsync(this IAdministrationDb db, IEnumerable<long?> ids, CancellationToken cancellationToken)
+    {
+        var wanted = ids.OfType<long>().Distinct().ToList();
+        if (wanted.Count == 0)
+        {
+            return new Dictionary<long, string>();
+        }
+
+        var found = await db.ProductGroupsIncludingDeleted().AsNoTracking()
+            .Where(group => wanted.Contains(group.Id))
+            .Select(group => new { group.Id, group.Number, group.Description })
+            .ToListAsync(cancellationToken);
+        return found.ToDictionary(group => group.Id, group => $"{group.Number} — {group.Description}");
     }
 
     /// <summary>The codes of these units of measure, deleted ones included.</summary>

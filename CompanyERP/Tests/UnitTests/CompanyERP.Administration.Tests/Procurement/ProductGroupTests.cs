@@ -1,4 +1,5 @@
 using System.Reflection;
+using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.SharedKernel.Entities;
@@ -6,7 +7,7 @@ using CompanyERP.SharedKernel.Results;
 
 namespace CompanyERP.Administration.Tests.Procurement;
 
-/// <summary>A product group is a main group, a sub group of a main group or a product group of a sub group, in one list, with a number each.</summary>
+/// <summary>A product group is a main group or a sub group of a main group, in one list, with a number each; the third kind (product) is no longer made, though old rows and the value remain.</summary>
 public sealed class ProductGroupTests
 {
     private static readonly ProductGroupParent Main = new(10, ProductGroupLevel.Main);
@@ -123,5 +124,19 @@ public sealed class ProductGroupTests
         ProductGroupLevels.ParentOf(ProductGroupLevel.Main).ShouldBeNull();
         ProductGroupLevels.ParentOf(ProductGroupLevel.Sub).ShouldBe(ProductGroupLevel.Main);
         ProductGroupLevels.ParentOf(ProductGroupLevel.Product).ShouldBe(ProductGroupLevel.Sub);
+    }
+
+    [Fact]
+    public void The_api_refuses_to_make_a_group_of_the_old_third_kind_whatever_it_is_given_to_sit_under()
+    {
+        var validator = new CreateProductGroupCommandValidator();
+        foreach (var parentId in new long?[] { null, 20 })
+        {
+            var result = validator.Validate(new CreateProductGroupCommand(new ProductGroupInput { Level = "product", Number = "101010", Description = "Spanners", ParentId = parentId }));
+            result.Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Choose main group or sub group.");
+        }
+
+        validator.Validate(new CreateProductGroupCommand(new ProductGroupInput { Level = "main", Number = "10", Description = "Hand tools" })).IsValid.ShouldBeTrue();
+        validator.Validate(new CreateProductGroupCommand(new ProductGroupInput { Level = "sub", Number = "1010", Description = "Wrenches", ParentId = 10 })).IsValid.ShouldBeTrue();
     }
 }
