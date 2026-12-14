@@ -1,0 +1,87 @@
+@if (hasCompany()) {
+  <erp-list-page heading="Product groups" description="How what your company buys is sorted: main groups, the sub groups in them, and the product groups in those.">
+    <erp-export-menu
+      erpListActions
+      [url]="address"
+      subject="product groups"
+      fileName="Product groups"
+      [params]="query.params"
+      [printPermission]="permissions.print"
+      [exportPermission]="permissions.export"
+    />
+    <erp-import-button erpListActions [permission]="permissions.create" (action)="importGroups()" />
+    <erp-add-button erpListActions label="Add product group" [permission]="permissions.create" (action)="records.create()" />
+
+    <erp-filter-bar
+      erpListFilters
+      label="Filter product groups"
+      searchLabel="Search product groups"
+      searchPlaceholder="Number or description"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-select label="Type" size="sm" [options]="levelOptions" [value]="query.filters.level()" (valueChange)="query.setFilter('level', $event)" />
+      <erp-select label="Main group" size="sm" searchable [options]="mainGroupOptions()" [value]="query.filters.mainGroupId()" (valueChange)="query.setFilter('mainGroupId', $event)" />
+      <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+    </erp-filter-bar>
+
+    <erp-data-table
+      label="Product groups"
+      [rows]="list.rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="list.loading()"
+      [error]="list.error()?.message"
+      [sort]="query.sort()"
+      (sortChange)="query.setSort($event)"
+      (retry)="list.reload()"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No product group matches' : 'No product groups yet'"
+      [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : emptyText('Add the first product group, or import a list.')"
+    >
+      <erp-column id="number" header="Number" sortable primary>
+        <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.number }}</erp-record-link></ng-template>
+      </erp-column>
+      <erp-column id="description" header="Description" sortable>
+        <ng-template erpCell let-row>{{ row.description }}</ng-template>
+      </erp-column>
+      <erp-column id="level" header="Type" sortable width="fit">
+        <ng-template erpCell let-row><erp-status-badge [tone]="toneOf(row.level)" [label]="labelOf(row.level)" /></ng-template>
+      </erp-column>
+      <erp-column id="mainGroup" header="Main group" width="fit" hideBelow="md">
+        <ng-template erpCell let-row>{{ row.mainGroup?.number }}</ng-template>
+      </erp-column>
+      <erp-column id="subGroup" header="Sub group" width="fit" hideBelow="lg">
+        <ng-template erpCell let-row>{{ row.subGroup?.number }}</ng-template>
+      </erp-column>
+      <erp-column id="isActive" header="Status" sortable width="fit">
+        <ng-template erpCell let-row><erp-status-badge [tone]="status(row).tone" [label]="status(row).label" /></ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row>
+          <erp-row-actions [actions]="actionsOf(row)" [context]="row.number" (action)="act($event, row)" />
+        </ng-template>
+      </erp-column>
+
+      <erp-add-button erpTableEmpty label="Add product group" [permission]="permissions.create" (action)="records.create()" />
+    </erp-data-table>
+
+    <erp-paginator
+      erpListFooter
+      label="Product groups"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  </erp-list-page>
+} @else {
+  <erp-list-page heading="Product groups" description="How what your company buys is sorted.">
+    <erp-empty-state icon="folder-tree" heading="Choose a company first" description="Product groups belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  </erp-list-page>
+}

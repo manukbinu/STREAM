@@ -84,6 +84,43 @@ internal sealed class ItemCategoryConfiguration : IEntityTypeConfiguration<ItemC
     }
 }
 
+internal sealed class ProductGroupConfiguration : IEntityTypeConfiguration<ProductGroup>
+{
+    public void Configure(EntityTypeBuilder<ProductGroup> builder)
+    {
+        // Only a main group sits under nothing. That a sub group sits under a main group and a product group under a sub group is another row's fact, so the handlers judge it.
+        builder.ToTable(
+            "product_groups",
+            table =>
+            {
+                table.HasCheckConstraint("ck_product_groups_level", "\"level\" IN ('Main', 'Sub', 'Product')");
+                table.HasCheckConstraint("ck_product_groups_parent", "(\"level\" = 'Main') = (parent_id IS NULL)");
+            });
+
+        builder.Property(group => group.Level).HasConversion<string>().HasMaxLength(8).IsRequired();
+        builder.Property(group => group.Number).HasMaxLength(ProductGroup.MaxNumber).IsRequired();
+        builder.Property(group => group.NormalizedNumber).HasMaxLength(ProductGroup.MaxNumber).IsRequired();
+        builder.Property(group => group.Description).HasMaxLength(ProductGroup.MaxDescription).IsRequired();
+        builder.Property(group => group.IsActive).IsRequired();
+
+        builder.HasAlternateKey(group => new { group.Id, group.CompanyId });
+
+        // The group a group sits under is one of the same company.
+        builder.HasOne<ProductGroup>()
+            .WithMany()
+            .HasForeignKey(group => new { group.ParentId, group.CompanyId })
+            .HasPrincipalKey(group => new { group.Id, group.CompanyId })
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // A number is one group of the company, whatever its kind, among the live ones.
+        builder.HasIndex(group => new { group.CompanyId, group.NormalizedNumber })
+            .IsUnique()
+            .HasDatabaseName("ux_product_groups_company_number")
+            .HasFilter("is_deleted = false");
+    }
+}
+
 internal sealed class ManufacturerConfiguration : IEntityTypeConfiguration<Manufacturer>
 {
     public void Configure(EntityTypeBuilder<Manufacturer> builder)

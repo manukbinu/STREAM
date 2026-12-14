@@ -1,10 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach } from 'vitest';
 import { ItemCategoriesApi } from '../item-categories/item-categories-api';
 import { ItemsApi } from '../items/items-api';
 import { ManufacturersApi } from '../manufacturers/manufacturers-api';
+import { ProductGroupsApi } from '../product-groups/product-groups-api';
 import { UnitsOfMeasureApi } from '../units-of-measure/units-of-measure-api';
 import type { ProcurementApi } from './procurement-api';
 
@@ -22,11 +24,12 @@ describe('the calls of the Procurement lists', () => {
     ['units of measure', 'units-of-measure', UnitsOfMeasureApi],
     ['item categories', 'item-categories', ItemCategoriesApi],
     ['manufacturers', 'manufacturers', ManufacturersApi],
+    ['product groups', 'product-groups', ProductGroupsApi],
     ['items', 'items', ItemsApi],
   ] as const)('%s', (_name, resource, api) => {
     const base = `/api/v1/procurement/${resource}`;
     const calls = (): ProcurementApi<unknown, unknown, { readonly name: string }> =>
-      TestBed.inject(api) as unknown as ProcurementApi<unknown, unknown, { readonly name: string }>;
+      TestBed.inject(api as Type<unknown>) as ProcurementApi<unknown, unknown, { readonly name: string }>;
 
     it('asks a page of the list with the list query, under the Procurement module', () => {
       calls().list({ page: 2, pageSize: 25, sortBy: 'name', sortDirection: 'asc', search: 'bolt', status: 'active' }).subscribe();

@@ -34,6 +34,7 @@ describe('DeletedRecordsApi', () => {
       ['items', 3],
       ['item-categories', 4],
       ['manufacturers', 5],
+      ['product-groups', 7],
       ['units-of-measure', 6],
     ] as const) {
       api.list(typeOf(key), { page: 1 }).subscribe();

@@ -16,7 +16,8 @@ public abstract class RecordFileUploadController : ErpControllerBase
     /// <summary>The largest document (10 MiB) and the room the form around it takes. The gateway holds the same line.</summary>
     public const long MaxRequestBytes = 11 * 1024 * 1024;
 
-    protected async Task<IActionResult> ReceiveAsync<T>(RecordFileRules rules, Func<string?, string, byte[], Task<Result<T>>> keep, CancellationToken cancellationToken)
+    /// <param name="onKept">What is answered when the file was taken. A file that is kept is answered with 201 Created; a file that is only read (a list to be loaded) says otherwise.</param>
+    protected async Task<IActionResult> ReceiveAsync<T>(RecordFileRules rules, Func<string?, string, byte[], Task<Result<T>>> keep, CancellationToken cancellationToken, Func<T, IActionResult>? onKept = null)
     {
         if (!Request.HasFormContentType)
         {
@@ -58,7 +59,7 @@ public abstract class RecordFileUploadController : ErpControllerBase
         }
 
         var purposes = form["purpose"];
-        return FromResult(await keep(purposes.Count == 1 ? purposes[0] : null, file.FileName, content), stored => Created((string?)null, stored));
+        return FromResult(await keep(purposes.Count == 1 ? purposes[0] : null, file.FileName, content), onKept ?? (stored => Created((string?)null, stored)));
     }
 }
 

@@ -195,14 +195,14 @@ public sealed class ProcurementDomainTests
     [Fact]
     public void The_masters_are_logged_under_procurement_basic_and_their_helper_columns_stay_out_of_the_log()
     {
-        foreach (var type in new[] { typeof(Item), typeof(UnitOfMeasure), typeof(ItemCategory), typeof(Manufacturer) })
+        foreach (var type in new[] { typeof(Item), typeof(UnitOfMeasure), typeof(ItemCategory), typeof(Manufacturer), typeof(ProductGroup) })
         {
             var scope = type.GetCustomAttribute<ActivityScopeAttribute>().ShouldNotBeNull(type.Name);
             scope.Module.ShouldBe("Procurement");
             scope.Section.ShouldBe("Basic");
         }
 
-        foreach (var (type, property) in new[] { (typeof(Item), "NormalizedCode"), (typeof(Item), "Revision"), (typeof(UnitOfMeasure), "NormalizedCode"), (typeof(UnitOfMeasure), "NormalizedName"), (typeof(Manufacturer), "NormalizedName") })
+        foreach (var (type, property) in new[] { (typeof(Item), "NormalizedCode"), (typeof(Item), "Revision"), (typeof(UnitOfMeasure), "NormalizedCode"), (typeof(UnitOfMeasure), "NormalizedName"), (typeof(Manufacturer), "NormalizedName"), (typeof(ProductGroup), "NormalizedNumber") })
         {
             type.GetProperty(property)!.IsDefined(typeof(OperationalDataAttribute), inherit: true).ShouldBeTrue($"{type.Name}.{property}");
         }

@@ -17,5 +17,6 @@ export const PROCUREMENT_PERMISSIONS = {
   item: records('procurement.basic.items.item'),
   itemCategory: records('procurement.basic.item-categories.item-category'),
   manufacturer: records('procurement.basic.manufacturers.manufacturer'),
+  productGroup: records('procurement.basic.product-groups.product-group'),
   unitOfMeasure: records('procurement.basic.units-of-measure.unit-of-measure'),
 } as const;

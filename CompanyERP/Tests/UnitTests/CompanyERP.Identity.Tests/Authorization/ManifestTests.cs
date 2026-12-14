@@ -122,11 +122,11 @@ public sealed class ManifestTests
 
         nodes[0].Name.ShouldBe("Procurement");
         nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
-        nodes.Where(node => node.ParentCode == "procurement.basic").Select(node => node.Name).ShouldBe(["Item", "Item Category", "Manufacturer", "Unit of Measure"]);
+        nodes.Where(node => node.ParentCode == "procurement.basic").Select(node => node.Name).ShouldBe(["Item", "Item Category", "Manufacturer", "Product Group", "Unit of Measure"]);
         nodes.ShouldNotContain(node => node.ParentCode == "procurement.activity" || node.ParentCode == "procurement.report" || node.ParentCode == "procurement.settings");
 
-        // Four pages, each with the usual actions of a page of records.
-        Manifest("procurement").PermissionCodes().Count.ShouldBe(4 * PermissionActions.Records.Count);
+        // Five pages, each with the usual actions of a page of records.
+        Manifest("procurement").PermissionCodes().Count.ShouldBe(5 * PermissionActions.Records.Count);
     }
 
     [Fact]
@@ -253,6 +253,7 @@ public sealed class ManifestTests
         ["procurement.basic.items"] = "package",
         ["procurement.basic.item-categories"] = "tags",
         ["procurement.basic.manufacturers"] = "factory",
+        ["procurement.basic.product-groups"] = "folder-tree",
         ["procurement.basic.units-of-measure"] = "ruler",
         ["finance"] = "wallet",
         ["finance.basic"] = "layers",
@@ -307,6 +308,7 @@ public sealed class ManifestTests
         ["procurement.basic.items.item"] = "/procurement/items",
         ["procurement.basic.item-categories.item-category"] = "/procurement/item-categories",
         ["procurement.basic.manufacturers.manufacturer"] = "/procurement/manufacturers",
+        ["procurement.basic.product-groups.product-group"] = "/procurement/product-groups",
         ["procurement.basic.units-of-measure.unit-of-measure"] = "/procurement/units-of-measure",
         ["settings.typography.typography"] = "/settings/typography",
         ["settings.theme.theme"] = "/settings/theme",

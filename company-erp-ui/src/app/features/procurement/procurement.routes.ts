@@ -27,6 +27,12 @@ export const PROCUREMENT_ROUTES: Routes = [
     loadComponent: () => import('./manufacturers/manufacturer-list').then((module) => module.ManufacturerList),
   },
   {
+    path: 'product-groups',
+    title: 'Product groups',
+    canActivate: [permissionGuard(permissions.productGroup.view)],
+    loadComponent: () => import('./product-groups/product-group-list').then((module) => module.ProductGroupList),
+  },
+  {
     path: 'units-of-measure',
     title: 'Units of measure',
     canActivate: [permissionGuard(permissions.unitOfMeasure.view)],

@@ -52,6 +52,17 @@ public sealed class RecordFileRules
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         });
 
+    /// <summary>What a customer's list of product groups is sent in: an Excel sheet in either format. Nothing of it is kept; it is read, and what it says is saved.</summary>
+    public static RecordFileRules ProductGroupLists { get; } = new(
+        "product_group_import",
+        "product groups",
+        picturesAllowed: false,
+        documentTypes: new HashSet<string>(StringComparer.Ordinal)
+        {
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+
     public Error NotAllowed { get; }
 
     public Error NotFound => Error.NotFound($"{prefix}.not_found", "The file was not found.");
@@ -106,7 +117,8 @@ public sealed class RecordFileRules
             return Refused(
                 "unsupported_type",
                 picture ? "Choose a PNG, JPG or WebP picture."
-                : documentTypes is not null ? "Attach a PDF or an Excel file (.pdf, .xls or .xlsx)."
+                : documentTypes is not null && documentTypes.Contains("application/pdf") ? "Attach a PDF or an Excel file (.pdf, .xls or .xlsx)."
+                : documentTypes is not null ? "Attach an Excel file (.xls or .xlsx)."
                 : "Attach a PDF, an image, or a Word, Excel or PowerPoint file without macros.");
         }
 

@@ -5,6 +5,7 @@ using CompanyERP.Administration.Application.Financial;
 using CompanyERP.Administration.Application.Operations;
 using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Application.WorkingContexts;
+using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Contracts.Security;
 using CompanyERP.SharedKernel.Organization;
@@ -20,12 +21,13 @@ public static class ExportLists
     public const string UnitsOfMeasure = "units-of-measure";
     public const string ItemCategories = "item-categories";
     public const string Manufacturers = "manufacturers";
+    public const string ProductGroups = "product-groups";
     public const string Items = "items";
     public const string Rfqs = "rfqs";
 }
 
 /// <summary>What a list was filtered by, exactly as its screen sent it: the page is ignored (everything is taken), the sort and the search are kept.</summary>
-public sealed record ListExportFilters(PageRequest Page, string? Status, long? CategoryId, long? ManufacturerId, long? CustomerId);
+public sealed record ListExportFilters(PageRequest Page, string? Status, long? CategoryId, long? ManufacturerId, long? CustomerId, string? Level = null, long? MainGroupId = null);
 
 /// <summary>Every row of a list, as the list itself would show them (same query, same filters, same rights over branches), as a file: <c>xlsx</c> or <c>pdf</c>; or, to print, the PDF shown in the browser.</summary>
 public sealed record ExportListQuery(string List, ListExportFilters Filters, string? Format, bool Inline) : IRequest<RecordFileContent>;
@@ -114,6 +116,34 @@ internal sealed class ItemCategoriesExportSource(IHandler<ListItemCategoriesQuer
         return result.IsFailure
             ? result.Error
             : new ExportPage(result.Value.TotalCount, [.. result.Value.Items.Select(category => ExportText.Cells(category.Name, ExportText.Status(category.IsActive, category.IsDeleted)))]);
+    }
+}
+
+internal sealed class ProductGroupsExportSource(IHandler<ListProductGroupsQuery, PagedResult<ProductGroupDetail>> list) : IListExportSource
+{
+    public string List => ExportLists.ProductGroups;
+
+    public string Title => "Product groups";
+
+    public IReadOnlyList<TableColumn> Columns { get; } = [new("Number", 1), new("Description", 4), new("Type", 1.2), new("Main group", 1.2), new("Sub group", 1.2), new("Status", 1)];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListProductGroupsQuery(page, filters.Status, filters.Level, filters.MainGroupId), cancellationToken);
+        if (result.IsFailure)
+        {
+            return result.Error;
+        }
+
+        return new ExportPage(
+            result.Value.TotalCount,
+            [.. result.Value.Items.Select(group => ExportText.Cells(
+                group.Number,
+                group.Description,
+                ProductGroupLevels.TryParse(group.Level, out var level) ? ProductGroupLevels.Name(level) : group.Level,
+                group.MainGroup?.Number,
+                group.SubGroup?.Number,
+                ExportText.Status(group.IsActive, group.IsDeleted)))]);
     }
 }
 
@@ -309,6 +339,16 @@ internal sealed class ExportListHandler(
         if (query.Filters.CustomerId is not null)
         {
             notes.Add("Filtered by customer");
+        }
+
+        if (ProductGroupLevels.TryParse(query.Filters.Level, out var level))
+        {
+            notes.Add($"Type: {ProductGroupLevels.Name(level)}");
+        }
+
+        if (query.Filters.MainGroupId is not null)
+        {
+            notes.Add("Filtered by main group");
         }
 
         notes.Add($"{rows.Count.ToString("N0", CultureInfo.InvariantCulture)} row{(rows.Count == 1 ? string.Empty : "s")}");

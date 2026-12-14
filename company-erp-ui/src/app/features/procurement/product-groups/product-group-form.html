@@ -1,0 +1,29 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [keepOnSaveAndNew]="kept"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  <erp-form-section heading="Product group">
+    <!-- The type is chosen when the group is added and is never changed after: a saved group shows it, as a flat value. -->
+    <erp-segmented-control
+      label="Type"
+      formControlName="level"
+      [options]="levelChoices"
+      [readonly]="!creating"
+      hint="A main group holds sub groups, and a sub group holds product groups."
+      erpFormSpan="full"
+    />
+    <erp-text-input label="Number" formControlName="number" required maxlength="20" autocomplete="off" hint="Used once in the company, whatever the type." />
+    @if (needsParent()) {
+      <erp-select [label]="parentLabel()" formControlName="parentId" [options]="parentOptions()" [placeholder]="parentPlaceholder()" searchable required [readonly]="viewing" />
+    }
+    @if (level() === 'product') {
+      <erp-text-input label="Main group" [formControl]="mainGroupShown" readonly />
+    }
+    <erp-textarea label="Description" formControlName="description" [rows]="2" [maxlength]="500" required erpFormSpan="full" />
+    <erp-switch label="Status" onText="Active" offText="Inactive" formControlName="isActive" />
+  </erp-form-section>
+</erp-form-modal>

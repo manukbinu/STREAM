@@ -829,7 +829,11 @@ public sealed class MediaUploadTests(PlatformFixture platform)
         routes["administration-supplier-file-upload"].MaxRequestBodySize.ShouldBe(Administration.API.Controllers.SupplierFilesController.MaxRequestBytes);
         routes["administration-rfq-file-upload"].Match.Path.ShouldBe("/api/v1/operations/rfq-files");
         routes["administration-rfq-file-upload"].MaxRequestBodySize.ShouldBe(Administration.API.Controllers.RfqFilesController.MaxRequestBytes);
-        routes.Where(route => route.Key is not ("administration-media-upload" or "administration-customer-file-upload" or "administration-supplier-file-upload" or "administration-rfq-file-upload"))
+        // And the one that takes a customer's list of product groups, an Excel file that is read and not kept.
+        routes["administration-product-group-import"].Match.Path.ShouldBe("/api/v1/procurement/product-groups/import");
+        routes["administration-product-group-import"].MaxRequestBodySize.ShouldBe(Administration.API.Controllers.ProductGroupsController.MaxRequestBytes);
+        routes["administration-product-group-import"].ClusterId.ShouldBe("administration");
+        routes.Where(route => route.Key is not ("administration-media-upload" or "administration-customer-file-upload" or "administration-supplier-file-upload" or "administration-rfq-file-upload" or "administration-product-group-import"))
             .ShouldAllBe(route => route.Value.MaxRequestBodySize == null);
         await Task.CompletedTask;
     }
@@ -841,5 +845,8 @@ public sealed class MediaUploadTests(PlatformFixture platform)
 
         upload.GetCustomAttributesData().Single(data => data.AttributeType == typeof(Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute)).ConstructorArguments[0].Value.ShouldBe(6L * 1024 * 1024);
         Administration.API.Controllers.MediaController.MaxRequestBytes.ShouldBe(6L * 1024 * 1024);
+
+        var import = typeof(Administration.API.Controllers.ProductGroupsController).GetMethod(nameof(Administration.API.Controllers.ProductGroupsController.Import))!;
+        import.GetCustomAttributesData().Single(data => data.AttributeType == typeof(Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute)).ConstructorArguments[0].Value.ShouldBe(Administration.API.Controllers.ProductGroupsController.MaxRequestBytes);
     }
 }

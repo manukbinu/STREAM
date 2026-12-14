@@ -125,6 +125,12 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>Every item category of the working company, deleted ones included.</summary>
     IQueryable<ItemCategory> ItemCategoriesIncludingDeleted();
 
+    /// <summary>The product groups of the working company (main groups, sub groups and product groups), not deleted.</summary>
+    DbSet<ProductGroup> ProductGroups { get; }
+
+    /// <summary>Every product group of the working company, deleted ones included.</summary>
+    IQueryable<ProductGroup> ProductGroupsIncludingDeleted();
+
     /// <summary>The manufacturers of the working company, not deleted.</summary>
     DbSet<Manufacturer> Manufacturers { get; }
 

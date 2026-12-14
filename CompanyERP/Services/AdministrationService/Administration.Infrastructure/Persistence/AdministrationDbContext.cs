@@ -122,6 +122,10 @@ public sealed class AdministrationDbContext(
 
     public IQueryable<ItemCategory> ItemCategoriesIncludingDeleted() => ItemCategories.IncludeDeleted();
 
+    public DbSet<ProductGroup> ProductGroups => Set<ProductGroup>();
+
+    public IQueryable<ProductGroup> ProductGroupsIncludingDeleted() => ProductGroups.IncludeDeleted();
+
     public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
 
     public IQueryable<Manufacturer> ManufacturersIncludingDeleted() => Manufacturers.IncludeDeleted();

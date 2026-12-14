@@ -9,6 +9,7 @@ describe('the records of Procurement that can be brought back', () => {
     ['items', 'Items', 'item', 'Item', 'procurement.basic.items.item'],
     ['item-categories', 'Item categories', 'item category', 'ItemCategory', 'procurement.basic.item-categories.item-category'],
     ['manufacturers', 'Manufacturers', 'manufacturer', 'Manufacturer', 'procurement.basic.manufacturers.manufacturer'],
+    ['product-groups', 'Product groups', 'product group', 'ProductGroup', 'procurement.basic.product-groups.product-group'],
     ['units-of-measure', 'Units of measure', 'unit of measure', 'UnitOfMeasure', 'procurement.basic.units-of-measure.unit-of-measure'],
   ])('%s are asked of the Procurement module, by the name the activity log knows them by, under their own permissions', (key, plural, noun, entity, page) => {
     const type = typeOf(key);
@@ -25,7 +26,7 @@ describe('the records of Procurement that can be brought back', () => {
     const keys = DELETED_TYPES.map((type) => type.key);
 
     // The RFQs are the last of Operations' own.
-    expect(keys.slice(keys.indexOf('rfqs'), keys.indexOf('themes') + 1)).toEqual(['rfqs', 'items', 'item-categories', 'manufacturers', 'units-of-measure', 'themes']);
+    expect(keys.slice(keys.indexOf('rfqs'), keys.indexOf('themes') + 1)).toEqual(['rfqs', 'items', 'item-categories', 'manufacturers', 'product-groups', 'units-of-measure', 'themes']);
   });
 
   it('are offered to a person for each kind they may view, and only those', () => {
@@ -34,6 +35,7 @@ describe('the records of Procurement that can be brought back', () => {
     // The themes of the person are theirs to see without a permission, so they are always there.
     expect(only('procurement.basic.items.item')).toEqual(['items', 'themes']);
     expect(only('procurement.basic.units-of-measure.unit-of-measure')).toEqual(['units-of-measure', 'themes']);
+    expect(only('procurement.basic.product-groups.product-group')).toEqual(['product-groups', 'themes']);
     expect(deletedTypesFor(() => false).map((type) => type.key)).toEqual(['themes']);
   });
 
@@ -108,6 +110,34 @@ describe('the records of Procurement that can be brought back', () => {
     }
     expect(fieldsOf('item-categories', category)).toEqual({ Name: 'Fasteners', 'Was active': 'Yes' });
     expect(fieldsOf('manufacturers', manufacturer)).toEqual({ Name: 'Acme Fasteners', Country: 'Germany', 'Other names': 'Acme', 'Was active': 'No' });
+  });
+
+  it('say a product group by its number and description, with the groups it sat under, and in the list by its number first', () => {
+    const type = typeOf('product-groups');
+    const product = {
+      level: 'product',
+      number: '101010',
+      description: 'Hand tools',
+      mainGroup: { number: '10', description: 'Tools' },
+      subGroup: { number: '1010', description: 'Manual tools' },
+      isActive: false,
+    };
+    const main = { level: 'main', number: '10', description: 'Tools', mainGroup: null, subGroup: null, isActive: true };
+
+    expect(type.codeOf(product as unknown as DeletedRow)).toBe('101010');
+    expect(type.nameOf(product as unknown as DeletedRow)).toBe('101010 — Hand tools');
+    expect(type.columns?.first).toBe('Number');
+    expect(type.columns?.second).toBe('Description');
+    expect(type.columns?.secondOf(product as unknown as DeletedRow)).toBe('Hand tools');
+    expect(fieldsOf('product-groups', product)).toEqual({
+      Number: '101010',
+      Description: 'Hand tools',
+      Type: 'Product group',
+      'Main group': '10 — Tools',
+      'Sub group': '1010 — Manual tools',
+      'Was active': 'No',
+    });
+    expect(fieldsOf('product-groups', main)).toEqual({ Number: '10', Description: 'Tools', Type: 'Main group', 'Main group': null, 'Sub group': null, 'Was active': 'Yes' });
   });
 });
 

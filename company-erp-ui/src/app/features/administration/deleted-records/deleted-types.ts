@@ -359,6 +359,22 @@ interface DeletedManufacturer extends DeletedRow {
   readonly isActive: boolean;
 }
 
+/** A deleted product group, with the groups it sat under. A group is told apart by its number: descriptions are not unique. */
+interface DeletedProductGroup extends DeletedRow {
+  readonly level: 'main' | 'sub' | 'product';
+  readonly number: string;
+  readonly description: string;
+  readonly mainGroup: { readonly number: string; readonly description: string } | null;
+  readonly subGroup: { readonly number: string; readonly description: string } | null;
+  readonly isActive: boolean;
+}
+
+/** What a product group's type is called, as its own screen says it. */
+const PRODUCT_GROUP_TYPES: Readonly<Record<DeletedProductGroup['level'], string>> = { main: 'Main group', sub: 'Sub group', product: 'Product group' };
+
+/** A group another group sat under, as a person reads it: its number and what it is called. */
+const groupWords = (group: { readonly number: string; readonly description: string } | null): string | null => (group === null ? null : `${group.number} — ${group.description}`);
+
 interface DeletedItem extends DeletedRow {
   readonly code: string;
   readonly name: string;
@@ -437,6 +453,27 @@ const PROCUREMENT_TYPES: readonly DeletedType[] = [
       ['Country', countryName(manufacturer.countryCode)],
       ['Other names', otherNames(manufacturer.aliases)],
       ['Was active', yesNo(manufacturer.isActive)],
+    ],
+  }),
+  define<DeletedProductGroup>({
+    key: 'product-groups',
+    module: 'procurement',
+    plural: 'Product groups',
+    noun: 'product group',
+    entity: 'ProductGroup',
+    permissions: procurementRecords('product-groups.product-group'),
+    needsCompany: true,
+    changesContext: false,
+    columns: { first: 'Number', second: 'Description', secondOf: (group) => group.description },
+    codeOf: (group) => group.number,
+    nameOf: (group) => `${group.number} — ${group.description}`,
+    fieldsOf: (group) => [
+      ['Number', group.number],
+      ['Description', group.description],
+      ['Type', PRODUCT_GROUP_TYPES[group.level] ?? group.level],
+      ['Main group', groupWords(group.mainGroup)],
+      ['Sub group', groupWords(group.subGroup)],
+      ['Was active', yesNo(group.isActive)],
     ],
   }),
   define<DeletedUnit>({
