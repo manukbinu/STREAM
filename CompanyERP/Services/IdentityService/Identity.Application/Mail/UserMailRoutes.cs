@@ -6,13 +6,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CompanyERP.Identity.Application.Mail;
 
-/// <summary>How the system can send as a person, which follows how the organization sends.</summary>
+/// <summary>How the system can send as a person: by default as the organization sends, or through a mail server of the person's own (docs/adr/0054).</summary>
 public enum UserMailMode
 {
     /// <summary>Nothing is set up to send with.</summary>
     None,
 
-    /// <summary>Through a mail server, signed in with the person's own mailbox.</summary>
+    /// <summary>Through the organization's mail server, signed in with the person's own mailbox.</summary>
     Smtp,
 
     /// <summary>Through Microsoft 365, as the person's address, once the address is proved to be theirs.</summary>
@@ -20,12 +20,18 @@ public enum UserMailMode
 
     /// <summary>On a developer's machine: written into a folder.</summary>
     Pickup,
+
+    /// <summary>Through a mail server the person named themselves, signed in with their own mailbox there. It does not depend on how the organization sends.</summary>
+    OwnServer,
 }
 
 /// <summary>What it takes for a person to send mail, and whether they can now.</summary>
 /// <param name="Route">What to send with; null while <paramref name="Problem"/> is set.</param>
 public sealed record UserMailStatus(UserMailMode Mode, UserMailAccount? Account, bool NeedsPassword, bool NeedsConfirmation, Error? Problem, MailRoute? Route)
 {
+    /// <summary>How the organization sends, whatever the person chose: what the person would have to do if they used the organization's way.</summary>
+    public UserMailMode OrganizationMode { get; init; } = Mode;
+
     public bool CanSend => Problem is null;
 
     public static string Wire(UserMailMode mode) => mode switch
@@ -33,6 +39,7 @@ public sealed record UserMailStatus(UserMailMode Mode, UserMailAccount? Account,
         UserMailMode.Smtp => MailMethods.Smtp,
         UserMailMode.Microsoft365 => MailMethods.Microsoft365,
         UserMailMode.Pickup => MailRoute.PickupMethod,
+        UserMailMode.OwnServer => "own",
         _ => "none",
     };
 }
@@ -40,8 +47,9 @@ public sealed record UserMailStatus(UserMailMode Mode, UserMailAccount? Account,
 public static class UserMailRoutes
 {
     /// <summary>
-    /// The way a person sends mail: through the organization's mail service if one is turned on (the Mail Configuration screen), else the server the configuration file names, else, on a developer's
-    /// machine, a folder. What the person must have done follows from that: for a mail server, given the password of their mailbox; for Microsoft 365, proved the address is theirs.
+    /// The way a person sends mail: through a mail server of their own if they named one (docs/adr/0054); otherwise through the organization's mail service if one is turned on (the Mail
+    /// Configuration screen), else the server the configuration file names, else, on a developer's machine, a folder. What the person must have done follows from that: for a mail server, given the
+    /// password of their mailbox; for Microsoft 365, proved the address is theirs.
     /// </summary>
     public static async Task<UserMailStatus> ResolveAsync(
         IIdentityDb db,
@@ -54,6 +62,13 @@ public static class UserMailRoutes
         var account = await db.UserMailAccounts.FirstOrDefaultAsync(candidate => candidate.UserId == userId, cancellationToken);
 
         var (mode, smtpServer) = ModeOf(saved, server);
+
+        // A person who named a mail server of their own does not depend on how the organization sends: it takes the server's name and the password of their mailbox there.
+        if (account is { OwnServer: true })
+        {
+            return OwnServerStatus(account, mode, protector);
+        }
+
         var needsPassword = mode == UserMailMode.Smtp;
         var needsConfirmation = mode == UserMailMode.Microsoft365;
 
@@ -136,6 +151,44 @@ public static class UserMailRoutes
                     null,
                     new MailRoute(MailRoute.PickupMethod, account.Address, account.SenderName, server.PickupFolder, Port: 0, UseTls: false, Username: null, Password: null, TenantId: null, ClientId: null, ClientSecret: null));
         }
+    }
+
+    /// <summary>The way of a person who named their own mail server: what is missing, or the route that goes there. The server is the person's choice, so the route says so and is judged again where it is connected to.</summary>
+    private static UserMailStatus OwnServerStatus(UserMailAccount account, UserMailMode organizationMode, IMailSecretProtector protector)
+    {
+        UserMailStatus Refused(Error problem) => new(UserMailMode.OwnServer, account, NeedsPassword: true, NeedsConfirmation: false, problem, Route: null) { OrganizationMode = organizationMode };
+
+        if (string.IsNullOrWhiteSpace(account.Host))
+        {
+            return Refused(MailErrors.OwnServerNotSet);
+        }
+
+        if (account.ProtectedPassword is null)
+        {
+            return Refused(MailErrors.PasswordNeeded);
+        }
+
+        var password = protector.Unprotect(account.ProtectedPassword);
+        if (password is null)
+        {
+            return Refused(MailErrors.SecretUnreadable);
+        }
+
+        var route = new MailRoute(
+            MailMethods.Smtp,
+            account.Address,
+            account.SenderName,
+            account.Host,
+            account.Port,
+            account.UseTls,
+            account.Username ?? account.Address,
+            password,
+            TenantId: null,
+            ClientId: null,
+            ClientSecret: null,
+            KeepCopy: true,
+            ChosenByPerson: true);
+        return new UserMailStatus(UserMailMode.OwnServer, account, NeedsPassword: true, NeedsConfirmation: false, Problem: null, route) { OrganizationMode = organizationMode };
     }
 
     /// <summary>

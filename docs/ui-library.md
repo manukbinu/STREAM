@@ -14,7 +14,7 @@ for the theme, density, effects level and brand colour, and live demonstrations 
 | `src/app/theme/` | `@erp/theme` | Design tokens, global styles and the theme engine | Itself only |
 | `src/app/core/` | `@erp/core` | The session, authorization, the menu, the working context, preferences and the HTTP plumbing (Stage 4; [`adr/0023`](adr/0023-the-angular-session.md), [`0024`](adr/0024-the-menu-preferences-and-appearance.md)) | `core`, `shared` |
 | `src/app/layout/` | `@erp/layout` | The shell, the working-context bar, the appearance sync, the page titles (Stage 4) | `layout`, `core`, `shared`, `theme` |
-| `src/app/features/` | | One folder per screen area | Its own folder, `core`, `shared`, `layout`, `theme`; never another feature |
+| `src/app/features/` | | One folder per screen area | Its own folder, `core`, `shared`, `layout`, `theme`; never another feature (one that needs another's window or page asks through a token in `core/links` that the root answers, `docs/adr/0053`, `0054`) |
 
 **The first load.** A module that imports `@erp/ui` is bundled with the whole library, because Angular components cannot be left out of a bundle one at a time. So what runs before the first page (the application's providers, the routes, the root component) must not import it: it takes its tokens from `@erp/ui/tokens`
 (the permission checker and the library's words), gets `provideLayout` from its own file, and loads the pages, the guards that need the library and the toast host lazily. The sign-in page then costs about 90 kB of JavaScript compressed in all (the build warns above 500 kB raw before the first page).

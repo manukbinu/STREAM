@@ -2,6 +2,8 @@ using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Administration.Domain.Procurement;
+using CompanyERP.Contracts.Authorization;
+using CompanyERP.Contracts.Security;
 using CompanyERP.SharedKernel.Identity;
 using CompanyERP.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +14,7 @@ namespace CompanyERP.Administration.Application.Operations;
 /// What a supplier's form refers to and what belongs to it. A choice that is new on the supplier must be one the person is offered; one the
 /// supplier already has may stay, even if it has since been switched off or belongs to a branch the person cannot see.
 /// </summary>
-internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICurrentUser currentUser)
+internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICurrentUser currentUser, ICallerSecurity caller)
 {
     /// <summary>The name of the bank accounts among the parts of a change.</summary>
     public const string BankAccountsPart = "bank accounts";
@@ -75,7 +77,48 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             }
         }
 
+        if (input.ItemIds is { } items && await ItemRefusalAsync(items, currentId, cancellationToken) is { } itemRefusal)
+        {
+            return itemRefusal;
+        }
+
         return await DocumentRefusalAsync(input, current, cancellationToken);
+    }
+
+    /// <summary>
+    /// The items a supplier is named for are the items' own list of suppliers, written from the supplier's side, so changing them changes those items: it takes the right to change
+    /// items, and an item that is new on the list must exist and be offered (switched on). One the supplier is already named for may stay, even if it has since been switched off.
+    /// A list that is the one the supplier has asks for nothing, so a person who may not change items can still save the supplier.
+    /// </summary>
+    private async Task<Error?> ItemRefusalAsync(IReadOnlyList<long> items, long supplierId, CancellationToken cancellationToken)
+    {
+        var wanted = items.Distinct().ToList();
+        var held = await HeldItemIdsAsync(supplierId, cancellationToken);
+        var added = wanted.Where(itemId => !held.Contains(itemId)).ToList();
+        var removed = held.Where(itemId => !wanted.Contains(itemId)).ToList();
+        if (added.Count == 0 && removed.Count == 0)
+        {
+            return null;
+        }
+
+        if (!caller.Allows(PermissionCodes.Procurement.Basic.Items.Item.Edit))
+        {
+            return Error.Forbidden("auth.permission_denied", "You may not change which items a supplier is named for: it changes the items. Ask someone who may change items.");
+        }
+
+        return added.Count > 0 && await db.Items.CountAsync(candidate => added.Contains(candidate.Id) && candidate.IsActive, cancellationToken) != added.Count
+            ? SupplierErrors.OnField("supplier.item_unavailable", "itemIds", "Some of these items cannot be chosen.")
+            : null;
+    }
+
+    /// <summary>The items the supplier is named for that exist: the rows of an item that has been deleted stay while it is, so that bringing it back brings its suppliers back, and are not the supplier's to show or take away.</summary>
+    private async Task<List<long>> HeldItemIdsAsync(long supplierId, CancellationToken cancellationToken)
+    {
+        var liveItems = db.Items;
+        return await db.ItemSuppliers
+            .Where(link => link.SupplierId == supplierId && liveItems.Any(item => item.Id == link.ItemId))
+            .Select(link => link.ItemId)
+            .ToListAsync(cancellationToken);
     }
 
     private async Task<bool> IsKnownEmirateAsync(string? code, CancellationToken cancellationToken) =>
@@ -182,6 +225,11 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
         if (input.ItemCategoryIds is { } categories)
         {
             await ApplyItemCategoriesAsync(supplier, [.. categories.Distinct()], change, cancellationToken);
+        }
+
+        if (input.ItemIds is { } items)
+        {
+            await ApplyItemsAsync(supplier, [.. items.Distinct()], change, cancellationToken);
         }
 
         await ApplyDocumentsAsync(supplier, input.Documents ?? [], change, cancellationToken);
@@ -361,6 +409,64 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             "item categories",
             held.Select(link => names.GetValueOrDefault(link.ItemCategoryId)).ToList(),
             held.Where(link => !removed.Contains(link)).Select(link => link.ItemCategoryId).Concat(added).Select(categoryId => names.GetValueOrDefault(categoryId)).ToList());
+    }
+
+    /// <summary>
+    /// Makes the items the supplier is named for what the form says. The rows are the items' own (the list of suppliers on an item's window), so each item whose list changes says so
+    /// in its own log, by supplier IDs, and moves its version: an open window of that item is then out of date and its save is refused, instead of undoing this. The supplier's own
+    /// log says it once, with the items as they were and as they are.
+    /// </summary>
+    private async Task ApplyItemsAsync(Supplier supplier, List<long> wanted, RelatedChange change, CancellationToken cancellationToken)
+    {
+        var id = supplier.Id;
+        var liveItems = db.Items;
+        var held = await db.ItemSuppliers.Where(link => link.SupplierId == id && liveItems.Any(item => item.Id == link.ItemId)).ToListAsync(cancellationToken);
+        var heldIds = held.Select(link => link.ItemId).ToList();
+        var removed = held.Where(link => !wanted.Contains(link.ItemId)).ToList();
+        var added = wanted.Where(itemId => !heldIds.Contains(itemId)).ToList();
+        if (removed.Count == 0 && added.Count == 0)
+        {
+            return;
+        }
+
+        // The items whose own list changes, and the suppliers each had (the supplier's own ID as it was saved, which a rename in this same save has not yet changed).
+        var touched = removed.Select(link => link.ItemId).Concat(added).Distinct().ToList();
+        var items = await db.Items.Where(item => touched.Contains(item.Id)).ToDictionaryAsync(item => item.Id, cancellationToken);
+        var links = await db.ItemSuppliers.AsNoTracking()
+            .Where(link => touched.Contains(link.ItemId))
+            .Select(link => new { link.ItemId, link.SupplierId })
+            .ToListAsync(cancellationToken);
+        var supplierIds = links.Select(link => link.SupplierId).Append(id).Distinct().ToList();
+        var codes = await db.AcrossBranches<Supplier>(includeDeleted: true).AsNoTracking()
+            .Where(candidate => supplierIds.Contains(candidate.Id))
+            .ToDictionaryAsync(candidate => candidate.Id, candidate => candidate.Code, cancellationToken);
+        var wasCode = codes.GetValueOrDefault(id, supplier.Code);
+
+        db.ItemSuppliers.RemoveRange(removed);
+        foreach (var itemId in added.Where(items.ContainsKey))
+        {
+            db.ItemSuppliers.Add(ItemSupplier.Create(items[itemId], id));
+        }
+
+        foreach (var (itemId, item) in items)
+        {
+            var others = links.Where(link => link.ItemId == itemId && link.SupplierId != id).Select(link => codes.GetValueOrDefault(link.SupplierId, "?")).ToList();
+            var before = (heldIds.Contains(itemId) ? others.Append(wasCode) : others).Order(StringComparer.Ordinal).ToList();
+            var after = (wanted.Contains(itemId) ? others.Append(supplier.Code) : others).Order(StringComparer.Ordinal).ToList();
+            item.RecordRelatedChange(
+                $"Updated the suppliers of Item '{item.Name}'",
+                new Dictionary<string, object?> { ["suppliers"] = before },
+                new Dictionary<string, object?> { ["suppliers"] = after });
+        }
+
+        var named = heldIds.Concat(wanted).Distinct().ToList();
+        var itemCodes = await db.Items.AsNoTracking()
+            .Where(item => named.Contains(item.Id))
+            .ToDictionaryAsync(item => item.Id, item => item.Code, cancellationToken);
+        change.Add(
+            "items",
+            heldIds.Select(itemId => itemCodes.GetValueOrDefault(itemId, "?")).Order(StringComparer.Ordinal).ToList(),
+            wanted.Select(itemId => itemCodes.GetValueOrDefault(itemId, "?")).Order(StringComparer.Ordinal).ToList());
     }
 
     private async Task ApplyDocumentsAsync(Supplier supplier, IReadOnlyList<SupplierDocumentInput> wanted, RelatedChange change, CancellationToken cancellationToken)

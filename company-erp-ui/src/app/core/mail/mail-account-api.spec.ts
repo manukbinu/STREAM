@@ -8,9 +8,14 @@ const URL = '/api/v1/me/mail-account';
 
 const ACCOUNT: MailAccount = {
   mode: 'smtp',
+  organizationMode: 'smtp',
   address: 'ada@example.test',
   senderName: 'Ada Lovelace',
   username: null,
+  ownServer: false,
+  host: null,
+  port: 587,
+  useTls: true,
   hasPassword: true,
   needsPassword: true,
   needsConfirmation: false,
@@ -48,18 +53,18 @@ describe('MailAccountApi', () => {
   it('saves what the person gave, with the version it was read at, and answers with the account', () => {
     let held: MailAccount | undefined;
     api()
-      .save({ address: 'ada@example.test', senderName: null, username: 'ada', password: 'secret', version: 3 })
+      .save({ address: 'ada@example.test', senderName: null, username: 'ada', password: 'secret', version: 3, ownServer: false, host: null, port: 587, useTls: true })
       .subscribe((account) => (held = account));
 
     const request = http().expectOne(URL);
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ address: 'ada@example.test', senderName: null, username: 'ada', password: 'secret', version: 3 });
+    expect(request.request.body).toEqual({ address: 'ada@example.test', senderName: null, username: 'ada', password: 'secret', version: 3, ownServer: false, host: null, port: 587, useTls: true });
     request.flush(ACCOUNT);
     expect(held).toEqual(ACCOUNT);
   });
 
   it('saves for the first time with no version', () => {
-    api().save({ address: 'ada@example.test', senderName: null, username: null, password: null, version: null }).subscribe();
+    api().save({ address: 'ada@example.test', senderName: null, username: null, password: null, version: null, ownServer: false, host: null, port: 587, useTls: true }).subscribe();
 
     expect(http().expectOne(URL).request.body).toMatchObject({ version: null });
   });

@@ -1,8 +1,10 @@
 import { Component, DestroyRef, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import type { NewItemRequest } from '@erp/core';
 import { requiredText, saveRecord, textOrNull, trimmed } from '@erp/core/records';
 import {
+  Alert,
   FormGrid,
   FormModal,
   FormSpan,
@@ -24,6 +26,7 @@ import { PROCUREMENT_PERMISSIONS } from '../permissions';
 import { sayAboveTheForm } from '../record-parts/above-the-form';
 import { CustomerNumbers } from './customer-numbers';
 import type { CustomerPartNumber, ItemDetail, ItemInput } from './item-models';
+import { ITEM_START } from './item-start';
 import { ItemSuppliers } from './item-suppliers';
 import { ItemsApi } from './items-api';
 
@@ -48,10 +51,13 @@ const sameIds = (a: readonly number[], b: readonly number[]): boolean => a.lengt
 /**
  * An item: its ID, name, specification, category, unit of measure, manufacturer and part number on the first of three tabs, then the numbers
  * its customers call it by, then the suppliers named for it. A supplier is shown by its ID and never by its name.
+ *
+ * Another screen can open it for an item a customer's file named (`createItem`, docs/adr/0053): it then starts with what the file said (the name, the
+ * specification, the unit, the manufacturer and its part number, the customer's number for it), and the rest is for the person to fill in.
  */
 @Component({
   selector: 'erp-item-form',
-  imports: [ReactiveFormsModule, CustomerNumbers, FormGrid, FormModal, FormSpan, ItemSuppliers, MultiSelect, Select, Switch, Tab, TabContent, Tabs, TextInput, Textarea],
+  imports: [ReactiveFormsModule, Alert, CustomerNumbers, FormGrid, FormModal, FormSpan, ItemSuppliers, MultiSelect, Select, Switch, Tab, TabContent, Tabs, TextInput, Textarea],
   templateUrl: './item-form.html',
   styleUrl: './item-form.scss',
 })
@@ -59,6 +65,8 @@ export class ItemForm {
   private readonly api = inject(ItemsApi);
   private readonly permissions = inject(PERMISSION_CHECKER);
   private readonly destroyRef = inject(DestroyRef);
+  /** What a customer's file said of the item, when another screen opened this window for one; otherwise null. */
+  private readonly start = inject(ITEM_START, { optional: true });
   protected readonly context = injectRecordModal<ItemDetail, ItemDetail>();
 
   protected readonly record = this.context.record;
@@ -132,6 +140,12 @@ export class ItemForm {
     return [...options, ...kept];
   });
 
+  /** Said above the form when the file names a manufacturer that none of the company's goes by, so that the empty box is no surprise. */
+  protected readonly manufacturerNote =
+    this.start !== null && this.start.manufacturerId === null && this.start.manufacturerName !== null
+      ? `The file names the manufacturer "${this.start.manufacturerName}", which none of your manufacturers goes by, so none is chosen. Choose one, or leave it empty.`
+      : null;
+
   /** Whether the ID in the box is the one the application proposed. */
   private readonly proposed = signal<string | null>(null);
   protected readonly codeHint = computed(() => (this.proposed() ? 'The next free number. You can change it.' : 'Up to 30 letters, digits, hyphens or underscores.'));
@@ -153,7 +167,22 @@ export class ItemForm {
       });
     } else {
       this.proposeCode();
+      if (this.start !== null) {
+        this.startWith(this.start);
+      }
     }
+  }
+
+  /** Starts the form with what the customer's file said of the item. It is the person's to complete, so nothing in it counts as typed yet. */
+  private startWith(start: NewItemRequest): void {
+    this.form.patchValue({
+      name: start.name,
+      specification: start.specification ?? '',
+      unitId: start.unitId,
+      manufacturerId: start.manufacturerId,
+      manufacturerPartNumber: start.manufacturerPartNumber ?? '',
+      customerCodes: start.customerNumber === null ? [] : [{ id: null, ...start.customerNumber }],
+    });
   }
 
   protected setCustomerCodes(codes: readonly CustomerPartNumber[]): void {

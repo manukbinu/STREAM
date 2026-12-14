@@ -13,13 +13,17 @@ import {
   isChangeableStatus,
   lineInputOf,
   lineRowOf,
+  lineWords,
+  missingItems,
   needsItem,
   newItemFor,
+  newItemRequestOf,
   remarkText,
   rfqStatus,
+  rfqUpdateWithItems,
   withNewItems,
 } from './rfq-models';
-import type { RfqImportRemark, RfqLineDetail, RfqLineRow, RfqStatus, SupplierResolution } from './rfq-models';
+import type { RfqDetail, RfqImportRemark, RfqLineDetail, RfqLineRow, RfqStatus, SupplierResolution } from './rfq-models';
 
 const DETAIL: RfqLineDetail = {
   id: 31,
@@ -208,6 +212,18 @@ describe('the remarks of a reading', () => {
     expect(groups.toCheck.map((each) => remarkText(each))).toEqual(['The files were read by an AI reader.', 'Line 2: Not in the file.', 'Line 4: Reworded.', 'A note from the customer.']);
   });
 
+  it('leaves out what the reading said of the lines that had no item, which the window\'s own list of what is missing says as it is now', () => {
+    const remarks: RfqImportRemark[] = [
+      { code: 'rfq_import.items_missing', severity: 'warning', message: 'Lines 3, 7 and 9 have no item yet.', line: null },
+      { code: 'rfq_import.unit_unknown', severity: 'warning', message: 'Line 2: the unit is not one of yours.', line: 2 },
+    ];
+
+    const { toCheck, done } = groupRemarks({ warnings: remarks });
+
+    expect(toCheck.map((remark) => remark.code)).toEqual(['rfq_import.unit_unknown']);
+    expect(done).toEqual([]);
+  });
+
   it('has no remarks to group when the answer has none to give', () => {
     expect(groupRemarks({ warnings: undefined as never })).toEqual({ toCheck: [], done: [] });
   });
@@ -237,5 +253,213 @@ describe('asking for new items', () => {
     expect(second.newItem).toEqual({ code: '', name: 'Gasket', categoryId: null, manufacturerId: null });
     expect(lineInputOf(second).newItem).toEqual({ code: '', name: 'Gasket', categoryId: null, manufacturerId: null });
     expect(Object.keys(lineInputOf(second))).not.toContain('itemId');
+  });
+});
+
+describe('the items an import has to make', () => {
+  /** A line the files gave that has no item yet. */
+  const bare = (id: number, overrides: Partial<RfqLineDetail> = {}): RfqLineDetail => ({
+    ...DETAIL,
+    id,
+    lineNumber: id,
+    itemId: null,
+    itemCode: null,
+    itemName: null,
+    suppliers: null,
+    customerMaterialNumber: `M-${id}`,
+    description: `Short text ${id}`,
+    specification: `Specification ${id}`,
+    manufacturerName: 'COMEM S.p.A.: ITALY',
+    partNumber: `PN-${id}`,
+    ...overrides,
+  });
+  const RFQ = { number: 'RFQ-26-00001', customerId: 11, customerCode: 'SED-C001', customerName: 'Acme Energy LLC', customerRfqNumber: '6000158172' };
+
+  describe('which ones', () => {
+    it('is one for each line that has no item, in the order the lines come', () => {
+      expect(missingItems([bare(1), bare(2), bare(3)]).map((one) => one.lines.map((line) => line.id))).toEqual([[1], [2], [3]]);
+    });
+
+    it('is none for a line that has its item', () => {
+      expect(missingItems([DETAIL])).toEqual([]);
+      expect(missingItems([bare(1), DETAIL, bare(3)]).map((one) => one.lines.map((line) => line.id))).toEqual([[1], [3]]);
+    });
+
+    it('is none when there are no lines', () => {
+      expect(missingItems([])).toEqual([]);
+    });
+
+    it('is one for the lines that give the customer\'s same number for the item, however it is written', () => {
+      const found = missingItems([bare(1, { customerMaterialNumber: '120013 a' }), bare(2), bare(3, { customerMaterialNumber: '  120013   A ' })]);
+
+      expect(found.map((one) => one.lines.map((line) => line.id))).toEqual([[1, 3], [2]]);
+    });
+
+    it('is one for the lines that give no customer number but the same manufacturer and part number, however they are written', () => {
+      const none = { customerMaterialNumber: null };
+      const found = missingItems([
+        bare(1, { ...none, manufacturerName: 'Comem', partNumber: 'ec2da' }),
+        bare(2, { ...none, manufacturerName: 'COMEM', partNumber: 'EC2DA' }),
+        bare(3, { ...none, manufacturerName: 'COMEM', partNumber: 'OTHER' }),
+      ]);
+
+      expect(found.map((one) => one.lines.map((line) => line.id))).toEqual([[1, 2], [3]]);
+    });
+
+    it('is one for each line that says nothing to tell it from another', () => {
+      const nothing = { customerMaterialNumber: null, manufacturerName: null, partNumber: null };
+
+      expect(missingItems([bare(1, nothing), bare(2, nothing)]).map((one) => one.lines.length)).toEqual([1, 1]);
+    });
+
+    it('does not make one item of lines that have a customer number each, whatever else they share', () => {
+      expect(missingItems([bare(1, { partNumber: 'SAME' }), bare(2, { partNumber: 'SAME' })])).toHaveLength(2);
+    });
+  });
+
+  describe('lineWords', () => {
+    it('names one line, two lines and more', () => {
+      expect(lineWords([3])).toBe('line 3');
+      expect(lineWords([3, 7])).toBe('lines 3 and 7');
+      expect(lineWords([3, 7, 9])).toBe('lines 3, 7 and 9');
+    });
+  });
+
+  describe('what the window starts with', () => {
+    it('is what the first of the lines says of the item, and the number the RFQ\'s customer calls it by', () => {
+      expect(newItemRequestOf({ lines: [bare(3)] }, RFQ, 2, 5)).toEqual({
+        title: 'Add item 2 of 5',
+        description: "For line 3 of the customer's RFQ 6000158172. Fill in what is missing, then save.",
+        name: 'Short text 3',
+        specification: 'Specification 3',
+        unitId: 2,
+        manufacturerId: null,
+        manufacturerName: 'COMEM S.p.A.: ITALY',
+        manufacturerPartNumber: 'PN-3',
+        customerNumber: { customerId: 11, customerCode: 'SED-C001', customerName: 'Acme Energy LLC', materialNumber: 'M-3' },
+      });
+    });
+
+    it('starts with the manufacturer the server found for the line', () => {
+      expect(newItemRequestOf({ lines: [bare(1, { manufacturerId: 6 })] }, RFQ, 1, 1)).toMatchObject({ manufacturerId: 6, manufacturerName: 'COMEM S.p.A.: ITALY' });
+    });
+
+    it('is called "Add item" when there is only one', () => {
+      expect(newItemRequestOf({ lines: [bare(1)] }, RFQ, 1, 1).title).toBe('Add item');
+    });
+
+    it('names every line that asks for the item', () => {
+      expect(newItemRequestOf({ lines: [bare(1), bare(4)] }, RFQ, 1, 3).description).toContain('lines 1 and 4');
+    });
+
+    it('names the RFQ by its own number when the customer gave none', () => {
+      expect(newItemRequestOf({ lines: [bare(1)] }, { ...RFQ, customerRfqNumber: null }, 1, 1).description).toBe('For line 1 of RFQ RFQ-26-00001. Fill in what is missing, then save.');
+    });
+
+    it('names the item as the line is, in one line of at most 200 characters', () => {
+      const long = `${'Gauge  '.repeat(60)}`;
+
+      const { name } = newItemRequestOf({ lines: [bare(1, { description: long })] }, RFQ, 1, 1);
+
+      expect(name.length).toBeLessThanOrEqual(200);
+      expect(name).not.toMatch(/\s{2}/);
+    });
+
+    it('has no customer number to give when the line has none, or only blanks', () => {
+      expect(newItemRequestOf({ lines: [bare(1, { customerMaterialNumber: null })] }, RFQ, 1, 1).customerNumber).toBeNull();
+      expect(newItemRequestOf({ lines: [bare(1, { customerMaterialNumber: '   ' })] }, RFQ, 1, 1).customerNumber).toBeNull();
+    });
+
+    it('has no manufacturer to start with when the server found none, or said nothing', () => {
+      expect(newItemRequestOf({ lines: [bare(1, { manufacturerId: null })] }, RFQ, 1, 1).manufacturerId).toBeNull();
+      expect(newItemRequestOf({ lines: [{ ...bare(1), manufacturerId: undefined }] }, RFQ, 1, 1).manufacturerId).toBeNull();
+    });
+  });
+
+  describe('saving the RFQ with the items named', () => {
+    const FULL: RfqDetail = {
+      id: 77,
+      number: 'RFQ-26-00001',
+      status: 'draft',
+      isChangeable: true,
+      customerId: 11,
+      customerCode: 'SED-C001',
+      customerName: 'Acme Energy LLC',
+      customerRfqNumber: '6000158172',
+      rfqDate: '2026-11-27',
+      title: 'Transformers',
+      buyerName: 'A. Buyer',
+      buyerEmail: 'buyer@example.test',
+      currency: 'USD',
+      incoterm: 'DDU',
+      incotermPlace: 'Micco Store',
+      shipTo: 'Micco',
+      remarks: 'Urgent',
+      createdByName: 'Aisha Khan',
+      approverRoleName: null,
+      returnReason: null,
+      statusChangedAt: null,
+      statusChangedByName: null,
+      canApprove: false,
+      submitProblems: ['Line 1 has no item.'],
+      lines: [bare(1), DETAIL, bare(3)],
+      files: [{ id: 9, fileName: 'rfq.pdf', contentType: 'application/pdf', size: 100 }],
+      import: null,
+      branchId: 5,
+      branchName: 'Stream Energy',
+      isDeleted: false,
+      createdAt: '2026-12-13T09:00:00Z',
+      modifiedAt: null,
+      version: 4,
+    };
+
+    it('sends the RFQ as it is, with the version it was read at, and leaves the files to the server', () => {
+      const input = rfqUpdateWithItems(FULL, new Map());
+
+      expect(input).toMatchObject({
+        customerId: 11,
+        customerRfqNumber: '6000158172',
+        rfqDate: '2026-11-27',
+        title: 'Transformers',
+        buyerName: 'A. Buyer',
+        buyerEmail: 'buyer@example.test',
+        currency: 'USD',
+        incoterm: 'DDU',
+        incotermPlace: 'Micco Store',
+        shipTo: 'Micco',
+        remarks: 'Urgent',
+        version: 4,
+      });
+      expect(input).not.toHaveProperty('fileIds');
+    });
+
+    it('sends the lines in their order with their ids, each as it is when it was given no item', () => {
+      const input = rfqUpdateWithItems(FULL, new Map());
+
+      expect(input.lines?.map((line) => line.id)).toEqual([1, 31, 3]);
+      expect(input.lines?.map((line) => line.itemId)).toEqual([undefined, 4, undefined]);
+      expect(input.lines?.[0]).toEqual(lineInputOf(lineRowOf(bare(1))));
+    });
+
+    it('names the item that was made on the line it was made for, and asks for no new item', () => {
+      const input = rfqUpdateWithItems(FULL, new Map([[1, { id: 101, code: 'ITM-00001', name: 'Short text 1' }]]));
+
+      expect(input.lines?.map((line) => line.itemId)).toEqual([101, 4, undefined]);
+      expect(input.lines?.every((line) => line.newItem === undefined)).toBe(true);
+    });
+
+    it('names one item on every line that asked for it', () => {
+      const item = { id: 101, code: 'ITM-00001', name: 'Short text 1' };
+
+      const input = rfqUpdateWithItems(FULL, new Map([[1, item], [3, item]]));
+
+      expect(input.lines?.map((line) => line.itemId)).toEqual([101, 4, 101]);
+    });
+
+    it('keeps what the line said apart from its item: the quantity, the unit, the date and the details', () => {
+      const input = rfqUpdateWithItems({ ...FULL, lines: [bare(1)] }, new Map([[1, { id: 101, code: 'ITM-00001', name: 'Short text 1' }]]));
+
+      expect(input.lines?.[0]).toMatchObject({ id: 1, description: 'Short text 1', quantity: 12.5, unitId: 2, requiredDate: '2026-12-15', customerMaterialNumber: 'M-1', details: [{ label: 'Tag no.', value: 'P-101' }] });
+    });
   });
 });

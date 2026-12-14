@@ -224,6 +224,17 @@ internal static class SupplierReads
         var categoryNames = await db.CategoryNamesAsync(categoryIds.Select(categoryId => (long?)categoryId), cancellationToken);
         var categories = categoryIds.Select(categoryId => new SupplierSupplyDetail(categoryId, categoryNames.GetValueOrDefault(categoryId, string.Empty))).ToList();
 
+        // The items the supplier is named for: the items' own list, read from this side. An item that has been deleted is not shown (its row stays, and is back with the item).
+        var itemLinks = await db.ItemSuppliers.AsNoTracking()
+            .Where(link => link.SupplierId == id)
+            .Select(link => link.ItemId)
+            .ToListAsync(cancellationToken);
+        var items = await db.Items.AsNoTracking()
+            .Where(item => itemLinks.Contains(item.Id))
+            .OrderBy(item => item.NormalizedCode).ThenBy(item => item.Id)
+            .Select(item => new SupplierItemDetail(item.Id, item.Code, item.Name, item.IsActive))
+            .ToListAsync(cancellationToken);
+
         var branches = await db.BranchNamesAsync([supplier.BranchId], cancellationToken);
         var schedules = await db.PaymentScheduleNamesAsync([supplier.PaymentScheduleId], cancellationToken);
 
@@ -263,6 +274,8 @@ internal static class SupplierReads
             [.. categories.Select(category => category.Id)],
             manufacturers,
             categories,
+            [.. items.Select(item => item.Id)],
+            items,
             supplier.BranchId,
             branches.GetValueOrDefault(supplier.BranchId, string.Empty),
             supplier.IsDeleted,

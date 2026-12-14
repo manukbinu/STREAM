@@ -13,6 +13,7 @@ import { buttonByName, headingText, textOf } from '../../../../testing/dom';
 import { chooseOption, pageOf } from '../../../../testing/financial';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
 import { RfqList } from './rfq-list';
+import { RfqNewItems } from './rfq-new-items';
 import type { RfqDetail, RfqImportDetail, RfqStatus, RfqSummary } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
 
@@ -47,6 +48,7 @@ describe('RfqList', () => {
   const remove = vi.fn<RfqsApi['remove']>();
   const restore = vi.fn<RfqsApi['restore']>();
   const ask = vi.fn<ConfirmService['ask']>();
+  const completeItems = vi.fn<RfqNewItems['complete']>();
   const companyId = signal<number | null>(1);
   const branchId = signal<number | null>(5);
   let allowed: (code: string) => boolean = () => true;
@@ -70,6 +72,7 @@ describe('RfqList', () => {
     remove.mockReset().mockReturnValue(of(undefined));
     restore.mockReset().mockReturnValue(of({} as RfqDetail));
     ask.mockReset().mockResolvedValue(true);
+    completeItems.mockReset().mockResolvedValue({ made: 0, left: 0 });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'rfqs', component: RfqList }]),
@@ -77,6 +80,7 @@ describe('RfqList', () => {
         { provide: RfqsApi, useValue: { address: () => '/api/v1/operations/rfqs', list, customers, remove, restore, activate: vi.fn(), deactivate: vi.fn() } },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) && !withheld.has(code) } },
         { provide: ConfirmService, useValue: { ask } },
+        { provide: RfqNewItems, useValue: { complete: completeItems } },
         {
           provide: WorkingContextStore,
           useValue: {
@@ -392,6 +396,88 @@ describe('RfqList', () => {
 
         await vi.waitFor(() => expect(opened).toContainEqual({ mode: 'edit', id: 77 }));
         await vi.waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(calls));
+      });
+
+      it('has the items the files name made first, in their own window one after another, and opens the RFQ when they are done', async () => {
+        vi.spyOn(TestBed.inject(ModalService), 'open').mockReturnValue({ closed: of(READING) } as never);
+        let finished: (outcome: { made: number; left: number }) => void = () => undefined;
+        completeItems.mockReturnValue(new Promise((resolve) => (finished = resolve)));
+        const { element } = await loaded();
+
+        buttonByName(element, 'Import').click();
+        await vi.waitFor(() => expect(completeItems).toHaveBeenCalledWith(77, expect.any(Function)));
+        // The items are being made: the RFQ is not opened yet.
+        await Promise.resolve();
+        expect(opened).toEqual([]);
+
+        finished({ made: 2, left: 0 });
+        await vi.waitFor(() => expect(opened).toContainEqual({ mode: 'edit', id: 77 }));
+      });
+
+      it('loads the list again once the items are made, so that it shows what the RFQ is now', async () => {
+        vi.spyOn(TestBed.inject(ModalService), 'open').mockReturnValue({ closed: of(READING) } as never);
+        let finished: (outcome: { made: number; left: number }) => void = () => undefined;
+        completeItems.mockReturnValue(new Promise((resolve) => (finished = resolve)));
+        const { element } = await loaded();
+        buttonByName(element, 'Import').click();
+        await vi.waitFor(() => expect(completeItems).toHaveBeenCalled());
+        const calls = list.mock.calls.length;
+
+        finished({ made: 1, left: 0 });
+
+        await vi.waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(calls));
+      });
+
+      it('opens no RFQ, and no more windows, for a list that has been left meanwhile', async () => {
+        vi.spyOn(TestBed.inject(ModalService), 'open').mockReturnValue({ closed: of(READING) } as never);
+        let finished: (outcome: { made: number; left: number }) => void = () => undefined;
+        completeItems.mockReturnValue(new Promise((resolve) => (finished = resolve)));
+        const { harness, element } = await loaded();
+        buttonByName(element, 'Import').click();
+        await vi.waitFor(() => expect(completeItems).toHaveBeenCalled());
+        const stillHere = completeItems.mock.calls[0][1] as () => boolean;
+        expect(stillHere()).toBe(true);
+
+        harness.fixture.destroy();
+        expect(stillHere()).toBe(false);
+
+        finished({ made: 1, left: 0 });
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(opened).toEqual([]);
+      });
+
+      it('opens the RFQ all the same when making its items fails in a way nobody expected', async () => {
+        vi.spyOn(TestBed.inject(ModalService), 'open').mockReturnValue({ closed: of(READING) } as never);
+        completeItems.mockRejectedValue(new Error('something nobody expected'));
+        const { element } = await loaded();
+
+        buttonByName(element, 'Import').click();
+
+        await vi.waitFor(() => expect(opened).toContainEqual({ mode: 'edit', id: 77 }));
+      });
+
+      it('makes no items for a reading that made no RFQ', async () => {
+        vi.spyOn(TestBed.inject(ModalService), 'open').mockReturnValue({ closed: of({ ...READING, rfqId: null }) } as never);
+        const { element } = await loaded();
+
+        buttonByName(element, 'Import').click();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(completeItems).not.toHaveBeenCalled();
+        expect(opened).toEqual([]);
+      });
+
+      it('makes no items when the window was closed without a reading', async () => {
+        vi.spyOn(TestBed.inject(ModalService), 'open').mockReturnValue({ closed: of(undefined) } as never);
+        const { element } = await loaded();
+
+        buttonByName(element, 'Import').click();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(completeItems).not.toHaveBeenCalled();
       });
 
       it('opens the RFQ of a reading that nobody could read as well: it has the files, and no lines', async () => {

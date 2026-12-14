@@ -9,7 +9,17 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CompanyERP.Identity.API.Authentication;
 
-public sealed record SaveMyMailAccountRequest(string Address, string? SenderName, string? Username, string? Password, long? Version);
+/// <summary>What a person saves of their own mail. The mail server of their own is optional: left out, the organization's way is used, as before.</summary>
+public sealed record SaveMyMailAccountRequest(
+    string Address,
+    string? SenderName,
+    string? Username,
+    string? Password,
+    long? Version,
+    bool OwnServer = false,
+    string? Host = null,
+    int Port = 587,
+    bool UseTls = true);
 
 public sealed record ConfirmMailRequest(string? Code);
 
@@ -32,10 +42,24 @@ public sealed class MyMailAccountController(
     public async Task<IActionResult> Get(CancellationToken cancellationToken) =>
         FromResult(await get.HandleAsync(new GetMyMailAccountQuery(), cancellationToken));
 
-    /// <summary>Replaces what the person gave. An empty password keeps the one saved; a different address has to be confirmed again.</summary>
+    /// <summary>
+    /// Replaces what the person gave. An empty password keeps the one saved, while it still goes to the same place; a different address has to be confirmed again.
+    /// </summary>
     [HttpPut]
     public async Task<IActionResult> Save([FromBody] SaveMyMailAccountRequest request, CancellationToken cancellationToken) =>
-        FromResult(await save.HandleAsync(new SaveMyMailAccountCommand(request.Address, request.SenderName, request.Username, request.Password, request.Version), cancellationToken));
+        FromResult(
+            await save.HandleAsync(
+                new SaveMyMailAccountCommand(
+                    request.Address,
+                    request.SenderName,
+                    request.Username,
+                    request.Password,
+                    request.Version,
+                    request.OwnServer,
+                    request.Host,
+                    request.Port,
+                    request.UseTls),
+                cancellationToken));
 
     /// <summary>Emails a code to the person's own address, for the places where the address has to be proved.</summary>
     [HttpPost("code")]

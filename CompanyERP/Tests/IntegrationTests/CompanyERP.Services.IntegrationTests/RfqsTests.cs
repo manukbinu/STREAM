@@ -471,6 +471,69 @@ public sealed class RfqsTests(PlatformFixture platform)
     }
 
     [Fact]
+    public async Task A_line_with_no_item_says_which_manufacturer_it_names_by_its_own_name_or_another_one_and_a_line_with_an_item_does_not()
+    {
+        // The window that makes an item for a line starts it with the manufacturer the customer's file names, found in the words the company knows its manufacturers by (the same rule that
+        // gives a line's new item its manufacturer): none for a name nobody goes by, a switched-off manufacturer, a line with no name, and a line that already has its item.
+        var world = await SetUpAsync();
+        var comem = await CreateAsync(world, Manufacturers, new { name = "COMEM", aliases = new[] { "COMEM S.p.A.: ITALY" } });
+        await CreateAsync(world, Manufacturers, new { name = "Idle Ltd", isActive = false });
+        var held = await CreateAsync(world, Items, new { code = "ITM-1", name = "Existing" });
+
+        var rfq = await CreateRfqAsync(world, Body(world, ("lines", new object[]
+        {
+            Line("By its name", 1, ("manufacturerName", "comem")),
+            Line("By another name", 1, ("manufacturerName", "Comem S.P.A.: Italy")),
+            Line("Switched off", 1, ("manufacturerName", "Idle Ltd")),
+            Line("Nobody", 1, ("manufacturerName", "Nobody Ltd")),
+            Line("Names none"),
+            Line("Has its item", 1, ("itemId", held.Id()), ("manufacturerName", "COMEM")),
+        })));
+
+        static List<long?> Makers(JsonElement record) =>
+            [.. Rows(record, "lines").Select(line => Nothing(line, "manufacturerId") ? (long?)null : line.GetProperty("manufacturerId").GetInt64())];
+
+        var expected = new List<long?> { comem.Id(), comem.Id(), null, null, null, null };
+        Makers(rfq).ShouldBe(expected);
+        Makers(await ReadAsync(world, At(Rfqs, rfq.Id()))).ShouldBe(expected, "read again, it says the same");
+    }
+
+    [Fact]
+    public async Task An_item_made_on_its_own_is_named_for_a_line_that_had_none_by_saving_the_RFQ_and_a_customer_number_it_already_has_is_not_added_twice()
+    {
+        // What the import does after the person has made the missing items in the item's own window: the RFQ is saved with those items named on its lines. The line keeps its place,
+        // the item keeps the customer's number it was made with (once), and the RFQ's own save asked nothing of the person that the item window had not.
+        var world = await SetUpAsync();
+        var rfq = await CreateRfqAsync(world, Body(world, ("lines", new object[]
+        {
+            Line("BREATHER, OLTC,PWR XFMR", 2, ("customerMaterialNumber", "120013161910"), ("partNumber", "EC2DA"), ("unitId", world.Unit)),
+        })));
+        var line = Rows(rfq, "lines").Single();
+        Nothing(line, "itemId").ShouldBeTrue();
+
+        var item = await CreateAsync(world, Items, new
+        {
+            code = "ITM-00001",
+            name = "Breather",
+            unitId = world.Unit,
+            manufacturerPartNumber = "EC2DA",
+            customerCodes = new[] { new { customerId = world.Customer, materialNumber = "120013161910" } },
+        });
+
+        var saved = await SaveAsync(world, rfq.Id(), Body(world, ("version", rfq.Version()), ("lines", new object[]
+        {
+            Line("BREATHER, OLTC,PWR XFMR", 2, ("id", line.Id()), ("itemId", item.Id()), ("customerMaterialNumber", "120013161910"), ("partNumber", "EC2DA"), ("unitId", world.Unit)),
+        })));
+
+        var linked = Rows(saved, "lines").Single();
+        linked.Id().ShouldBe(line.Id());
+        linked.Text("itemCode").ShouldBe("ITM-00001");
+        Nothing(linked, "manufacturerId").ShouldBeTrue("a line that has its item names no manufacturer to start one with");
+        Rows(await ReadAsync(world, At(Items, item.Id())), "customerCodes").Select(code => code.Text("materialNumber")).ShouldBe(["120013161910"]);
+        (await ReadAsync(world, $"{Items}?search=breather")).GetProperty("items").GetArrayLength().ShouldBe(1);
+    }
+
+    [Fact]
     public async Task A_new_item_is_refused_when_its_id_or_the_customers_number_is_already_taken_or_asked_for_twice_and_then_nothing_is_made()
     {
         var world = await SetUpAsync();

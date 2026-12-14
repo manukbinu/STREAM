@@ -124,6 +124,10 @@
             <erp-multi-select label="Item categories it deals in" formControlName="itemCategoryIds" [options]="itemCategoryOptions()" [loading]="itemCategoriesLoading()" />
           </erp-form-section>
         </ng-container>
+
+        <erp-form-section heading="Items it is named for" [description]="itemsDescription()" columns="1">
+          <erp-supplier-items [items]="items()" [editable]="!viewing && canNameItems()" (itemsChange)="setItems($event)" />
+        </erp-form-section>
       </ng-template>
     </erp-tab>
   </erp-tabs>

@@ -15,15 +15,22 @@ namespace CompanyERP.Identity.Application.Mail;
 /// <summary>
 /// The signed-in person's own mail, as the Settings screen shows it. The password is never sent, only whether there is one.
 /// </summary>
-/// <param name="Mode">How the system sends, which decides what the person has to do: <c>smtp</c> (give the password of the mailbox), <c>microsoft365</c> (prove the address is theirs), <c>pickup</c> (a developer's machine: nothing) or <c>none</c> (nothing is set up).</param>
+/// <param name="Mode">How the system sends as this person, which decides what they have to do: <c>own</c> (through a mail server they named themselves), <c>smtp</c> (the organization's mail server: give the password of the mailbox), <c>microsoft365</c> (prove the address is theirs), <c>pickup</c> (a developer's machine: nothing) or <c>none</c> (nothing is set up).</param>
+/// <param name="OrganizationMode">How the organization sends, the same words as <paramref name="Mode"/> without <c>own</c>: what the person would have to do if they did not use a server of their own.</param>
+/// <param name="OwnServer">The person chose a mail server of their own: <paramref name="Host"/>, <paramref name="Port"/> and <paramref name="UseTls"/> are where it is (kept while they use the organization's way, so that choosing theirs again does not ask for it again).</param>
 /// <param name="CanSend">Whether mail can be sent as this person now; if not, <paramref name="Problem"/> says what is missing, in words to act on.</param>
 /// <param name="SuggestedAddress">The address and name the person signs in with, to start the form from.</param>
 /// <param name="Version">Null until the person has saved something.</param>
 public sealed record MyMailAccountView(
     string Mode,
+    string OrganizationMode,
     string? Address,
     string? SenderName,
     string? Username,
+    bool OwnServer,
+    string? Host,
+    int Port,
+    bool UseTls,
     bool HasPassword,
     bool NeedsPassword,
     bool NeedsConfirmation,
@@ -55,9 +62,14 @@ internal static class MyMailAccountViews
         var account = status.Account;
         return new MyMailAccountView(
             UserMailStatus.Wire(status.Mode),
+            UserMailStatus.Wire(status.OrganizationMode),
             account?.Address,
             account?.SenderName,
             account?.Username,
+            account?.OwnServer ?? false,
+            account?.Host,
+            account?.Port ?? 587,
+            account?.UseTls ?? true,
             account?.ProtectedPassword is not null,
             status.NeedsPassword,
             status.NeedsConfirmation,
@@ -84,10 +96,21 @@ internal sealed class GetMyMailAccountHandler(IIdentityDb db, IMailSecretProtect
 }
 
 /// <summary>
-/// Saves the signed-in person's own mail: the address mail is sent from, the name beside it, and, where the organization sends through a mail server, the user name and password of the mailbox.
-/// An empty password keeps the one saved. A different address is not the one that was proved, so it has to be confirmed again.
+/// Saves the signed-in person's own mail: the address mail is sent from, the name beside it, and either the user name and password of their mailbox on the organization's mail server, or (with
+/// <paramref name="OwnServer"/>) a mail server of their own: its name, port and security, and the user name and password of their mailbox there (docs/adr/0054).
+/// An empty password keeps the one saved, but only while it still goes to the same place: the organization's way as before, or the same server of their own, port, security and user name; otherwise it
+/// has to be typed again. A different address is not the one that was proved, so it has to be confirmed again.
 /// </summary>
-public sealed record SaveMyMailAccountCommand(string Address, string? SenderName, string? Username, string? Password, long? Version) : ICommand<MyMailAccountView>
+public sealed record SaveMyMailAccountCommand(
+    string Address,
+    string? SenderName,
+    string? Username,
+    string? Password,
+    long? Version,
+    bool OwnServer = false,
+    string? Host = null,
+    int Port = 587,
+    bool UseTls = true) : ICommand<MyMailAccountView>
 {
     // The password never reaches a log through the record being written as text.
     public override string ToString() => nameof(SaveMyMailAccountCommand);
@@ -95,7 +118,7 @@ public sealed record SaveMyMailAccountCommand(string Address, string? SenderName
 
 internal sealed class SaveMyMailAccountCommandValidator : AbstractValidator<SaveMyMailAccountCommand>
 {
-    public SaveMyMailAccountCommandValidator()
+    public SaveMyMailAccountCommandValidator(IOwnMailServerPolicy policy)
     {
         RuleFor(command => command.Address).NotEmpty().WithMessage("Enter your email address.")
             .MaximumLength(254).EmailAddress().WithMessage("Enter an email address, such as name@company.com.")
@@ -103,6 +126,32 @@ internal sealed class SaveMyMailAccountCommandValidator : AbstractValidator<Save
         RuleFor(command => command.SenderName).MaximumLength(100).Must(OneLine).WithMessage("Use one line.");
         RuleFor(command => command.Username).MaximumLength(254).Must(OneLine).WithMessage("Use one line.");
         RuleFor(command => command.Password).MaximumLength(512);
+
+        // What is named as the server of their own is connected to by this server, so it is judged here and again where the connection is made.
+        When(command => command.OwnServer, () =>
+        {
+            RuleFor(command => command.Host).Custom((host, context) =>
+            {
+                if (OwnMailServerRules.HostProblem(host, policy) is { } problem)
+                {
+                    context.AddFailure(problem);
+                }
+            });
+            RuleFor(command => command.Port).Custom((port, context) =>
+            {
+                if (OwnMailServerRules.PortProblem(port, policy) is { } problem)
+                {
+                    context.AddFailure(problem);
+                }
+            });
+            RuleFor(command => command.UseTls).Custom((useTls, context) =>
+            {
+                if (OwnMailServerRules.SecurityProblem(useTls, policy) is { } problem)
+                {
+                    context.AddFailure(problem);
+                }
+            });
+        });
     }
 
     private static bool OneLine(string? value) => value is null || value.IndexOfAny(['\r', '\n']) < 0;
@@ -130,12 +179,28 @@ internal sealed class SaveMyMailAccountHandler(IIdentityDb db, IMailSecretProtec
             return RowVersion.Stale;
         }
 
-        var password = !string.IsNullOrEmpty(command.Password) ? protector.Protect(command.Password) : account?.ProtectedPassword;
-        var settings = new UserMailSettings(
+        // The server of their own is only taken while they use it; otherwise what was saved stays, so that choosing it again does not ask for it again.
+        var next = new UserMailSettings(
             command.Address.Trim(),
             string.IsNullOrWhiteSpace(command.SenderName) ? user.DisplayName : command.SenderName.Trim(),
             string.IsNullOrWhiteSpace(command.Username) ? null : command.Username.Trim(),
-            password);
+            ProtectedPassword: null,
+            command.OwnServer,
+            command.OwnServer ? command.Host?.Trim().ToLowerInvariant() : account?.Host,
+            command.OwnServer ? command.Port : account?.Port ?? 587,
+            command.OwnServer ? command.UseTls : account?.UseTls ?? true);
+
+        // A saved password belongs to the place it was given for: it is kept only while mail still goes there.
+        var password = !string.IsNullOrEmpty(command.Password)
+            ? protector.Protect(command.Password)
+            : account is not null && account.KeepsPasswordFor(next) ? account.ProtectedPassword : null;
+        if (command.OwnServer && password is null)
+        {
+            const string Message = "Enter the password of your mailbox. It has to be typed again when the server, the port, the security or the user name changes.";
+            return Error.Validation("validation_failed", Message, new Dictionary<string, string[]> { ["password"] = [Message] });
+        }
+
+        var settings = next with { ProtectedPassword = password };
 
         if (account is null)
         {

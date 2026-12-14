@@ -60,6 +60,21 @@ describe('RfqImportPanel', () => {
       ]);
     });
 
+    it('does not repeat what the reading said of the lines that had no item: the items are made after that, and the window\'s own list says what is missing now', () => {
+      const { element } = render(
+        reading({
+          needsCheck: true,
+          warnings: [
+            remark('warning', 'Lines 3, 7 and 9 have no item yet. Choose an item for each, or ask for a new one, before the RFQ is submitted.', null, 'rfq_import.items_missing'),
+            remark('check', 'The title of the RFQ was taken from the name of a file. Check it.'),
+          ],
+        }),
+      );
+
+      expect(items(element, 'erp-alert')).toEqual(['Check The title of the RFQ was taken from the name of a file. Check it.']);
+      expect(textOf(element)).not.toContain('have no item yet');
+    });
+
     it('names the line a remark is about, and does not name it twice when the remark already does', () => {
       const { element } = render(
         reading({

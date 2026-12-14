@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, DestroyRef, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { WorkingContextStore } from '@erp/core';
 import { injectEmptyText, injectRecordList, type RowCommand } from '@erp/core/records';
@@ -28,6 +28,7 @@ import { catchError, lastValueFrom, of } from 'rxjs';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
 import { RfqImportDialog } from './rfq-import-dialog';
 import { rfqModal } from './rfq-modal';
+import { RfqNewItems } from './rfq-new-items';
 import { RFQ_SORT_KEYS, RFQ_STATUS_LABELS, isChangeableStatus, rfqStatus, type RfqImportDetail, type RfqSummary } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
 
@@ -51,6 +52,9 @@ const STATUS_VALUES = STATUS_OPTIONS.map((option) => option.value);
 export class RfqList {
   private readonly api = inject(RfqsApi);
   private readonly modals = inject(ModalService);
+  private readonly newItems = inject(RfqNewItems);
+  /** Whether the list is still on screen: an import that is being finished does not open windows for a screen that has gone. */
+  private alive = true;
   protected readonly context = inject(WorkingContextStore);
   protected readonly permissions = OPERATIONS_PERMISSIONS.rfq;
   protected readonly emptyText = injectEmptyText(this.permissions.create);
@@ -94,6 +98,10 @@ export class RfqList {
 
   private readonly actions = new WeakMap<RfqSummary, readonly RowAction[]>();
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.alive = false));
+  }
+
   /**
    * What a row offers: View always; Edit and Delete only while it is a draft or has been returned; a deleted one offers Restore. The same array
    * for the same row, which is what `erp-row-actions` wants. The server refuses what the person may not do, whatever the row shows.
@@ -119,15 +127,27 @@ export class RfqList {
   }
 
   /**
-   * Makes an RFQ from the customer's own files. The window reads them and closes with the reading; the RFQ it made is then opened for checking, in the
-   * window every RFQ opens in (`?edit=`), which says what the reading had to say.
+   * Makes an RFQ from the customer's own files. The window reads them and closes with the reading. The items the files name that the company does not have yet are
+   * then made, one window after another, in the item's own window (`RfqNewItems`, docs/adr/0053), and the RFQ is opened for checking last, in the window every
+   * RFQ opens in (`?edit=`), which says what the reading had to say.
    */
   protected async importFiles(): Promise<void> {
     const dialog = this.modals.open<RfqImportDialog, RfqImportDetail>(RfqImportDialog, { title: "Import RFQ from the customer's files", mode: 'create', size: 'auto' });
     const reading = await lastValueFrom(dialog.closed, { defaultValue: undefined });
-    if (reading !== undefined) {
-      this.list.reload();
-      if (reading.rfqId !== null) {
+    if (reading === undefined) {
+      return;
+    }
+
+    this.list.reload();
+    if (reading.rfqId !== null) {
+      try {
+        await this.newItems.complete(reading.rfqId, () => this.alive);
+      } catch {
+        // What can be expected to go wrong is said by `RfqNewItems` itself. Whatever else does, the RFQ was made, and it opens all the same.
+      }
+
+      if (this.alive) {
+        this.list.reload();
         this.records.edit(reading.rfqId);
       }
     }

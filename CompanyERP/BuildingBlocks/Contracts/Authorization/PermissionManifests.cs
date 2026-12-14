@@ -348,6 +348,18 @@ public static class PermissionCodes
                     public const string Edit = Page + ".edit";
                 }
             }
+
+            /// <summary>Each person's own mail (docs/adr/0054): the page is a place to find it from Operations. What it saves is the person's own, so it has no <c>edit</c> to grant.</summary>
+            public static class MailConfiguration
+            {
+                public const string Menu = "operations.settings.mail-configuration";
+
+                public static class Mail
+                {
+                    public const string Page = "operations.settings.mail-configuration.mail-configuration";
+                    public const string View = Page + ".view";
+                }
+            }
         }
     }
 
@@ -501,7 +513,8 @@ public static class PermissionManifests
 
     /// <summary>
     /// Operations: Basic holds the customer, the supplier and the three lists their records pick from; Activity holds the RFQ (docs/adr/0044); Settings holds which of those
-    /// lists each branch keeps to itself (docs/adr/0041) and the role that approves RFQs (docs/adr/0046). Report has no menus yet.
+    /// lists each branch keeps to itself (docs/adr/0041), the role that approves RFQs (docs/adr/0046) and a page for each person's own mail, the address and mail server their
+    /// enquiries go out from (docs/adr/0048, 0054). Report has no menus yet.
     /// </summary>
     public static PermissionManifest Operations { get; } = new(Node.Module("operations", "Operations",
         Node.Section("basic", "Basic",
@@ -523,7 +536,9 @@ public static class PermissionManifests
             Node.Menu("branch-settings", "Branch-wise Settings",
                 Node.Page("branch-settings", "Branch-wise settings", PermissionActions.Settings).Route("/operations/branch-settings")).Icon("sliders-horizontal"),
             Node.Menu("rfq-settings", "RFQ Settings",
-                Node.Page("rfq-settings", "RFQ settings", PermissionActions.Settings).Route("/operations/rfq-settings")).Icon("sliders-horizontal")).Icon("wrench")).Icon("briefcase"));
+                Node.Page("rfq-settings", "RFQ settings", PermissionActions.Settings).Route("/operations/rfq-settings")).Icon("sliders-horizontal"),
+            Node.Menu("mail-configuration", "Mail Configuration",
+                Node.Page("mail-configuration", "Mail configuration", [PermissionActions.View]).Route("/operations/mail-configuration")).Icon("mail")).Icon("wrench")).Icon("briefcase"));
 
     /// <summary>
     /// Procurement: Basic holds the item and the three lists an item picks from (its category, its unit of measure, its manufacturer), which belong to the company and not to a

@@ -17,9 +17,14 @@ const SEND_OK = { status: 'sent', canBeSent: false, sentAt: '2026-12-13T09:41:00
 
 const mailAccount = (overrides: Partial<MailAccount> = {}): MailAccount => ({
   mode: 'smtp',
+  organizationMode: 'smtp',
   address: 'ada@example.test',
   senderName: 'Ada Lovelace',
   username: null,
+  ownServer: false,
+  host: null,
+  port: 587,
+  useTls: true,
   hasPassword: true,
   needsPassword: true,
   needsConfirmation: false,

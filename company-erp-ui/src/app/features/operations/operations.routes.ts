@@ -1,5 +1,7 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
-import { permissionGuard } from '@erp/core';
+import { MAIL_ACCOUNT_PAGE, permissionGuard } from '@erp/core';
+import { leaveMailConfigurationGuard } from './mail-configuration/leave-mail-configuration.guard';
 import { OPERATIONS_PERMISSIONS as permissions } from './permissions';
 import { leaveRfqSettingsGuard } from './rfq-settings/leave-rfq-settings.guard';
 
@@ -56,5 +58,13 @@ export const OPERATIONS_ROUTES: Routes = [
     canActivate: [permissionGuard(permissions.rfqSettings.view)],
     canDeactivate: [leaveRfqSettingsGuard],
     loadComponent: () => import('./rfq-settings/rfq-settings-page').then((module) => module.RfqSettingsPage),
+  },
+  {
+    // Each person's own mail (docs/adr/0054). The page is Settings': Operations may not import it, so the application's root hands it over (it is the same page as Settings, Mail).
+    path: 'mail-configuration',
+    title: 'Mail configuration',
+    canActivate: [permissionGuard(permissions.mailConfiguration.view)],
+    canDeactivate: [leaveMailConfigurationGuard],
+    loadComponent: () => inject(MAIL_ACCOUNT_PAGE)(),
   },
 ];

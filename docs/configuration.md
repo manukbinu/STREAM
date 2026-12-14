@@ -161,6 +161,8 @@ Email is normally set up on the screen **Administration → Settings → Mail Co
 | `Email:Port` / `EnableSsl` | `587` / `true` | STARTTLS. (Implicit TLS on port 465 is not supported) |
 | `Email:Username` / `Password` | none | Secrets: user-secrets or environment variables |
 | `Email:FromAddress` / `FromName` | the user name / `Company ERP` | Who the email is from |
+| `Email:OwnServer:AllowLocal` | `false` | A person may name a mail server of their own on this machine or in a private network, on any port and without a secure connection ([`adr/0054`](adr/0054-a-person-may-send-through-a-mail-server-of-their-own-and-finds-their-mail-in-operations-too.md)). For a developer's machine that tests with a mail server of its own. **Ignored on a production server**; leave it unset elsewhere |
+| `Email:OwnServer:Ports` | `25`, `587`, `2525` | The ports a person may name for a mail server of their own |
 | `Email:PickupDirectory` | `.run/mail` in Development | Where emails are written when there is no server. Ignored in Production. An email with attachments, such as an RFQ enquiry sent to a supplier from the RFQ window ([`adr/0049`](adr/0049-an-rfq-is-sent-to-its-suppliers-as-one-enquiry-each-by-id-only.md)), is a `.txt` file with its attachments in a folder of the same name ending in `-files`. The sender is the signed-in person's own address, so that person needs a mail account on Settings → Mail first |
 | `Auth:ApplicationUrl` | `https://localhost:7100` (Development `http://localhost:4200`) | What links in emails start with |
 | `Auth:PasswordResetLifetime` / `PasswordResetCooldown` | 30 min / 2 min | How long a link works; the least time between two emails to one person |

@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { NewItemRequest } from '@erp/core';
 import { ModalService, PERMISSION_CHECKER, type RecordModalData } from '@erp/ui';
 import { Subject, lastValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -10,6 +12,7 @@ import { chipsOf, chooseMany, optionsOf } from '../../../../testing/multi-select
 import { ItemForm } from './item-form';
 import { itemModal } from './item-modal';
 import type { ItemDetail } from './item-models';
+import { ITEM_START } from './item-start';
 import { ItemsApi } from './items-api';
 
 const ITEM: ItemDetail = {
@@ -34,6 +37,19 @@ const ITEM: ItemDetail = {
 };
 
 const refusal = (status: number, error: unknown) => throwError(() => new HttpErrorResponse({ status, error }));
+
+/** What a customer's file said of an item the company does not have: the item's window is opened with it by another screen. */
+const START: NewItemRequest = {
+  title: 'Add item 2 of 5',
+  description: "For line 3 of the customer's RFQ 6000158172. Fill in what is missing, then save.",
+  name: 'BREATHER, OLTC, POWER TRANSFORMER',
+  specification: 'Class: BREATHER\nDehydrating breather, 2.5 kg.',
+  unitId: 3,
+  manufacturerId: 7,
+  manufacturerName: 'Bolt & Co: ITALY',
+  manufacturerPartNumber: 'EC2DA',
+  customerNumber: { customerId: 11, customerCode: 'SED-C001', customerName: 'Acme Energy LLC', materialNumber: '120013161910' },
+};
 
 describe('ItemForm', () => {
   const create = vi.fn();
@@ -107,6 +123,20 @@ describe('ItemForm', () => {
       size: 'xl',
       saveAndNew,
       data: { id: record?.id ?? null, record },
+    });
+    await vi.waitFor(() => expect(dialog().querySelector('form')).not.toBeNull());
+    return ref;
+  }
+
+  /** The window as another screen opens it for an item a customer's file named: the same form, started with what the file said. */
+  async function openStarted(start: NewItemRequest) {
+    const injector = Injector.create({ providers: [{ provide: ITEM_START, useValue: start }], parent: TestBed.inject(Injector) });
+    const ref = TestBed.inject(ModalService).open<ItemForm, ItemDetail, RecordModalData<ItemDetail>>(ItemForm, {
+      title: start.title,
+      mode: 'create',
+      size: 'xl',
+      data: { id: null, record: null },
+      injector,
     });
     await vi.waitFor(() => expect(dialog().querySelector('form')).not.toBeNull());
     return ref;
@@ -313,6 +343,127 @@ describe('ItemForm', () => {
       await chooseMany(dialog(), 'Suppliers named for this item', 'SED-S003');
 
       await vi.waitFor(() => expect(textOf(tab('Suppliers'))).toBe('Suppliers 1'));
+    });
+  });
+
+  describe('an item a customer\'s file named', () => {
+    it('starts with what the file said, the next free ID, and nothing else chosen, and sends it as it is when it is saved', async () => {
+      create.mockReturnValue(of(ITEM));
+      const ref = await openStarted(START);
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      expect(field('Name').value).toBe('BREATHER, OLTC, POWER TRANSFORMER');
+      expect(field('Specification').value).toBe('Class: BREATHER\nDehydrating breather, 2.5 kg.');
+      expect(field('Manufacturer part number').value).toBe('EC2DA');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create).toHaveBeenCalledWith({
+        code: 'SED-I002',
+        name: 'BREATHER, OLTC, POWER TRANSFORMER',
+        specification: 'Class: BREATHER\nDehydrating breather, 2.5 kg.',
+        categoryId: null,
+        unitId: 3,
+        manufacturerId: 7,
+        manufacturerPartNumber: 'EC2DA',
+        isActive: true,
+        customerCodes: [{ customerId: 11, materialNumber: '120013161910' }],
+        supplierIds: [],
+      });
+    });
+
+    it('shows the unit and the manufacturer it was started with once they are offered', async () => {
+      await openStarted(START);
+
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('KG'));
+      expect(textOf(dialog())).toContain('Bolt & Co');
+    });
+
+    it('lists the customer\'s number for the item on the tab of the customers\' part numbers', async () => {
+      await openStarted(START);
+
+      showTab('Customer part numbers');
+
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('120013161910'));
+      expect(textOf(dialog())).toContain('SED-C001');
+      expect(textOf(tab('Customer part numbers'))).toContain('1');
+    });
+
+    it('leaves the suppliers, and the category, for the person to choose', async () => {
+      await openStarted(START);
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      showTab('Suppliers');
+
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Suppliers named for this item'));
+      expect(chipsOf(dialog(), 'Suppliers named for this item')).toEqual([]);
+    });
+
+    it('keeps what the person types over what the file said', async () => {
+      create.mockReturnValue(of(ITEM));
+      const ref = await openStarted(START);
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      typeInto(field('Name'), 'Dehydrating breather');
+      await chooseOption(dialog(), 'Category', 'Pipes');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0]).toMatchObject({ name: 'Dehydrating breather', categoryId: 5, unitId: 3, manufacturerId: 7 });
+    });
+
+    it('says nothing of the manufacturer when one of the company\'s was found for it', async () => {
+      await openStarted(START);
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      expect(textOf(dialog())).not.toContain('The file names the manufacturer');
+    });
+
+    it('says above the form when the file names a manufacturer that none of the company\'s goes by, and chooses none', async () => {
+      create.mockReturnValue(of(ITEM));
+      const ref = await openStarted({ ...START, manufacturerId: null, manufacturerName: 'Nobody Ltd' });
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      expect(textOf(dialog())).toContain('The file names the manufacturer "Nobody Ltd", which none of your manufacturers goes by, so none is chosen.');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+      expect(create.mock.calls[0][0]).toMatchObject({ manufacturerId: null });
+    });
+
+    it('says nothing of the manufacturer when the file names none', async () => {
+      await openStarted({ ...START, manufacturerId: null, manufacturerName: null });
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      expect(textOf(dialog())).not.toContain('The file names the manufacturer');
+    });
+
+    it('starts with no customer number when the file gave none, and with empty boxes where it said nothing', async () => {
+      create.mockReturnValue(of(ITEM));
+      const ref = await openStarted({ ...START, specification: null, unitId: null, manufacturerPartNumber: null, customerNumber: null });
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0]).toMatchObject({ specification: null, unitId: null, manufacturerPartNumber: null, customerCodes: [] });
+    });
+
+    it('does not count what the file said as typed: it closes without asking whether to throw it away', async () => {
+      const ref = await openStarted(START);
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      void ref.requestClose();
+
+      await lastValueFrom(ref.closed, { defaultValue: undefined });
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    });
+
+    it('is not started with anything when it is opened from the list: there is nothing to start it with', async () => {
+      await open('create');
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      expect(field('Name').value).toBe('');
+      expect(textOf(dialog())).not.toContain('The file names the manufacturer');
     });
   });
 

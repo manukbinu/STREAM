@@ -1143,6 +1143,11 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("deleted_by");
 
+                    b.Property<string>("Host")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("host");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1157,6 +1162,18 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("modified_by");
 
+                    b.Property<bool>("OwnServer")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("own_server");
+
+                    b.Property<int>("Port")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(587)
+                        .HasColumnName("port");
+
                     b.Property<string>("ProtectedPassword")
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)")
@@ -1167,6 +1184,12 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("sender_name");
+
+                    b.Property<bool>("UseTls")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("use_tls");
 
                     b.Property<long>("UserId")
                         .HasColumnType("bigint")
@@ -1200,7 +1223,10 @@ namespace CompanyERP.Identity.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_user_mail_accounts_user")
                         .HasFilter("is_deleted = false");
 
-                    b.ToTable("user_mail_accounts", "identity");
+                    b.ToTable("user_mail_accounts", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_user_mail_accounts_port", "port between 1 and 65535");
+                        });
                 });
 
             modelBuilder.Entity("CompanyERP.Identity.Domain.Organization.OrgBranch", b =>

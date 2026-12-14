@@ -67,7 +67,14 @@
 
     <erp-tab id="items" label="Items" icon="package" [badge]="lines().length || undefined" [error]="linesRefused()">
       <ng-template erpTabContent>
-        <erp-rfq-lines [lines]="lines()" [editable]="editable()" (linesChange)="setLines($event)" />
+        <erp-rfq-lines
+          [lines]="lines()"
+          [editable]="editable()"
+          [canAddItems]="canAddItems()"
+          [addingItems]="acting() === 'items'"
+          (linesChange)="setLines($event)"
+          (itemsRequested)="addMissingItems()"
+        />
       </ng-template>
     </erp-tab>
 

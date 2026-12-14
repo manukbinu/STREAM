@@ -94,6 +94,10 @@ internal abstract class SupplierInputValidator<TCommand> : AbstractValidator<TCo
             .Must(ids => ids is null || ids.Count <= MaxSupplies)
             .WithMessage($"A supplier can deal in at most {MaxSupplies} item categories.");
 
+        RuleFor(supplier => supplier.ItemIds)
+            .Must(ids => ids is null || ids.Count <= MaxSupplies)
+            .WithMessage($"A supplier can be named for at most {MaxSupplies} items.");
+
         RuleFor(supplier => supplier.Contacts)
             .Must(contacts => contacts is null || contacts.Count <= MaxContacts)
             .WithMessage($"A supplier can have at most {MaxContacts} contacts.");

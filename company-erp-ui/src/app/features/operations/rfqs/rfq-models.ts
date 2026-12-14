@@ -1,3 +1,4 @@
+import type { MadeItem, NewItemRequest } from '@erp/core';
 import type { StatusTone } from '@erp/ui';
 
 /** Where an RFQ stands, as the API writes it. */
@@ -119,6 +120,8 @@ export interface RfqLineDetail {
   readonly details: readonly LineDetail[];
   /** The suppliers asked about the line's item, by their IDs. Null when the line has no item. */
   readonly suppliers: SupplierResolution | null;
+  /** Only for a line that has no item: the company's manufacturer that goes by the name the line gives (its own name or another name of it); null when none does. */
+  readonly manufacturerId?: number | null;
 }
 
 /** A file kept with an RFQ (the customer's PDF or Excel sheet), or one just uploaded for it. */
@@ -222,9 +225,16 @@ export function remarkText(remark: Pick<RfqImportRemark, 'message' | 'line'>): s
   return `Line ${remark.line}: ${remark.message}`;
 }
 
+/**
+ * What the reading said of the lines that had no item. It was true when the files were read; the items are made, chosen and changed after that, and the window's own
+ * list of what is missing before the RFQ can be submitted always says what is true now, so the reading's words are not repeated beside it (they would still name
+ * lines whose items have been made since).
+ */
+const ITEMS_MISSING = 'rfq_import.items_missing';
+
 /** The remarks of a reading in the two groups the window shows: what is to be checked (warnings first, each group in the order it came) and what was done for the person. */
 export function groupRemarks(reading: Pick<RfqImportDetail, 'warnings'>): { readonly toCheck: readonly RfqImportRemark[]; readonly done: readonly RfqImportRemark[] } {
-  const by = (severity: RemarkSeverity) => (reading.warnings ?? []).filter((remark) => remark.severity === severity);
+  const by = (severity: RemarkSeverity) => (reading.warnings ?? []).filter((remark) => remark.severity === severity && remark.code !== ITEMS_MISSING);
   return { toCheck: [...by('warning'), ...by('check')], done: by('info') };
 }
 
@@ -239,6 +249,103 @@ export const needsItem = (line: Pick<RfqLineRow, 'itemId' | 'newItem'>): boolean
 /** The lines with a new item asked for each one that has none (the ID of each is given when the RFQ is saved). The others are as they were. */
 export function withNewItems(lines: readonly RfqLineRow[]): readonly RfqLineRow[] {
   return lines.map((line) => (needsItem(line) ? { ...line, newItem: newItemFor(line) } : line));
+}
+
+/** A text as the server compares the customer's numbers and the manufacturers' names: blanks squeezed, capitals. The same words written two ways are the same words. */
+const sameWords = (text: string | null | undefined): string => (text ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+
+/** One item the customer's files name that the company does not have yet, with the lines that ask for it. */
+export interface MissingItem {
+  /** The lines it is for, in their order. */
+  readonly lines: readonly RfqLineDetail[];
+}
+
+/**
+ * The items the lines of an RFQ still need, in the order the lines come: one for each thing the customer asked for. Lines that give the customer's same number
+ * for the item, or the same manufacturer and part number, are one item (made once and named on both, as the server's own check asks for), so the person is asked
+ * about it once. A line that has an item is not here.
+ */
+export function missingItems(lines: readonly RfqLineDetail[]): readonly MissingItem[] {
+  const found = new Map<string, RfqLineDetail[]>();
+  for (const line of lines) {
+    if (line.itemId !== null) {
+      continue;
+    }
+
+    const number = sameWords(line.customerMaterialNumber);
+    const maker = sameWords(line.manufacturerName);
+    const part = sameWords(line.partNumber);
+    const key = number !== '' ? `number:${number}` : maker !== '' && part !== '' ? `part:${maker}|${part}` : `line:${line.id}`;
+    const same = found.get(key);
+    if (same === undefined) {
+      found.set(key, [line]);
+    } else {
+      same.push(line);
+    }
+  }
+
+  return [...found.values()].map((group) => ({ lines: group }));
+}
+
+/** Line numbers as a person says them: "line 3", "lines 3 and 7", "lines 3, 7 and 9". */
+export function lineWords(numbers: readonly number[]): string {
+  if (numbers.length === 1) {
+    return `line ${numbers[0]}`;
+  }
+
+  return `lines ${numbers.slice(0, -1).join(', ')} and ${numbers[numbers.length - 1]}`;
+}
+
+/**
+ * What the window an item is added in starts with, for one of the items an RFQ's lines still need: what the first of its lines says of it, and the number the
+ * RFQ's customer calls it by. The category and the suppliers are not in a customer's file, so they are left for the person.
+ */
+export function newItemRequestOf(
+  missing: MissingItem,
+  rfq: Pick<RfqDetail, 'number' | 'customerId' | 'customerCode' | 'customerName' | 'customerRfqNumber'>,
+  position: number,
+  total: number,
+): NewItemRequest {
+  const line = missing.lines[0];
+  const number = (line.customerMaterialNumber ?? '').trim();
+  const from = rfq.customerRfqNumber ? `the customer's RFQ ${rfq.customerRfqNumber}` : `RFQ ${rfq.number}`;
+  return {
+    title: total === 1 ? 'Add item' : `Add item ${position} of ${total}`,
+    description: `For ${lineWords(missing.lines.map((each) => each.lineNumber))} of ${from}. Fill in what is missing, then save.`,
+    name: newItemFor({ description: line.description }).name,
+    specification: line.specification,
+    unitId: line.unitId,
+    manufacturerId: line.manufacturerId ?? null,
+    manufacturerName: line.manufacturerName,
+    manufacturerPartNumber: line.partNumber,
+    customerNumber: number === '' ? null : { customerId: rfq.customerId, customerCode: rfq.customerCode, customerName: rfq.customerName, materialNumber: number },
+  };
+}
+
+/**
+ * The RFQ as it is, saved again with the items that were made named on their lines (`made` is by the line's id). Everything else is sent as it is, the lines in their
+ * order and with their ids so that each stays the line it was; the files are left out, so that the server keeps them.
+ */
+export function rfqUpdateWithItems(rfq: RfqDetail, made: ReadonlyMap<number, MadeItem>): RfqInput & { readonly version: number } {
+  return {
+    customerId: rfq.customerId,
+    customerRfqNumber: rfq.customerRfqNumber,
+    rfqDate: rfq.rfqDate,
+    title: rfq.title,
+    buyerName: rfq.buyerName,
+    buyerEmail: rfq.buyerEmail,
+    currency: rfq.currency,
+    incoterm: rfq.incoterm,
+    incotermPlace: rfq.incotermPlace,
+    shipTo: rfq.shipTo,
+    remarks: rfq.remarks,
+    lines: rfq.lines.map((line) => {
+      const row = lineRowOf(line);
+      const item = made.get(line.id);
+      return lineInputOf(item === undefined ? row : { ...row, itemId: item.id, itemCode: item.code, itemName: item.name });
+    }),
+    version: rfq.version,
+  };
 }
 
 /** An item to be made when the RFQ is saved, for a line that has none. */

@@ -8,13 +8,17 @@ internal sealed class UserMailAccountConfiguration : IEntityTypeConfiguration<Us
 {
     public void Configure(EntityTypeBuilder<UserMailAccount> builder)
     {
-        builder.ToTable("user_mail_accounts");
+        builder.ToTable("user_mail_accounts", table => table.HasCheckConstraint("ck_user_mail_accounts_port", "port between 1 and 65535"));
 
         builder.Property(account => account.UserId).IsRequired();
         builder.Property(account => account.Address).HasMaxLength(254).IsRequired();
         builder.Property(account => account.SenderName).HasMaxLength(100).IsRequired();
         builder.Property(account => account.Username).HasMaxLength(254);
         builder.Property(account => account.ProtectedPassword).HasMaxLength(2048);
+        builder.Property(account => account.OwnServer).IsRequired().HasDefaultValue(false);
+        builder.Property(account => account.Host).HasMaxLength(253);
+        builder.Property(account => account.Port).IsRequired().HasDefaultValue(587);
+        builder.Property(account => account.UseTls).IsRequired().HasDefaultValue(true);
         builder.Property(account => account.CodeHash).HasMaxLength(64);
 
         builder.HasIndex(account => account.UserId).IsUnique().HasDatabaseName("ux_user_mail_accounts_user").HasFilter("is_deleted = false");

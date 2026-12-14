@@ -61,14 +61,19 @@ describe('RfqLines', () => {
 
   afterEach(() => TestBed.inject(ModalService).closeAll());
 
-  function render(lines: readonly RfqLineRow[], editable = true) {
+  /** `windows` is what the window that holds the lines says about the Item window: whether the items it lacks can be made there, and whether that is being done now. */
+  function render(lines: readonly RfqLineRow[], editable = true, windows: { readonly can?: boolean; readonly adding?: boolean } = {}) {
     const fixture = TestBed.createComponent(RfqLines);
     fixture.componentRef.setInput('lines', lines);
     fixture.componentRef.setInput('editable', editable);
+    fixture.componentRef.setInput('canAddItems', windows.can ?? false);
+    fixture.componentRef.setInput('addingItems', windows.adding ?? false);
     const changed = vi.fn();
+    const requested = vi.fn();
     fixture.componentInstance.linesChange.subscribe(changed);
+    fixture.componentInstance.itemsRequested.subscribe(requested);
     fixture.detectChanges();
-    return { fixture, element: fixture.nativeElement as HTMLElement, changed };
+    return { fixture, element: fixture.nativeElement as HTMLElement, changed, requested };
   }
 
   const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>('tbody tr')];
@@ -209,6 +214,68 @@ describe('RfqLines', () => {
 
       expect(fieldByLabel(dialog(), 'Item ID').value).toBe('');
       expect(fieldByLabel(dialog(), 'Item name').value).toBe('Seal');
+    });
+  });
+
+  describe('adding the missing items in the Item window', () => {
+    const withoutItem = (overrides: Partial<RfqLineRow> = {}) => line({ itemId: null, itemCode: null, itemName: null, suppliers: null, ...overrides });
+    const NAME = 'Add the missing items';
+
+    it('asks for the windows when it is pressed, and changes no line itself', () => {
+      const { element, changed, requested } = render([line(), withoutItem({ id: 2 })], true, { can: true });
+
+      buttonByName(element, NAME).click();
+
+      expect(requested).toHaveBeenCalledTimes(1);
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('is offered only while some line has no item, and not for lines that have one or have asked for one', () => {
+      const none = render([line(), line({ id: 2 })], true, { can: true });
+      const some = render([line(), withoutItem({ id: 2 })], true, { can: true });
+      const asked = render([line(), withoutItem({ id: 2, newItem: { code: '', name: 'Gasket', categoryId: null, manufacturerId: null } })], true, { can: true });
+
+      expect(() => buttonByName(none.element, NAME)).toThrow();
+      expect(buttonByName(some.element, NAME)).toBeTruthy();
+      expect(() => buttonByName(asked.element, NAME)).toThrow();
+    });
+
+    it('is offered next to the other two, and before them', () => {
+      const { element } = render([withoutItem()], true, { can: true });
+
+      // By the name each has for a person who cannot see it: "Add line" is a button that says "Add".
+      expect([...element.querySelectorAll('.actions button')].map((button) => button.getAttribute('aria-label') ?? textOf(button))).toEqual([NAME, 'Make new items for the lines without one', 'Add line']);
+    });
+
+    it('is offered only where the window that holds the lines says the Item window can be opened', () => {
+      const { element } = render([withoutItem()]);
+
+      expect(() => buttonByName(element, NAME)).toThrow();
+      // The older way is what is left, as it was.
+      expect(buttonByName(element, 'Make new items for the lines without one')).toBeTruthy();
+    });
+
+    it('is not offered when the lines are only being looked at', () => {
+      const { element } = render([withoutItem()], false, { can: true });
+
+      expect(() => buttonByName(element, NAME)).toThrow();
+    });
+
+    it('waits while the windows are being gone through, as the buttons that would change the lines do, and cannot be pressed again', () => {
+      const { element, requested } = render([withoutItem()], true, { can: true, adding: true });
+
+      expect(buttonByName(element, NAME).getAttribute('aria-busy')).toBe('true');
+      expect(buttonByName(element, 'Make new items for the lines without one').disabled).toBe(true);
+      expect(buttonByName(element, 'Add line').disabled).toBe(true);
+
+      buttonByName(element, NAME).click();
+      expect(requested).not.toHaveBeenCalled();
+    });
+
+    it('has no accessibility violations', async () => {
+      const { element } = render([line(), withoutItem({ id: 2 })], true, { can: true });
+
+      await expectNoAxeViolations(element);
     });
   });
 

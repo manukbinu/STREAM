@@ -29,4 +29,8 @@ export const OPERATIONS_PERMISSIONS = {
     view: 'operations.settings.rfq-settings.rfq-settings.view',
     edit: 'operations.settings.rfq-settings.rfq-settings.edit',
   },
+  /** Each person's own mail (docs/adr/0054): a page to find it from here. What it saves is the person's own, so there is nothing to grant but seeing the page. */
+  mailConfiguration: {
+    view: 'operations.settings.mail-configuration.mail-configuration.view',
+  },
 } as const;

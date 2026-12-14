@@ -10,6 +10,7 @@ import { chooseOption } from '../../../../testing/financial';
 import { chipsOf, chooseMany, optionsOf } from '../../../../testing/multi-select';
 import { chooseFile, pngFile } from '../../../../testing/images';
 import { SupplierForm } from './supplier-form';
+import { NAME_ITEMS_PERMISSION } from './supplier-items';
 import type { SupplierDetail } from './supplier-models';
 import { SuppliersApi } from './suppliers-api';
 
@@ -58,6 +59,8 @@ const SUPPLIER: SupplierDetail = {
   itemCategoryIds: [4],
   manufacturers: [{ id: 6, name: 'Acme Fasteners' }],
   itemCategories: [{ id: 4, name: 'Fasteners' }],
+  itemIds: [31],
+  items: [{ id: 31, code: 'ITM-00031', name: 'Hex bolt M8', isActive: true }],
   branchId: 2,
   branchName: 'Stream Energy',
   isDeleted: false,
@@ -76,6 +79,7 @@ describe('SupplierForm', () => {
   const duplicates = vi.fn();
   const manufacturers = vi.fn();
   const itemCategories = vi.fn();
+  const findItems = vi.fn();
 
   beforeEach(() => {
     create.mockReset();
@@ -95,6 +99,12 @@ describe('SupplierForm', () => {
         { id: 5, name: 'Pipes' },
       ]),
     );
+    findItems.mockReset().mockReturnValue(
+      of([
+        { id: 31, code: 'ITM-00031', name: 'Hex bolt M8' },
+        { id: 33, code: 'ITM-00033', name: 'Hex bolt M10' },
+      ]),
+    );
     TestBed.configureTestingModule({
       providers: [
         {
@@ -112,6 +122,7 @@ describe('SupplierForm', () => {
             terms: () => of([{ id: 8, title: 'Supply terms', body: 'Deliver to our yard.' }]),
             manufacturers,
             itemCategories,
+            findItems,
           },
         },
         {
@@ -200,6 +211,7 @@ describe('SupplierForm', () => {
       // Both lists are sent even when the supplier deals in nothing, so that the server never has to guess.
       manufacturerIds: [],
       itemCategoryIds: [],
+      itemIds: [],
     });
   });
 
@@ -275,6 +287,7 @@ describe('SupplierForm', () => {
       documents: [],
       manufacturerIds: [6],
       itemCategoryIds: [4],
+      itemIds: [31],
       version: 41,
     });
     expect(nextCode).not.toHaveBeenCalled();
@@ -366,7 +379,7 @@ describe('SupplierForm', () => {
       );
       await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
       expect(chipsOf(dialog(), 'Item categories it deals in')).toEqual(['Fasteners']);
-      expect(textOf(tab('Supplies'))).toBe('Supplies 2');
+      expect(textOf(tab('Supplies'))).toBe('Supplies 3');
     });
 
     it('offers the manufacturers and the item categories that are active, and nothing else', async () => {
@@ -435,6 +448,96 @@ describe('SupplierForm', () => {
 
       await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['Acme Fasteners']));
       expect(chipsOf(dialog(), 'Item categories it deals in')).toEqual(['Fasteners']);
+    });
+
+    describe('the items it is named for', () => {
+      const items = () => dialog().querySelector('erp-supplier-items') as HTMLElement;
+      const lookup = () => items().querySelector('erp-lookup input') as HTMLInputElement | null;
+      const options = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="option"]')];
+
+      it('says what the list is, and shows the items the supplier is named for by their ID and name', async () => {
+        await open('edit', SUPPLIER);
+
+        expect(textOf(dialog())).toContain("The same list as the suppliers named in each item's window. An item that names suppliers is asked of those suppliers only.");
+        expect(textOf(items())).toContain('ITM-00031');
+        expect(textOf(items())).toContain('Hex bolt M8');
+        expect(lookup()).not.toBeNull();
+      });
+
+      it('names the supplier for another item found by searching, and sends the ids of all of them', async () => {
+        update.mockReturnValue(of(SUPPLIER));
+        const ref = await open('edit', SUPPLIER);
+
+        typeInto(lookup() as HTMLInputElement, 'bolt');
+        await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
+        expect(findItems).toHaveBeenCalledWith('bolt');
+        options()
+          .find((option) => textOf(option).includes('ITM-00033'))
+          ?.click();
+        await vi.waitFor(() => expect(textOf(items())).toContain('Hex bolt M10'));
+        expect(textOf(tab('Supplies'))).toBe('Supplies 4');
+
+        buttonByName(dialog(), 'Save').click();
+        await lastValueFrom(ref.closed);
+
+        expect(update.mock.calls[0][1]).toMatchObject({ itemIds: [31, 33] });
+      });
+
+      it('takes an item away, and sends the list without it', async () => {
+        update.mockReturnValue(of(SUPPLIER));
+        const ref = await open('edit', SUPPLIER);
+
+        buttonByName(items(), 'Remove, ITM-00031').click();
+        await vi.waitFor(() => expect(textOf(items())).toContain('No items named'));
+        buttonByName(dialog(), 'Save').click();
+        await lastValueFrom(ref.closed);
+
+        expect(update.mock.calls[0][1]).toMatchObject({ itemIds: [] });
+      });
+
+      it('keeps an item that has been switched off, by its name, and says so', async () => {
+        update.mockReturnValue(of(SUPPLIER));
+        const ref = await open('edit', { ...SUPPLIER, items: [{ id: 31, code: 'ITM-00031', name: 'Hex bolt M8', isActive: false }] });
+
+        expect(textOf(items())).toContain('Switched off');
+        buttonByName(dialog(), 'Save').click();
+        await lastValueFrom(ref.closed);
+
+        expect(update.mock.calls[0][1]).toMatchObject({ itemIds: [31] });
+      });
+
+      it('is left alone, and left out of what is sent, by a person who may not change items', async () => {
+        TestBed.overrideProvider(PERMISSION_CHECKER, { useValue: { can: (code: string) => code !== NAME_ITEMS_PERMISSION } });
+        update.mockReturnValue(of(SUPPLIER));
+        const ref = await open('edit', SUPPLIER);
+
+        expect(textOf(items())).toContain('ITM-00031');
+        expect(lookup()).toBeNull();
+        expect(() => buttonByName(items(), 'Remove, ITM-00031')).toThrow();
+        expect(textOf(dialog())).toContain('You may not change it: that takes the right to change items.');
+
+        buttonByName(dialog(), 'Save').click();
+        await lastValueFrom(ref.closed);
+
+        expect(update.mock.calls[0][1]).not.toHaveProperty('itemIds');
+      });
+
+      it('is only looked at in a view', async () => {
+        await open('view', SUPPLIER);
+
+        expect(textOf(items())).toContain('ITM-00031');
+        expect(lookup()).toBeNull();
+        expect(textOf(dialog())).not.toContain('You may not change it');
+      });
+
+      it('puts what the server says about it above the form, and shows the tab', async () => {
+        update.mockReturnValue(refusal(400, { code: 'supplier.item_unavailable', errors: { itemIds: ['Some of these items cannot be chosen.'] } }));
+        await open('edit', SUPPLIER);
+
+        buttonByName(dialog(), 'Save').click();
+
+        await vi.waitFor(() => expect(textOf(dialog().querySelector('[role="alert"]') as Element)).toContain('Some of these items cannot be chosen.'));
+      });
     });
   });
 

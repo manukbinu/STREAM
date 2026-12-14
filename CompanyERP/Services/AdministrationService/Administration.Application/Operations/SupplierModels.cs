@@ -76,6 +76,8 @@ public sealed record SupplierDetail(
     IReadOnlyList<long> ItemCategoryIds,
     IReadOnlyList<SupplierSupplyDetail> Manufacturers,
     IReadOnlyList<SupplierSupplyDetail> ItemCategories,
+    IReadOnlyList<long> ItemIds,
+    IReadOnlyList<SupplierItemDetail> Items,
     long BranchId,
     string BranchName,
     bool IsDeleted,
@@ -88,6 +90,12 @@ public sealed record SupplierDetail(
 /// when it has since been switched off (it cannot be deleted while a supplier deals in it).
 /// </summary>
 public sealed record SupplierSupplyDetail(long Id, string Name);
+
+/// <summary>
+/// An item the supplier is named for: the item names the supplier, which is the same list the item's own window shows, read from the supplier's side. It is told by its ID and name
+/// whether or not it is still offered (an item that is switched off is still named); an item that has been deleted is not shown, and is named again if it is brought back.
+/// </summary>
+public sealed record SupplierItemDetail(long Id, string Code, string Name, bool IsActive);
 
 /// <summary>A supplier by its ID and nothing else, for what is chosen by ID (the suppliers named for an item).</summary>
 public sealed record SupplierIdOption(long Id, string Code);
@@ -224,6 +232,12 @@ public record SupplierInput
 
     /// <summary>The item categories the supplier deals in. Left out (null), the supplier keeps the ones it has; an empty list takes them all away.</summary>
     public IReadOnlyList<long>? ItemCategoryIds { get; init; }
+
+    /// <summary>
+    /// The items the supplier is named for: the same list as the suppliers named on an item, written from the supplier's side. Left out (null), the supplier keeps the ones it has; an
+    /// empty list takes them all away. Changing it changes those items, so it takes the right to change items.
+    /// </summary>
+    public IReadOnlyList<long>? ItemIds { get; init; }
 }
 
 public sealed record UpdateSupplierInput : SupplierInput

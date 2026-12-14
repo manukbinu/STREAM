@@ -35,7 +35,8 @@ import { injectRecordPicture } from '../record-parts/record-picture';
 import { RecordTerms } from '../record-parts/record-terms';
 import type { ContactRow, DocumentRow } from '../record-parts/record-rows';
 import { BankAccounts } from './bank-accounts';
-import type { BankAccount, SupplierDetail, SupplierDuplicate, SupplierInput, SupplyChoice } from './supplier-models';
+import type { BankAccount, SupplierDetail, SupplierDuplicate, SupplierInput, SupplierItem, SupplyChoice } from './supplier-models';
+import { NAME_ITEMS_PERMISSION, SupplierItems } from './supplier-items';
 import { SuppliersApi } from './suppliers-api';
 
 /** Letters, digits, hyphens and underscores: what a supplier ID may be, as the server judges it. */
@@ -62,11 +63,11 @@ function offeredAndHeld(offered: readonly SupplyChoice[], held: readonly SupplyC
 }
 
 /** The parts of the form that are tables: what the server says about one of them is said above the form. */
-const TABLES = ['bankAccounts', 'termIds', 'contacts', 'documents', 'pictureFileId'] as const;
+const TABLES = ['bankAccounts', 'termIds', 'contacts', 'documents', 'pictureFileId', 'itemIds'] as const;
 
 /**
  * A supplier: its ID, name, status and the date it is active from above seven tabs, the last of which says which manufacturers and item
- * categories it deals in. The currency and its rate are shown from the country and are not saved with the supplier.
+ * categories it deals in, and which items it is named for. The currency and its rate are shown from the country and are not saved with the supplier.
  */
 @Component({
   selector: 'erp-supplier-form',
@@ -85,6 +86,7 @@ const TABLES = ['bankAccounts', 'termIds', 'contacts', 'documents', 'pictureFile
     RecordDocuments,
     Select,
     RecordTerms,
+    SupplierItems,
     Switch,
     Tab,
     TabContent,
@@ -138,6 +140,8 @@ export class SupplierForm {
     documents: new FormControl<readonly DocumentRow[]>([], { nonNullable: true }),
     manufacturerIds: new FormControl<readonly number[]>([], { nonNullable: true }),
     itemCategoryIds: new FormControl<readonly number[]>([], { nonNullable: true }),
+    /** The items the supplier is named for, with their ID and name, which is what the table shows. Saved as their ids. */
+    items: new FormControl<readonly SupplierItem[]>([], { nonNullable: true }),
   });
 
   private readonly isActive = toSignal(this.form.controls.isActive.valueChanges);
@@ -148,6 +152,7 @@ export class SupplierForm {
   private readonly documentsChanged = toSignal(this.form.controls.documents.valueChanges);
   private readonly manufacturersChanged = toSignal(this.form.controls.manufacturerIds.valueChanges);
   private readonly categoriesChanged = toSignal(this.form.controls.itemCategoryIds.valueChanges);
+  private readonly itemsChanged = toSignal(this.form.controls.items.valueChanges);
   private readonly formEvents = toSignal(this.form.events);
 
   protected readonly inactive = computed(() => !(this.isActive() ?? this.form.controls.isActive.value));
@@ -160,9 +165,19 @@ export class SupplierForm {
   protected readonly termIds = computed(() => this.termsChanged() ?? this.form.controls.termIds.value);
   protected readonly contacts = computed(() => this.contactsChanged() ?? this.form.controls.contacts.value);
   protected readonly documents = computed(() => this.documentsChanged() ?? this.form.controls.documents.value);
-  /** How many manufacturers and item categories the supplier deals in, for the tab's badge. */
+  protected readonly items = computed(() => this.itemsChanged() ?? this.form.controls.items.value);
+  /** Whether the person may change which items the supplier is named for: the list is the items' own, so it takes the right to change items. */
+  protected readonly canNameItems = computed(() => this.permissions.can(NAME_ITEMS_PERMISSION));
+  protected readonly itemsDescription = computed(() => {
+    const said = "The same list as the suppliers named in each item's window. An item that names suppliers is asked of those suppliers only.";
+    return this.viewing || this.canNameItems() ? said : `${said} You may not change it: that takes the right to change items.`;
+  });
+  /** How many manufacturers, item categories and items the supplier deals in or is named for, for the tab's badge. */
   protected readonly supplies = computed(
-    () => (this.manufacturersChanged() ?? this.form.controls.manufacturerIds.value).length + (this.categoriesChanged() ?? this.form.controls.itemCategoryIds.value).length,
+    () =>
+      (this.manufacturersChanged() ?? this.form.controls.manufacturerIds.value).length +
+      (this.categoriesChanged() ?? this.form.controls.itemCategoryIds.value).length +
+      this.items().length,
   );
 
   protected readonly pictureBox = injectRecordPicture(
@@ -270,6 +285,7 @@ export class SupplierForm {
         documents: record.documents,
         manufacturerIds: record.manufacturerIds,
         itemCategoryIds: record.itemCategoryIds,
+        items: record.items,
       });
     } else {
       this.proposeCode();
@@ -298,6 +314,11 @@ export class SupplierForm {
   protected setDocuments(documents: readonly DocumentRow[]): void {
     this.form.controls.documents.setValue(documents);
     this.form.controls.documents.markAsDirty();
+  }
+
+  protected setItems(items: readonly SupplierItem[]): void {
+    this.form.controls.items.setValue(items);
+    this.form.controls.items.markAsDirty();
   }
 
   protected removePicture(): void {
@@ -380,6 +401,8 @@ export class SupplierForm {
       // Both lists are always sent: left out, the server keeps the ones it has, and an empty one takes them all away.
       manufacturerIds: value.manufacturerIds,
       itemCategoryIds: value.itemCategoryIds,
+      // The items are the items' own list, so a person who may not change items leaves it out (the server keeps it, and refuses a change to it).
+      ...(this.canNameItems() ? { itemIds: value.items.map((item) => item.id) } : {}),
     };
 
     const record = this.record;

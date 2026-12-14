@@ -526,4 +526,210 @@ public sealed partial class MyMailAccountTests(PlatformFixture platform) : IAsyn
         wrongKey.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         platform.Delivery.All.ShouldBeEmpty();
     }
+
+    // --- a mail server of their own (docs/adr/0054) ---
+
+    private static object OwnServer(
+        string address,
+        string? host = "smtp.example.test",
+        int port = 587,
+        bool useTls = true,
+        string? password = null,
+        string? username = null,
+        long? version = null,
+        string? name = null) => new { address, senderName = name, username, password, version, ownServer = true, host, port, useTls };
+
+    private static async Task<JsonElement> SaveOwnAsync(Visitor person, object body)
+    {
+        using var response = await person.IdentityPutAsync(Account, body);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return await response.ReadJsonAsync();
+    }
+
+    [Fact]
+    public async Task A_person_can_send_through_a_mail_server_of_their_own_whatever_the_organization_does()
+    {
+        // The organization has set nothing up: the person's own server is all it takes.
+        var (person, address) = await PersonAsync();
+
+        using var saved = await person.IdentityPutAsync(Account, OwnServer(address, "SMTP.Example.Test", 587, true, Password, name: "Sales desk"));
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+        (await saved.Content.ReadAsStringAsync(Ct)).ShouldNotContain(Password, Case.Sensitive);
+        var view = await saved.ReadJsonAsync();
+        view.StringProperty("mode").ShouldBe("own");
+        view.StringProperty("organizationMode").ShouldBe("none");
+        view.GetProperty("ownServer").GetBoolean().ShouldBeTrue();
+        view.StringProperty("host").ShouldBe("smtp.example.test", "the name of a server is kept in lower case");
+        view.GetProperty("port").GetInt32().ShouldBe(587);
+        view.GetProperty("useTls").GetBoolean().ShouldBeTrue();
+        view.GetProperty("hasPassword").GetBoolean().ShouldBeTrue();
+        view.GetProperty("needsConfirmation").GetBoolean().ShouldBeFalse("a server of their own proves who they are by letting them in");
+        view.GetProperty("canSend").GetBoolean().ShouldBeTrue();
+
+        using var tested = await person.IdentityPostAsync($"{Account}/test");
+        tested.StatusCode.ShouldBe(HttpStatusCode.NoContent, await tested.Content.ReadAsStringAsync(Ct));
+        var delivered = platform.Delivery.From(address).ShouldHaveSingleItem();
+        delivered.Route.Method.ShouldBe("smtp");
+        delivered.Route.Host.ShouldBe("smtp.example.test");
+        delivered.Route.Port.ShouldBe(587);
+        delivered.Route.UseTls.ShouldBeTrue();
+        delivered.Route.Username.ShouldBe(address);
+        delivered.Route.Password.ShouldBe(Password);
+        delivered.Route.SenderName.ShouldBe("Sales desk");
+        delivered.Route.KeepCopy.ShouldBeTrue("SMTP files nothing, so the person is sent a copy");
+        delivered.Route.ChosenByPerson.ShouldBeTrue("a server the person named is judged again where it is connected to");
+    }
+
+    [Fact]
+    public async Task A_server_of_their_own_is_used_instead_of_the_organizations_and_choosing_the_organizations_way_again_keeps_what_was_named()
+    {
+        await SendThroughAMailServerAsync();
+        var (person, address) = await PersonAsync();
+
+        var own = await SaveOwnAsync(person, OwnServer(address, "mail.personal-provider.test", 2525, true, Password, username: "me-at-provider"));
+        own.StringProperty("mode").ShouldBe("own");
+        own.StringProperty("organizationMode").ShouldBe("smtp", "the organization's way is still told, for the person to choose again");
+        using (var tested = await person.IdentityPostAsync($"{Account}/test"))
+        {
+            tested.StatusCode.ShouldBe(HttpStatusCode.NoContent, await tested.Content.ReadAsStringAsync(Ct));
+        }
+
+        var route = platform.Delivery.From(address).ShouldHaveSingleItem().Route;
+        route.Host.ShouldBe("mail.personal-provider.test", "not the organization's smtp.example.test");
+        route.Port.ShouldBe(2525);
+        route.Username.ShouldBe("me-at-provider");
+
+        // Back to the organization's way: its server is used again, and a password that was given for another place is not carried over to it.
+        using var back = await person.IdentityPutAsync(Account, Settings(address, version: own.GetProperty("version").GetInt64()));
+        back.StatusCode.ShouldBe(HttpStatusCode.OK, await back.Content.ReadAsStringAsync(Ct));
+        var organizations = await back.ReadJsonAsync();
+        organizations.StringProperty("mode").ShouldBe("smtp");
+        organizations.GetProperty("ownServer").GetBoolean().ShouldBeFalse();
+        organizations.GetProperty("hasPassword").GetBoolean().ShouldBeFalse("the password was given for the server of their own");
+        organizations.GetProperty("canSend").GetBoolean().ShouldBeFalse();
+        organizations.StringProperty("host").ShouldBe("mail.personal-provider.test", "what was named is kept, so that choosing it again does not ask for it again");
+        organizations.GetProperty("port").GetInt32().ShouldBe(2525);
+
+        var again = await SaveOwnAsync(person, OwnServer(address, "mail.personal-provider.test", 2525, true, Password, username: "me-at-provider", version: organizations.GetProperty("version").GetInt64()));
+        again.StringProperty("mode").ShouldBe("own");
+    }
+
+    [Fact]
+    public async Task A_saved_password_is_kept_only_while_mail_still_goes_to_the_same_place()
+    {
+        var (person, address) = await PersonAsync();
+        var first = await SaveOwnAsync(person, OwnServer(address, "smtp.example.test", 587, true, Password, username: "mailbox-1"));
+
+        // Nothing typed, nothing about the place changed: the password is kept.
+        var kept = await SaveOwnAsync(person, OwnServer(address, "SMTP.EXAMPLE.TEST", 587, true, username: "mailbox-1", name: "Desk", version: first.GetProperty("version").GetInt64()));
+        kept.GetProperty("hasPassword").GetBoolean().ShouldBeTrue();
+        kept.GetProperty("canSend").GetBoolean().ShouldBeTrue();
+
+        // Another server, another port or another user name: the password would go somewhere its owner did not just choose, so it has to be typed again.
+        var version = kept.GetProperty("version").GetInt64();
+        foreach (var moved in new[]
+        {
+            OwnServer(address, "smtp.other.test", 587, true, username: "mailbox-1", version: version),
+            OwnServer(address, "smtp.example.test", 2525, true, username: "mailbox-1", version: version),
+            OwnServer(address, "smtp.example.test", 587, true, username: "mailbox-2", version: version),
+            OwnServer(address, "smtp.example.test", 587, true, version: version),
+        })
+        {
+            using var refused = await person.IdentityPutAsync(Account, moved);
+            refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync(Ct));
+            (await refused.ReadJsonAsync()).GetProperty("errors").TryGetProperty("password", out _).ShouldBeTrue();
+        }
+
+        // None of that changed what is saved.
+        var unchanged = await (await person.IdentityGetAsync(Account)).ReadJsonAsync();
+        unchanged.StringProperty("host").ShouldBe("smtp.example.test");
+        unchanged.GetProperty("hasPassword").GetBoolean().ShouldBeTrue();
+        unchanged.GetProperty("version").GetInt64().ShouldBe(version);
+
+        // Typed again, it goes to the new place.
+        var moved2 = await SaveOwnAsync(person, OwnServer(address, "smtp.other.test", 587, true, "the-other-password-2", "mailbox-1", version));
+        moved2.StringProperty("host").ShouldBe("smtp.other.test");
+        moved2.GetProperty("canSend").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_mail_server_of_their_own_must_be_a_mail_server_on_the_public_internet()
+    {
+        var (person, address) = await PersonAsync();
+        var refusals = new (string Field, object Body)[]
+        {
+            ("host", OwnServer(address, "localhost", 587, true, Password)),
+            ("host", OwnServer(address, "127.0.0.1", 587, true, Password)),
+            ("host", OwnServer(address, "127.1", 587, true, Password)),
+            ("host", OwnServer(address, "2130706433", 587, true, Password)),
+            ("host", OwnServer(address, "10.0.0.5", 587, true, Password)),
+            ("host", OwnServer(address, "192.168.1.20", 587, true, Password)),
+            ("host", OwnServer(address, "169.254.169.254", 587, true, Password)),
+            ("host", OwnServer(address, "[::1]", 587, true, Password)),
+            ("host", OwnServer(address, "::ffff:10.0.0.5", 587, true, Password)),
+            ("host", OwnServer(address, "mailserver", 587, true, Password)),
+            ("host", OwnServer(address, "mail.office.internal", 587, true, Password)),
+            ("host", OwnServer(address, "printer.local", 587, true, Password)),
+            ("host", OwnServer(address, string.Empty, 587, true, Password)),
+            ("host", OwnServer(address, "smtp.example.test:25", 587, true, Password)),
+            ("host", OwnServer(address, "user@smtp.example.test", 587, true, Password)),
+            ("host", OwnServer(address, "smtp.example.test/path", 587, true, Password)),
+            ("port", OwnServer(address, "smtp.example.test", 5432, true, Password)),
+            ("port", OwnServer(address, "smtp.example.test", 22, true, Password)),
+            ("port", OwnServer(address, "smtp.example.test", 443, true, Password)),
+            ("port", OwnServer(address, "smtp.example.test", 0, true, Password)),
+            ("port", OwnServer(address, "smtp.example.test", 70000, true, Password)),
+            ("useTls", OwnServer(address, "smtp.example.test", 587, false, Password)),
+        };
+
+        foreach (var (field, body) in refusals)
+        {
+            using var response = await person.IdentityPutAsync(Account, body);
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, $"{field}: {JsonSerializer.Serialize(body)}");
+            (await response.ReadJsonAsync()).GetProperty("errors").TryGetProperty(field, out _).ShouldBeTrue($"{field} is what is said to be wrong in {JsonSerializer.Serialize(body)}");
+        }
+
+        // Nothing was saved and nothing is sent.
+        var view = await (await person.IdentityGetAsync(Account)).ReadJsonAsync();
+        view.GetProperty("version").ValueKind.ShouldBe(JsonValueKind.Null);
+        platform.Delivery.All.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task What_is_said_of_a_server_of_their_own_is_taken_only_while_they_use_it()
+    {
+        var (person, address) = await PersonAsync();
+        var own = await SaveOwnAsync(person, OwnServer(address, "smtp.example.test", 587, true, Password));
+
+        // Not using it: whatever the form carries about a server is ignored, even what would be refused if it were used.
+        using var plain = await person.IdentityPutAsync(
+            Account,
+            new { address, senderName = (string?)null, username = (string?)null, password = (string?)null, version = own.GetProperty("version").GetInt64(), ownServer = false, host = "localhost", port = 22, useTls = false });
+        plain.StatusCode.ShouldBe(HttpStatusCode.OK, await plain.Content.ReadAsStringAsync(Ct));
+        var view = await plain.ReadJsonAsync();
+        view.GetProperty("ownServer").GetBoolean().ShouldBeFalse();
+        view.StringProperty("host").ShouldBe("smtp.example.test");
+        view.GetProperty("port").GetInt32().ShouldBe(587);
+        view.GetProperty("useTls").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task The_internal_send_goes_through_the_server_of_their_own_and_not_the_organizations()
+    {
+        await SendThroughAMailServerAsync();
+        var (person, address) = await PersonAsync();
+
+        // First through the organization's server, then the person names their own: what another service sends as them follows.
+        using var plain = await person.IdentityPutAsync(Account, Settings(address, Password));
+        var organizations = await plain.ReadJsonAsync();
+        var mine = await SaveOwnAsync(person, OwnServer(address, "mail.personal-provider.test", 587, true, Password, version: organizations.GetProperty("version").GetInt64()));
+        mine.GetProperty("canSend").GetBoolean().ShouldBeTrue();
+
+        using var sent = await InternalSendAsync(Mail(person.User.Id, $"test-{Guid.NewGuid():N}"));
+        sent.StatusCode.ShouldBe(HttpStatusCode.OK, await sent.Content.ReadAsStringAsync(Ct));
+        var delivered = platform.Delivery.From(address).ShouldHaveSingleItem();
+        delivered.Route.Host.ShouldBe("mail.personal-provider.test");
+        delivered.Route.ChosenByPerson.ShouldBeTrue();
+        delivered.Message.To.ShouldBe("buyer@supplier-office.example.test");
+    }
 }

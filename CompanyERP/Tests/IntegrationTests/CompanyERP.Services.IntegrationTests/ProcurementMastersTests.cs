@@ -709,4 +709,157 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         using var saved = await buyer.PutAsync(At(Items, item.Id()), new { code = "ITM-1", name = "Breather", manufacturerId = manufacturer.Id(), supplierIds = new[] { supplier.Id(), other.Id() }, version }, world.Company, world.Branch);
         saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
     }
+
+    // ---- the same link, written from the supplier's window ---------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_supplier_is_named_for_items_from_its_own_window_and_the_item_names_it_back_and_a_form_that_leaves_the_list_out_keeps_it()
+    {
+        var world = await SetUpAsync();
+        var first = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather" });
+        var second = await CreateAsync(world, Items, new { code = "ITM-2", name = "Relief valve" });
+        var supplier = await SupplierAsync(world, "Falcon Fittings", new { itemIds = new[] { first.Id() } });
+        var code = supplier.StringProperty("code")!;
+
+        // The supplier names the item by its ID and name; the item names the supplier by its ID, and an enquiry for the item goes to it.
+        LongsOf(supplier, "itemIds").ShouldBe([first.Id()]);
+        supplier.GetProperty("items").EnumerateArray().Select(row => (row.Id(), row.StringProperty("code"), row.StringProperty("name"))).ShouldBe([(first.Id(), "ITM-1", "Breather")]);
+        var named = await ReadAsync(world, At(Items, first.Id()));
+        named.GetProperty("suppliers").EnumerateArray().Select(row => row.StringProperty("code")).ShouldBe([code]);
+        (await ReadAsync(world, $"{At(Items, first.Id())}/suppliers")).StringProperty("basis").ShouldBe("item");
+        named.Version().ShouldNotBe(first.Version(), "the item has changed, so a window of it that was open before is out of date");
+
+        // A client that does not know the list cannot wipe it.
+        var kept = await SaveAsync(world, Suppliers, supplier.Id(), new { code, name = "Falcon Fittings (renamed)", activeFrom = Since, version = supplier.Version() });
+        LongsOf(kept, "itemIds").ShouldBe([first.Id()]);
+
+        // One item taken away and another added in the same save: both items say so.
+        var moved = await SaveAsync(world, Suppliers, supplier.Id(), new { code, name = "Falcon Fittings", activeFrom = Since, itemIds = new[] { second.Id() }, version = kept.Version() });
+        LongsOf(moved, "itemIds").ShouldBe([second.Id()]);
+        (await ReadAsync(world, At(Items, first.Id()))).GetProperty("suppliers").GetArrayLength().ShouldBe(0);
+        (await ReadAsync(world, At(Items, second.Id()))).GetProperty("suppliers").EnumerateArray().Select(row => row.Id()).ShouldBe([supplier.Id()]);
+
+        // An empty list takes them all away.
+        var cleared = await SaveAsync(world, Suppliers, supplier.Id(), new { code, name = "Falcon Fittings", activeFrom = Since, itemIds = Array.Empty<long>(), version = moved.Version() });
+        LongsOf(cleared, "itemIds").ShouldBeEmpty();
+        (await ReadAsync(world, At(Items, second.Id()))).GetProperty("suppliers").GetArrayLength().ShouldBe(0);
+
+        // The window of an item that was open before the supplier changed its list is refused, rather than undoing what was done.
+        await RefusedSaveAsync(world, Items, first.Id(), new { code = "ITM-1", name = "Breather", version = first.Version() }, HttpStatusCode.Conflict, "conflict.stale_record");
+    }
+
+    [Fact]
+    public async Task A_supplier_is_named_only_for_items_that_exist_and_are_offered_and_keeps_one_that_is_switched_off_and_one_that_is_deleted_comes_back_with_the_item()
+    {
+        var world = await SetUpAsync();
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather" });
+        var other = await CreateAsync(world, Items, new { code = "ITM-2", name = "Relief valve" });
+        var supplier = await SupplierAsync(world, "Falcon Fittings", new { itemIds = new[] { item.Id() } });
+        var code = supplier.StringProperty("code")!;
+        object Form(long[] items, uint version) => new { code, name = "Falcon Fittings", activeFrom = Since, itemIds = items, version };
+
+        // A choice that is new must exist and be offered.
+        await RefusedSaveAsync(world, Suppliers, supplier.Id(), Form([item.Id(), 123_456_789L], supplier.Version()), HttpStatusCode.BadRequest, "supplier.item_unavailable");
+        await PostAsync(world, $"{At(Items, other.Id())}/deactivate");
+        await RefusedSaveAsync(world, Suppliers, supplier.Id(), Form([item.Id(), other.Id()], supplier.Version()), HttpStatusCode.BadRequest, "supplier.item_unavailable");
+
+        // An item the supplier is named for may be switched off, and stays named: the window can say what it is, and a save may keep it.
+        await PostAsync(world, $"{At(Items, item.Id())}/deactivate");
+        var read = await ReadAsync(world, At(Suppliers, supplier.Id()));
+        read.GetProperty("items").EnumerateArray().Select(row => (row.Id(), row.GetProperty("isActive").GetBoolean())).ShouldBe([(item.Id(), false)]);
+        var kept = await SaveAsync(world, Suppliers, supplier.Id(), Form([item.Id()], read.Version()));
+        LongsOf(kept, "itemIds").ShouldBe([item.Id()]);
+
+        // A deleted item is not shown, a save does not take it away, and it is named again when it is brought back.
+        await DeleteAsync(world, Items, item.Id());
+        var hidden = await ReadAsync(world, At(Suppliers, supplier.Id()));
+        LongsOf(hidden, "itemIds").ShouldBeEmpty();
+        var saved = await SaveAsync(world, Suppliers, supplier.Id(), Form([], hidden.Version()));
+        LongsOf(saved, "itemIds").ShouldBeEmpty();
+        await PostAsync(world, $"{At(Items, item.Id())}/restore");
+        LongsOf(await ReadAsync(world, At(Suppliers, supplier.Id())), "itemIds").ShouldBe([item.Id()]);
+    }
+
+    [Fact]
+    public async Task Naming_an_item_on_a_supplier_takes_the_right_to_change_items_but_saving_the_supplier_as_it_is_does_not()
+    {
+        var world = await SetUpAsync();
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather" });
+        var supplier = await SupplierAsync(world, "Falcon Fittings");
+        var code = supplier.StringProperty("code")!;
+
+        // A person who may change suppliers and not items.
+        var clerk = await AdminPerson.CreateAsync(platform, Records(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page));
+        clerk.UseCompany(world.Company);
+        clerk.AddBranch(world.Company, world.Branch);
+
+        Task<HttpResponseMessage> SaveAsClerkAsync(string name, long[]? items, uint version)
+        {
+            var body = new Dictionary<string, object?> { ["code"] = code, ["name"] = name, ["activeFrom"] = Since, ["version"] = version };
+            if (items is not null)
+            {
+                body["itemIds"] = items;
+            }
+
+            return clerk.PutAsync(At(Suppliers, supplier.Id()), body, world.Company, world.Branch);
+        }
+
+        using (var refused = await SaveAsClerkAsync("Falcon Fittings", [item.Id()], supplier.Version()))
+        {
+            await refused.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
+        }
+
+        // The form without the list, or with the list as it is, is theirs to save.
+        JsonElement saved;
+        using (var plain = await SaveAsClerkAsync("Falcon Fittings and Sons", null, supplier.Version()))
+        {
+            plain.StatusCode.ShouldBe(HttpStatusCode.OK, await plain.Content.ReadAsStringAsync(Ct));
+            saved = await plain.ReadJsonAsync();
+        }
+
+        using (var same = await SaveAsClerkAsync("Falcon Fittings", [], saved.Version()))
+        {
+            same.StatusCode.ShouldBe(HttpStatusCode.OK, await same.Content.ReadAsStringAsync(Ct));
+            saved = await same.ReadJsonAsync();
+        }
+
+        // Given the right to change items, they may.
+        clerk.Allow(PermissionCodes.Procurement.Basic.Items.Item.Edit);
+        using var allowed = await SaveAsClerkAsync("Falcon Fittings", [item.Id()], saved.Version());
+        allowed.StatusCode.ShouldBe(HttpStatusCode.OK, await allowed.Content.ReadAsStringAsync(Ct));
+        LongsOf(await allowed.ReadJsonAsync(), "itemIds").ShouldBe([item.Id()]);
+    }
+
+    [Fact]
+    public async Task Naming_items_on_a_supplier_is_in_the_log_of_the_supplier_and_of_each_item_and_names_a_supplier_only_by_its_id()
+    {
+        var world = await SetUpAsync();
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather" });
+        var other = await SupplierAsync(world, "Another Trading LLC");
+        var otherCode = other.StringProperty("code")!;
+        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", supplierIds = new[] { other.Id() }, version = item.Version() });
+        var supplier = await SupplierAsync(world, "Secret Trading LLC");
+        var supplierCode = supplier.StringProperty("code")!;
+
+        var seen = await ActivityWatch.DuringAsync(
+            platform,
+            async () => await SaveAsync(world, Suppliers, supplier.Id(), new { code = supplierCode, name = "Secret Trading LLC", activeFrom = Since, itemIds = new[] { item.Id() }, version = supplier.Version() }));
+
+        // The supplier's own log says which items, by their IDs.
+        var aboutSupplier = seen.Where(entry => entry.Entity == "Supplier" && entry.Description.StartsWith("Updated the items", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        aboutSupplier.Description.ShouldBe("Updated the items of Supplier 'Secret Trading LLC'");
+        aboutSupplier.New!.Value.GetRawText().ShouldContain("ITM-1");
+
+        // The item's own log says its suppliers as they were and as they are, by their IDs and by nothing else.
+        var aboutItem = seen.Where(entry => entry.Entity == "Item").ShouldHaveSingleItem();
+        (aboutItem.Type, aboutItem.Module, aboutItem.Section, aboutItem.RecordId).ShouldBe(("Update", "Procurement", "Basic", ActivityWatch.Id(item.Id())));
+        aboutItem.Description.ShouldBe("Updated the suppliers of Item 'Breather'");
+        var before = aboutItem.Old!.Value.GetRawText();
+        var after = aboutItem.New!.Value.GetRawText();
+        before.ShouldContain(otherCode);
+        before.ShouldNotContain(supplierCode);
+        after.ShouldContain(otherCode);
+        after.ShouldContain(supplierCode);
+        (before + after).ShouldNotContain("Trading", Case.Insensitive);
+    }
 }

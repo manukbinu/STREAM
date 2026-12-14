@@ -1,7 +1,7 @@
 <erp-page>
   <erp-page-header
-    heading="Mail"
-    description="The address that mail goes out from when you send something yourself, such as an enquiry to a supplier, so that the replies come to you."
+    heading="Mail configuration"
+    description="Where the mail you send yourself comes from, such as an enquiry to a supplier, so that the replies come to you. It is yours: every person has their own."
   />
 
   @switch (status()) {
@@ -34,36 +34,52 @@
             <erp-alert tone="danger" heading="Your mail settings were not saved">{{ message }}</erp-alert>
           }
 
-          <erp-card heading="Your mail" subheading="Mail to suppliers goes out from your own address, not from the company's.">
-            <erp-form-grid columns="1">
-              <erp-text-input
-                label="Email address"
-                type="email"
-                inputmode="email"
-                autocomplete="email"
-                formControlName="address"
-                hint="Where your mail comes from, and where the replies go."
-              />
-              <erp-text-input
-                label="Sender name"
-                autocomplete="off"
-                formControlName="senderName"
-                [placeholder]="namePlaceholder()"
-                [hint]="nameHint()"
-              />
-              @if (showUsername()) {
+          <erp-card heading="Sending" subheading="Mail to suppliers goes out from your own address, not from the company's.">
+            <div class="stack">
+              <erp-radio-group label="Send with" [options]="ways()" formControlName="way" />
+              <erp-form-grid>
+                <erp-text-input
+                  label="Email address"
+                  type="email"
+                  inputmode="email"
+                  autocomplete="email"
+                  formControlName="address"
+                  hint="Where your mail comes from, and where the replies go."
+                />
+                <erp-text-input
+                  label="Sender name"
+                  autocomplete="off"
+                  formControlName="senderName"
+                  [placeholder]="namePlaceholder()"
+                  [hint]="nameHint()"
+                />
+              </erp-form-grid>
+            </div>
+          </erp-card>
+
+          @if (own()) {
+            <erp-card heading="Mail server" subheading="Your mail provider gives you these. For Gmail: smtp.gmail.com, port 587, and an app password.">
+              <erp-form-grid>
+                <erp-text-input label="Server" autocomplete="off" hint="For example, smtp.gmail.com" formControlName="host" />
+                <erp-text-input label="Port" inputmode="numeric" autocomplete="off" hint="Usually 587." formControlName="port" />
+                <erp-text-input label="User name" autocomplete="off" hint="Usually your email address. Leave it empty if it is the same." formControlName="username" />
+                <erp-password-input label="Password" autocomplete="new-password" formControlName="password" [hint]="passwordHint()" />
+                <erp-checkbox erpFormSpan="full" label="Use a secure connection (TLS)" hint="Leave this on: a mail server of your own must use a secure connection." formControlName="useTls" />
+              </erp-form-grid>
+            </erp-card>
+          } @else if (showMailbox()) {
+            <erp-card heading="Your mailbox" subheading="The company's mail server asks for the user name and password of your mailbox.">
+              <erp-form-grid columns="1">
                 <erp-text-input
                   label="Mailbox user name"
                   autocomplete="off"
                   formControlName="username"
                   hint="Leave empty if it is the same as your address."
                 />
-              }
-              @if (showPassword()) {
                 <erp-password-input label="Password" autocomplete="new-password" formControlName="password" [hint]="passwordHint()" />
-              }
-            </erp-form-grid>
-          </erp-card>
+              </erp-form-grid>
+            </erp-card>
+          }
 
           <div class="footer">
             <p class="status" role="status">{{ saveStatus() }}</p>

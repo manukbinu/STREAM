@@ -26,4 +26,7 @@ public sealed class EmailOptions
 
     /// <summary>A folder to write messages into instead of sending them. For development: a reset link in a file is as good as the account.</summary>
     public string? PickupDirectory { get; set; }
+
+    /// <summary>What a person may name as a mail server of their own (docs/adr/0054).</summary>
+    public OwnServerOptions OwnServer { get; set; } = new();
 }

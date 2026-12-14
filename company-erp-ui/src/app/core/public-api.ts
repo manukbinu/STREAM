@@ -50,6 +50,9 @@ export { CONTEXT_STORAGE, WorkingContextStore, type ContextChangeResult, type Co
 
 export { INBOX_POLL_MS, InboxStore, type InboxNotification } from './inbox/inbox-store';
 
+export { ITEM_CREATOR, type ItemCreator, type MadeItem, type NewItemRequest } from './links/item-creator';
+export { MAIL_ACCOUNT_PAGE } from './links/mail-account-page';
+
 export { MAIL_SETTINGS_ROUTE, MailAccountApi, type MailAccount, type MailMode, type SaveMailAccountInput } from './mail/mail-account-api';
 export { STALE_WORDS as STALE_MAIL_WORDS, isStaleMail, mailFailureText, needsMailSetup } from './mail/mail-words';
 

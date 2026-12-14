@@ -28,4 +28,20 @@ describe('SuppliersApi', () => {
     expect(manufacturers).toHaveBeenCalledWith([{ id: 1, name: 'Acme Fasteners' }]);
     expect(categories).toHaveBeenCalledWith([{ id: 2, name: 'Fasteners' }]);
   });
+
+  it('searches the active items by what was typed, a few at a time, and asks for the first ones when nothing was', () => {
+    const found = vi.fn();
+    api.findItems('  hex bolt ').subscribe(found);
+    const typed = http.expectOne((request) => request.url === '/api/v1/procurement/items/options');
+    expect(typed.request.params.get('search')).toBe('hex bolt');
+    expect(typed.request.params.get('take')).toBe('50');
+    typed.flush([{ id: 31, code: 'ITM-00031', name: 'Hex bolt M8', unitId: 1, unitCode: 'EA' }]);
+
+    api.findItems('').subscribe();
+    const nothing = http.expectOne((request) => request.url === '/api/v1/procurement/items/options');
+    expect(nothing.request.params.has('search')).toBe(false);
+    nothing.flush([]);
+
+    expect(found).toHaveBeenCalledWith([{ id: 31, code: 'ITM-00031', name: 'Hex bolt M8', unitId: 1, unitCode: 'EA' }]);
+  });
 });

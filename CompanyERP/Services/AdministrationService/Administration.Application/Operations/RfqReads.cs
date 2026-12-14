@@ -2,6 +2,7 @@ using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Common;
 using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.SharedKernel.Paging;
 using CompanyERP.SharedKernel.Results;
@@ -232,6 +233,15 @@ internal static class RfqReads
                 .ToDictionaryAsync(unit => unit.Id, unit => (unit.Code, unit.Name), cancellationToken);
         var resolved = await suppliers.ResolveAsync(itemIds, cancellationToken);
 
+        // A line that has no item yet is going to be given one, and the manufacturer its file names for it is what the item starts with: found here, in the words the company knows its
+        // manufacturers by, exactly as the lines that ask for a new item find it (an RFQ that has all its items reads nothing more).
+        var named = lines
+            .Where(line => line.ItemId is null && ProcurementText.Tidy(line.ManufacturerName) is not null)
+            .Select(line => ProcurementText.Normalize(line.ManufacturerName))
+            .Distinct()
+            .ToList();
+        var makers = await ManufacturerNames.FindAsync(db, named, activeOnly: true, cancellationToken);
+
         var files = await db.RfqFiles.AsNoTracking()
             .Where(file => file.RfqId == id)
             .OrderBy(file => file.Id)
@@ -286,7 +296,10 @@ internal static class RfqReads
                 line.ManufacturerName,
                 line.PartNumber,
                 line.Extras(),
-                line.ItemId is { } resolvedItem ? resolved.GetValueOrDefault(resolvedItem) : null))],
+                line.ItemId is { } resolvedItem ? resolved.GetValueOrDefault(resolvedItem) : null,
+                line.ItemId is null && ProcurementText.Tidy(line.ManufacturerName) is not null && makers.GetValueOrDefault(ProcurementText.Normalize(line.ManufacturerName)) is { Count: 1 } found
+                    ? found.Single()
+                    : null))],
             files,
             import is null ? null : RfqImportErrors.Detail(import),
             rfq.BranchId,

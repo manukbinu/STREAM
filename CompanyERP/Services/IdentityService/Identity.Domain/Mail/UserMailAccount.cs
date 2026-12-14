@@ -3,7 +3,8 @@ using CompanyERP.SharedKernel.Entities;
 namespace CompanyERP.Identity.Domain.Mail;
 
 /// <summary>What a person gives for their own mail. The password arrives already encrypted.</summary>
-public sealed record UserMailSettings(string Address, string SenderName, string? Username, string? ProtectedPassword);
+/// <param name="OwnServer">The person sends through a mail server of their own (<paramref name="Host"/>, <paramref name="Port"/>, <paramref name="UseTls"/>) and not the organization's way (docs/adr/0054).</param>
+public sealed record UserMailSettings(string Address, string SenderName, string? Username, string? ProtectedPassword, bool OwnServer = false, string? Host = null, int Port = 587, bool UseTls = true);
 
 /// <summary>What came of a code a person typed to confirm their address.</summary>
 public enum MailCodeCheck
@@ -16,9 +17,11 @@ public enum MailCodeCheck
 }
 
 /// <summary>
-/// A person's own mail: the address the system sends from when they send something themselves (an enquiry to a supplier), and what it takes to do so. One per person. How the system reaches the
-/// mail server is the organization's (<see cref="MailConfiguration"/>); this is only who the person is there: their address and the name beside it, and, where the organization's server wants
-/// it, the user name and password of their mailbox. The password is stored encrypted and never leaves the server.
+/// A person's own mail: the address the system sends from when they send something themselves (an enquiry to a supplier), and what it takes to do so. One per person. By default how the system
+/// reaches the mail server is the organization's (<see cref="MailConfiguration"/>); this is then only who the person is there: their address and the name beside it, and, where the organization's
+/// server wants it, the user name and password of their mailbox. A person may instead name a mail server of their own (<see cref="OwnServer"/>: its name, port and security, and their user name and
+/// password there), as the organization does on its Mail Configuration screen; where they send is then no business of the organization's (docs/adr/0054). The password is stored encrypted and
+/// never leaves the server.
 /// Where the organization sends through Microsoft 365 the system can send as any mailbox of the organization, so the address has to be proved to be the person's own: a code is emailed to it and
 /// typed back. Only a hash of the code is kept; it works once, for a short while, and only a few tries. Changing the address ends the proof.
 /// Not audited column by column: it holds a secret and a code, and changing it is the person's own business; sending as the person is recorded where it is done (in the RFQ).
@@ -52,6 +55,17 @@ public sealed class UserMailAccount : AuditableEntity
 
     [SensitiveData]
     public string? ProtectedPassword { get; private set; }
+
+    /// <summary>The person sends through the mail server named below and not the organization's way.</summary>
+    public bool OwnServer { get; private set; }
+
+    /// <summary>The name of the mail server of their own. Kept while <see cref="OwnServer"/> is off, so that turning it on again does not ask for it again.</summary>
+    public string? Host { get; private set; }
+
+    public int Port { get; private set; } = 587;
+
+    /// <summary>Whether the connection to the server of their own is made secure (STARTTLS).</summary>
+    public bool UseTls { get; private set; } = true;
 
     /// <summary>When the person proved the address is theirs; null while it is not proved, and again when the address changes.</summary>
     public DateTimeOffset? ConfirmedAt { get; private set; }
@@ -89,6 +103,29 @@ public sealed class UserMailAccount : AuditableEntity
         SenderName = settings.SenderName;
         Username = settings.Username;
         ProtectedPassword = settings.ProtectedPassword;
+        OwnServer = settings.OwnServer;
+        Host = settings.Host;
+        Port = settings.Port;
+        UseTls = settings.UseTls;
+    }
+
+    /// <summary>
+    /// Whether the password that is saved would still go to the place the person now names. A saved password belongs to the place it was given for: it is kept only while mail still goes
+    /// there, that is the organization's way as before, or the same mail server of their own, with the same security and for the same mailbox. Otherwise it has to be typed again, so that a
+    /// saved password can never be sent to a server its owner did not choose just now (a stolen session could otherwise point it at a machine of its own).
+    /// </summary>
+    public bool KeepsPasswordFor(UserMailSettings next)
+    {
+        if (OwnServer != next.OwnServer)
+        {
+            return false;
+        }
+
+        return !OwnServer
+            || (string.Equals(Host?.Trim(), next.Host?.Trim(), StringComparison.OrdinalIgnoreCase)
+                && Port == next.Port
+                && UseTls == next.UseTls
+                && string.Equals(Username ?? Address, next.Username ?? next.Address, StringComparison.Ordinal));
     }
 
     /// <summary>What a code is bound to, so that a code sent for one address proves nothing about another.</summary>

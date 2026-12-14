@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormSubmittedEvent, ReactiveFormsModule, Validators, type ValidationErrors, type ValidatorFn } from '@angular/forms';
 import { ApiError } from '@erp/core';
@@ -40,6 +40,7 @@ import { RfqFiles } from './rfq-files';
 import { RfqImportPanel } from './rfq-import-panel';
 import type { RfqEnquiryPlan } from './rfq-enquiry-models';
 import { RfqLines } from './rfq-lines';
+import { RfqNewItems, type NewItemsOutcome } from './rfq-new-items';
 import { RfqSuppliers, type RfqIdentity } from './rfq-suppliers';
 import { canChange, lineInputOf, lineRowOf, rfqStatus, type CustomerChoice, type RfqDetail, type RfqFile, type RfqInput, type RfqLineRow } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
@@ -158,9 +159,12 @@ export class RfqForm {
   private readonly permissions = inject(PERMISSION_CHECKER);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmService);
+  private readonly newItems = inject(RfqNewItems);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   protected readonly context = injectRecordModal<RfqDetail, RfqDetail>();
+  /** The window is still open: the Item windows are not opened for one that has gone. */
+  private here = true;
 
   /** The RFQ as the server last said it. Null while a new one is being made. */
   protected readonly record = signal<RfqDetail | null>(this.context.record);
@@ -234,7 +238,7 @@ export class RfqForm {
   // --- what the buttons of the window do -----------------------------------------------------------------------------------------------
 
   /** What the window is doing for the person, while it is doing it: one thing at a time. */
-  protected readonly acting = signal<'submit' | 'approve' | 'return' | 'check' | null>(null);
+  protected readonly acting = signal<'submit' | 'approve' | 'return' | 'check' | 'items' | null>(null);
   /** What the last thing the person asked for was refused with, in words. */
   protected readonly problem = signal<readonly string[]>([]);
   /** What a submit was refused for (`rfq.not_ready`): newer than what the RFQ was opened with, so it is what the list says. */
@@ -260,6 +264,11 @@ export class RfqForm {
   });
   /** Whether the person may say they looked at what the reading of the files asked to be looked at. */
   protected readonly canCheck = computed(() => this.permissions.can(OPERATIONS_PERMISSIONS.rfq.edit));
+  /**
+   * The lines that have no item can be completed in the Item window: for an RFQ that is saved (the items are named on lines the server knows), that the person may
+   * change, and who may make items where the application can open the window.
+   */
+  protected readonly canAddItems = computed(() => this.record() !== null && this.canEdit() && this.newItems.canMake());
 
   /** The customers an RFQ can be made for. What only shows the RFQ holds (a view, one that cannot be changed) asks for nothing: it names its own customer. */
   private readonly customers = toSignal(this.editable() ? this.api.customers().pipe(catchError(() => of<readonly CustomerChoice[]>([]))) : of<readonly CustomerChoice[]>([]), {
@@ -290,6 +299,8 @@ export class RfqForm {
   protected readonly upload = (file: File) => this.api.upload(file);
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.here = false));
+
     const rfq = this.record();
     if (rfq !== null) {
       this.fill(rfq);
@@ -473,20 +484,12 @@ export class RfqForm {
       async () => {
         let rfq = this.record() as RfqDetail;
         if (this.form.dirty) {
-          this.form.markAllAsTouched();
-          if (this.form.invalid) {
-            this.revealWhatIsWrong();
+          const saved = await this.saveUnsaved();
+          if (saved === null) {
             return null;
           }
 
-          const saved = await this.persist(this.form.getRawValue());
-          if (!saved.ok) {
-            this.showRefusal(saved);
-            return null;
-          }
-
-          rfq = saved.value as RfqDetail;
-          this.adopt(rfq);
+          rfq = saved;
           if (rfq.submitProblems.length > 0) {
             this.notifications.info('RFQ saved. Put right what is listed, then submit it.');
             this.context.modal.notifySaved(rfq);
@@ -548,6 +551,104 @@ export class RfqForm {
       this.problem.set([refusalWords(ApiError.from(error), this.form.dirty)]);
     } finally {
       this.acting.set(null);
+    }
+  }
+
+  /**
+   * Saves what the person changed and did not save, and shows the RFQ as that save answered. Null when that cannot be done: the form is not right (the first tab says
+   * what is wrong) or the server refused it (said as Save says it).
+   */
+  private async saveUnsaved(): Promise<RfqDetail | null> {
+    this.form.markAllAsTouched();
+    if (this.form.invalid) {
+      this.revealWhatIsWrong();
+      return null;
+    }
+
+    const saved = await this.persist(this.form.getRawValue());
+    if (!saved.ok) {
+      this.showRefusal(saved);
+      return null;
+    }
+
+    const rfq = saved.value as RfqDetail;
+    this.adopt(rfq);
+    return rfq;
+  }
+
+  /**
+   * Makes the items the lines still lack in the Item window, one item after another, as an import does (`RfqNewItems`, docs/adr/0053): the lines whose window was closed,
+   * those a person who could not make items left, those that were typed. What was changed and not saved is saved first, as Submit does, so that the windows are for the
+   * lines as they are now; a save that is refused stops it, and says why as Save does. The items are named on the lines by the RFQ's own save, and the window then shows
+   * the RFQ as the server says it is. It is busy meanwhile, so that it is not closed from under the windows.
+   */
+  protected async addMissingItems(): Promise<void> {
+    const rfq = this.record();
+    if (rfq === null || this.acting() !== null) {
+      return;
+    }
+
+    this.acting.set('items');
+    this.context.modal.setBusy(true);
+    this.problem.set([]);
+    try {
+      if (this.form.dirty) {
+        const saved = await this.saveUnsaved();
+        if (saved === null) {
+          return;
+        }
+        this.context.modal.notifySaved(saved);
+      }
+
+      const outcome = await this.makeItems(rfq.id);
+      // When windows were closed without saving and nothing else was done, nothing is different. Otherwise the items have been named, or nothing could be done at all (which
+      // can be because somebody moved the RFQ on meanwhile): the window shows it as the server says it is now.
+      if (this.here && (outcome.made > 0 || outcome.left === 0)) {
+        await this.readAgain(rfq.id);
+      }
+    } finally {
+      this.acting.set(null);
+      this.context.modal.setBusy(false);
+      if (this.here) {
+        this.keepFocus();
+      }
+    }
+  }
+
+  /**
+   * The button that was pressed is gone once every line has its item, and focus goes with it, to the page behind the window, where a person who works with the keyboard
+   * would find themselves. So when that has happened it is put on the tab they are on.
+   */
+  private keepFocus(): void {
+    afterNextRender(
+      () => {
+        const doc = this.host.nativeElement.ownerDocument;
+        if (doc.activeElement === null || doc.activeElement === doc.body) {
+          this.host.nativeElement.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private async makeItems(rfqId: number): Promise<NewItemsOutcome> {
+    try {
+      return await this.newItems.complete(rfqId, () => this.here);
+    } catch {
+      // What went wrong was said where it happened; what the server holds now is what the window shows next.
+      return { made: 0, left: 0 };
+    }
+  }
+
+  /** Shows the RFQ as the server says it is now: with the items named on its lines, or where it stands if somebody else moved it on. */
+  private async readAgain(rfqId: number): Promise<void> {
+    try {
+      const fresh = await firstValueFrom(this.api.get(rfqId));
+      this.adopt(fresh);
+      this.context.modal.notifySaved(fresh);
+    } catch (error) {
+      const why = ApiError.from(error).message.trim();
+      this.problem.set([`The RFQ could not be read again: ${why}${/[.!?]$/.test(why) ? '' : '.'} Close it and open it again to see its lines.`]);
     }
   }
 

@@ -104,8 +104,11 @@ public sealed class ManifestTests
         nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
         nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type"]);
         nodes.Where(node => node.ParentCode == "operations.activity").Select(node => node.Name).ShouldBe(["RFQ"]);
-        nodes.Where(node => node.ParentCode == "operations.settings").Select(node => node.Name).ShouldBe(["Branch-wise Settings", "RFQ Settings"]);
+        nodes.Where(node => node.ParentCode == "operations.settings").Select(node => node.Name).ShouldBe(["Branch-wise Settings", "RFQ Settings", "Mail Configuration"]);
         nodes.ShouldNotContain(node => node.ParentCode == "operations.report");
+
+        // Each person's own mail (docs/adr/0054): a page to find it from, with nothing to grant but to see it, because what it saves is the person's own.
+        nodes.Single(node => node.Code == "operations.settings.mail-configuration.mail-configuration").Actions.ShouldBe(["view"]);
 
         // The RFQ is the one page that can also be sent: it has the usual actions of a page of records and the one to send it on (docs/adr/0044).
         Manifest("operations").Nodes().Single(node => node.Code == "operations.activity.rfqs.rfq").Actions
@@ -241,6 +244,7 @@ public sealed class ManifestTests
         ["operations.activity.rfqs"] = "file-question",
         ["operations.settings.branch-settings"] = "sliders-horizontal",
         ["operations.settings.rfq-settings"] = "sliders-horizontal",
+        ["operations.settings.mail-configuration"] = "mail",
         ["procurement"] = "shopping-cart",
         ["procurement.basic"] = "layers",
         ["procurement.activity"] = "clock",
@@ -299,6 +303,7 @@ public sealed class ManifestTests
         ["operations.activity.rfqs.rfq"] = "/operations/rfqs",
         ["operations.settings.branch-settings.branch-settings"] = "/operations/branch-settings",
         ["operations.settings.rfq-settings.rfq-settings"] = "/operations/rfq-settings",
+        ["operations.settings.mail-configuration.mail-configuration"] = "/operations/mail-configuration",
         ["procurement.basic.items.item"] = "/procurement/items",
         ["procurement.basic.item-categories.item-category"] = "/procurement/item-categories",
         ["procurement.basic.manufacturers.manufacturer"] = "/procurement/manufacturers",

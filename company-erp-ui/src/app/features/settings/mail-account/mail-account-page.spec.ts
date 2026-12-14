@@ -11,9 +11,14 @@ const ADDRESS = 'ada@example.test';
 
 const account = (overrides: Partial<MailAccount> = {}): MailAccount => ({
   mode: 'smtp',
+  organizationMode: 'smtp',
   address: ADDRESS,
   senderName: 'Ada Lovelace',
   username: null,
+  ownServer: false,
+  host: null,
+  port: 587,
+  useTls: true,
   hasPassword: true,
   needsPassword: true,
   needsConfirmation: false,
@@ -32,7 +37,7 @@ const account = (overrides: Partial<MailAccount> = {}): MailAccount => ({
 const FRESH = account({ address: null, senderName: null, hasPassword: false, canSend: false, problem: 'You have not set up your own mail yet. Open Settings, Mail and enter your address.', version: null });
 
 const unconfirmed = (overrides: Partial<MailAccount> = {}): MailAccount =>
-  account({ mode: 'microsoft365', needsPassword: false, needsConfirmation: true, isConfirmed: false, hasPassword: false, canSend: false, problem: 'Your mail address has not been confirmed yet.', ...overrides });
+  account({ mode: 'microsoft365', organizationMode: 'microsoft365', needsPassword: false, needsConfirmation: true, isConfirmed: false, hasPassword: false, canSend: false, problem: 'Your mail address has not been confirmed yet.', ...overrides });
 
 const refusal = (status: number, code: string, message = 'The server says so.', fieldErrors: Record<string, string[]> = {}) => throwError(() => new ApiError(status, code, message, fieldErrors));
 
@@ -91,11 +96,12 @@ describe('MailAccountPage', () => {
   });
 
   describe('the page', () => {
-    it('is the page of Mail, which says that mail to suppliers goes out from the person\'s own address', async () => {
+    it('is the page of the person\'s own mail configuration, which says that mail to suppliers goes out from their own address', async () => {
       const { element } = await open();
 
-      expect(headingText(element)).toBe('Mail');
-      expect(textOf(element)).toContain('Your mail');
+      expect(headingText(element)).toBe('Mail configuration');
+      expect(textOf(element)).toContain('every person has their own');
+      expect(textOf(element)).toContain('Sending');
       expect(textOf(element)).toContain('Mail to suppliers goes out from your own address');
     });
 
@@ -140,7 +146,7 @@ describe('MailAccountPage', () => {
     });
 
     it('says that the administrator has not set up sending, when nothing is set up', async () => {
-      const { element } = await open(account({ mode: 'none', needsPassword: false, canSend: false, problem: 'The system has no mail service set up.' }));
+      const { element } = await open(account({ mode: 'none', organizationMode: 'none', needsPassword: false, canSend: false, problem: 'The system has no mail service set up.' }));
 
       expect(alerts(element)[0]).toContain('Your administrator has not set up email sending yet.');
       expect(alerts(element)[0]).not.toContain('The system has no mail service set up.');
@@ -148,7 +154,7 @@ describe('MailAccountPage', () => {
     });
 
     it('says that a test machine keeps its mail in a folder', async () => {
-      const { element } = await open(account({ mode: 'pickup', needsPassword: false }));
+      const { element } = await open(account({ mode: 'pickup', organizationMode: 'pickup', needsPassword: false }));
 
       expect(alerts(element)[0]).toContain('Mail can be sent as you.');
       expect(alerts(element)[0]).toContain('keeps what it would send in a folder');
@@ -166,7 +172,7 @@ describe('MailAccountPage', () => {
 
       await press(element, 'Save');
 
-      expect(save).toHaveBeenCalledWith({ address: ADDRESS, senderName: null, username: null, password: null, version: null });
+      expect(save).toHaveBeenCalledWith({ address: ADDRESS, senderName: null, username: null, password: null, version: null, ownServer: false, host: null, port: 587, useTls: true });
     });
 
     it('says the name the sender gets when none is given', async () => {
@@ -201,13 +207,182 @@ describe('MailAccountPage', () => {
 
     it.each([
       ['microsoft365', unconfirmed()],
-      ['pickup', account({ mode: 'pickup', needsPassword: false })],
-      ['none', account({ mode: 'none', needsPassword: false, canSend: false })],
+      ['pickup', account({ mode: 'pickup', organizationMode: 'pickup', needsPassword: false })],
+      ['none', account({ mode: 'none', organizationMode: 'none', needsPassword: false, canSend: false })],
     ])('does not ask for a user name or a password where the system sends by %s', async (_mode, loaded) => {
       const { element } = await open(loaded);
 
       expect(textOf(element)).not.toContain('Mailbox user name');
       expect([...element.querySelectorAll('label')].some((label) => textOf(label).startsWith('Password'))).toBe(false);
+    });
+  });
+
+  describe('a mail server of their own', () => {
+    const own = (overrides: Partial<MailAccount> = {}) =>
+      account({ mode: 'own', ownServer: true, host: 'smtp.example.test', port: 587, useTls: true, username: 'ada@example.test', hasPassword: true, ...overrides });
+
+    /** Chooses a way to send, as a person does: by its name. */
+    const chooseWay = async (element: HTMLElement, name: string) => {
+      const radio = [...element.querySelectorAll('label.choice')].find((choice) => textOf(choice).startsWith(name))?.querySelector<HTMLInputElement>('input');
+      expect(radio, name).toBeTruthy();
+      radio?.click();
+      await settle();
+    };
+    const hasField = (element: HTMLElement, label: string) => [...element.querySelectorAll('label')].some((each) => textOf(each).startsWith(label));
+
+    it('offers the company\'s way, described as the company sends, and a mail server of their own', async () => {
+      const { element } = await open(account({ mode: 'microsoft365', organizationMode: 'microsoft365', needsPassword: false }));
+
+      const text = textOf(element);
+      expect(text).toContain('Send with');
+      expect(text).toContain("The company's mail");
+      expect(text).toContain("The company's Microsoft 365. You prove that the address is yours with a code that is emailed to it.");
+      expect(text).toContain('My own mail server');
+      expect(text).toContain('It needs nothing from an administrator.');
+    });
+
+    it.each([
+      ['smtp', "The company's mail server. You give the user name and password of your mailbox there."],
+      ['pickup', 'This is a test machine: mail is kept in a folder, and not sent.'],
+      ['none', 'Not set up yet. An administrator can set it up in Administration, Mail Configuration.'],
+    ] as const)('says what the company\'s way is where the company sends by %s', async (mode, words) => {
+      const { element } = await open(account({ mode, organizationMode: mode, needsPassword: mode === 'smtp' }));
+
+      expect(textOf(element)).toContain(words);
+    });
+
+    it('asks for the mailbox of the company\'s mail server by the company\'s way, and for a server of their own only when they choose one', async () => {
+      const { element } = await open();
+      expect(textOf(element)).toContain('Your mailbox');
+      expect(hasField(element, 'Server')).toBe(false);
+
+      await chooseWay(element, 'My own mail server');
+
+      expect(textOf(element)).not.toContain('Your mailbox');
+      expect(textOf(element)).toContain('Mail server');
+      for (const label of ['Server', 'Port', 'User name', 'Password', 'Use a secure connection (TLS)']) {
+        expect(hasField(element, label), label).toBe(true);
+      }
+      expect(fieldByLabel(element, 'Port').value).toBe('587');
+      expect(fieldByLabel(element, 'Server').getAttribute('aria-describedby')).toBeTruthy();
+    });
+
+    it('is a change they have not saved yet, and goes back with Discard changes', async () => {
+      const { element, page } = await open();
+
+      await chooseWay(element, 'My own mail server');
+      expect(page.hasUnsavedChanges()).toBe(true);
+      expect(textOf(element)).toContain('You have changes that are not saved yet.');
+
+      await press(element, 'Discard changes');
+
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(textOf(element)).toContain('Your mailbox');
+    });
+
+    it('sends nothing while the server or the port of their own is missing or is not a port, and says so beside the field', async () => {
+      const { element } = await open();
+      await chooseWay(element, 'My own mail server');
+      await type(element, 'Port', 'mail');
+
+      await press(element, 'Save');
+
+      expect(save).not.toHaveBeenCalled();
+      expect(fieldByLabel(element, 'Server').getAttribute('aria-invalid')).toBe('true');
+      expect(fieldByLabel(element, 'Port').getAttribute('aria-invalid')).toBe('true');
+      expect(textOf(element)).toContain('The port is a number from 1 to 65535.');
+    });
+
+    it('asks nothing about a server of their own while they use the company\'s way', async () => {
+      const { element } = await open(own());
+      await chooseWay(element, "The company's mail");
+      await type(element, 'Mailbox user name', '');
+
+      await press(element, 'Save');
+
+      expect(save).toHaveBeenCalledOnce();
+    });
+
+    it('sends the server of their own with what was typed, and the connection secure', async () => {
+      const { element } = await open();
+      await chooseWay(element, 'My own mail server');
+      await type(element, 'Server', ' SMTP.Gmail.com ');
+      await type(element, 'Port', '2525');
+      await type(element, 'User name', 'ada.l');
+      await type(element, 'Password', 'an app password');
+
+      await press(element, 'Save');
+
+      expect(save).toHaveBeenCalledWith({
+        address: ADDRESS,
+        senderName: 'Ada Lovelace',
+        username: 'ada.l',
+        password: 'an app password',
+        version: 3,
+        ownServer: true,
+        host: 'SMTP.Gmail.com',
+        port: 2525,
+        useTls: true,
+      });
+    });
+
+    it('shows what the server holds for a person who has a server of their own, and never the password', async () => {
+      const { element } = await open(own());
+
+      expect(fieldByLabel(element, 'Server').value).toBe('smtp.example.test');
+      expect(fieldByLabel(element, 'Port').value).toBe('587');
+      expect(fieldByLabel(element, 'User name').value).toBe('ada@example.test');
+      expect(fieldByLabel(element, 'Password').value).toBe('');
+      expect(textOf(element)).toContain('A password is saved. Leave this empty to keep it, as long as the server, the port and the user name stay the same.');
+      expect(textOf(element)).toContain('Mail can be sent as you, through your own mail server.');
+      expect(textOf(element)).not.toContain('Your mailbox');
+    });
+
+    it('says how a password is asked for when none is saved for the server of their own', async () => {
+      const { element } = await open(own({ hasPassword: false, canSend: false, problem: 'Enter the password of your mailbox in Settings, Mail.' }));
+
+      expect(textOf(element)).toContain('The password of your mailbox there. For Gmail, an app password.');
+      expect(textOf(element)).not.toContain('A password is saved.');
+    });
+
+    it('keeps what was named while they use the company\'s way again, and says that they do not use it', async () => {
+      const { element } = await open(own());
+
+      await chooseWay(element, "The company's mail");
+      await press(element, 'Save');
+
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ ownServer: false, host: 'smtp.example.test', port: 587, useTls: true }));
+    });
+
+    it('says beside each field what the server refused about the server of their own', async () => {
+      save.mockReturnValue(
+        refusal(400, 'validation_failed', 'Nothing was saved.', {
+          host: ['That is not a mail server on the public internet, so it cannot be used.'],
+          port: ['Mail servers take mail from a person on port 25, 587, 2525. Use one of them.'],
+          useTls: ['A mail server of your own must use a secure connection.'],
+          password: ['Enter the password of your mailbox.'],
+        }),
+      );
+      const { element } = await open(own());
+      await type(element, 'Server', 'localhost');
+
+      await press(element, 'Save');
+
+      for (const words of [
+        'not a mail server on the public internet',
+        'Mail servers take mail from a person on port 25, 587, 2525.',
+        'must use a secure connection',
+        'Enter the password of your mailbox.',
+      ]) {
+        expect(textOf(element), words).toContain(words);
+      }
+      expect(toasts()).toEqual([]);
+    });
+
+    it('has no accessibility violations with a server of their own shown', async () => {
+      const { element } = await open(own());
+
+      await expectNoAxeViolations(element);
     });
   });
 
@@ -220,7 +395,7 @@ describe('MailAccountPage', () => {
       await type(element, 'Mailbox user name', '');
       await press(element, 'Save');
 
-      expect(save).toHaveBeenCalledWith({ address: 'ada.l@example.test', senderName: 'Ada L.', username: null, password: null, version: 3 });
+      expect(save).toHaveBeenCalledWith({ address: 'ada.l@example.test', senderName: 'Ada L.', username: null, password: null, version: 3, ownServer: false, host: null, port: 587, useTls: true });
     });
 
     it('sends a new password when one is typed', async () => {
@@ -543,7 +718,7 @@ describe('MailAccountPage', () => {
 
   describe('for everybody', () => {
     it('has nothing an accessibility check can fault: a server mail, an address to confirm, nothing set up, and a failure', async () => {
-      for (const loaded of [account(), unconfirmed(), account({ mode: 'none', needsPassword: false, canSend: false }), FRESH]) {
+      for (const loaded of [account(), unconfirmed(), account({ mode: 'none', organizationMode: 'none', needsPassword: false, canSend: false }), FRESH]) {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({ providers: [{ provide: MailAccountApi, useValue: { get, save, sendCode, confirm, sendTest } }] });
         const { element, fixture } = await open(loaded);

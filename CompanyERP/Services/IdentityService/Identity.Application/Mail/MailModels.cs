@@ -45,6 +45,10 @@ public static class MailErrors
         CompanyERP.Contracts.Mail.MailErrorCodes.SenderNotConfigured,
         "Your mail address has not been confirmed yet. Open Settings, Mail, ask for a code and enter it.");
 
+    public static readonly Error OwnServerNotSet = Error.BusinessRule(
+        CompanyERP.Contracts.Mail.MailErrorCodes.SenderNotConfigured,
+        "You chose to send through a mail server of your own, but have not named it. Open Settings, Mail and enter the server.");
+
     public static readonly Error PasswordNeeded = Error.BusinessRule(
         CompanyERP.Contracts.Mail.MailErrorCodes.SenderNotConfigured,
         "Enter the password of your mailbox in Settings, Mail.");

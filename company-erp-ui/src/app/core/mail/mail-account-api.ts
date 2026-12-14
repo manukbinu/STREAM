@@ -7,20 +7,31 @@ import { API_PREFIX } from '../http/api-paths';
 export const MAIL_SETTINGS_ROUTE = '/settings/mail';
 
 /**
- * How the system sends mail as a person, which decides what they have to do: `smtp` (give the password of their mailbox), `microsoft365` (prove the
- * address is theirs), `pickup` (a test machine: nothing, the mail is kept in a folder) or `none` (the administrator has not set sending up yet).
+ * How the system sends mail as a person, which decides what they have to do: `own` (through a mail server they named themselves: they give its name and the
+ * password of their mailbox there), `smtp` (the company's mail server: they give the password of their mailbox), `microsoft365` (prove the address is theirs),
+ * `pickup` (a test machine: nothing, the mail is kept in a folder) or `none` (the administrator has not set sending up yet).
  */
-export type MailMode = 'smtp' | 'microsoft365' | 'pickup' | 'none';
+export type MailMode = 'own' | 'smtp' | 'microsoft365' | 'pickup' | 'none';
 
 /**
  * The signed-in person's own mail, as `GET /api/v1/me/mail-account` describes it. The password is never sent back, only whether there is one.
  * When mail cannot be sent as them, `problem` says what is missing, in words to act on.
  */
 export interface MailAccount {
+  /** How the system sends as this person now: `own` when they chose a mail server of their own. */
   readonly mode: MailMode;
+  /** How the company sends, whatever the person chose (never `own`): what they would have to do if they used the company's way. */
+  readonly organizationMode: Exclude<MailMode, 'own'>;
   readonly address: string | null;
   readonly senderName: string | null;
   readonly username: string | null;
+  /** The person chose to send through a mail server of their own. */
+  readonly ownServer: boolean;
+  /** Where it is: kept while they use the company's way, so that choosing it again does not ask for it again. */
+  readonly host: string | null;
+  readonly port: number;
+  /** Whether the connection to it is secure (STARTTLS). */
+  readonly useTls: boolean;
   readonly hasPassword: boolean;
   /** The system sends through a mail server: the person gives the password of their mailbox. */
   readonly needsPassword: boolean;
@@ -39,13 +50,21 @@ export interface MailAccount {
   readonly version: number | null;
 }
 
-/** What is saved. An empty or missing `password` keeps the one that is saved; a different `address` has to be confirmed again. */
+/**
+ * What is saved. An empty or missing `password` keeps the one that is saved, but only while it still goes to the same place (the company's server, or the same
+ * server of their own, port, security and user name): otherwise it has to be typed again. A different `address` has to be confirmed again. The server of their
+ * own (`host`, `port`, `useTls`) counts only while `ownServer` is on.
+ */
 export interface SaveMailAccountInput {
   readonly address: string;
   readonly senderName: string | null;
   readonly username: string | null;
   readonly password: string | null;
   readonly version: number | null;
+  readonly ownServer: boolean;
+  readonly host: string | null;
+  readonly port: number;
+  readonly useTls: boolean;
 }
 
 /**

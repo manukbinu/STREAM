@@ -30,6 +30,8 @@ public static class DependencyInjection
 
         services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
         services.AddSingleton<IEmailTransport, EmailTransport>();
+        services.AddSingleton<IOwnMailServerPolicy, OwnMailServerPolicy>();
+        services.AddSingleton<OwnMailServerGuard>(provider => new OwnMailServerGuard(provider.GetRequiredService<IOwnMailServerPolicy>()));
         services.AddSingleton<IMailDelivery, MailDelivery>();
         services.AddSingleton<IServerMailSettings, ServerMailSettings>();
         services.AddHttpClient(MailDelivery.HttpClientName);

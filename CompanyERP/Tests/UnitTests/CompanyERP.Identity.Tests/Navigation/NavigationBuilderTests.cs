@@ -573,6 +573,7 @@ public sealed class NavigationBuilderTests
             "  operations.settings [section] icon=wrench route=-",
             "    operations.settings.branch-settings [menu] icon=sliders-horizontal route=/operations/branch-settings",
             "    operations.settings.rfq-settings [menu] icon=sliders-horizontal route=/operations/rfq-settings",
+            "    operations.settings.mail-configuration [menu] icon=mail route=/operations/mail-configuration",
             "procurement [module] icon=shopping-cart route=-",
             "  procurement.basic [section] icon=layers route=-",
             "    procurement.basic.items [menu] icon=package route=/procurement/items",

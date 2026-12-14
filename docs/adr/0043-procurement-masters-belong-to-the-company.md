@@ -22,6 +22,8 @@ Status: Accepted (2026-12-12).
 
 **A row of a customer or a supplier the person may not see is neither shown nor removed by their save.** An item's links to such rows stay as they are.
 
+**The suppliers named for an item are one list, written from either window.** The Item window's Suppliers box and the Supplier window's Items table (`SupplierInput.ItemIds`, answered as `itemIds` and `items`) are the same `item_suppliers` rows. Naming a supplier for an item from the supplier's side changes the item, so it takes the right to change items (`procurement.basic.items.item.edit`; a save that leaves the list as it is asks for nothing), an item that is new on the list must exist and be switched on (`supplier.item_unavailable`), and an item the supplier already has may stay after it is switched off. A deleted item is not shown, is not touched by the supplier's save, and is named again when it is brought back. Each item whose list changes says so in its own log, by supplier IDs only, and moves its version, so an Item window that was open before is refused rather than undoing the change; the supplier's own log says it once, by item IDs. Items are many, so the Supplier window finds one by searching (`GET /procurement/items/options`) and adds it; it does not hold them all.
+
 ## Consequences
 
 An item can be created before any supplier, customer, category, unit or manufacturer is known to it; the RFQ will say what it needs. Deleting a unit, category or manufacturer that an item or a supplier uses is refused ("make it inactive instead"), as it is for the lists of Operations.

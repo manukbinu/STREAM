@@ -6,6 +6,10 @@
   (saved)="onSaved()"
   (editRequested)="context.requestEdit()"
 >
+  @if (manufacturerNote; as note) {
+    <erp-alert tone="info">{{ note }}</erp-alert>
+  }
+
   <erp-tabs label="Item" [(selected)]="tab" eager [formGroup]="form">
     <erp-tab id="details" label="Details" icon="package" [error]="detailsInvalid()">
       <ng-template erpTabContent>

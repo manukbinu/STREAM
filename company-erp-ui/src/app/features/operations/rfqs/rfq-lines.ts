@@ -27,10 +27,13 @@ export const suppliersTitle = (found: SupplierResolution): string => (found.basi
   template: `
     @if (editable()) {
       <div class="actions">
-        @if (canMakeItems()) {
-          <erp-button icon="package" (action)="makeNewItems()">Make new items for the lines without one</erp-button>
+        @if (canOpenItems()) {
+          <erp-button icon="pencil" [loading]="addingItems()" (action)="itemsRequested.emit()">Add the missing items</erp-button>
         }
-        <erp-add-button label="Add line" [disabled]="!canAdd()" (action)="edit(null)" />
+        @if (canMakeItems()) {
+          <erp-button icon="package" [disabled]="addingItems()" (action)="makeNewItems()">Make new items for the lines without one</erp-button>
+        }
+        <erp-add-button label="Add line" [disabled]="!canAdd() || addingItems()" (action)="edit(null)" />
       </div>
     }
 
@@ -144,9 +147,20 @@ export class RfqLines {
   /** The lines, in their order. */
   readonly lines = input.required<readonly RfqLineRow[]>();
   readonly editable = input(false);
+  /**
+   * The lines without an item may be completed in the Item window, one item after another. The window that holds the lines says so, because it knows whether the RFQ is
+   * saved, whether the person may change it and make items, and whether the application can open that window; the button is there while some line has no item.
+   */
+  readonly canAddItems = input(false);
+  /** Those windows are being gone through: what would change the lines waits until they are done. */
+  readonly addingItems = input(false);
   readonly linesChange = output<readonly RfqLineRow[]>();
+  /** The person asked for the Item window of each item the lines still lack. */
+  readonly itemsRequested = output<void>();
 
   protected readonly canAdd = computed(() => this.lines().length < MAX_LINES);
+  /** Some line has no item and has not asked for one, and the window it is in can have the items made: the one press that opens their windows. */
+  protected readonly canOpenItems = computed(() => this.canAddItems() && this.lines().some(needsItem));
   /** Some line has no item and has not asked for one, and the person may make items: the one press that asks for all of them. */
   protected readonly canMakeItems = computed(() => this.checker.can(MAKE_ITEMS_PERMISSION) && this.lines().some(needsItem));
   protected readonly title = suppliersTitle;

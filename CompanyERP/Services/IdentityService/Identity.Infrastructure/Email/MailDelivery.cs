@@ -10,7 +10,7 @@ using CompanyERP.Identity.Domain.Mail;
 namespace CompanyERP.Identity.Infrastructure.Email;
 
 /// <summary>Sends by SMTP, or through Microsoft Graph for Microsoft 365 (an application sign-in, no mailbox password).</summary>
-internal sealed class MailDelivery(IHttpClientFactory clients, TimeProvider time) : IMailDelivery
+internal sealed class MailDelivery(IHttpClientFactory clients, TimeProvider time, OwnMailServerGuard ownServers) : IMailDelivery
 {
     public const string HttpClientName = "microsoft-graph";
 
@@ -29,6 +29,12 @@ internal sealed class MailDelivery(IHttpClientFactory clients, TimeProvider time
 
         try
         {
+            // A mail server the person named is looked at before it is connected to (docs/adr/0054); the organization's is its own business.
+            if (route.ChosenByPerson)
+            {
+                await ownServers.EnsureAsync(route.Host, route.Port, limit.Token);
+            }
+
             if (route.Method == MailMethods.Microsoft365)
             {
                 await SendByGraphAsync(route, message, limit.Token);

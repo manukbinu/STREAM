@@ -41,6 +41,21 @@ export interface SupplyChoice {
   readonly name: string;
 }
 
+/** An item a supplier is named for, by its ID and name, whether or not it is still offered (an item that is switched off is still named). */
+export interface SupplierItem {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+  readonly isActive: boolean;
+}
+
+/** An item the Supplies tab can add, found by searching for its ID, its name or its part number. */
+export interface ItemChoice {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+}
+
 export interface SupplierDetail {
   readonly id: number;
   readonly code: string;
@@ -74,6 +89,9 @@ export interface SupplierDetail {
   /** The same, by name, whether or not each is still offered: one a supplier deals in is switched off, never deleted. */
   readonly manufacturers: readonly SupplyChoice[];
   readonly itemCategories: readonly SupplyChoice[];
+  /** The items the supplier is named for: the same list as the suppliers named in each item's own window, read from this side. */
+  readonly itemIds: readonly number[];
+  readonly items: readonly SupplierItem[];
   readonly branchId: number;
   readonly branchName: string;
   readonly isDeleted: boolean;
@@ -119,6 +137,11 @@ export interface SupplierInput {
    */
   readonly manufacturerIds?: readonly number[];
   readonly itemCategoryIds?: readonly number[];
+  /**
+   * The items the supplier is named for: the whole list, which is the items' own (it changes what those items are asked of). Left out, the server keeps it; the form leaves it
+   * out for a person who may not change items, because the server refuses a change to it.
+   */
+  readonly itemIds?: readonly number[];
 }
 
 /** Another supplier with the same TRN or trade licence number. */

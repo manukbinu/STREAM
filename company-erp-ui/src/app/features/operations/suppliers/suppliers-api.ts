@@ -4,7 +4,10 @@ import { API_PREFIX } from '@erp/core';
 import { RecordsApi } from '@erp/core/records';
 import { map, type Observable } from 'rxjs';
 import type { DocumentTypeChoice, StoredFile, TermsText } from '../record-parts/record-rows';
-import type { SupplierDetail, SupplierDuplicate, SupplierInput, SupplierSummary, SupplyChoice } from './supplier-models';
+import type { ItemChoice, SupplierDetail, SupplierDuplicate, SupplierInput, SupplierSummary, SupplyChoice } from './supplier-models';
+
+/** How many items one search shows: the person types more to narrow it. */
+const ITEMS_AT_A_TIME = 50;
 
 export interface ScheduleChoice {
   readonly id: number;
@@ -75,6 +78,16 @@ export class SuppliersApi extends RecordsApi<SupplierSummary, SupplierDetail, Su
   /** The item categories a supplier can be said to deal in. */
   itemCategories(): Observable<readonly SupplyChoice[]> {
     return this.http.get<readonly SupplyChoice[]>(`${API_PREFIX}/procurement/item-categories/options`);
+  }
+
+  /** The active items that go with what was typed (an ID, a name, a part number or a customer's part number): the ones a supplier can be named for. */
+  findItems(search: string, take = ITEMS_AT_A_TIME): Observable<readonly ItemChoice[]> {
+    let params = new HttpParams().set('take', take);
+    const text = search.trim();
+    if (text !== '') {
+      params = params.set('search', text);
+    }
+    return this.http.get<readonly ItemChoice[]>(`${API_PREFIX}/procurement/items/options`, { params });
   }
 
   /** The terms that can apply to a supplier, with their wording. */

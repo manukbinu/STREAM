@@ -30,6 +30,10 @@ public sealed record RfqSummary(
 /// <summary>One line of an RFQ as the window shows it: what the customer asked for, the item it has been matched to (if it has), and the suppliers that item is asked of.</summary>
 /// <param name="LineNumber">Its place among the lines, from 1.</param>
 /// <param name="Suppliers">The suppliers an enquiry for the line's item goes to, by their IDs and nothing else; null when the line has no item yet.</param>
+/// <param name="ManufacturerId">
+/// Only for a line that has no item yet: the company's own manufacturer that goes by the name the line gives (its own name or another name of it, compared exactly, among those switched on), so that the
+/// item made for the line can start with it. Null when the line has an item, names no manufacturer, or the name finds none (nothing is guessed).
+/// </param>
 public sealed record RfqLineDetail(
     long Id,
     int LineNumber,
@@ -48,7 +52,8 @@ public sealed record RfqLineDetail(
     string? ManufacturerName,
     string? PartNumber,
     IReadOnlyList<RfqLineExtra> Details,
-    ItemSupplierResolution? Suppliers);
+    ItemSupplierResolution? Suppliers,
+    long? ManufacturerId = null);
 
 public sealed record RfqFileDetail(long Id, string FileName, string ContentType, long Size);
 
