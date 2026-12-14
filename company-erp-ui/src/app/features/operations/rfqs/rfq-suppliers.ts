@@ -1,8 +1,7 @@
 import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators, type ValidatorFn } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { ApiError, FileDownloads, MAIL_SETTINGS_ROUTE, MailAccountApi, type MailAccount } from '@erp/core';
+import { ApiError, FileDownloads, MailAccountApi, type MailAccount } from '@erp/core';
 import {
   Alert,
   Button,
@@ -26,6 +25,7 @@ import {
   provideValidationMessages,
 } from '@erp/ui';
 import { firstValueFrom, map, startWith } from 'rxjs';
+import { MailPageLink } from '../mail-configuration/mail-page-link';
 import {
   askedLineIds,
   canSendNow,
@@ -121,7 +121,7 @@ const ownWords =
   selector: 'erp-rfq-suppliers',
   imports: [
     ReactiveFormsModule,
-    RouterLink,
+    MailPageLink,
     Alert,
     Button,
     Card,
@@ -166,7 +166,6 @@ export class RfqSuppliers {
   /** Something was decided here and not saved, or no longer is. */
   readonly dirtyChange = output<boolean>();
 
-  protected readonly mailSettings = MAIL_SETTINGS_ROUTE;
   protected readonly subjectMax = OWN_SUBJECT_MAX;
   protected readonly bodyMax = OWN_BODY_MAX;
 

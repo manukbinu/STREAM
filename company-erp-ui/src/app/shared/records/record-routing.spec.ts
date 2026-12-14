@@ -295,6 +295,36 @@ describe('RecordRouting', () => {
 
       expect(modalsOpened[0].close).toHaveBeenCalledTimes(1);
     });
+
+    it('leaves the history alone when the screen goes away with a record open that it added an entry for: the person went somewhere else, and going back would undo it', async () => {
+      const records = routing();
+      records.view(7);
+      address({ view: '7' });
+      await settle();
+      navigate.mockClear();
+
+      // A link inside the record's window took the person to another page: the screen is gone, and its modal closes with it.
+      TestBed.resetTestingModule();
+      await settle();
+
+      expect(modalsOpened[0].close).toHaveBeenCalledTimes(1);
+      expect(back).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('leaves the address alone when the screen goes away with a record open that a link opened', async () => {
+      address({ edit: '7', page: '2' });
+      routing();
+      await settle();
+      navigate.mockClear();
+
+      TestBed.resetTestingModule();
+      await settle();
+
+      expect(modalsOpened[0].close).toHaveBeenCalledTimes(1);
+      expect(back).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   describe('Back and forward', () => {

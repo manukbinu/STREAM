@@ -20,7 +20,7 @@
         } @else {
           {{ account.problem ?? 'Mail cannot be sent as you yet.' }}
           @if (account.mode !== 'none') {
-            <a class="note" [routerLink]="mailSettings">Set up your mail in Settings, Mail</a>
+            <a class="note" erpMailPage>Set up your mail</a>
           }
         }
       </erp-alert>
@@ -43,7 +43,7 @@
           <erp-alert tone="danger" heading="That did not go through">
             {{ refused.text }}
             @if (refused.setup) {
-              <a class="note" [routerLink]="mailSettings">Set up your mail in Settings, Mail</a>
+              <a class="note" erpMailPage>Set up your mail</a>
             }
           </erp-alert>
         }

@@ -147,11 +147,11 @@ describe('RfqSupplierCard', () => {
       const { element } = await render(enquirySupplier(3), (host) => host.failure.set({ text: 'Your own mail is not ready.', setup: true }));
 
       expect(textOf(element)).toContain('Your own mail is not ready.');
-      const link = element.querySelector<HTMLAnchorElement>('a[href="/settings/mail"]');
-      expect(link?.textContent).toContain('Set up your mail in Settings, Mail');
+      const link = element.querySelector<HTMLAnchorElement>('a[href="/operations/mail-configuration"]');
+      expect(link?.textContent).toContain('Set up your mail');
     });
 
-    it('offers no link to Settings, Mail for a refusal that is not about the mail', async () => {
+    it('offers no link to the mail configuration for a refusal that is not about the mail', async () => {
       const { element } = await render(enquirySupplier(3), (host) => host.failure.set({ text: 'This enquiry has been sent.', setup: false }));
 
       expect(element.querySelector('a')).toBeNull();

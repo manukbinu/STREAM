@@ -162,12 +162,12 @@ describe('RfqSuppliers', () => {
       expect(alerts(element)[0]).toContain('Enquiries are sent from ada@example.test, as you.');
     });
 
-    it('says why mail cannot be sent, with the way to Settings, Mail, and keeps Send waiting', async () => {
+    it('says why mail cannot be sent, with the way to the mail configuration, and keeps Send waiting', async () => {
       mailGet.mockReturnValue(of(mailAccount({ canSend: false, problem: 'Enter the password of your mailbox in Settings, Mail.' })));
       const { element } = await open();
 
       expect(alerts(element)[0]).toContain('Enter the password of your mailbox in Settings, Mail.');
-      expect(element.querySelector('a[href="/settings/mail"]')).not.toBeNull();
+      expect(element.querySelector('a[href="/operations/mail-configuration"]')).not.toBeNull();
       expect(textOf(element)).toContain('Mail cannot be sent as you yet.');
       expect(buttonByName(element, 'Send to all that are ready (2)').getAttribute('aria-disabled') === 'true' || buttonByName(element, 'Send to all that are ready (2)').disabled).toBe(true);
     });
@@ -177,7 +177,7 @@ describe('RfqSuppliers', () => {
       const { element } = await open();
 
       expect(alerts(element)[0]).toContain('The system has no mail service set up.');
-      expect(element.querySelector('a[href="/settings/mail"]')).toBeNull();
+      expect(element.querySelector('a[href="/operations/mail-configuration"]')).toBeNull();
     });
 
     it('says when it could not be looked at, asks again, and does not stop anything meanwhile', async () => {
@@ -587,7 +587,7 @@ describe('RfqSuppliers', () => {
       expect(sendEnquiry.mock.calls.map((call) => call[2])).toEqual([false, true]);
     });
 
-    it('says the mail is not ready, in words, with the way to Settings, Mail, on the card, and looks at the mail again', async () => {
+    it('says the mail is not ready, in words, with the way to the mail configuration, on the card, and looks at the mail again', async () => {
       sendEnquiry.mockReturnValue(refusal(422, 'mail.sender_not_configured', 'x'));
       const { element } = await open();
       mailGet.mockClear();
@@ -596,7 +596,7 @@ describe('RfqSuppliers', () => {
       await sendTo(element, 'SED-S003');
 
       expect(textOf(cards(element)[0])).toContain('Your own mail is not ready.');
-      expect(cards(element)[0].querySelector('a[href="/settings/mail"]')).not.toBeNull();
+      expect(cards(element)[0].querySelector('a[href="/operations/mail-configuration"]')).not.toBeNull();
       expect(mailGet).toHaveBeenCalledTimes(1);
       expect(alerts(element)[0]).toContain('Your mail address has not been confirmed yet.');
     });
@@ -608,7 +608,7 @@ describe('RfqSuppliers', () => {
       await sendTo(element, 'SED-S003');
 
       expect(textOf(cards(element)[0])).toContain('The email could not be sent. The mailbox is full.');
-      expect(cards(element)[0].querySelector('a[href="/settings/mail"]')).toBeNull();
+      expect(cards(element)[0].querySelector('a[href="/operations/mail-configuration"]')).toBeNull();
     });
 
     it('reads the suppliers again when the enquiry is being sent already', async () => {

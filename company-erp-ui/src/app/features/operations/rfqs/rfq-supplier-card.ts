@@ -1,10 +1,9 @@
 import { Component, computed, input, output } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { MAIL_SETTINGS_ROUTE } from '@erp/core';
 import { Alert, Button, Card, Checkbox, DataCell, DataColumn, DataTable, MenuButton, StatusBadge, Switch, TextInput, Textarea, Tooltip, formatInstant, toInstant, type MenuItem } from '@erp/ui';
 import { startWith, switchMap } from 'rxjs';
+import { MailPageLink } from '../mail-configuration/mail-page-link';
 import {
   BASIS_EXPLAINED,
   BASIS_LABELS,
@@ -55,7 +54,7 @@ const FORMATS: readonly MenuItem[] = [
  */
 @Component({
   selector: 'erp-rfq-supplier-card',
-  imports: [ReactiveFormsModule, RouterLink, Alert, Button, Card, Checkbox, DataCell, DataColumn, DataTable, MenuButton, StatusBadge, Switch, TextInput, Textarea, Tooltip],
+  imports: [ReactiveFormsModule, MailPageLink, Alert, Button, Card, Checkbox, DataCell, DataColumn, DataTable, MenuButton, StatusBadge, Switch, TextInput, Textarea, Tooltip],
   templateUrl: './rfq-supplier-card.html',
   styleUrl: './rfq-supplier-card.scss',
 })
@@ -79,7 +78,6 @@ export class RfqSupplierCard {
   /** The person wants the enquiry to go. */
   readonly send = output<void>();
 
-  protected readonly mailSettings = MAIL_SETTINGS_ROUTE;
   protected readonly formats = FORMATS;
   protected readonly ownSubjectMax = OWN_SUBJECT_MAX;
   protected readonly ownBodyMax = OWN_BODY_MAX;

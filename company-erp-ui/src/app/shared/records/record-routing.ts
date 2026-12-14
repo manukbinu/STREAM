@@ -45,6 +45,8 @@ const parseId = (value: string | null): number | null => {
  *  - Closing any other way takes that entry away again, so the history does not fill up with the same list.
  *  - A view that goes on to edit replaces its entry (`?view=5` becomes `?edit=5`).
  *  - Add (`create`) has no address.
+ *  - When the screen goes away (a link inside the window took the person to another page) the window closes with it and the address is left alone: it is another
+ *    page's now, and stepping back in the history to clean it would bring the person straight back.
  *  - Other query parameters (page, sort, filters) are left alone.
  *
  * Create it in the list component's injection context with `injectRecordRouting`.
@@ -59,6 +61,8 @@ export class RecordRouting<TRecord, TResult> {
   private current: OpenRecord<TResult> | null = null;
   /** The entry on top of the history is one this object added. */
   private pushed = false;
+  /** The screen this belongs to has gone: the address is somebody else's now. */
+  private gone = false;
 
   constructor(
     private readonly definition: RecordModalDefinition<TRecord, TResult>,
@@ -66,7 +70,12 @@ export class RecordRouting<TRecord, TResult> {
   ) {
     const destroyRef = inject(DestroyRef);
     this.route.queryParamMap.pipe(takeUntilDestroyed(destroyRef)).subscribe((params) => void this.follow(params));
-    destroyRef.onDestroy(() => this.current?.handle.close());
+    destroyRef.onDestroy(() => {
+      // The window goes with the screen, and the address is left alone: the person has gone to another page (a link inside the window took them), and stepping back
+      // in the history to take the record out of an address that is no longer theirs would bring them straight back to this screen.
+      this.gone = true;
+      this.current?.handle.close();
+    });
   }
 
   /** Opens the form empty. No address. */
@@ -173,7 +182,7 @@ export class RecordRouting<TRecord, TResult> {
         this.options.onSaved?.(result);
       }
       this.options.onClosed?.();
-      if (fromAddress) {
+      if (fromAddress && !this.gone) {
         this.clearAddress();
       }
     });
