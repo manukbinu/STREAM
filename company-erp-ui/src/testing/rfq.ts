@@ -1,7 +1,15 @@
 import type { EnquiryLinePlan, EnquirySupplierPlan, RfqEnquiryPlan } from '../app/features/operations/rfqs/rfq-enquiry-models';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
-import { EMPTY_BID, EMPTY_PRINCIPAL, type RfqBid, type RfqBidDocument, type RfqPrincipal, type RfqPrincipalDocument } from '../app/features/operations/rfqs/rfq-bid-models';
+import {
+  EMPTY_BID,
+  EMPTY_PRINCIPAL,
+  type RfqBid,
+  type RfqBidAdditionalDocument,
+  type RfqBidDocument,
+  type RfqPrincipal,
+  type RfqPrincipalDocument,
+} from '../app/features/operations/rfqs/rfq-bid-models';
 import type { RfqDetail, RfqImportDetail, RfqLineDetail } from '../app/features/operations/rfqs/rfq-models';
 
 /** One line of an RFQ as the API sends it: a bolt with an item, a unit and two suppliers (by ID), unless the test says otherwise. */
@@ -43,6 +51,11 @@ export function rfqBid(overrides: Partial<RfqBid> = {}): RfqBid {
 /** A document of the bid: the technical bid details (3.3), a PDF of 3 kB, unless the test says otherwise. */
 export function bidDocument(id: number, overrides: Partial<RfqBidDocument> = {}): RfqBidDocument {
   return { id, kind: 'technical_bid', fileName: 'tech-bid.pdf', contentType: 'application/pdf', size: 3072, ...overrides };
+}
+
+/** An additional document of the technical details: a price breakdown by its document type, a PDF of 51 kB called datasheet.pdf, unless the test says otherwise. */
+export function additionalDocument(id: number, overrides: Partial<RfqBidAdditionalDocument> = {}): RfqBidAdditionalDocument {
+  return { id, kind: 'technical_additional', documentTypeId: 5, documentType: 'Price Breakdown', fileName: 'datasheet.pdf', contentType: 'application/pdf', size: 52_224, ...overrides };
 }
 
 /** The principal's part of an RFQ nobody has filled in yet, as the API sends it: version 0, nothing attached. */

@@ -45,22 +45,22 @@ describe('RfqBidDocuments', () => {
 
   const url = (documentId: number) => `/api/v1/operations/rfqs/7/bid-documents/${documentId}/file`;
   /** What each row says: its number, the document and what is attached (the buttons of the last cell are looked for by name). */
-  const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>('tbody tr')].map((row) => [...row.children].slice(0, 3).map((cell) => textOf(cell)));
+  const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>('tbody tr')].map((row) => [...row.children].slice(0, 2).map((cell) => textOf(cell)));
   const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
   const dialogIsOpen = () => vi.waitFor(() => expect(dialog()?.querySelector('form')).toBeTruthy());
   const pdf = (name = 'new.pdf') => new File(['%PDF-1.7'], name, { type: 'application/pdf' });
 
   describe('the table', () => {
-    it('has a row for each entry of the sheet that takes a file, with its number, and says that nothing is attached', () => {
+    it('has a row for each entry of the sheet that takes a file, named as the sheet names it, and says that nothing is attached', () => {
       const { element } = render();
 
       expect(rows(element)).toEqual([
-        ['3.3', 'Technical bid details', 'None'],
-        ['3.4', 'Catalogue, drawing or datasheet', 'None'],
-        ['3.7', 'Taziz invested supporting document', 'None'],
-        ['3.8', 'Technical qualification statement', 'None'],
-        ['3.9', 'Commercial qualification statement', 'None'],
-        ['3.10', 'Power of attorney', 'None'],
+        ['Technical bid details', 'None'],
+        ['Catalogue, drawing or datasheet', 'None'],
+        ['Taziz invested supporting document', 'None'],
+        ['Technical qualification statement', 'None'],
+        ['Commercial qualification statement', 'None'],
+        ['Power of attorney', 'None'],
       ]);
     });
 
@@ -68,9 +68,9 @@ describe('RfqBidDocuments', () => {
       const { element } = render([BID, CATALOGUE, bidDocument(33, { kind: 'icv_certificate', fileName: 'icv.pdf' })]);
 
       const [first, second, third] = rows(element);
-      expect(first).toEqual(['3.3', 'Technical bid details', 'tech-bid.pdf, 3.0 KB']);
-      expect(second).toEqual(['3.4', 'Catalogue, drawing or datasheet', 'datasheet.pdf, 51 KB']);
-      expect(third[2]).toBe('None');
+      expect(first).toEqual(['Technical bid details', 'tech-bid.pdf, 3.0 KB']);
+      expect(second).toEqual(['Catalogue, drawing or datasheet', 'datasheet.pdf, 51 KB']);
+      expect(third[1]).toBe('None');
       expect(textOf(element)).not.toContain('icv.pdf');
     });
 
@@ -78,8 +78,8 @@ describe('RfqBidDocuments', () => {
       const { element } = render([bidDocument(33, { kind: 'emiratization_report', fileName: 'mohre.pdf', size: 100 })], { entries: ICV_ENTRIES });
 
       expect(rows(element)).toEqual([
-        ['3.11.3', 'ICV certificate', 'None'],
-        ['3.11.5', 'Emiratization report, from MOHRE', 'mohre.pdf, 100 B'],
+        ['ICV certificate', 'None'],
+        ['Emiratization report, from MOHRE', 'mohre.pdf, 100 B'],
       ]);
     });
   });
@@ -88,20 +88,20 @@ describe('RfqBidDocuments', () => {
     it('offers Attach for an entry with nothing, and Replace, View and Remove for one with a document that was saved', () => {
       const { element } = render([BID], { saved: [BID], fileUrl: url });
 
-      expect(buttonByName(element, 'Attach, 3.4 Catalogue, drawing or datasheet')).toBeTruthy();
+      expect(buttonByName(element, 'Attach, Catalogue, drawing or datasheet')).toBeTruthy();
       for (const name of ['View', 'Replace', 'Remove']) {
-        expect(buttonByName(element, `${name}, 3.3 Technical bid details`), name).toBeTruthy();
+        expect(buttonByName(element, `${name}, Technical bid details`), name).toBeTruthy();
       }
-      expect(() => buttonByName(element, 'Attach, 3.3 Technical bid details')).toThrow();
-      expect(() => buttonByName(element, 'Replace, 3.4 Catalogue, drawing or datasheet')).toThrow();
+      expect(() => buttonByName(element, 'Attach, Technical bid details')).toThrow();
+      expect(() => buttonByName(element, 'Replace, Catalogue, drawing or datasheet')).toThrow();
     });
 
     it('sends the chosen file for the entry it was chosen for, and gives the list back with the new document', async () => {
       const { element, changed } = render([CATALOGUE]);
 
-      buttonByName(element, 'Attach, 3.3 Technical bid details').click();
+      buttonByName(element, 'Attach, Technical bid details').click();
       await dialogIsOpen();
-      expect(textOf(dialog())).toContain('3.3 Technical bid details');
+      expect(textOf(dialog())).toContain('Technical bid details');
       chooseFile(dialog(), pdf('offer.pdf'));
       buttonByName(dialog(), 'Save').click();
 
@@ -113,7 +113,7 @@ describe('RfqBidDocuments', () => {
     it('replaces the document of its entry, and leaves the others as they are', async () => {
       const { element, changed } = render([BID, CATALOGUE], { saved: [BID, CATALOGUE], fileUrl: url });
 
-      buttonByName(element, 'Replace, 3.3 Technical bid details').click();
+      buttonByName(element, 'Replace, Technical bid details').click();
       await dialogIsOpen();
       expect(textOf(dialog())).toContain('Replaces tech-bid.pdf');
       chooseFile(dialog(), pdf('offer-v2.pdf'));
@@ -126,7 +126,7 @@ describe('RfqBidDocuments', () => {
     it('wants a file, and sends nothing without one', async () => {
       const { element, changed } = render();
 
-      buttonByName(element, 'Attach, 3.3 Technical bid details').click();
+      buttonByName(element, 'Attach, Technical bid details').click();
       await dialogIsOpen();
       buttonByName(dialog(), 'Save').click();
 
@@ -141,7 +141,7 @@ describe('RfqBidDocuments', () => {
       );
       const { element, changed } = render();
 
-      buttonByName(element, 'Attach, 3.3 Technical bid details').click();
+      buttonByName(element, 'Attach, Technical bid details').click();
       await dialogIsOpen();
       chooseFile(dialog(), pdf('offer.pdf'));
       buttonByName(dialog(), 'Save').click();
@@ -153,7 +153,7 @@ describe('RfqBidDocuments', () => {
     it('takes a .zip, which the file box allows', async () => {
       const { element } = render();
 
-      buttonByName(element, 'Attach, 3.3 Technical bid details').click();
+      buttonByName(element, 'Attach, Technical bid details').click();
       await dialogIsOpen();
 
       const accepted = dialog().querySelector<HTMLInputElement>('input[type="file"]')?.accept ?? '';
@@ -165,7 +165,7 @@ describe('RfqBidDocuments', () => {
     it('takes only the document of its entry out of the list, without asking: the RFQ keeps nothing until it is saved', () => {
       const { element, changed } = render([BID, CATALOGUE], { saved: [BID, CATALOGUE], fileUrl: url });
 
-      buttonByName(element, 'Remove, 3.3 Technical bid details').click();
+      buttonByName(element, 'Remove, Technical bid details').click();
 
       expect(changed).toHaveBeenCalledExactlyOnceWith([CATALOGUE]);
       expect(document.querySelector('[role="alertdialog"]')).toBeNull();
@@ -176,24 +176,24 @@ describe('RfqBidDocuments', () => {
     it('asks for it from the address of its RFQ, under its own name', async () => {
       const { element } = render([BID], { saved: [BID], fileUrl: url });
 
-      buttonByName(element, 'View, 3.3 Technical bid details').click();
+      buttonByName(element, 'View, Technical bid details').click();
 
       await vi.waitFor(() => expect(view).toHaveBeenCalledExactlyOnceWith('/api/v1/operations/rfqs/7/bid-documents/31/file', 'tech-bid.pdf'));
     });
 
     it('is not offered for a document that was only just sent, which belongs to nobody yet, nor for an RFQ that has not been saved', () => {
       const fresh = render([BID], { saved: [], fileUrl: url });
-      expect(() => buttonByName(fresh.element, 'View, 3.3 Technical bid details')).toThrow();
+      expect(() => buttonByName(fresh.element, 'View, Technical bid details')).toThrow();
 
       const unsaved = render([BID], { saved: [BID], fileUrl: null });
-      expect(() => buttonByName(unsaved.element, 'View, 3.3 Technical bid details')).toThrow();
+      expect(() => buttonByName(unsaved.element, 'View, Technical bid details')).toThrow();
     });
 
     it('says so when the document cannot be opened', async () => {
       view.mockRejectedValue(new Error('offline'));
       const { element } = render([BID], { saved: [BID], fileUrl: url });
 
-      buttonByName(element, 'View, 3.3 Technical bid details').click();
+      buttonByName(element, 'View, Technical bid details').click();
 
       await vi.waitFor(() => expect(TestBed.inject(NotificationService).toasts().map((toast) => toast.message)).toEqual(['The document could not be opened. Try again.']));
     });
@@ -203,8 +203,8 @@ describe('RfqBidDocuments', () => {
     it('offers only View, for what was saved: nothing to attach, replace or remove', () => {
       const { element } = render([BID], { editable: false, saved: [BID], fileUrl: url });
 
-      expect(buttonByName(element, 'View, 3.3 Technical bid details')).toBeTruthy();
-      for (const name of ['Attach, 3.4 Catalogue, drawing or datasheet', 'Replace, 3.3 Technical bid details', 'Remove, 3.3 Technical bid details']) {
+      expect(buttonByName(element, 'View, Technical bid details')).toBeTruthy();
+      for (const name of ['Attach, Catalogue, drawing or datasheet', 'Replace, Technical bid details', 'Remove, Technical bid details']) {
         expect(() => buttonByName(element, name), name).toThrow();
       }
     });
@@ -224,7 +224,7 @@ describe('RfqBidDocuments', () => {
 
   it('has none in the window that attaches a file', async () => {
     const { element } = render();
-    buttonByName(element, 'Attach, 3.3 Technical bid details').click();
+    buttonByName(element, 'Attach, Technical bid details').click();
     await dialogIsOpen();
 
     await expectNoAxeViolations(dialog());

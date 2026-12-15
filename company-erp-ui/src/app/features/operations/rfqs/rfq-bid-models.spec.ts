@@ -35,6 +35,9 @@ const ANSWERED: RfqBid = {
   prequalification: 'partial',
   localSourcing: 'no',
   documents: [{ id: 31, kind: 'technical_bid', fileName: 'tech-bid.pdf', contentType: 'application/pdf', size: 3072 }],
+  additionalDocuments: [
+    { id: 32, kind: 'icv_additional', documentTypeId: 5, documentType: 'Price Breakdown', fileName: 'audit.pdf', contentType: 'application/pdf', size: 51_200 },
+  ],
 };
 
 const errorsOf = (check: typeof validDays, value: unknown) => check(new FormControl(value));
@@ -90,6 +93,7 @@ describe('what the form holds for a bid', () => {
       prequalification: 'partial',
       localSourcing: 'no',
       documents: ANSWERED.documents,
+      additionalDocuments: ANSWERED.additionalDocuments,
     });
 
     expect(bidFormValueOf(EMPTY_BID)).toEqual({
@@ -104,6 +108,7 @@ describe('what the form holds for a bid', () => {
       prequalification: null,
       localSourcing: null,
       documents: [],
+      additionalDocuments: [],
     });
   });
 
@@ -112,13 +117,14 @@ describe('what the form holds for a bid', () => {
     expect(bidInputOf(bidFormValueOf({ ...EMPTY_BID, hasTechnicalDeviation: false }), 0)).toMatchObject({ hasTechnicalDeviation: false, isLocalManufacturer: null });
   });
 
-  it('copes with an answer that carries no documents', () => {
+  it('copes with an answer that carries no documents, or no additional ones', () => {
     expect(bidFormValueOf({ ...EMPTY_BID, documents: undefined as never }).documents).toEqual([]);
+    expect(bidFormValueOf({ ...EMPTY_BID, additionalDocuments: undefined as never }).additionalDocuments).toEqual([]);
   });
 });
 
 describe('what is sent to save a bid', () => {
-  it('is all ten answers, read from what was typed, with the version they were read at and the ids of the documents', () => {
+  it('is all ten answers, read from what was typed, with the version they were read at, the ids of the documents and the ids and types of the additional ones', () => {
     const typed: BidFormValue = { ...bidFormValueOf(ANSWERED), bidValidityDays: ' 45 ', bidderIcvScore: '70.30', specialInstructions: '  Deliver in two lots.  ' };
 
     expect(bidInputOf(typed, 3)).toEqual({
@@ -134,6 +140,7 @@ describe('what is sent to save a bid', () => {
       prequalification: 'partial',
       localSourcing: 'no',
       documentIds: [31],
+      additionalDocuments: [{ id: 32, documentTypeId: 5 }],
     });
   });
 
@@ -153,6 +160,7 @@ describe('what is sent to save a bid', () => {
       prequalification: null,
       localSourcing: null,
       documentIds: [],
+      additionalDocuments: [],
     });
   });
 });
@@ -193,15 +201,15 @@ describe('the principal part', () => {
 
 describe('the entries of the sheet that take a file', () => {
   it('are eight, one kind each, in the order of the sheet: six in the technical details and two in the bidder ICV', () => {
-    expect(TECHNICAL_ENTRIES.map((entry) => `${entry.number} ${entry.label}`)).toEqual([
-      '3.3 Technical bid details',
-      '3.4 Catalogue, drawing or datasheet',
-      '3.7 Taziz invested supporting document',
-      '3.8 Technical qualification statement',
-      '3.9 Commercial qualification statement',
-      '3.10 Power of attorney',
+    expect(TECHNICAL_ENTRIES.map((entry) => entry.label)).toEqual([
+      'Technical bid details',
+      'Catalogue, drawing or datasheet',
+      'Taziz invested supporting document',
+      'Technical qualification statement',
+      'Commercial qualification statement',
+      'Power of attorney',
     ]);
-    expect(ICV_ENTRIES.map((entry) => `${entry.number} ${entry.label}`)).toEqual(['3.11.3 ICV certificate', '3.11.5 Emiratization report, from MOHRE']);
+    expect(ICV_ENTRIES.map((entry) => entry.label)).toEqual(['ICV certificate', 'Emiratization report, from MOHRE']);
 
     const kinds = [...TECHNICAL_ENTRIES, ...ICV_ENTRIES].map((entry) => entry.kind);
     expect(new Set(kinds).size).toBe(8);

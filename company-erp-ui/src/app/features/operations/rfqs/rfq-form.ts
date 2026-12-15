@@ -45,6 +45,7 @@ import {
 import { catchError, filter, firstValueFrom, map, of } from 'rxjs';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
 import type { DocumentTypeChoice } from '../record-parts/record-rows';
+import { RfqAdditionalDocuments } from './rfq-additional-documents';
 import { OUT_OF_DATE, approvalNote, instant, refusalWords } from './rfq-approval';
 import { RfqBidderIcv } from './rfq-bidder-icv';
 import {
@@ -57,10 +58,12 @@ import {
   principalInputOf,
   validDays,
   validPercent,
+  type AdditionalDocumentKind,
   type BiddingAs,
   type IcvType,
   type PrincipalStructure,
   type RfqBid,
+  type RfqBidAdditionalDocument,
   type RfqBidDocument,
   type RfqBidDocumentKind,
   type RfqPrincipal,
@@ -159,7 +162,7 @@ export function placeOnPart(result: FormSaveRefusal, part: 'bid' | 'principal'):
     placed[place] = [...(placed[place] ?? []), ...messages];
   };
   for (const [name, messages] of Object.entries(result.fieldErrors)) {
-    if (/^(documentIds?|documents)(?:[.[]|$)/i.test(name)) {
+    if (/^(documentIds?|documents|additionalDocuments)(?:[.[]|$)/i.test(name)) {
       add(part === 'bid' ? 'The documents' : 'The principal documents', messages);
     } else {
       add(`${part}.${name}`, messages);
@@ -221,6 +224,7 @@ function keptWords(rfq: boolean, bid: boolean): string | null {
     FormModal,
     FormSpan,
     ModalFooter,
+    RfqAdditionalDocuments,
     RfqBidderIcv,
     RfqFiles,
     RfqImportPanel,
@@ -322,6 +326,8 @@ export class RfqForm {
       prequalification: new FormControl<YesPartialNo | null>(null),
       localSourcing: new FormControl<YesPartialNo | null>(null),
       documents: new FormControl<readonly RfqBidDocument[]>([], { nonNullable: true }),
+      /** The additional documents of the technical details and of the bidder ICV: one list for both tabs, each document of a document type. */
+      additionalDocuments: new FormControl<readonly RfqBidAdditionalDocument[]>([], { nonNullable: true }),
     }),
     /** The principal's ICV and documents: a part of its own, read apart from the RFQ and only for a person who may see it. */
     principal: new FormGroup({
@@ -357,12 +363,14 @@ export class RfqForm {
   private readonly linesChanged = toSignal(this.form.controls.lines.valueChanges);
   private readonly filesChanged = toSignal(this.form.controls.files.valueChanges);
   private readonly bidDocumentsChanged = toSignal(this.form.controls.bid.controls.documents.valueChanges);
+  private readonly additionalDocumentsChanged = toSignal(this.form.controls.bid.controls.additionalDocuments.valueChanges);
   private readonly principalDocumentsChanged = toSignal(this.form.controls.principal.controls.documents.valueChanges);
   private readonly formEvents = toSignal(this.form.events);
 
   protected readonly lines = computed(() => this.linesChanged() ?? this.form.controls.lines.value);
   protected readonly files = computed(() => this.filesChanged() ?? this.form.controls.files.value);
   protected readonly bidDocuments = computed(() => this.bidDocumentsChanged() ?? this.form.controls.bid.controls.documents.value);
+  protected readonly additionalDocuments = computed(() => this.additionalDocumentsChanged() ?? this.form.controls.bid.controls.additionalDocuments.value);
   protected readonly principalDocuments = computed(() => this.principalDocumentsChanged() ?? this.form.controls.principal.controls.documents.value);
   protected readonly detailsInvalid = computed(() => this.anyWrong(this.form, DETAIL_FIELDS));
   protected readonly technicalInvalid = computed(() => this.anyWrong(this.form.controls.bid, TECHNICAL_FIELDS));
@@ -420,7 +428,7 @@ export class RfqForm {
     return rfq === null ? null : (documentId) => this.api.principalDocumentUrl(rfq.id, documentId);
   });
   protected readonly principalSaved = computed(() => this.principalBaseline().documents);
-  protected readonly uploadBid = (kind: RfqBidDocumentKind, file: File) => this.api.uploadBidFile(kind, file);
+  protected readonly uploadBid = (kind: RfqBidDocumentKind | AdditionalDocumentKind, file: File) => this.api.uploadBidFile(kind, file);
   /** A principal's document is sent as a file with no name worth showing: whatever the server answers with is dropped here, so that nothing downstream can show it. */
   protected readonly uploadPrincipal = (file: File) => this.api.uploadBidFile('principal', file).pipe(map(({ id, contentType, size }) => ({ id, fileName: '', contentType, size })));
 
@@ -463,9 +471,11 @@ export class RfqForm {
   private readonly customers = toSignal(this.editable() ? this.api.customers().pipe(catchError(() => of<readonly CustomerChoice[]>([]))) : of<readonly CustomerChoice[]>([]), {
     initialValue: [],
   });
-  /** The document types a principal's document can be of. Asked for only where a person can add one. */
+  /** The document types a principal's document, or an additional document of the bid, can be of. Asked for only where a person can add one. */
   protected readonly documentTypes = toSignal(
-    this.principalVisible() && !this.viewing ? this.api.documentTypes().pipe(catchError(() => of<readonly DocumentTypeChoice[]>([]))) : of<readonly DocumentTypeChoice[]>([]),
+    (this.principalVisible() || this.permissions.can(OPERATIONS_PERMISSIONS.rfq.edit)) && !this.viewing
+      ? this.api.documentTypes().pipe(catchError(() => of<readonly DocumentTypeChoice[]>([])))
+      : of<readonly DocumentTypeChoice[]>([]),
     { initialValue: [] },
   );
   /** The customers on offer as "ID — name", and the one the RFQ already has even if it is no longer offered. */
@@ -676,6 +686,11 @@ export class RfqForm {
   protected setBidDocuments(documents: readonly RfqBidDocument[]): void {
     this.form.controls.bid.controls.documents.setValue(documents);
     this.form.controls.bid.controls.documents.markAsDirty();
+  }
+
+  protected setAdditionalDocuments(documents: readonly RfqBidAdditionalDocument[]): void {
+    this.form.controls.bid.controls.additionalDocuments.setValue(documents);
+    this.form.controls.bid.controls.additionalDocuments.markAsDirty();
   }
 
   protected setPrincipalDocuments(documents: readonly RfqPrincipalDocument[]): void {

@@ -222,10 +222,12 @@ public sealed class RfqBidEntityTests
     {
         var rows = Enum.GetValues<RfqBidDocumentKind>().Select(kind => (RfqBidDocumentKinds.Number(kind), RfqBidDocumentKinds.Word(kind), RfqBidDocumentKinds.Label(kind))).ToList();
 
-        rows.Select(row => row.Item1).ShouldBe(["3.3", "3.4", "3.7", "3.8", "3.9", "3.10", "3.11.3", "3.11.5", "3.12"]);
+        // The additional documents are not entries of the sheet, so they have no number.
+        rows.Select(row => row.Item1).ShouldBe(["3.3", "3.4", "3.7", "3.8", "3.9", "3.10", "3.11.3", "3.11.5", "3.12", "", ""]);
         rows.Select(row => row.Item2).ShouldBe(
         [
             "technical_bid", "catalogue", "taziz_document", "technical_qualification", "commercial_qualification", "power_of_attorney", "icv_certificate", "emiratization_report", "principal",
+            "technical_additional", "icv_additional",
         ]);
         rows.Select(row => row.Item3).Distinct().Count().ShouldBe(rows.Count);
 
@@ -288,6 +290,57 @@ public sealed class RfqBidEntityTests
         Document(RfqBidDocumentKind.PowerOfAttorney, uploaded, contentType).FileName.ShouldBe(kept);
 
     [Fact]
+    public void The_eight_entries_of_the_sheet_are_the_fixed_kinds_and_three_kinds_have_a_document_type()
+    {
+        RfqBidDocumentKinds.Fixed.ShouldBe(
+        [
+            RfqBidDocumentKind.TechnicalBid,
+            RfqBidDocumentKind.Catalogue,
+            RfqBidDocumentKind.TazizDocument,
+            RfqBidDocumentKind.TechnicalQualification,
+            RfqBidDocumentKind.CommercialQualification,
+            RfqBidDocumentKind.PowerOfAttorney,
+            RfqBidDocumentKind.IcvCertificate,
+            RfqBidDocumentKind.EmiratizationReport,
+        ]);
+        RfqBidDocumentKinds.Additional.ShouldBe([RfqBidDocumentKind.TechnicalAdditional, RfqBidDocumentKind.IcvAdditional]);
+        Enum.GetValues<RfqBidDocumentKind>().Where(RfqBidDocumentKinds.HasDocumentType).ShouldBe(
+            [RfqBidDocumentKind.Principal, RfqBidDocumentKind.TechnicalAdditional, RfqBidDocumentKind.IcvAdditional]);
+
+        // Every kind is exactly one of: fixed, the principal's, additional.
+        foreach (var kind in Enum.GetValues<RfqBidDocumentKind>())
+        {
+            var sorts = new[] { RfqBidDocumentKinds.Fixed.Contains(kind), kind == RfqBidDocumentKind.Principal, RfqBidDocumentKinds.Additional.Contains(kind) };
+            sorts.Count(sort => sort).ShouldBe(1, kind.ToString());
+        }
+
+        RfqBidDocumentKinds.TabOf(RfqBidDocumentKind.TechnicalAdditional).ShouldBe("Technical details");
+        RfqBidDocumentKinds.TabOf(RfqBidDocumentKind.IcvAdditional).ShouldBe("Bidder ICV");
+    }
+
+    [Theory]
+    [InlineData(RfqBidDocumentKind.TechnicalAdditional)]
+    [InlineData(RfqBidDocumentKind.IcvAdditional)]
+    public void An_additional_document_has_a_document_type_like_a_principals_and_keeps_the_name_it_was_uploaded_with(RfqBidDocumentKind kind)
+    {
+        var rfq = NewRfq();
+
+        var document = Document(kind, "Datasheet.PDF");
+        document.FileName.ShouldBe("Datasheet.PDF", "an additional document is told of by its file name, as a fixed one is");
+        Should.Throw<DomainException>(() => document.Attach(rfq, null, 0)).Code.ShouldBe("rfq_bid_document.type_required");
+
+        document.Attach(rfq, 5, 2);
+        (document.DocumentTypeId, document.SortOrder).ShouldBe((5L, 2));
+        document.Stands(5, 2).ShouldBeTrue();
+        document.Stands(6, 2).ShouldBeFalse();
+        document.Place(6, 0);
+        (document.DocumentTypeId, document.SortOrder).ShouldBe((6L, 0));
+
+        // Its name follows what its bytes are, as every bid document's does.
+        Document(kind, "Datasheet.hta").FileName.ShouldBe("Datasheet.pdf");
+    }
+
+    [Fact]
     public void A_principals_document_needs_its_document_type_and_no_other_document_has_one()
     {
         var rfq = NewRfq();
@@ -304,7 +357,7 @@ public sealed class RfqBidEntityTests
 
         var fixedDocument = Document(RfqBidDocumentKind.PowerOfAttorney);
         fixedDocument.Attach(rfq, 5, 0);
-        fixedDocument.DocumentTypeId.ShouldBeNull("only a principal's document has a document type");
+        fixedDocument.DocumentTypeId.ShouldBeNull("only a principal's or an additional document has a document type");
         fixedDocument.Stands(5, 0).ShouldBeTrue();
     }
 }

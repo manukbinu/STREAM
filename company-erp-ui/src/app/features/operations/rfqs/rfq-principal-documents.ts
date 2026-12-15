@@ -79,9 +79,9 @@ function principalDocumentOf(row: DocumentRow): RfqPrincipalDocument {
       @default {
         <ng-container [formGroup]="group()">
           <erp-form-section heading="Principal ICV">
-            <erp-select label="3.12.4.1 Type" formControlName="icvType" [options]="icvTypes" clearable [placeholder]="placeholder()" [readonly]="!editable()" />
+            <erp-select label="Type" formControlName="icvType" [options]="icvTypes" clearable [placeholder]="placeholder()" [readonly]="!editable()" />
             <erp-select
-              label="3.12.4.2 Consortium or Joint Venture or Not Applicable"
+              label="Consortium or Joint Venture or Not Applicable"
               formControlName="structure"
               [options]="structures"
               clearable
@@ -89,7 +89,7 @@ function principalDocumentOf(row: DocumentRow): RfqPrincipalDocument {
               [readonly]="!editable()"
             />
             <erp-text-input
-              label="3.12.4.3 ICV percentage in latest/valid certificate"
+              label="ICV percentage in latest/valid certificate"
               formControlName="icvScore"
               inputmode="decimal"
               maxlength="6"

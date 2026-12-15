@@ -15,11 +15,11 @@ import { BIDDING_AS_OPTIONS, TECHNICAL_ENTRIES, YES_NO_OPTIONS, type RfqBidDocum
   template: `
     <ng-container [formGroup]="group()">
       <erp-form-grid>
-        <erp-select label="3.1 Representing Agent / Direct Bidding" formControlName="biddingAs" [options]="biddingAs" clearable [placeholder]="placeholder()" [readonly]="!editable()" />
-        <erp-select label="3.5 Technical offer has deviation" formControlName="hasTechnicalDeviation" [options]="yesNo" clearable [placeholder]="placeholder()" [readonly]="!editable()" />
-        <erp-text-input label="3.6 Bid validity (in days)" formControlName="bidValidityDays" inputmode="numeric" maxlength="3" autocomplete="off" [readonly]="!editable()" />
+        <erp-select label="Representing Agent / Direct Bidding" formControlName="biddingAs" [options]="biddingAs" clearable [placeholder]="placeholder()" [readonly]="!editable()" />
+        <erp-select label="Technical offer has deviation" formControlName="hasTechnicalDeviation" [options]="yesNo" clearable [placeholder]="placeholder()" [readonly]="!editable()" />
+        <erp-text-input label="Bid validity (in days)" formControlName="bidValidityDays" inputmode="numeric" maxlength="3" autocomplete="off" [readonly]="!editable()" />
         <erp-textarea
-          label="3.2 Special instructions to the bidder"
+          label="Special instructions to the bidder"
           formControlName="specialInstructions"
           [rows]="3"
           [maxlength]="2000"

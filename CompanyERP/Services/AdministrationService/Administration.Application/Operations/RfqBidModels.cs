@@ -10,8 +10,15 @@ namespace CompanyERP.Administration.Application.Operations;
 /// One of the eight fixed documents of a bid, as the window shows it. The one answered to the upload of a principal's document carries only the neutral name that document is kept under: a principal's
 /// document is never shown by the name it was uploaded with (<see cref="RfqPrincipalDocumentDetail"/>).
 /// </summary>
-/// <param name="Kind">One of <c>technical_bid</c>, <c>catalogue</c>, <c>taziz_document</c>, <c>technical_qualification</c>, <c>commercial_qualification</c>, <c>power_of_attorney</c>, <c>icv_certificate</c>, <c>emiratization_report</c>, or <c>principal</c>.</param>
+/// <param name="Kind">One of <c>technical_bid</c>, <c>catalogue</c>, <c>taziz_document</c>, <c>technical_qualification</c>, <c>commercial_qualification</c>, <c>power_of_attorney</c>, <c>icv_certificate</c>, <c>emiratization_report</c>, <c>principal</c>, <c>technical_additional</c> or <c>icv_additional</c>.</param>
 public sealed record RfqBidDocumentDetail(long Id, string Kind, string FileName, string ContentType, long Size);
+
+/// <summary>
+/// An additional document of the technical details or of the bidder ICV: one of any number, each of a document type of the company's own. It is shown by the name it was uploaded with, as the fixed
+/// documents are, and read back through the same address.
+/// </summary>
+/// <param name="Kind"><c>technical_additional</c> (on the Technical details tab) or <c>icv_additional</c> (on the Bidder ICV tab).</param>
+public sealed record RfqBidAdditionalDocumentDetail(long Id, string Kind, long DocumentTypeId, string DocumentType, string FileName, string ContentType, long Size);
 
 /// <summary>The Technical details and Bidder ICV tabs as they are kept.</summary>
 /// <param name="Version">The version of the bid's own row, which a save must send back; 0 until the first save.</param>
@@ -27,6 +34,7 @@ public sealed record RfqBidDocumentDetail(long Id, string Kind, string FileName,
 /// <param name="Prequalification">3.11.7: <c>yes</c>, <c>partial</c> or <c>no</c>.</param>
 /// <param name="LocalSourcing">3.11.8: <c>yes</c>, <c>partial</c> or <c>no</c>.</param>
 /// <param name="Documents">The documents attached to the bid, in the order of the customer's sheet: at most one for each of its eight entries.</param>
+/// <param name="AdditionalDocuments">The additional documents of both tabs, in the order they were put in (a document's number on its tab is its place among its tab's, plus one).</param>
 public sealed record RfqBidDetail(
     uint Version,
     bool IsChangeable,
@@ -40,12 +48,13 @@ public sealed record RfqBidDetail(
     bool? IsLocalManufacturer,
     string? Prequalification,
     string? LocalSourcing,
-    IReadOnlyList<RfqBidDocumentDetail> Documents);
+    IReadOnlyList<RfqBidDocumentDetail> Documents,
+    IReadOnlyList<RfqBidAdditionalDocumentDetail> AdditionalDocuments);
 
 /// <summary>
-/// What a save of the bid sends: the version the person looked at, the ten answers (the whole part: an answer that is null is no answer, and clears the one there was) and the ids of the documents
-/// wanted. A list of documents that is left out (null) is left as it is, so a client that does not know it cannot wipe it; an empty one takes them all away. A document is named by its id: one the RFQ
-/// already has, or one just uploaded to <c>rfq-bid-files</c>.
+/// What a save of the bid sends: the version the person looked at, the ten answers (the whole part: an answer that is null is no answer, and clears the one there was), the ids of the fixed documents
+/// wanted and the additional documents wanted, each with its document type. A list that is left out (null) is left as it is, so a client that does not know it cannot wipe it; an empty one takes them all
+/// away. A document is named by its id: one the RFQ already has, or one just uploaded to <c>rfq-bid-files</c>.
 /// </summary>
 public record RfqBidInput
 {
@@ -72,6 +81,16 @@ public record RfqBidInput
     public string? LocalSourcing { get; init; }
 
     public IReadOnlyList<long>? DocumentIds { get; init; }
+
+    public IReadOnlyList<RfqBidAdditionalDocumentInput>? AdditionalDocuments { get; init; }
+}
+
+/// <summary>A row of the additional documents of both tabs: the document (one the RFQ already has, or one just uploaded) and what kind of document it is.</summary>
+public sealed record RfqBidAdditionalDocumentInput
+{
+    public long? Id { get; init; }
+
+    public long? DocumentTypeId { get; init; }
 }
 
 /// <summary>One of the principal's documents. It has no file name: what it is shown as is its document type, its kind of file and its size.</summary>
@@ -136,7 +155,7 @@ public sealed record SaveRfqPrincipalCommand : RfqPrincipalInput, IRequest<RfqPr
 /// <summary>Takes a document for a bid before the bid is saved: it belongs to nobody until a save names it, and is thrown away if none does within a day. <paramref name="Kind"/> is one of the words of <see cref="RfqBidDocumentDetail"/>.</summary>
 public sealed record UploadRfqBidFileCommand(string? Kind, string? FileName, byte[] Content) : ICommand<RfqBidDocumentDetail>;
 
-/// <summary>One of the eight fixed documents of an RFQ's bid, to be sent to the person as a download.</summary>
+/// <summary>One of the eight fixed documents of an RFQ's bid, or one of its additional documents, to be sent to the person as a download.</summary>
 public sealed record GetRfqBidDocumentFileQuery(long RfqId, long DocumentId) : IQuery<RecordFileContent>;
 
 /// <summary>One of the principal's documents, to be sent to the person as a download under a name made of the RFQ's number and the document's type.</summary>
@@ -150,8 +169,8 @@ internal static class RfqBidErrors
     public static Error KindRepeated() =>
         RfqErrorsOf.OnField("rfq_bid.kind_repeated", "documentIds", "Each entry can have only one file.");
 
-    public static Error DocumentTypeUnavailable() =>
-        RfqErrorsOf.OnField("rfq_bid.document_type_unavailable", "documents", "One of the document types cannot be chosen.");
+    public static Error DocumentTypeUnavailable(string field = "documents") =>
+        RfqErrorsOf.OnField("rfq_bid.document_type_unavailable", field, "One of the document types cannot be chosen.");
 
     public static readonly Error PrincipalNotAllowed =
         Error.Forbidden("auth.permission_denied", "You may not change the principal documents of an RFQ.");

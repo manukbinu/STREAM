@@ -84,13 +84,13 @@ describe('RfqPrincipalDocuments', () => {
     it('has the three answers of the sheet, by their numbers, and holds what is chosen and typed', async () => {
       const { element, group } = render();
 
-      for (const label of ['3.12.4.1 Type', '3.12.4.2 Consortium or Joint Venture or Not Applicable', '3.12.4.3 ICV percentage in latest/valid certificate']) {
+      for (const label of ['Type', 'Consortium or Joint Venture or Not Applicable', 'ICV percentage in latest/valid certificate']) {
         expect(textOf(element), label).toContain(label);
       }
 
-      await chooseOption(element, '3.12.4.1 Type', 'Service Provider');
-      await chooseOption(element, '3.12.4.2', 'Joint Venture');
-      typeInto(fieldByLabel(element, '3.12.4.3 ICV percentage'), '55.5');
+      await chooseOption(element, 'Type', 'Service Provider');
+      await chooseOption(element, 'Consortium or Joint Venture', 'Joint Venture');
+      typeInto(fieldByLabel(element, 'ICV percentage'), '55.5');
 
       expect(group.getRawValue()).toMatchObject({ icvType: 'service_provider', structure: 'joint_venture', icvScore: '55.5' });
       expect(group.dirty).toBe(true);
@@ -99,7 +99,7 @@ describe('RfqPrincipalDocuments', () => {
     it('says what is wrong with the percentage, once it has been looked at', async () => {
       const { element, group, fixture } = render();
 
-      typeInto(fieldByLabel(element, '3.12.4.3 ICV percentage'), '101');
+      typeInto(fieldByLabel(element, 'ICV percentage'), '101');
       group.controls.icvScore.markAsTouched();
       fixture.detectChanges();
 

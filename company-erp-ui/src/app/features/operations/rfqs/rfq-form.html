@@ -106,6 +106,16 @@
           [upload]="uploadBid"
           (documentsChange)="setBidDocuments($event)"
         />
+        <erp-rfq-additional-documents
+          kind="technical_additional"
+          [documents]="additionalDocuments()"
+          [saved]="bidBaseline().additionalDocuments"
+          [fileUrl]="bidFileUrl()"
+          [documentTypes]="documentTypes()"
+          [upload]="uploadBid"
+          [editable]="bidEditable()"
+          (documentsChange)="setAdditionalDocuments($event)"
+        />
       </ng-template>
     </erp-tab>
 
@@ -119,6 +129,16 @@
           [fileUrl]="bidFileUrl()"
           [upload]="uploadBid"
           (documentsChange)="setBidDocuments($event)"
+        />
+        <erp-rfq-additional-documents
+          kind="icv_additional"
+          [documents]="additionalDocuments()"
+          [saved]="bidBaseline().additionalDocuments"
+          [fileUrl]="bidFileUrl()"
+          [documentTypes]="documentTypes()"
+          [upload]="uploadBid"
+          [editable]="bidEditable()"
+          (documentsChange)="setAdditionalDocuments($event)"
         />
       </ng-template>
     </erp-tab>

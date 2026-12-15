@@ -24,13 +24,28 @@ internal static class RfqBidReads
             .FirstOrDefaultAsync(cancellationToken);
 
         // In the order of the customer's sheet, which is the order of the kinds (the column holds their names, so the database would put them in the order of the alphabet).
+        var fixedKinds = RfqBidDocumentKinds.Fixed.ToList();
         var documents = (await db.RfqBidDocuments.AsNoTracking()
-                .Where(document => document.RfqId == rfqId && document.Kind != RfqBidDocumentKind.Principal)
+                .Where(document => document.RfqId == rfqId && fixedKinds.Contains(document.Kind))
                 .ToListAsync(cancellationToken))
             .OrderBy(document => document.Kind)
             .ThenBy(document => document.Id)
             .Select(document => new RfqBidDocumentDetail(document.Id, RfqBidDocumentKinds.Word(document.Kind), document.FileName, document.ContentType, document.SizeBytes))
             .ToList();
+
+        // The additional documents of both tabs, in the order they were put in, each told of by its document type's name.
+        var additionalKinds = RfqBidDocumentKinds.Additional.ToList();
+        var additional = await db.RfqBidDocuments.AsNoTracking()
+            .Where(document => document.RfqId == rfqId && additionalKinds.Contains(document.Kind))
+            .OrderBy(document => document.SortOrder)
+            .ThenBy(document => document.Id)
+            .ToListAsync(cancellationToken);
+        var typeIds = additional.Select(document => document.DocumentTypeId).OfType<long>().Distinct().ToList();
+        var types = typeIds.Count == 0
+            ? []
+            : await db.AcrossBranches<DocumentType>(includeDeleted: true).AsNoTracking()
+                .Where(type => typeIds.Contains(type.Id))
+                .ToDictionaryAsync(type => type.Id, type => type.Name, cancellationToken);
 
         var answers = row?.Bid.Answers() ?? new RfqBidAnswers();
         return new RfqBidDetail(
@@ -46,7 +61,15 @@ internal static class RfqBidReads
             answers.IsLocalManufacturer,
             BidWords.Word(answers.Prequalification),
             BidWords.Word(answers.LocalSourcing),
-            documents);
+            documents,
+            [.. additional.Select(document => new RfqBidAdditionalDocumentDetail(
+                document.Id,
+                RfqBidDocumentKinds.Word(document.Kind),
+                document.DocumentTypeId ?? 0,
+                document.DocumentTypeId is { } typeId ? types.GetValueOrDefault(typeId, string.Empty) : string.Empty,
+                document.FileName,
+                document.ContentType,
+                document.SizeBytes))]);
     }
 
     public static async Task<RfqPrincipalDetail> PrincipalAsync(IAdministrationDb db, long rfqId, CancellationToken cancellationToken)
@@ -85,7 +108,7 @@ internal static class RfqBidReads
 }
 
 /// <summary>
-/// Saves the answers and fixed documents of an RFQ's bid. It works in every status of a live RFQ, and it compares the version the person looked at with the bid's own row, never with the RFQ's: so it
+/// Saves the answers and the documents (the eight fixed ones and the additional ones) of an RFQ's bid. It works in every status of a live RFQ, and it compares the version the person looked at with the bid's own row, never with the RFQ's: so it
 /// is not refused because an enquiry was sent meanwhile, and saving it never makes the Suppliers tab out of date. The change is said in the log of the RFQ.
 /// </summary>
 internal sealed class SaveRfqBidHandler(IAdministrationDb db, RfqBidRows rows) : IHandler<SaveRfqBidCommand, RfqBidDetail>
@@ -255,7 +278,7 @@ internal sealed class UploadRfqBidFileHandler(IAdministrationDb db, IPrivateFile
     }
 }
 
-/// <summary>One of the eight fixed documents of a bid, read through its RFQ by someone who may see that RFQ. A principal's document is never found here.</summary>
+/// <summary>One of the eight fixed documents of a bid, or an additional one, read through its RFQ by someone who may see that RFQ. A principal's document is never found here.</summary>
 internal sealed class GetRfqBidDocumentFileHandler(IAdministrationDb db, IPrivateFileStore store) : IHandler<GetRfqBidDocumentFileQuery, RecordFileContent>
 {
     public async Task<Result<RecordFileContent>> HandleAsync(GetRfqBidDocumentFileQuery query, CancellationToken cancellationToken)
@@ -322,6 +345,9 @@ internal sealed class SaveRfqBidCommandValidator : AbstractValidator<SaveRfqBidC
     /// <summary>The customer's sheet has eight entries that ask for a file, one each.</summary>
     private const int MaxDocuments = 8;
 
+    /// <summary>The additional documents of both tabs together.</summary>
+    private const int MaxAdditionalDocuments = 100;
+
     public SaveRfqBidCommandValidator()
     {
         RuleFor(command => command.Version).NotNull().WithMessage("Send the version of the bid you are changing.");
@@ -346,6 +372,17 @@ internal sealed class SaveRfqBidCommandValidator : AbstractValidator<SaveRfqBidC
             .Must(ids => ids is null || ids.Count <= MaxDocuments)
             .WithMessage($"A bid can have at most {MaxDocuments} documents here, one for each entry.");
         RuleForEach(command => command.DocumentIds).GreaterThan(0).WithMessage("One of the documents is not valid. Attach it again.");
+
+        RuleFor(command => command.AdditionalDocuments)
+            .Must(documents => documents is null || documents.Count <= MaxAdditionalDocuments)
+            .WithMessage($"There can be at most {MaxAdditionalDocuments} additional documents.");
+        // A rule for each child skips an element that is null, so the element is judged first.
+        RuleForEach(command => command.AdditionalDocuments).NotNull().WithMessage("One of the documents is not valid. Attach it again.");
+        RuleForEach(command => command.AdditionalDocuments).ChildRules(document =>
+        {
+            document.RuleFor(row => row.Id).NotNull().GreaterThan(0).WithMessage("One of the documents is not valid. Attach it again.");
+            document.RuleFor(row => row.DocumentTypeId).NotNull().GreaterThan(0).WithMessage("Choose the document type.");
+        });
     }
 }
 

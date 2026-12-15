@@ -9,7 +9,7 @@ import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
 import { chooseOption } from '../../../../testing/financial';
 import { chooseFile } from '../../../../testing/images';
-import { bidApi, bidDocument, enquiryPlan, enquirySupplier, principalDocument, rfqBid, rfqDetail, rfqPrincipal, submittedRfq } from '../../../../testing/rfq';
+import { additionalDocument, bidApi, bidDocument, enquiryPlan, enquirySupplier, principalDocument, rfqBid, rfqDetail, rfqPrincipal, submittedRfq } from '../../../../testing/rfq';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
 import type { RfqBid, RfqBidInput, RfqPrincipalInput } from './rfq-bid-models';
 import { RfqForm } from './rfq-form';
@@ -17,6 +17,10 @@ import type { RfqDetail } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
 
 const refusal = (status: number, error: unknown) => throwError(() => new HttpErrorResponse({ status, error }));
+
+/** The ids the upload of an additional document of each tab answers with, so that what the server keeps can be told which tab's it is. */
+const TECHNICAL_UPLOAD = 70;
+const ICV_UPLOAD = 71;
 
 /** The server's answer to a save of the bid: what was sent, kept, a version later, with the documents that were named (each is a document of the RFQ now). */
 const keptBid = (input: RfqBidInput): RfqBid =>
@@ -33,6 +37,14 @@ const keptBid = (input: RfqBidInput): RfqBid =>
     prequalification: input.prequalification,
     localSourcing: input.localSourcing,
     documents: (input.documentIds ?? []).map((id) => bidDocument(id, { fileName: id === 40 ? 'offer.pdf' : 'tech-bid.pdf' })),
+    additionalDocuments: (input.additionalDocuments ?? []).map(({ id, documentTypeId }) =>
+      additionalDocument(id, {
+        kind: id === ICV_UPLOAD ? 'icv_additional' : 'technical_additional',
+        documentTypeId,
+        documentType: documentTypeId === 4 ? 'Principal Quotation' : 'Price Breakdown',
+        fileName: id === TECHNICAL_UPLOAD ? 'report.pdf' : id === ICV_UPLOAD ? 'audit.pdf' : 'datasheet.pdf',
+      }),
+    ),
   });
 
 const keptPrincipal = (input: RfqPrincipalInput) => ({
@@ -74,7 +86,11 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
     );
     // A principal's file comes back with its own name, as a server that said too much would send it: the window must not show it.
     uploadBidFile.mockImplementation((kind: string, file: File) =>
-      of(kind === 'principal' ? { id: 60, fileName: 'Quotation_ACME-Supplies-LLC.pdf', contentType: 'application/pdf', size: file.size } : bidDocument(40, { kind: kind as never, fileName: file.name, size: file.size })),
+      of(
+        kind === 'principal'
+          ? { id: 60, fileName: 'Quotation_ACME-Supplies-LLC.pdf', contentType: 'application/pdf', size: file.size }
+          : bidDocument(kind === 'technical_additional' ? TECHNICAL_UPLOAD : kind === 'icv_additional' ? ICV_UPLOAD : 40, { kind: kind as never, fileName: file.name, size: file.size }),
+      ),
     );
     view.mockResolvedValue('opened');
     saveEnquiryPlan.mockReturnValue(of(enquiryPlan({ version: 7 })));
@@ -120,6 +136,10 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
   afterEach(() => TestBed.inject(ModalService).closeAll());
 
   const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
+  /** The principal's tab: it has a select named Type, as the bidder ICV's tab has, so a select of it is looked for here and not in the whole window. */
+  const principalTab = () => dialog().querySelector('erp-rfq-principal-documents') as HTMLElement;
+  /** The additional documents of one of the two tabs: both tabs have an Add document button, so what is pressed is looked for in the one that is meant. */
+  const additionalTab = (kind: 'technical_additional' | 'icv_additional') => dialog().querySelector(`erp-rfq-additional-documents[kind="${kind}"]`) as HTMLElement;
   const topDialog = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1) as HTMLElement;
   const field = (label: string) => fieldByLabel(dialog(), label);
   const hasText = (text: string) => textOf(dialog()).includes(text);
@@ -147,7 +167,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
   }
 
   /** Types what makes the technical details a bid worth saving: 30 days. */
-  const typeDays = (days = '30') => typeInto(field('3.6 Bid validity'), days);
+  const typeDays = (days = '30') => typeInto(field('Bid validity'), days);
 
   describe('the tabs', () => {
     it('are three, after the files and before the suppliers, the last only for a person who may see the principal\'s documents', async () => {
@@ -161,8 +181,17 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       expect(tabNames()).toEqual(['Details', 'Items', 'Files', 'Technical details', 'Bidder ICV']);
     });
 
-    it('make no request for the principal\'s part, and ask for no document types, when the person may not see it', async () => {
+    it('make no request for the principal\'s part when the person may not see it, and ask for the document types all the same: an additional document of the bid is of one', async () => {
       allowed = (code) => code !== OPERATIONS_PERMISSIONS.principalDocuments.view;
+
+      await open('edit', rfqDetail());
+
+      expect(principal).not.toHaveBeenCalled();
+      expect(documentTypes).toHaveBeenCalledOnce();
+    });
+
+    it('ask for no document types of a person who may neither see the principal documents nor edit RFQs: nothing can be added', async () => {
+      allowed = (code) => code !== OPERATIONS_PERMISSIONS.principalDocuments.view && code !== OPERATIONS_PERMISSIONS.rfq.edit;
 
       await open('edit', rfqDetail());
 
@@ -196,7 +225,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
 
       const technical = textOf(dialog().querySelector('erp-rfq-technical-details') as HTMLElement);
       expect(technical).toContain('Direct');
-      expect(technical).toMatch(/3\.6 Bid validity \(in days\)\s*30/);
+      expect(technical).toMatch(/Bid validity \(in days\)\s*30/);
       // What was not answered says so, and is not a choice waiting to be made.
       expect(technical).toContain('Not answered');
       expect(technical).not.toContain('Select');
@@ -209,7 +238,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       await vi.waitFor(() => expect(hasText('Principal Quotation')).toBe(true));
 
       expect(hasText('PDF, 240 KB')).toBe(true);
-      expect(field('3.12.4.3 ICV percentage').value).toBe('55.5');
+      expect(field('ICV percentage').value).toBe('55.5');
       expect(dialog().innerHTML).not.toContain('ACME');
     });
   });
@@ -217,7 +246,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
   describe('a draft, saved', () => {
     it('sends only the bid when only the bid was changed, with the version it was read at, and leaves the RFQ itself alone', async () => {
       const ref = await open('edit', rfqDetail({ bid: rfqBid({ version: 3 }) }));
-      await chooseOption(dialog(), '3.1 Representing Agent', 'Direct');
+      await chooseOption(dialog(), 'Representing Agent', 'Direct');
       typeDays();
 
       saveButton().click();
@@ -239,6 +268,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
         prequalification: null,
         localSourcing: null,
         documentIds: [],
+        additionalDocuments: [],
       });
       expect(saved?.number).toBe('RFQ-26-00001');
       expect(toasts()).toEqual(['RFQ-26-00001 saved.']);
@@ -251,7 +281,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       await vi.waitFor(() => expect(principal).toHaveBeenCalled());
       typeInto(field('Title'), 'Valves');
       typeDays();
-      await chooseOption(dialog(), '3.12.4.1 Type', 'Service Provider');
+      await chooseOption(principalTab(), 'Type', 'Service Provider');
 
       saveButton().click();
       await lastValueFrom(ref.closed);
@@ -278,7 +308,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
 
     it('sends a "No", and an answer that was taken away, as what they are', async () => {
       const ref = await open('edit', rfqDetail({ bid: rfqBid({ version: 3, biddingAs: 'agent', hasTechnicalDeviation: true }) }));
-      await chooseOption(dialog(), '3.5 Technical offer has deviation', 'No');
+      await chooseOption(dialog(), 'Technical offer has deviation', 'No');
       buttonByName(dialog(), 'Clear selection').click();
 
       saveButton().click();
@@ -333,7 +363,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       // The window is about the RFQ that was made now, and the list is told.
       expect(dialog()).toBeTruthy();
       expect(hasText('Created by')).toBe(true);
-      expect(field('3.6 Bid validity').value).toBe('30');
+      expect(field('Bid validity').value).toBe('30');
       expect(toasts()).toEqual([]);
 
       saveButton().click();
@@ -382,7 +412,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       saveButton().click();
 
       await vi.waitFor(() => expect(alerts()).toContain('The record was changed by someone else. Reload it and try again.'));
-      expect(field('3.6 Bid validity').value).toBe('30');
+      expect(field('Bid validity').value).toBe('30');
     });
 
     it('says that the bid was kept when the principal\'s part is refused, and sends only the principal\'s part when saved again', async () => {
@@ -391,7 +421,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       const ref = await open('edit', rfqDetail({ bid: rfqBid({ version: 3 }) }));
       await vi.waitFor(() => expect(principal).toHaveBeenCalled());
       typeDays();
-      await chooseOption(dialog(), '3.12.4.1 Type', 'Service Provider');
+      await chooseOption(principalTab(), 'Type', 'Service Provider');
 
       saveButton().click();
 
@@ -411,7 +441,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       await vi.waitFor(() => expect(principal).toHaveBeenCalled());
       typeInto(field('Title'), 'Valves');
       typeDays();
-      await chooseOption(dialog(), '3.12.4.1 Type', 'Service Provider');
+      await chooseOption(principalTab(), 'Type', 'Service Provider');
 
       saveButton().click();
 
@@ -423,9 +453,9 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
 
   describe('what is typed wrong', () => {
     it.each([
-      ['the days of the bid', '3.6 Bid validity', '0', 'Technical details', 'Enter a whole number of days, from 1 to 999.'],
-      ['the score of the bidder\'s ICV', '3.11.2 ICV certificate score', '120', 'Bidder ICV', 'Enter a percentage from 0 to 100, with at most two decimals.'],
-      ['the principal\'s percentage', '3.12.4.3 ICV percentage', '5.123', 'Principal documents', 'Enter a percentage from 0 to 100, with at most two decimals.'],
+      ['the days of the bid', 'Bid validity', '0', 'Technical details', 'Enter a whole number of days, from 1 to 999.'],
+      ['the score of the bidder\'s ICV', 'ICV certificate score', '120', 'Bidder ICV', 'Enter a percentage from 0 to 100, with at most two decimals.'],
+      ['the principal\'s percentage', 'ICV percentage', '5.123', 'Principal documents', 'Enter a percentage from 0 to 100, with at most two decimals.'],
     ])('stops Save, and shows the tab, marks it and puts the focus on the field: %s', async (_what, label, text, tabName, words) => {
       await open('edit', rfqDetail());
       await vi.waitFor(() => expect(principal).toHaveBeenCalled());
@@ -449,7 +479,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
     it('are attached in a small window, sent ahead of the save, and named by their ids in it', async () => {
       const ref = await open('edit', rfqDetail({ bid: rfqBid({ version: 3 }) }));
 
-      buttonByName(dialog(), 'Attach, 3.3 Technical bid details').click();
+      buttonByName(dialog(), 'Attach, Technical bid details').click();
       await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"]').length).toBe(2));
       chooseFile(topDialog(), pdf('offer.pdf'));
       buttonByName(topDialog(), 'Save').click();
@@ -466,7 +496,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
     it('can be removed, which sends the others only', async () => {
       const ref = await open('edit', rfqDetail({ bid: rfqBid({ version: 3, documents: [bidDocument(31), bidDocument(32, { kind: 'catalogue', fileName: 'datasheet.pdf' })] }) }));
 
-      buttonByName(dialog(), 'Remove, 3.3 Technical bid details').click();
+      buttonByName(dialog(), 'Remove, Technical bid details').click();
       saveButton().click();
       await lastValueFrom(ref.closed);
 
@@ -476,7 +506,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
     it('can be looked at once they are saved: in a tab when it is a PDF or a picture (which the download service decides), from the address of the RFQ', async () => {
       await open('edit', rfqDetail({ bid: rfqBid({ version: 3, documents: [bidDocument(31)] }) }));
 
-      buttonByName(dialog(), 'View, 3.3 Technical bid details').click();
+      buttonByName(dialog(), 'View, Technical bid details').click();
 
       await vi.waitFor(() => expect(view).toHaveBeenCalledExactlyOnceWith('/api/v1/operations/rfqs/7/bid-documents/31/file', 'tech-bid.pdf'));
     });
@@ -486,7 +516,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       const ref = await open('edit', rfqDetail());
       await vi.waitFor(() => expect(principal).toHaveBeenCalled());
 
-      buttonByName(dialog(), 'Add document').click();
+      buttonByName(principalTab(), 'Add document').click();
       await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"]').length).toBe(2));
       await chooseOption(topDialog(), 'Document type', 'Price Breakdown');
       chooseFile(topDialog(), pdf('breakdown.pdf'));
@@ -505,13 +535,141 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
     });
   });
 
+  describe('the additional documents', () => {
+    const attach = async (kind: 'technical_additional' | 'icv_additional', type: string, name: string) => {
+      buttonByName(additionalTab(kind), 'Add document').click();
+      await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"]').length).toBe(2));
+      await chooseOption(topDialog(), 'Document type', type);
+      chooseFile(topDialog(), pdf(name));
+      buttonByName(topDialog(), 'Save').click();
+      await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"]').length).toBe(1));
+    };
+
+    it('are a section of each of the two tabs, under the entries of the sheet, which stay as they are', async () => {
+      await open('edit', rfqDetail());
+
+      for (const kind of ['technical_additional', 'icv_additional'] as const) {
+        expect(textOf(additionalTab(kind))).toContain('Additional documents');
+        expect(buttonByName(additionalTab(kind), 'Add document')).toBeTruthy();
+      }
+      // The entries are still there, one file each.
+      expect(buttonByName(dialog(), 'Attach, Technical bid details')).toBeTruthy();
+      expect(buttonByName(dialog(), 'Attach, ICV certificate')).toBeTruthy();
+    });
+
+    it('are added on each tab, sent ahead as that tab\'s kind, kept apart by tab, and named by their ids and types in the save', async () => {
+      const ref = await open('edit', rfqDetail({ bid: rfqBid({ version: 3 }) }));
+
+      await attach('technical_additional', 'Price Breakdown', 'report.pdf');
+      await attach('icv_additional', 'Principal Quotation', 'audit.pdf');
+
+      expect(uploadBidFile).toHaveBeenCalledWith('technical_additional', expect.objectContaining({ name: 'report.pdf' }));
+      expect(uploadBidFile).toHaveBeenCalledWith('icv_additional', expect.objectContaining({ name: 'audit.pdf' }));
+      expect(textOf(additionalTab('technical_additional'))).toContain('report.pdf');
+      expect(textOf(additionalTab('technical_additional'))).not.toContain('audit.pdf');
+      expect(textOf(additionalTab('icv_additional'))).toContain('audit.pdf');
+      expect(textOf(additionalTab('icv_additional'))).not.toContain('report.pdf');
+
+      saveButton().click();
+      await lastValueFrom(ref.closed);
+
+      expect(saveBid).toHaveBeenCalledExactlyOnceWith(
+        7,
+        expect.objectContaining({
+          version: 3,
+          documentIds: [],
+          additionalDocuments: [
+            { id: TECHNICAL_UPLOAD, documentTypeId: 5 },
+            { id: ICV_UPLOAD, documentTypeId: 4 },
+          ],
+        }),
+      );
+      expect(update).not.toHaveBeenCalled();
+      expect(savePrincipal).not.toHaveBeenCalled();
+    });
+
+    it('show what the RFQ holds, by the name of the file and its type, each on its own tab', async () => {
+      await open(
+        'view',
+        rfqDetail({ bid: rfqBid({ version: 3, additionalDocuments: [additionalDocument(81), additionalDocument(82, { kind: 'icv_additional', fileName: 'audit.pdf', documentType: 'Principal Quotation' })] }) }),
+      );
+
+      expect(textOf(additionalTab('technical_additional'))).toContain('datasheet.pdf');
+      expect(textOf(additionalTab('technical_additional'))).toContain('Price Breakdown');
+      expect(textOf(additionalTab('icv_additional'))).toContain('audit.pdf');
+      expect(textOf(additionalTab('icv_additional'))).toContain('Principal Quotation');
+      // A window for looking has no way to add, change or delete one.
+      expect(() => buttonByName(additionalTab('technical_additional'), 'Add document')).toThrow();
+      expect(() => buttonByName(dialog(), 'Edit, Price Breakdown, no. 1')).toThrow();
+    });
+
+    it('can be taken away, which sends the others only, and can be looked at once they are saved', async () => {
+      const ref = await open('edit', rfqDetail({ bid: rfqBid({ version: 3, additionalDocuments: [additionalDocument(81), additionalDocument(82, { kind: 'icv_additional', fileName: 'audit.pdf' })] }) }));
+
+      buttonByName(additionalTab('technical_additional'), 'View, Price Breakdown, no. 1').click();
+      await vi.waitFor(() => expect(view).toHaveBeenCalledExactlyOnceWith('/api/v1/operations/rfqs/7/bid-documents/81/file', 'datasheet.pdf'));
+
+      buttonByName(additionalTab('technical_additional'), 'Delete, Price Breakdown, no. 1').click();
+      saveButton().click();
+      await lastValueFrom(ref.closed);
+
+      expect(saveBid.mock.calls[0][1]).toMatchObject({ additionalDocuments: [{ id: 82, documentTypeId: 5 }] });
+    });
+
+    it('are kept whole when only something else of the bid was changed, and are what the server answers with afterwards', async () => {
+      const ref = await open('edit', rfqDetail({ bid: rfqBid({ version: 3, additionalDocuments: [additionalDocument(81)] }) }));
+      typeDays();
+
+      saveButton().click();
+      await lastValueFrom(ref.closed);
+
+      expect(saveBid.mock.calls[0][1]).toMatchObject({ bidValidityDays: 30, additionalDocuments: [{ id: 81, documentTypeId: 5 }] });
+    });
+
+    it('can be added to an RFQ that cannot be changed any more: Save bid details sends them, and the window stays open', async () => {
+      const ref = await open('edit', approved({ bid: rfqBid({ version: 3 }) }));
+      const closed = vi.fn();
+      void lastValueFrom(ref.closed, { defaultValue: undefined }).then(closed);
+
+      await attach('technical_additional', 'Price Breakdown', 'report.pdf');
+      await vi.waitFor(() => expect(saveBidDetails().disabled).toBe(false));
+      saveBidDetails().click();
+
+      await vi.waitFor(() => expect(saveBid).toHaveBeenCalledExactlyOnceWith(7, expect.objectContaining({ version: 3, additionalDocuments: [{ id: TECHNICAL_UPLOAD, documentTypeId: 5 }] })));
+      await vi.waitFor(() => expect(toasts()).toEqual(['Bid details saved']));
+      expect(update).not.toHaveBeenCalled();
+      expect(closed).not.toHaveBeenCalled();
+      // What the server kept is what the window shows, and there is nothing left to save.
+      expect(textOf(additionalTab('technical_additional'))).toContain('report.pdf');
+      await vi.waitFor(() => expect(saveBidDetails().disabled).toBe(true));
+    });
+
+    it('say, when the server refuses one, what it says above the tabs, with the other words about the documents, and keep the window open', async () => {
+      saveBid.mockReturnValueOnce(refusal(400, { code: 'rfq_bid.document_type_unavailable', errors: { additionalDocuments: ['One of the document types cannot be chosen.'] } }));
+      await open('edit', rfqDetail({ bid: rfqBid({ version: 3, additionalDocuments: [additionalDocument(81)] }) }));
+      typeDays();
+
+      saveButton().click();
+
+      await vi.waitFor(() => expect(alerts().join(' ')).toContain('One of the document types cannot be chosen.'));
+      expect(dialog()).toBeTruthy();
+    });
+
+    it('has no accessibility violations on either tab', async () => {
+      await open('edit', rfqDetail({ bid: rfqBid({ version: 3, additionalDocuments: [additionalDocument(81), additionalDocument(82, { kind: 'icv_additional', fileName: 'audit.pdf' })] }) }));
+
+      await expectNoAxeViolations(additionalTab('technical_additional'));
+      await expectNoAxeViolations(additionalTab('icv_additional'));
+    });
+  });
+
   describe('an RFQ that cannot be changed', () => {
     it('lets the bid be changed all the same: the fields of the RFQ are off, those of the bid are on, and Save bid details waits for something to save', async () => {
       await open('edit', approved({ bid: rfqBid({ version: 3 }) }));
 
       expect(field('Title').disabled).toBe(true);
-      expect(field('3.6 Bid validity').disabled).toBe(false);
-      expect(field('3.11.2 ICV certificate score').disabled).toBe(false);
+      expect(field('Bid validity').disabled).toBe(false);
+      expect(field('ICV certificate score').disabled).toBe(false);
       expect(buttons()).toEqual(['Save bid details', 'Close']);
       expect(saveBidDetails().disabled).toBe(true);
 
@@ -538,7 +696,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       const ref = await open('edit', approved({ bid: rfqBid({ version: 3 }) }));
       const closed = vi.fn();
       void lastValueFrom(ref.closed, { defaultValue: undefined }).then(closed);
-      await chooseOption(dialog(), '3.1 Representing Agent', 'Agent');
+      await chooseOption(dialog(), 'Representing Agent', 'Agent');
       typeDays();
       await vi.waitFor(() => expect(saveBidDetails().disabled).toBe(false));
 
@@ -551,7 +709,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       expect(closed).not.toHaveBeenCalled();
       expect(dialog()).toBeTruthy();
       // What was saved is what the window holds, at the version the server gave it, and nothing is left to save.
-      expect(field('3.6 Bid validity').value).toBe('30');
+      expect(field('Bid validity').value).toBe('30');
       await vi.waitFor(() => expect(saveBidDetails().disabled).toBe(true));
 
       typeDays('60');
@@ -567,7 +725,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       await open('edit', approved());
       await vi.waitFor(() => expect(principal).toHaveBeenCalled());
       typeDays();
-      await chooseOption(dialog(), '3.12.4.1 Type', 'Goods Manufacturer');
+      await chooseOption(principalTab(), 'Type', 'Goods Manufacturer');
 
       saveBidDetails().click();
 
@@ -581,7 +739,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
     it('puts what is about a field beside it, and shows its tab, when the server refuses the bid', async () => {
       saveBid.mockReturnValue(refusal(400, { code: 'validation_failed', errors: { bidderIcvScore: ['The score is wrong.'] } }));
       await open('edit', approved());
-      typeInto(field('3.11.2 ICV certificate score'), '70');
+      typeInto(field('ICV certificate score'), '70');
       await vi.waitFor(() => expect(saveBidDetails().disabled).toBe(false));
 
       saveBidDetails().click();
@@ -594,7 +752,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
     it('sends nothing, and shows the tab, when what was typed is wrong', async () => {
       await open('edit', approved());
       tab('Files').click();
-      typeInto(field('3.6 Bid validity'), '0');
+      typeInto(field('Bid validity'), '0');
       await vi.waitFor(() => expect(saveBidDetails().disabled).toBe(false));
 
       saveBidDetails().click();
@@ -668,9 +826,9 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       await open('edit', approved());
       await vi.waitFor(() => expect(principal).toHaveBeenCalled());
 
-      expect(field('3.6 Bid validity').disabled).toBe(false);
+      expect(field('Bid validity').disabled).toBe(false);
       expect(dialog().querySelector('erp-rfq-principal-documents input')).toBeNull();
-      expect(() => buttonByName(dialog(), 'Add document')).toThrow();
+      expect(() => buttonByName(principalTab(), 'Add document')).toThrow();
     });
 
     it('has no bid to change when the RFQ is deleted', async () => {
@@ -707,7 +865,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       await vi.waitFor(() => expect(approve).toHaveBeenCalledWith(7));
       await vi.waitFor(() => expect(hasText('This RFQ is approved, so it cannot be changed.')).toBe(true));
 
-      expect(field('3.6 Bid validity').value).toBe('45');
+      expect(field('Bid validity').value).toBe('45');
       expect(saveBidDetails().disabled).toBe(false);
       saveBidDetails().click();
       await vi.waitFor(() => expect(saveBid).toHaveBeenCalledExactlyOnceWith(7, expect.objectContaining({ version: 3, bidValidityDays: 45 })));
@@ -716,11 +874,11 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
     it('takes what the server says instead, when nothing was typed', async () => {
       approve.mockReturnValue(of(rfqDetail({ status: 'approved', isChangeable: false, version: 43, bid: rfqBid({ version: 4, bidValidityDays: 90 }) })));
       await open('edit', submittedRfq({ canApprove: true }));
-      expect(field('3.6 Bid validity').value).toBe('');
+      expect(field('Bid validity').value).toBe('');
 
       buttonByName(dialog(), 'Approve').click();
 
-      await vi.waitFor(() => expect(field('3.6 Bid validity').value).toBe('90'));
+      await vi.waitFor(() => expect(field('Bid validity').value).toBe('90'));
     });
 
     it('is still there, and still to be saved, when the first enquiry goes and the RFQ is read again', async () => {
@@ -739,7 +897,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       await vi.waitFor(() => expect(get).toHaveBeenCalledWith(7));
       await vi.waitFor(() => expect(textOf(dialog().querySelector('.facts') as HTMLElement)).toContain('Sent'));
 
-      expect(field('3.6 Bid validity').value).toBe('45');
+      expect(field('Bid validity').value).toBe('45');
       expect(saveBidDetails().disabled).toBe(false);
     });
 

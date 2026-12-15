@@ -16,7 +16,7 @@ interface Row {
 }
 
 /**
- * The entries of the sheet that take a file (a part of the technical details, a part of the bidder ICV): one row for each, with its number in the sheet, and what is attached to it,
+ * The entries of the sheet that take a file (a part of the technical details, a part of the bidder ICV): one row for each, named as the sheet names it, and what is attached to it,
  * if anything. A file is attached or replaced in a small window, and a saved one is looked at from here. The documents are the whole list of the bid, so a row changes only its own
  * entry and gives the list back whole.
  */
@@ -25,9 +25,6 @@ interface Row {
   imports: [DataCell, DataColumn, DataTable, RowActions],
   template: `
     <erp-data-table [label]="label()" [rows]="rows()" [rowKey]="rowKey">
-      <erp-column id="number" header="No.">
-        <ng-template erpCell let-row>{{ row.entry.number }}</ng-template>
-      </erp-column>
       <erp-column id="document" header="Document" primary>
         <ng-template erpCell let-row>{{ row.entry.label }}</ng-template>
       </erp-column>
@@ -75,7 +72,7 @@ export class RfqBidDocuments {
         entry,
         document,
         attachment: document === null ? 'None' : `${document.fileName}, ${formatBytes(document.size)}`,
-        context: `${entry.number} ${entry.label}`,
+        context: entry.label,
         actions: this.actionsOf(document),
       };
     }),
@@ -108,7 +105,7 @@ export class RfqBidDocuments {
 
   private async attach(row: Row): Promise<void> {
     const dialog = this.modals.open<RfqBidFileDialog, RfqBidDocument, RfqBidFileDialogData>(RfqBidFileDialog, {
-      title: `${row.entry.number} ${row.entry.label}`,
+      title: row.entry.label,
       mode: row.document === null ? 'create' : 'edit',
       size: 'md',
       data: { entry: row.entry, current: row.document, upload: this.upload() },

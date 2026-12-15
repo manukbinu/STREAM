@@ -70,7 +70,7 @@ describe('the tabs of the bid', () => {
     it('has the four answers of the sheet, by their numbers, and the six documents that can be attached', () => {
       const { element } = render();
 
-      for (const label of ['3.1 Representing Agent / Direct Bidding', '3.5 Technical offer has deviation', '3.6 Bid validity (in days)', '3.2 Special instructions to the bidder']) {
+      for (const label of ['Representing Agent / Direct Bidding', 'Technical offer has deviation', 'Bid validity (in days)', 'Special instructions to the bidder']) {
         expect(textOf(element), label).toContain(label);
       }
       expect(textOf(element)).toContain('Documents to attach');
@@ -80,10 +80,10 @@ describe('the tabs of the bid', () => {
     it('holds what is chosen and typed in the form: Agent or Direct, Yes or No, the days, the instructions', async () => {
       const { element, group } = render();
 
-      await chooseOption(element, '3.1 Representing Agent', 'Direct');
-      await chooseOption(element, '3.5 Technical offer has deviation', 'No');
-      typeInto(fieldByLabel(element, '3.6 Bid validity'), '30');
-      typeInto(fieldByLabel(element, '3.2 Special instructions'), 'Deliver in two lots.');
+      await chooseOption(element, 'Representing Agent', 'Direct');
+      await chooseOption(element, 'Technical offer has deviation', 'No');
+      typeInto(fieldByLabel(element, 'Bid validity'), '30');
+      typeInto(fieldByLabel(element, 'Special instructions'), 'Deliver in two lots.');
 
       expect(group.getRawValue()).toMatchObject({ biddingAs: 'direct', hasTechnicalDeviation: false, bidValidityDays: '30', specialInstructions: 'Deliver in two lots.' });
       expect(group.dirty).toBe(true);
@@ -92,9 +92,9 @@ describe('the tabs of the bid', () => {
     it('keeps "No" as an answer, apart from nothing', () => {
       const { element } = render({ group: bidGroup({ ...bidFormValueOf(EMPTY_BID), hasTechnicalDeviation: false }) });
 
-      expect(textOf(select(element, '3.5 Technical offer has deviation'))).toContain('No');
+      expect(textOf(select(element, 'Technical offer has deviation'))).toContain('No');
       // Nothing chosen says so, and is not "No".
-      expect(textOf(select(element, '3.1 Representing Agent'))).toBe('3.1 Representing Agent / Direct Bidding Select');
+      expect(textOf(select(element, 'Representing Agent'))).toBe('Representing Agent / Direct Bidding Select');
     });
 
     it('can clear an answer again', async () => {
@@ -108,7 +108,7 @@ describe('the tabs of the bid', () => {
     it('says what is wrong with the days, once it has been looked at', async () => {
       const { element, group, fixture } = render();
 
-      typeInto(fieldByLabel(element, '3.6 Bid validity'), '1000');
+      typeInto(fieldByLabel(element, 'Bid validity'), '1000');
       group.controls.bidValidityDays.markAsTouched();
       fixture.detectChanges();
 
@@ -131,7 +131,7 @@ describe('the tabs of the bid', () => {
       const attached = bidDocument(31);
       const { element, changed } = render({ documents: [attached, bidDocument(32, { kind: 'catalogue' })] });
 
-      buttonByName(element, 'Remove, 3.3 Technical bid details').click();
+      buttonByName(element, 'Remove, Technical bid details').click();
 
       expect(changed).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: 32, kind: 'catalogue' })]);
     });
@@ -164,18 +164,18 @@ describe('the tabs of the bid', () => {
     it('has the answers of the sheet, by their numbers, and the two documents that can be attached', () => {
       const { element } = render();
 
-      for (const label of ['3.11.1 Type', '3.11.2 ICV certificate score (%)', '3.11.4 ICV certificate expiry date', '3.11.6 If bidding as a local manufacturer', '3.11.7 Confirm you are prequalified', '3.11.8 If bidding as a local manufacturer, confirm']) {
+      for (const label of ['Type', 'ICV certificate score (%)', 'ICV certificate expiry date', 'If bidding as a local manufacturer; provide', 'Confirm you are prequalified', 'If bidding as a local manufacturer, confirm']) {
         expect(textOf(element), label).toContain(label);
       }
-      expect([...element.querySelectorAll('tbody tr')].map((row) => textOf(row.children[0]))).toEqual(['3.11.3', '3.11.5']);
+      expect([...element.querySelectorAll('tbody tr')].map((row) => textOf(row.children[0]))).toEqual(['ICV certificate', 'Emiratization report, from MOHRE']);
     });
 
     it('holds the type, the score and the date that were chosen and typed', async () => {
       const { element, group } = render();
 
-      await chooseOption(element, '3.11.1 Type', 'Goods Manufacturer');
-      typeInto(fieldByLabel(element, '3.11.2 ICV certificate score'), '70.3');
-      typeInto(fieldByLabel(element, '3.11.4 ICV certificate expiry date'), '2027-12-31');
+      await chooseOption(element, 'Type', 'Goods Manufacturer');
+      typeInto(fieldByLabel(element, 'ICV certificate score'), '70.3');
+      typeInto(fieldByLabel(element, 'ICV certificate expiry date'), '2027-12-31');
 
       expect(group.getRawValue()).toMatchObject({ bidderIcvType: 'goods_manufacturer', bidderIcvScore: '70.3', icvCertificateExpiry: '2027-12-31' });
     });
@@ -212,7 +212,7 @@ describe('the tabs of the bid', () => {
     it('says what is wrong with the score, once it has been looked at', async () => {
       const { element, group, fixture } = render();
 
-      typeInto(fieldByLabel(element, '3.11.2 ICV certificate score'), '120');
+      typeInto(fieldByLabel(element, 'ICV certificate score'), '120');
       group.controls.bidderIcvScore.markAsTouched();
       fixture.detectChanges();
 

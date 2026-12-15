@@ -24,25 +24,25 @@ import {
   template: `
     <ng-container [formGroup]="group()">
       <erp-form-grid>
-        <erp-select label="3.11.1 Type" formControlName="bidderIcvType" [options]="types" clearable [placeholder]="placeholder()" [readonly]="!editable()" />
-        <erp-text-input label="3.11.2 ICV certificate score (%)" formControlName="bidderIcvScore" inputmode="decimal" maxlength="6" autocomplete="off" [readonly]="!editable()" />
-        <erp-date-picker label="3.11.4 ICV certificate expiry date" formControlName="icvCertificateExpiry" [readonly]="!editable()" />
+        <erp-select label="Type" formControlName="bidderIcvType" [options]="types" clearable [placeholder]="placeholder()" [readonly]="!editable()" />
+        <erp-text-input label="ICV certificate score (%)" formControlName="bidderIcvScore" inputmode="decimal" maxlength="6" autocomplete="off" [readonly]="!editable()" />
+        <erp-date-picker label="ICV certificate expiry date" formControlName="icvCertificateExpiry" [readonly]="!editable()" />
         <erp-radio-group
-          label="3.11.6 If bidding as a local manufacturer; provide your industrial license"
+          label="If bidding as a local manufacturer; provide your industrial license"
           formControlName="isLocalManufacturer"
           [options]="localManufacturer"
           erpFormSpan="full"
           [readonly]="!editable()"
         />
         <erp-radio-group
-          label="3.11.7 Confirm you are prequalified in the ADNOC Commercial Directory for the items and product groups you have quoted for"
+          label="Confirm you are prequalified in the ADNOC Commercial Directory for the items and product groups you have quoted for"
           formControlName="prequalification"
           [options]="prequalification"
           erpFormSpan="full"
           [readonly]="!editable()"
         />
         <erp-radio-group
-          label="3.11.8 If bidding as a local manufacturer, confirm that products will be sourced from the UAE and that above 50% of the total cost is sourced from the UAE"
+          label="If bidding as a local manufacturer, confirm that products will be sourced from the UAE and that above 50% of the total cost is sourced from the UAE"
           formControlName="localSourcing"
           [options]="localSourcing"
           erpFormSpan="full"

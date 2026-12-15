@@ -3,7 +3,10 @@ using CompanyERP.SharedKernel.Results;
 
 namespace CompanyERP.Administration.Domain.Operations;
 
-/// <summary>What a document of a bid is: one of the eight entries of the customer's sheet that ask for a file, or one of the principal's documents (any number, each with a document type).</summary>
+/// <summary>
+/// What a document of a bid is: one of the eight entries of the customer's sheet that ask for a file (one file each), or a document of which there can be any number, each with a document type of the
+/// company's own: one of the principal's, or an additional document of the technical details or of the bidder ICV.
+/// </summary>
 public enum RfqBidDocumentKind
 {
     /// <summary>3.3</summary>
@@ -32,6 +35,12 @@ public enum RfqBidDocumentKind
 
     /// <summary>3.12.1 to 3.12.3 and whatever else the principal sends.</summary>
     Principal = 8,
+
+    /// <summary>Any other document of the technical details, as many as the company likes.</summary>
+    TechnicalAdditional = 9,
+
+    /// <summary>Any other document of the bidder ICV, as many as the company likes.</summary>
+    IcvAdditional = 10,
 }
 
 /// <summary>The words, numbers and names the kinds of document go by.</summary>
@@ -48,7 +57,31 @@ public static class RfqBidDocumentKinds
         (RfqBidDocumentKind.IcvCertificate, "icv_certificate", "3.11.3", "ICV certificate"),
         (RfqBidDocumentKind.EmiratizationReport, "emiratization_report", "3.11.5", "Emiratization report, from MOHRE"),
         (RfqBidDocumentKind.Principal, "principal", "3.12", "Principal document"),
+        (RfqBidDocumentKind.TechnicalAdditional, "technical_additional", string.Empty, "Additional technical document"),
+        (RfqBidDocumentKind.IcvAdditional, "icv_additional", string.Empty, "Additional bidder ICV document"),
     ];
+
+    /// <summary>The eight entries of the sheet that ask for a file, in the order of the sheet: one file each, and no document type.</summary>
+    public static IReadOnlyList<RfqBidDocumentKind> Fixed { get; } =
+    [
+        RfqBidDocumentKind.TechnicalBid,
+        RfqBidDocumentKind.Catalogue,
+        RfqBidDocumentKind.TazizDocument,
+        RfqBidDocumentKind.TechnicalQualification,
+        RfqBidDocumentKind.CommercialQualification,
+        RfqBidDocumentKind.PowerOfAttorney,
+        RfqBidDocumentKind.IcvCertificate,
+        RfqBidDocumentKind.EmiratizationReport,
+    ];
+
+    /// <summary>The additional documents of the technical details and of the bidder ICV: any number, each with a document type, shown by the name they were uploaded with like the fixed ones.</summary>
+    public static IReadOnlyList<RfqBidDocumentKind> Additional { get; } = [RfqBidDocumentKind.TechnicalAdditional, RfqBidDocumentKind.IcvAdditional];
+
+    /// <summary>Whether a document of this kind has a document type: the principal's and the additional ones do, the eight fixed ones do not.</summary>
+    public static bool HasDocumentType(RfqBidDocumentKind kind) => kind is RfqBidDocumentKind.Principal or RfqBidDocumentKind.TechnicalAdditional or RfqBidDocumentKind.IcvAdditional;
+
+    /// <summary>The tab of the window an additional document is on, as the log tells of it.</summary>
+    public static string TabOf(RfqBidDocumentKind kind) => kind == RfqBidDocumentKind.IcvAdditional ? "Bidder ICV" : "Technical details";
 
     /// <summary>The word the API uses: <c>technical_bid</c>, ..., <c>principal</c>.</summary>
     public static string Word(RfqBidDocumentKind kind) => Row(kind).Word;
@@ -106,10 +139,10 @@ public sealed class RfqBidDocument : CompanyEntity
     /// <summary>What the document is. Given when it is uploaded and never changed: a principal's file cannot become a fixed entry's, and be read there by someone who may not read a principal's.</summary>
     public RfqBidDocumentKind Kind { get; private set; }
 
-    /// <summary>Only for a principal's document: what kind of document it is (Principal Quotation, Price Breakdown). From the Document Type list of Operations.</summary>
+    /// <summary>Only for a principal's or an additional document: what kind of document it is (Principal Quotation, Price Breakdown). From the Document Type list of Operations.</summary>
     public long? DocumentTypeId { get; private set; }
 
-    /// <summary>Where it stands among the principal's documents, from 0. A document's number (Sl. no.) is its place plus one.</summary>
+    /// <summary>Where it stands among the documents of its sort that have a document type, from 0. A document's number (Sl. no.) is its place plus one.</summary>
     public int SortOrder { get; private set; }
 
     /// <summary>The name to give it when it is downloaded, already made safe and with the extension its bytes call for. For a principal's document, only <c>document</c> and that extension.</summary>
@@ -135,30 +168,31 @@ public sealed class RfqBidDocument : CompanyEntity
         StorageName = storageName,
     };
 
-    /// <summary>Makes the document the RFQ's, in its place. A principal's document needs its document type; any other has none.</summary>
-    /// <exception cref="DomainException">A principal's document has no document type. The handlers judge it first.</exception>
+    /// <summary>Makes the document the RFQ's, in its place. A principal's or an additional document needs its document type; a fixed one has none.</summary>
+    /// <exception cref="DomainException">A document that needs a document type has none. The handlers judge it first.</exception>
     public void Attach(Rfq rfq, long? documentTypeId, int sortOrder)
     {
         RfqId = rfq.Id;
         Place(documentTypeId, sortOrder);
     }
 
-    /// <summary>Changes its document type (a principal's only) and its place.</summary>
-    /// <exception cref="DomainException">A principal's document has no document type.</exception>
+    /// <summary>Changes its document type (a principal's or an additional document's only) and its place.</summary>
+    /// <exception cref="DomainException">A document that needs a document type has none.</exception>
     public void Place(long? documentTypeId, int sortOrder)
     {
-        if (Kind == RfqBidDocumentKind.Principal && documentTypeId is null)
+        var typed = RfqBidDocumentKinds.HasDocumentType(Kind);
+        if (typed && documentTypeId is null)
         {
-            throw new DomainException("rfq_bid_document.type_required", "A principal's document needs its document type.");
+            throw new DomainException("rfq_bid_document.type_required", "This document needs its document type.");
         }
 
-        DocumentTypeId = Kind == RfqBidDocumentKind.Principal ? documentTypeId : null;
+        DocumentTypeId = typed ? documentTypeId : null;
         SortOrder = sortOrder;
     }
 
     /// <summary>Whether placing it so would change nothing.</summary>
     public bool Stands(long? documentTypeId, int sortOrder) =>
-        DocumentTypeId == (Kind == RfqBidDocumentKind.Principal ? documentTypeId : null) && SortOrder == sortOrder;
+        DocumentTypeId == (RfqBidDocumentKinds.HasDocumentType(Kind) ? documentTypeId : null) && SortOrder == sortOrder;
 
     /// <summary>The name a principal's document is kept under: <c>document</c> and the extension of what it is by its bytes, never anything of the name it was uploaded with.</summary>
     public static string NeutralName(string contentType) => $"document{DocumentInspector.ExtensionOf(contentType)}";

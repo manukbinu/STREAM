@@ -16,10 +16,27 @@ export type RfqBidDocumentKind =
   | 'icv_certificate'
   | 'emiratization_report';
 
+/** The two kinds of additional document, one for each of the two tabs: any number, each of a document type of the company's own. */
+export type AdditionalDocumentKind = 'technical_additional' | 'icv_additional';
+
 /** A document of the bid as the server keeps it. Its file name is shown: the bidder's own documents are named by whoever attached them. */
 export interface RfqBidDocument {
   readonly id: number;
-  readonly kind: RfqBidDocumentKind;
+  readonly kind: RfqBidDocumentKind | AdditionalDocumentKind;
+  readonly fileName: string;
+  readonly contentType: string;
+  readonly size: number;
+}
+
+/**
+ * An additional document of the technical details or of the bidder ICV, as the server keeps it: one of any number, of a document type of the company's own, and told of by the name it was
+ * uploaded with, as the entries of the sheet are. The list of both tabs is one list, in the order the documents were put in; each tab shows its own.
+ */
+export interface RfqBidAdditionalDocument {
+  readonly id: number;
+  readonly kind: AdditionalDocumentKind;
+  readonly documentTypeId: number;
+  readonly documentType: string;
   readonly fileName: string;
   readonly contentType: string;
   readonly size: number;
@@ -57,9 +74,11 @@ export interface RfqBid {
   /** 3.11.8 */
   readonly localSourcing: YesPartialNo | null;
   readonly documents: readonly RfqBidDocument[];
+  /** The additional documents of both tabs, in the order they were put in. */
+  readonly additionalDocuments: readonly RfqBidAdditionalDocument[];
 }
 
-/** What is sent to save it: the ten answers (a null one clears it), the version they were read at, and the documents wanted (null leaves them as they are). */
+/** What is sent to save it: the ten answers (a null one clears it), the version they were read at, and the documents wanted (null leaves them as they are), the fixed ones and the additional ones. */
 export interface RfqBidInput {
   readonly version: number;
   readonly biddingAs: BiddingAs | null;
@@ -73,6 +92,8 @@ export interface RfqBidInput {
   readonly prequalification: YesPartialNo | null;
   readonly localSourcing: YesPartialNo | null;
   readonly documentIds: readonly number[] | null;
+  /** The whole list of both tabs, in order, each with its document type; null leaves them as they are. */
+  readonly additionalDocuments: readonly { readonly id: number; readonly documentTypeId: number }[] | null;
 }
 
 /**
@@ -123,33 +144,33 @@ export const EMPTY_BID: RfqBid = {
   prequalification: null,
   localSourcing: null,
   documents: [],
+  additionalDocuments: [],
 };
 
 export const EMPTY_PRINCIPAL: RfqPrincipal = { version: 0, icvType: null, structure: null, icvScore: null, documents: [] };
 
 // --- the entries of the sheet that take a file ------------------------------------------------------------------------------------------
 
-/** One entry of the sheet that takes a file: its number there, its name, and what kind of document it is. */
+/** One entry of the sheet that takes a file: its name, and what kind of document it is. The sheet's own number for it is in a comment beside it, and is not shown. */
 export interface BidEntry {
   readonly kind: RfqBidDocumentKind;
-  readonly number: string;
   readonly label: string;
 }
 
 /** The entries of the technical details that take a file, in the order of the sheet. */
 export const TECHNICAL_ENTRIES: readonly BidEntry[] = [
-  { kind: 'technical_bid', number: '3.3', label: 'Technical bid details' },
-  { kind: 'catalogue', number: '3.4', label: 'Catalogue, drawing or datasheet' },
-  { kind: 'taziz_document', number: '3.7', label: 'Taziz invested supporting document' },
-  { kind: 'technical_qualification', number: '3.8', label: 'Technical qualification statement' },
-  { kind: 'commercial_qualification', number: '3.9', label: 'Commercial qualification statement' },
-  { kind: 'power_of_attorney', number: '3.10', label: 'Power of attorney' },
+  { kind: 'technical_bid', label: 'Technical bid details' }, // 3.3
+  { kind: 'catalogue', label: 'Catalogue, drawing or datasheet' }, // 3.4
+  { kind: 'taziz_document', label: 'Taziz invested supporting document' }, // 3.7
+  { kind: 'technical_qualification', label: 'Technical qualification statement' }, // 3.8
+  { kind: 'commercial_qualification', label: 'Commercial qualification statement' }, // 3.9
+  { kind: 'power_of_attorney', label: 'Power of attorney' }, // 3.10
 ];
 
 /** The entries of the bidder ICV that take a file. */
 export const ICV_ENTRIES: readonly BidEntry[] = [
-  { kind: 'icv_certificate', number: '3.11.3', label: 'ICV certificate' },
-  { kind: 'emiratization_report', number: '3.11.5', label: 'Emiratization report, from MOHRE' },
+  { kind: 'icv_certificate', label: 'ICV certificate' }, // 3.11.3
+  { kind: 'emiratization_report', label: 'Emiratization report, from MOHRE' }, // 3.11.5
 ];
 
 /** What the file box of the bid takes: a PDF, a picture, a Word, Excel or PowerPoint file, or a .zip of them. The server reads the bytes and has the last word. */
@@ -223,6 +244,7 @@ export interface BidFormValue {
   readonly prequalification: YesPartialNo | null;
   readonly localSourcing: YesPartialNo | null;
   readonly documents: readonly RfqBidDocument[];
+  readonly additionalDocuments: readonly RfqBidAdditionalDocument[];
 }
 
 export interface PrincipalFormValue {
@@ -248,6 +270,7 @@ export function bidFormValueOf(bid: RfqBid): BidFormValue {
     prequalification: bid.prequalification,
     localSourcing: bid.localSourcing,
     documents: bid.documents ?? [],
+    additionalDocuments: bid.additionalDocuments ?? [],
   };
 }
 
@@ -267,7 +290,7 @@ export function percentOf(text: string): number | null {
   return trimmed === '' ? null : Math.round(Number(trimmed) * 100) / 100;
 }
 
-/** What is sent to save the bid: all ten answers, and the documents the form holds, which are the whole list. */
+/** What is sent to save the bid: all ten answers, and the documents the form holds, which are the whole lists. */
 export function bidInputOf(value: BidFormValue, version: number): RfqBidInput {
   return {
     version,
@@ -282,6 +305,7 @@ export function bidInputOf(value: BidFormValue, version: number): RfqBidInput {
     prequalification: value.prequalification,
     localSourcing: value.localSourcing,
     documentIds: value.documents.map((document) => document.id),
+    additionalDocuments: value.additionalDocuments.map(({ id, documentTypeId }) => ({ id, documentTypeId })),
   };
 }
 

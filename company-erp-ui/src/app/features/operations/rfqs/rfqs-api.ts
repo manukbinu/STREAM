@@ -4,7 +4,7 @@ import { API_PREFIX } from '@erp/core';
 import { RecordsApi } from '@erp/core/records';
 import { map, type Observable } from 'rxjs';
 import type { DocumentTypeChoice, StoredFile } from '../record-parts/record-rows';
-import type { RfqBid, RfqBidDocument, RfqBidDocumentKind, RfqBidInput, RfqPrincipal, RfqPrincipalInput } from './rfq-bid-models';
+import type { AdditionalDocumentKind, RfqBid, RfqBidDocument, RfqBidDocumentKind, RfqBidInput, RfqPrincipal, RfqPrincipalInput } from './rfq-bid-models';
 import type { RfqEnquiryPlan, SaveEnquiryPlanInput } from './rfq-enquiry-models';
 import type {
   CustomerChoice,
@@ -76,12 +76,13 @@ export class RfqsApi extends RecordsApi<RfqSummary, RfqDetail, RfqInput> {
   }
 
   /**
-   * Sends a document of the bid ahead of its save, which then names it by the id this answers with: one of the eight entries of the sheet, or (`principal`) a document of the
-   * principal, which is answered without a name of its own: whatever it says here is not shown. A file that no save names is thrown away by the server.
+   * Sends a document of the bid ahead of its save, which then names it by the id this answers with: one of the eight entries of the sheet, an additional document of one of the two
+   * tabs, or (`principal`) a document of the principal, which is answered without a name of its own: whatever it says here is not shown. A file that no save names is thrown away by
+   * the server.
    */
-  uploadBidFile(kind: RfqBidDocumentKind, file: File): Observable<RfqBidDocument>;
+  uploadBidFile(kind: RfqBidDocumentKind | AdditionalDocumentKind, file: File): Observable<RfqBidDocument>;
   uploadBidFile(kind: 'principal', file: File): Observable<StoredFile>;
-  uploadBidFile(kind: RfqBidDocumentKind | 'principal', file: File): Observable<RfqBidDocument | StoredFile> {
+  uploadBidFile(kind: RfqBidDocumentKind | AdditionalDocumentKind | 'principal', file: File): Observable<RfqBidDocument | StoredFile> {
     const form = new FormData();
     form.append('kind', kind);
     form.append('file', file);

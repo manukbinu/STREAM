@@ -2374,9 +2374,9 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_rfq_bid_documents_checksum", "checksum ~ '^[0-9a-f]{64}$'");
 
-                            t.HasCheckConstraint("ck_rfq_bid_documents_document_type", "(kind = 'Principal' OR document_type_id IS NULL) AND (kind <> 'Principal' OR rfq_id IS NULL OR document_type_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_rfq_bid_documents_document_type", "(kind IN ('Principal', 'TechnicalAdditional', 'IcvAdditional') OR document_type_id IS NULL) AND (kind NOT IN ('Principal', 'TechnicalAdditional', 'IcvAdditional') OR rfq_id IS NULL OR document_type_id IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_rfq_bid_documents_kind", "kind IN ('TechnicalBid', 'Catalogue', 'TazizDocument', 'TechnicalQualification', 'CommercialQualification', 'PowerOfAttorney', 'IcvCertificate', 'EmiratizationReport', 'Principal')");
+                            t.HasCheckConstraint("ck_rfq_bid_documents_kind", "kind IN ('TechnicalBid', 'Catalogue', 'TazizDocument', 'TechnicalQualification', 'CommercialQualification', 'PowerOfAttorney', 'IcvCertificate', 'EmiratizationReport', 'Principal', 'TechnicalAdditional', 'IcvAdditional')");
 
                             t.HasCheckConstraint("ck_rfq_bid_documents_size", "size_bytes > 0");
 

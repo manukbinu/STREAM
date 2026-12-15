@@ -83,12 +83,12 @@ internal sealed class RfqBidDocumentConfiguration : IEntityTypeConfiguration<Rfq
         {
             table.HasCheckConstraint(
                 "ck_rfq_bid_documents_kind",
-                "kind IN ('TechnicalBid', 'Catalogue', 'TazizDocument', 'TechnicalQualification', 'CommercialQualification', 'PowerOfAttorney', 'IcvCertificate', 'EmiratizationReport', 'Principal')");
+                "kind IN ('TechnicalBid', 'Catalogue', 'TazizDocument', 'TechnicalQualification', 'CommercialQualification', 'PowerOfAttorney', 'IcvCertificate', 'EmiratizationReport', 'Principal', 'TechnicalAdditional', 'IcvAdditional')");
 
-            // Only a principal's document has a document type, and one that belongs to an RFQ must have it.
+            // Only a principal's or an additional document has a document type, and one that belongs to an RFQ must have it.
             table.HasCheckConstraint(
                 "ck_rfq_bid_documents_document_type",
-                "(kind = 'Principal' OR document_type_id IS NULL) AND (kind <> 'Principal' OR rfq_id IS NULL OR document_type_id IS NOT NULL)");
+                "(kind IN ('Principal', 'TechnicalAdditional', 'IcvAdditional') OR document_type_id IS NULL) AND (kind NOT IN ('Principal', 'TechnicalAdditional', 'IcvAdditional') OR rfq_id IS NULL OR document_type_id IS NOT NULL)");
             table.HasCheckConstraint("ck_rfq_bid_documents_size", "size_bytes > 0");
             table.HasCheckConstraint("ck_rfq_bid_documents_storage_name", "storage_name ~ '^[0-9a-f]{32}$'");
             table.HasCheckConstraint("ck_rfq_bid_documents_checksum", "checksum ~ '^[0-9a-f]{64}$'");

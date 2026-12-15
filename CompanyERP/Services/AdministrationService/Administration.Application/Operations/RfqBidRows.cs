@@ -86,6 +86,8 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
     private const string PrincipalPart = "principal ICV";
     private const string PrincipalDocumentsPart = "principal documents";
 
+    private static readonly RfqBidDocumentKind[] PrincipalKinds = [RfqBidDocumentKind.Principal];
+
     // ---- The bid: Technical details and Bidder ICV -----------------------------------------------------------------------------
 
     /// <summary>
@@ -131,6 +133,28 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
             }
         }
 
+        // The additional documents of both tabs: any number, each with a document type, the whole list in order.
+        TypedDocuments? additional = null;
+        if (input.AdditionalDocuments is { } rows)
+        {
+            var resolved = await TypedDocumentsAsync(rfq, [.. rows.Select(row => (row.Id, row.DocumentTypeId))], RfqBidDocumentKinds.Additional, "additionalDocuments", cancellationToken);
+            if (resolved.IsFailure)
+            {
+                return resolved.Error;
+            }
+
+            additional = resolved.Value;
+            if (!additional.Same)
+            {
+                var names = await TypeNamesAsync(additional.Held.Select(document => document.DocumentTypeId).Concat(additional.Wanted.Select(entry => (long?)entry.TypeId)), cancellationToken);
+                log.Add(
+                    DocumentsPart,
+                    "additionalDocuments",
+                    additional.Held.Select(document => DescribeTyped(names, document.DocumentTypeId, document)).ToList(),
+                    additional.Wanted.Select(entry => DescribeTyped(names, entry.TypeId, entry.Document)).ToList());
+            }
+        }
+
         if (!log.Any)
         {
             return log;
@@ -160,6 +184,11 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
             }
         }
 
+        if (additional is { Same: false })
+        {
+            ApplyTyped(rfq, additional);
+        }
+
         // The row changes with every change to the bid, its documents included: its version is the bid's.
         bid.Touch();
         return log;
@@ -174,14 +203,15 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
             return RfqBidErrors.KindRepeated();
         }
 
+        var fixedKinds = RfqBidDocumentKinds.Fixed.ToList();
         var held = await db.RfqBidDocuments
-            .Where(document => document.RfqId == rfqId && document.Kind != RfqBidDocumentKind.Principal)
+            .Where(document => document.RfqId == rfqId && fixedKinds.Contains(document.Kind))
             .ToListAsync(cancellationToken);
 
         var user = currentUser.UserId;
         var found = await db.RfqBidDocuments
             .Where(document => wanted.Contains(document.Id)
-                && document.Kind != RfqBidDocumentKind.Principal
+                && fixedKinds.Contains(document.Kind)
                 && (document.RfqId == rfqId || (document.RfqId == null && document.CreatedBy == user)))
             .ToListAsync(cancellationToken);
         if (found.Count != wanted.Count)
@@ -252,10 +282,10 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
         log.AddIfChanged(PrincipalPart, "principalStructure", BidWords.Word(before.Structure), BidWords.Word(after.Structure));
         log.AddIfChanged(PrincipalPart, "principalIcvScore", before.IcvScore, after.IcvScore);
 
-        PrincipalDocuments? documents = null;
+        TypedDocuments? documents = null;
         if (input.Documents is { } entries)
         {
-            var resolved = await PrincipalDocumentsAsync(rfq, entries, cancellationToken);
+            var resolved = await TypedDocumentsAsync(rfq, [.. entries.Select(entry => (entry.Id, entry.DocumentTypeId))], PrincipalKinds, "documents", cancellationToken);
             if (resolved.IsFailure)
             {
                 return resolved.Error;
@@ -268,8 +298,8 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
                 log.Add(
                     PrincipalDocumentsPart,
                     "principalDocuments",
-                    documents.Held.Select(document => Describe(names, document.DocumentTypeId, document)).ToList(),
-                    documents.Wanted.Select(entry => Describe(names, entry.TypeId, entry.Document)).ToList());
+                    documents.Held.Select(document => DescribeTyped(names, document.DocumentTypeId, document)).ToList(),
+                    documents.Wanted.Select(entry => DescribeTyped(names, entry.TypeId, entry.Document)).ToList());
             }
         }
 
@@ -291,52 +321,68 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
 
         if (documents is { Same: false })
         {
-            for (var position = 0; position < documents.Wanted.Count; position++)
-            {
-                var (document, typeId) = (documents.Wanted[position].Document, documents.Wanted[position].TypeId);
-                if (document.RfqId is null)
-                {
-                    document.Attach(rfq, typeId, position);
-                }
-                else if (!document.Stands(typeId, position))
-                {
-                    document.Place(typeId, position);
-                }
-            }
-
-            foreach (var gone in documents.Held.Where(held => documents.Wanted.All(wanted => wanted.Document.Id != held.Id)))
-            {
-                db.RfqBidDocuments.Remove(gone);
-            }
+            ApplyTyped(rfq, documents);
         }
 
         principal.Touch();
         return log;
     }
 
-    private async Task<Result<PrincipalDocuments>> PrincipalDocumentsAsync(Rfq rfq, IReadOnlyList<RfqPrincipalDocumentInput> entries, CancellationToken cancellationToken)
+    /// <summary>Makes the documents wanted the RFQ's, each in its place and of its type, and takes away the ones it had that are not wanted.</summary>
+    private void ApplyTyped(Rfq rfq, TypedDocuments documents)
+    {
+        for (var position = 0; position < documents.Wanted.Count; position++)
+        {
+            var (document, typeId) = (documents.Wanted[position].Document, documents.Wanted[position].TypeId);
+            if (document.RfqId is null)
+            {
+                document.Attach(rfq, typeId, position);
+            }
+            else if (!document.Stands(typeId, position))
+            {
+                document.Place(typeId, position);
+            }
+        }
+
+        foreach (var gone in documents.Held.Where(held => documents.Wanted.All(wanted => wanted.Document.Id != held.Id)))
+        {
+            db.RfqBidDocuments.Remove(gone);
+        }
+    }
+
+    /// <summary>
+    /// The documents a save names for a list of documents that have a document type (the principal's, or the additional ones of both tabs): each must be one the RFQ already has or one this person just
+    /// uploaded, of one of <paramref name="kinds"/> and no other, and a type that is new on a document must be one the person is offered.
+    /// </summary>
+    private async Task<Result<TypedDocuments>> TypedDocumentsAsync(
+        Rfq rfq,
+        IReadOnlyList<(long? Id, long? DocumentTypeId)> entries,
+        IReadOnlyList<RfqBidDocumentKind> kinds,
+        string field,
+        CancellationToken cancellationToken)
     {
         var rfqId = rfq.Id;
         var ids = entries.Select(entry => entry.Id!.Value).ToList();
         if (ids.Distinct().Count() != ids.Count)
         {
-            return RfqBidErrors.FileUnavailable("documents");
+            return RfqBidErrors.FileUnavailable(field);
         }
 
+        var wantedKinds = kinds.ToList();
         var held = await db.RfqBidDocuments
-            .Where(document => document.RfqId == rfqId && document.Kind == RfqBidDocumentKind.Principal)
+            .Where(document => document.RfqId == rfqId && wantedKinds.Contains(document.Kind))
             .ToListAsync(cancellationToken);
         held = [.. held.OrderBy(document => document.SortOrder).ThenBy(document => document.Id)];
 
         var user = currentUser.UserId;
         var found = await db.RfqBidDocuments
             .Where(document => ids.Contains(document.Id)
-                && document.Kind == RfqBidDocumentKind.Principal
+                && wantedKinds.Contains(document.Kind)
                 && (document.RfqId == rfqId || (document.RfqId == null && document.CreatedBy == user)))
             .ToDictionaryAsync(document => document.Id, cancellationToken);
         if (found.Count != ids.Count)
         {
-            return RfqBidErrors.FileUnavailable("documents");
+            return RfqBidErrors.FileUnavailable(field);
         }
 
         // A type that is new on a document must be one the person is offered; one it already has may stay, even if it has since been switched off.
@@ -351,12 +397,12 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
             var offered = await reach.VisibleAsync<DocumentType>(false, cancellationToken);
             if (await offered.CountAsync(type => newTypes.Contains(type.Id) && type.IsActive, cancellationToken) != newTypes.Count)
             {
-                return RfqBidErrors.DocumentTypeUnavailable();
+                return RfqBidErrors.DocumentTypeUnavailable(field);
             }
         }
 
-        var wanted = entries.Select(entry => new PrincipalEntry(found[entry.Id!.Value], entry.DocumentTypeId!.Value)).ToList();
-        return new PrincipalDocuments(held, wanted);
+        var wanted = entries.Select(entry => new TypedEntry(found[entry.Id!.Value], entry.DocumentTypeId!.Value)).ToList();
+        return new TypedDocuments(held, wanted);
     }
 
     private async Task<Dictionary<long, string>> TypeNamesAsync(IEnumerable<long?> ids, CancellationToken cancellationToken)
@@ -369,8 +415,15 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
                 .ToDictionaryAsync(type => type.Id, type => type.Name, cancellationToken);
     }
 
-    private static string Describe(Dictionary<long, string> names, long? typeId, RfqBidDocument document) =>
-        $"{(typeId is { } id ? names.GetValueOrDefault(id, "?") : "?")}: {BidFileWords.KindOf(document.ContentType)}, {BidFileWords.SizeOf(document.SizeBytes)}";
+    /// <summary>
+    /// How a document that has a document type is told of in the log: by its type, its kind of file and its size, never by a file name; an additional document is told of by the tab it is on first. A
+    /// principal's is told of by its type alone.
+    /// </summary>
+    private static string DescribeTyped(Dictionary<long, string> names, long? typeId, RfqBidDocument document)
+    {
+        var line = $"{(typeId is { } id ? names.GetValueOrDefault(id, "?") : "?")}: {BidFileWords.KindOf(document.ContentType)}, {BidFileWords.SizeOf(document.SizeBytes)}";
+        return document.Kind == RfqBidDocumentKind.Principal ? line : $"{RfqBidDocumentKinds.TabOf(document.Kind)} - {line}";
+    }
 
     private sealed record FixedDocuments(List<RfqBidDocument> Held, List<RfqBidDocument> Wanted)
     {
@@ -378,9 +431,9 @@ internal sealed class RfqBidRows(IAdministrationDb db, ICurrentUser currentUser,
         public bool Same => Held.Select(document => document.Id).Order().SequenceEqual(Wanted.Select(document => document.Id).Order());
     }
 
-    private sealed record PrincipalEntry(RfqBidDocument Document, long TypeId);
+    private sealed record TypedEntry(RfqBidDocument Document, long TypeId);
 
-    private sealed record PrincipalDocuments(List<RfqBidDocument> Held, List<PrincipalEntry> Wanted)
+    private sealed record TypedDocuments(List<RfqBidDocument> Held, List<TypedEntry> Wanted)
     {
         /// <summary>The documents wanted are the ones the part has, with the same types, in the same order.</summary>
         public bool Same => Held.Select(document => (document.Id, document.DocumentTypeId)).SequenceEqual(Wanted.Select(entry => (entry.Document.Id, (long?)entry.TypeId)));

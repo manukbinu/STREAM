@@ -255,6 +255,7 @@ describe('RfqsApi', () => {
       prequalification: 'partial',
       localSourcing: null,
       documentIds: [31, 32],
+      additionalDocuments: [{ id: 33, documentTypeId: 5 }],
     } as const;
 
     it('saves the technical details and the bidder ICV under the RFQ, with the version they were read at, in one body', () => {
@@ -264,7 +265,7 @@ describe('RfqsApi', () => {
       const request = http.expectOne(`${BASE}/7/bid`);
       expect(request.request.method).toBe('PUT');
       expect(request.request.body).toEqual(BID_INPUT);
-      request.flush({ ...BID_INPUT, isChangeable: true, version: 4, documents: [] });
+      request.flush({ ...BID_INPUT, isChangeable: true, version: 4, documents: [], additionalDocuments: [] });
 
       expect(saved).toHaveBeenCalledOnce();
     });

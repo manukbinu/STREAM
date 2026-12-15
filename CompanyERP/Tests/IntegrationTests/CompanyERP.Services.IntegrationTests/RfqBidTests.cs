@@ -782,6 +782,206 @@ public sealed class RfqBidTests(PlatformFixture platform)
         (await GetPrincipalAsync(world, rfq.Id())).GetProperty("icvScore").GetDecimal().ShouldBe(40m);
     }
 
+    // ---- the additional documents ---------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Additional_documents_of_both_tabs_are_any_number_each_of_a_document_type_and_are_told_of_by_the_name_they_came_with()
+    {
+        var world = await SetUpAsync();
+        var rfq = await CreateRfqAsync(world);
+        var number = rfq.Text("number");
+        var datasheet = await TypeAsync(world, "Datasheet");
+        var certificate = await TypeAsync(world, "Test Certificate");
+
+        var valve = await UploadAsync(world, "technical_additional", "Valve datasheet.pdf", Pdf);
+        var audit = await UploadAsync(world, "icv_additional", "ICV audit.png", Png);
+        var pump = await UploadAsync(world, "technical_additional", "Pump datasheet.pdf", Pdf);
+        valve.Text("kind").ShouldBe("technical_additional");
+        valve.Text("fileName").ShouldBe("Valve datasheet.pdf");
+
+        JsonElement saved = default;
+        var logged = await ActivityWatch.DuringAsync(platform, async () =>
+            saved = await SaveBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[]
+            {
+                new { id = valve.Id(), documentTypeId = datasheet },
+                new { id = audit.Id(), documentTypeId = certificate },
+                new { id = pump.Id(), documentTypeId = datasheet },
+            }))));
+
+        // In the order they were put in, each with its document type, and the fixed documents are not these.
+        var extras = Rows(saved, "additionalDocuments");
+        extras.Select(document => document.Id()).ShouldBe([valve.Id(), audit.Id(), pump.Id()]);
+        extras.Select(document => document.Text("kind")).ShouldBe(["technical_additional", "icv_additional", "technical_additional"]);
+        extras.Select(document => document.Text("documentType")).ShouldBe(["Datasheet", "Test Certificate", "Datasheet"]);
+        extras.Select(document => document.Text("fileName")).ShouldBe(["Valve datasheet.pdf", "ICV audit.png", "Pump datasheet.pdf"]);
+        extras.Select(document => document.Text("contentType")).ShouldBe(["application/pdf", "image/png", "application/pdf"]);
+        Rows(saved, "documents").ShouldBeEmpty();
+
+        // The log tells of them by their tab, type, kind of file and size: never by a file name.
+        var entry = logged.ShouldHaveSingleItem();
+        entry.Description.ShouldBe($"Updated the bid documents of RFQ '{number}'");
+        var recorded = entry.New!.Value.GetRawText();
+        recorded.ShouldContain("Technical details - Datasheet: PDF");
+        recorded.ShouldContain("Bidder ICV - Test Certificate: picture");
+        recorded.ShouldNotContain("Valve");
+        recorded.ShouldNotContain("audit");
+
+        // The RFQ's own detail carries them, and one is read back as a download under the name it came with, through the address of the fixed documents.
+        var detail = await GetRfqAsync(world, rfq.Id());
+        Rows(BidOf(detail), "additionalDocuments").Select(document => document.Id()).ShouldBe([valve.Id(), audit.Id(), pump.Id()]);
+        using var downloaded = await world.Person.GetAsync($"{At(Rfqs, rfq.Id())}/bid-documents/{valve.Id()}/file", world.Company, world.First);
+        downloaded.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await downloaded.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(Pdf);
+        downloaded.Content.Headers.ContentDisposition!.ToString().ShouldContain("Valve datasheet.pdf");
+        downloaded.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
+
+        // They are a whole list, in order: reordered, then one taken away; no list leaves them as they are; an empty one takes them all away.
+        var reordered = await SaveBidAsync(world, rfq.Id(), BidBody(saved.Version(), ("additionalDocuments", new[]
+        {
+            new { id = pump.Id(), documentTypeId = datasheet },
+            new { id = valve.Id(), documentTypeId = datasheet },
+            new { id = audit.Id(), documentTypeId = certificate },
+        })));
+        reordered.Version().ShouldNotBe(saved.Version());
+        Rows(reordered, "additionalDocuments").Select(document => document.Id()).ShouldBe([pump.Id(), valve.Id(), audit.Id()]);
+
+        var untouched = await SaveBidAsync(world, rfq.Id(), BidBody(reordered.Version(), ("bidValidityDays", 12)));
+        Rows(untouched, "additionalDocuments").Select(document => document.Id()).ShouldBe([pump.Id(), valve.Id(), audit.Id()]);
+
+        // A document's type can be changed, and a document can be taken away; what was taken away is gone.
+        var changed = await SaveBidAsync(world, rfq.Id(), BidBody(untouched.Version(), ("additionalDocuments", new[]
+        {
+            new { id = pump.Id(), documentTypeId = certificate },
+            new { id = audit.Id(), documentTypeId = certificate },
+        })));
+        Rows(changed, "additionalDocuments").Select(document => document.Text("documentType")).ShouldBe(["Test Certificate", "Test Certificate"]);
+        using var gone = await world.Person.GetAsync($"{At(Rfqs, rfq.Id())}/bid-documents/{valve.Id()}/file", world.Company, world.First);
+        await gone.ProblemAsync(HttpStatusCode.NotFound, "rfq_bid_file.not_found");
+
+        var cleared = await SaveBidAsync(world, rfq.Id(), BidBody(changed.Version(), ("additionalDocuments", Array.Empty<object>())));
+        Rows(cleared, "additionalDocuments").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_additional_document_is_never_a_fixed_one_or_a_principals_and_cannot_be_named_by_somebody_else()
+    {
+        var world = await SetUpAsync();
+        var rfq = await CreateRfqAsync(world);
+        var type = await TypeAsync(world);
+        var extra = await UploadAsync(world, "technical_additional", "extra.pdf", Pdf);
+        var fixedOne = await UploadAsync(world, "technical_bid", "fixed.pdf", Pdf);
+        var principal = await UploadAsync(world, "principal", "principal.pdf", Pdf);
+
+        // An additional document is not a fixed entry's, a fixed one is not an additional document, and a principal's is neither.
+        await RefusedBidAsync(world, rfq.Id(), BidBody(0, ("documentIds", new[] { extra.Id() })), HttpStatusCode.BadRequest, "rfq_bid.file_unavailable");
+        await RefusedBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = fixedOne.Id(), documentTypeId = type } })), HttpStatusCode.BadRequest, "rfq_bid.file_unavailable");
+        await RefusedBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = principal.Id(), documentTypeId = type } })), HttpStatusCode.BadRequest, "rfq_bid.file_unavailable");
+        await RefusedPrincipalAsync(world, rfq.Id(), new { version = 0, documents = new[] { new { id = extra.Id(), documentTypeId = type } } }, HttpStatusCode.BadRequest, "rfq_bid.file_unavailable");
+
+        // The same document twice is refused, and the one of somebody else's fresh upload is not the keeper's to name.
+        await RefusedBidAsync(
+            world,
+            rfq.Id(),
+            BidBody(0, ("additionalDocuments", new[] { new { id = extra.Id(), documentTypeId = type }, new { id = extra.Id(), documentTypeId = type } })),
+            HttpStatusCode.BadRequest,
+            "rfq_bid.file_unavailable");
+        var colleague = await PersonAsync(world, RfqRights());
+        var theirs = await UploadAsync(world, "icv_additional", "theirs.pdf", Pdf, colleague);
+        await RefusedBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = theirs.Id(), documentTypeId = type } })), HttpStatusCode.BadRequest, "rfq_bid.file_unavailable");
+
+        // Kept, an additional document is read through the fixed documents' address and through no other: not as a principal's, and not as one of the customer's files.
+        var saved = await SaveBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = extra.Id(), documentTypeId = type } })));
+        using var asPrincipal = await world.Person.GetAsync($"{At(Rfqs, rfq.Id())}/principal/documents/{extra.Id()}/file", world.Company, world.First);
+        await asPrincipal.ProblemAsync(HttpStatusCode.NotFound, "rfq_bid_file.not_found");
+        using var asCustomerFile = await world.Person.GetAsync($"{At(Rfqs, rfq.Id())}/files/{extra.Id()}", world.Company, world.First);
+        await asCustomerFile.ProblemAsync(HttpStatusCode.NotFound, "rfq_file.not_found");
+        using var asFixed = await world.Person.GetAsync($"{At(Rfqs, rfq.Id())}/bid-documents/{extra.Id()}/file", world.Company, world.First);
+        asFixed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // And it is never among the fixed documents' own list, or the principal's.
+        Rows(saved, "documents").ShouldBeEmpty();
+        (await GetPrincipalAsync(world, rfq.Id())).GetProperty("documents").GetArrayLength().ShouldBe(0);
+
+        // Saving the fixed documents or the principal's does not take the additional ones away.
+        var fixedSaved = await SaveBidAsync(world, rfq.Id(), BidBody(saved.Version(), ("documentIds", new[] { fixedOne.Id() })));
+        Rows(fixedSaved, "documents").ShouldHaveSingleItem().Id().ShouldBe(fixedOne.Id());
+        Rows(fixedSaved, "additionalDocuments").ShouldHaveSingleItem().Id().ShouldBe(extra.Id());
+        await SavePrincipalAsync(world, rfq.Id(), new { version = 0, documents = new[] { new { id = principal.Id(), documentTypeId = type } } });
+        var afterPrincipal = await GetRfqAsync(world, rfq.Id());
+        Rows(BidOf(afterPrincipal), "additionalDocuments").ShouldHaveSingleItem().Id().ShouldBe(extra.Id());
+    }
+
+    [Fact]
+    public async Task An_additional_document_needs_a_document_type_the_person_is_offered_and_a_type_it_uses_cannot_be_deleted()
+    {
+        var world = await SetUpAsync();
+        var rfq = await CreateRfqAsync(world);
+        var datasheet = await TypeAsync(world);
+        var switchedOff = await TypeAsync(world);
+        using (var off = await world.Person.PostAsync($"{At(Types, switchedOff)}/deactivate", null, world.Company, world.First))
+        {
+            off.StatusCode.ShouldBe(HttpStatusCode.OK, await off.Content.ReadAsStringAsync(Ct));
+        }
+
+        var document = await UploadAsync(world, "technical_additional", "d.pdf", Pdf);
+
+        // A type that is not offered, or none, or one that does not exist, is refused, naming the field.
+        (await RefusedBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = document.Id(), documentTypeId = switchedOff } })), HttpStatusCode.BadRequest, "rfq_bid.document_type_unavailable"))
+            .FieldErrors("additionalDocuments").ShouldNotBeEmpty();
+        await RefusedBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = document.Id(), documentTypeId = 987654321L } })), HttpStatusCode.BadRequest, "rfq_bid.document_type_unavailable");
+        var missing = await RefusedBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = document.Id() } })), HttpStatusCode.BadRequest, "validation_failed");
+        missing.FieldsOf().ShouldContain(field => field.StartsWith("additionalDocuments[0]", StringComparison.OrdinalIgnoreCase));
+        await RefusedBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new object?[] { null })), HttpStatusCode.BadRequest, "validation_failed");
+        await RefusedBidAsync(
+            world,
+            rfq.Id(),
+            BidBody(0, ("additionalDocuments", Enumerable.Range(1, 101).Select(id => new { id = (long)id, documentTypeId = datasheet }).ToArray())),
+            HttpStatusCode.BadRequest,
+            "validation_failed");
+        BidOf(await GetRfqAsync(world, rfq.Id())).Version().ShouldBe(0u);
+
+        var saved = await SaveBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = document.Id(), documentTypeId = datasheet } })));
+
+        // A type that is used cannot be deleted, as one that customers', suppliers' or the principal's documents use cannot.
+        using var inUse = await world.Person.DeleteAsync(At(Types, datasheet), world.Company, world.First);
+        await inUse.ProblemAsync(HttpStatusCode.Conflict, "document_type.in_use");
+
+        // One the document already has may stay when it has since been switched off.
+        using (var off = await world.Person.PostAsync($"{At(Types, datasheet)}/deactivate", null, world.Company, world.First))
+        {
+            off.StatusCode.ShouldBe(HttpStatusCode.OK, await off.Content.ReadAsStringAsync(Ct));
+        }
+
+        var again = await SaveBidAsync(world, rfq.Id(), BidBody(saved.Version(), ("bidValidityDays", 7), ("additionalDocuments", new[] { new { id = document.Id(), documentTypeId = datasheet } })));
+        Rows(again, "additionalDocuments").ShouldHaveSingleItem().Id().ShouldBe(document.Id());
+    }
+
+    [Fact]
+    public async Task Additional_documents_follow_the_right_to_change_the_bid_in_every_status_of_a_live_RFQ()
+    {
+        var world = await SetUpAsync();
+        var rfq = await CreateRfqAsync(world);
+        var type = await TypeAsync(world);
+
+        // Whoever may only see RFQs reads them and may neither upload nor change them; an editor may.
+        var viewer = await PersonAsync(world, PermissionCodes.Operations.Activity.Rfqs.Rfq.View);
+        await RefusedUploadAsync(world, "technical_additional", "x.pdf", Pdf, HttpStatusCode.Forbidden, "auth.permission_denied", viewer);
+        var document = await UploadAsync(world, "icv_additional", "x.pdf", Pdf);
+        await RefusedBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = document.Id(), documentTypeId = type } })), HttpStatusCode.Forbidden, "auth.permission_denied", viewer);
+
+        // An RFQ that cannot be changed any more still takes them, while the RFQ itself stays locked.
+        await SetStatusAsync(rfq.Id(), "Approved");
+        var saved = await SaveBidAsync(world, rfq.Id(), BidBody(0, ("additionalDocuments", new[] { new { id = document.Id(), documentTypeId = type } })));
+        Rows(saved, "additionalDocuments").ShouldHaveSingleItem().Text("kind").ShouldBe("icv_additional");
+        using var locked = await world.Person.PutAsync(At(Rfqs, rfq.Id()), new { customerId = world.Customer, title = "Changed", version = rfq.Version() }, world.Company, world.First);
+        locked.StatusCode.ShouldNotBe(HttpStatusCode.OK);
+
+        // The viewer reads them with the RFQ.
+        using var read = await viewer.GetAsync(At(Rfqs, rfq.Id()), world.Company, world.First);
+        read.StatusCode.ShouldBe(HttpStatusCode.OK);
+        Rows(BidOf(await read.ReadJsonAsync()), "additionalDocuments").ShouldHaveSingleItem().Id().ShouldBe(document.Id());
+    }
+
     // ---- .zip -----------------------------------------------------------------------------------------------------------------------
 
     [Fact]
