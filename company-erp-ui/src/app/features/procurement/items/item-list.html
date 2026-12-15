@@ -54,6 +54,12 @@
       <erp-column id="code" header="Item ID" sortable primary>
         <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.code }}</erp-record-link></ng-template>
       </erp-column>
+      <erp-column id="productGroupCode" header="Product group ID" sortable hideBelow="md">
+        <ng-template erpCell let-row>{{ row.productGroupCode }}</ng-template>
+      </erp-column>
+      <erp-column id="adnocMaterialNumber" header="ADNOC Material Number" sortable hideBelow="lg">
+        <ng-template erpCell let-row>{{ row.adnocMaterialNumber }}</ng-template>
+      </erp-column>
       <erp-column id="name" header="Name" sortable>
         <ng-template erpCell let-row>{{ row.name }}</ng-template>
       </erp-column>

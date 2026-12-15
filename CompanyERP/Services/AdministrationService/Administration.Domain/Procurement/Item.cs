@@ -13,7 +13,9 @@ public sealed record ItemProfile(
     long? ProductGroupId = null,
     long? UnitId = null,
     long? ManufacturerId = null,
-    string? ManufacturerPartNumber = null);
+    string? ManufacturerPartNumber = null,
+    string? ProductGroupCode = null,
+    string? AdnocMaterialNumber = null);
 
 /// <summary>
 /// A thing the company buys and sells, as it is known in the company: the item ID people say, a name, its specification as a manufacturer would read it, the main group and sub group
@@ -26,6 +28,8 @@ public sealed class Item : ProcurementEntry
     public const int MaxName = 200;
     public const int MaxSpecification = 4000;
     public const int MaxPartNumber = 100;
+    public const int MaxProductGroupCode = 30;
+    public const int MaxAdnocMaterialNumber = 100;
 
     private Item()
     {
@@ -36,6 +40,15 @@ public sealed class Item : ProcurementEntry
 
     [OperationalData]
     public string NormalizedCode { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// The product group ID the customer's list gave the item (the number of its third-level group, such as 122010). It is a fact the item carries, not its ID: the item ID is
+    /// the company's own. It may be empty.
+    /// </summary>
+    public string? ProductGroupCode { get; private set; }
+
+    /// <summary>ADNOC's material number for the item, as a plain text field. It may be empty.</summary>
+    public string? AdnocMaterialNumber { get; private set; }
 
     public string Name { get; private set; } = string.Empty;
 
@@ -78,6 +91,8 @@ public sealed class Item : ProcurementEntry
         var name = ProcurementText.TidyRequired(profile.Name);
         var specification = OrgText.Clean(profile.Specification);
         var partNumber = ProcurementText.Tidy(profile.ManufacturerPartNumber);
+        var groupCode = ProcurementText.Tidy(profile.ProductGroupCode);
+        var adnocNumber = ProcurementText.Tidy(profile.AdnocMaterialNumber);
 
         if (!OrgText.IsCode(code))
         {
@@ -94,6 +109,16 @@ public sealed class Item : ProcurementEntry
             throw new DomainException("item.invalid_specification", $"The specification can have at most {MaxSpecification} characters.");
         }
 
+        if (groupCode is { Length: > MaxProductGroupCode })
+        {
+            throw new DomainException("item.invalid_product_group_code", $"The product group ID can have at most {MaxProductGroupCode} characters.");
+        }
+
+        if (adnocNumber is { Length: > MaxAdnocMaterialNumber })
+        {
+            throw new DomainException("item.invalid_adnoc_material_number", $"The ADNOC material number can have at most {MaxAdnocMaterialNumber} characters.");
+        }
+
         if (partNumber is { Length: > MaxPartNumber })
         {
             throw new DomainException("item.invalid_part_number", $"The manufacturer part number can have at most {MaxPartNumber} characters.");
@@ -101,6 +126,8 @@ public sealed class Item : ProcurementEntry
 
         Code = code;
         NormalizedCode = OrgText.NormalizeCode(code);
+        ProductGroupCode = groupCode;
+        AdnocMaterialNumber = adnocNumber;
         Name = name;
         Specification = specification;
         ProductGroupId = profile.ProductGroupId;

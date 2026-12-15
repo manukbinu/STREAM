@@ -39,6 +39,8 @@ const ITEM_ID = /^[A-Za-z0-9_-]+$/;
 /** The fields of the first tab, which is nearly all of them, for marking it when one of them is wrong. */
 const DETAIL_FIELDS = [
   'code',
+  'productGroupCode',
+  'adnocMaterialNumber',
   'name',
   'specification',
   'mainGroupId',
@@ -138,6 +140,14 @@ export class ItemForm {
     code: new FormControl('', {
       nonNullable: true,
       validators: [requiredText, Validators.maxLength(30), trimmed(Validators.pattern(ITEM_ID))],
+    }),
+    productGroupCode: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.maxLength(30)],
+    }),
+    adnocMaterialNumber: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.maxLength(100)],
     }),
     name: new FormControl('', {
       nonNullable: true,
@@ -255,6 +265,8 @@ export class ItemForm {
       const record = this.record;
       this.form.patchValue({
         code: record.code,
+        productGroupCode: record.productGroupCode ?? '',
+        adnocMaterialNumber: record.adnocMaterialNumber ?? '',
         name: record.name,
         specification: record.specification ?? '',
         mainGroupId: record.mainGroup?.id ?? null,
@@ -367,6 +379,8 @@ export class ItemForm {
     // Both lists are always sent: left out, the server keeps the ones it has, and an empty one takes them all away. So is what each supplier is approved for.
     const input: ItemInput = {
       code: value.code.trim(),
+      productGroupCode: textOrNull(value.productGroupCode),
+      adnocMaterialNumber: textOrNull(value.adnocMaterialNumber),
       name: value.name.trim(),
       specification: textOrNull(value.specification),
       productGroupId: value.subGroupId ?? value.mainGroupId,

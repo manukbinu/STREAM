@@ -18,6 +18,8 @@ import { ItemsApi } from './items-api';
 const ITEM: ItemDetail = {
   id: 7,
   code: 'SED-I001',
+  productGroupCode: '122010',
+  adnocMaterialNumber: '120013162014',
   name: 'Hex bolt M8',
   specification: 'Stainless steel, 40 mm.',
   productGroupId: 8,
@@ -292,6 +294,8 @@ describe('ItemForm', () => {
 
       expect(create).toHaveBeenCalledWith({
         code: 'SED-I002',
+        productGroupCode: null,
+        adnocMaterialNumber: null,
         name: 'Hex bolt',
         specification: null,
         productGroupId: null,
@@ -491,6 +495,8 @@ describe('ItemForm', () => {
 
       expect(create).toHaveBeenCalledWith({
         code: 'SED-I002',
+        productGroupCode: null,
+        adnocMaterialNumber: null,
         name: 'BREATHER, OLTC, POWER TRANSFORMER',
         specification: 'Class: BREATHER\nDehydrating breather, 2.5 kg.',
         productGroupId: null,
@@ -695,6 +701,8 @@ describe('ItemForm', () => {
 
       expect(update).toHaveBeenCalledWith(7, {
         code: 'SED-I001',
+        productGroupCode: '122010',
+        adnocMaterialNumber: '120013162014',
         name: 'Hex bolt M8 x 40',
         specification: 'Stainless steel, 40 mm.',
         productGroupId: 8,
@@ -706,6 +714,33 @@ describe('ItemForm', () => {
         suppliers: [{ supplierId: 3, approvals: [{ manufacturerId: 6, remarks: 'Migrated' }] }],
         version: 41,
       });
+    });
+
+    it('shows the product group ID apart from the item ID, and saves a change to it without touching the item ID', async () => {
+      update.mockReturnValue(of(ITEM));
+      const ref = await open('edit', ITEM);
+
+      expect(field('Item ID').value).toBe('SED-I001');
+      expect(field('Product group ID').value).toBe('122010');
+
+      typeInto(field('Product group ID'), '122011');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1]).toMatchObject({ code: 'SED-I001', productGroupCode: '122011' });
+    });
+
+    it('shows the ADNOC material number as a plain text field and saves a change to it', async () => {
+      update.mockReturnValue(of(ITEM));
+      const ref = await open('edit', ITEM);
+
+      expect(field('ADNOC Material Number').value).toBe('120013162014');
+
+      typeInto(field('ADNOC Material Number'), '  120013162999 ');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1]).toMatchObject({ adnocMaterialNumber: '120013162999' });
     });
 
     it('sends an item that was switched off as inactive, and one whose choices were cleared with none', async () => {

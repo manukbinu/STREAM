@@ -10,6 +10,8 @@ namespace CompanyERP.Administration.Application.Procurement;
 public sealed record ItemSummary(
     long Id,
     string Code,
+    string? ProductGroupCode,
+    string? AdnocMaterialNumber,
     string Name,
     long? ProductGroupId,
     ProductGroupReference? MainGroup,
@@ -49,6 +51,8 @@ public sealed record ItemSupplierResolution(string? Basis, IReadOnlyList<ItemSup
 public sealed record ItemDetail(
     long Id,
     string Code,
+    string? ProductGroupCode,
+    string? AdnocMaterialNumber,
     string Name,
     string? Specification,
     long? ProductGroupId,
@@ -101,6 +105,12 @@ public sealed record ItemSupplierInput
 public record ItemInput
 {
     public string? Code { get; init; }
+
+    /// <summary>The product group ID the customer's list gave the item. Not the item ID.</summary>
+    public string? ProductGroupCode { get; init; }
+
+    /// <summary>ADNOC's material number for the item, as typed.</summary>
+    public string? AdnocMaterialNumber { get; init; }
 
     public string? Name { get; init; }
 
@@ -192,5 +202,7 @@ internal static class ItemErrors
         input.ProductGroupId,
         input.UnitId,
         input.ManufacturerId,
-        input.ManufacturerPartNumber);
+        input.ManufacturerPartNumber,
+        input.ProductGroupCode,
+        input.AdnocMaterialNumber);
 }

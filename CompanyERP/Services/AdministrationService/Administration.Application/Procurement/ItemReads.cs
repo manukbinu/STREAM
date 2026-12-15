@@ -14,6 +14,8 @@ namespace CompanyERP.Administration.Application.Procurement;
 internal sealed record ItemRow(
     long Id,
     string Code,
+    string? ProductGroupCode,
+    string? AdnocMaterialNumber,
     string Name,
     long? ProductGroupId,
     long? UnitId,
@@ -58,6 +60,8 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
             var codes = db.ItemCustomerCodes.Where(code => !code.IsDeleted);
             rows = rows.Where(row =>
                 EF.Functions.Like(SqlText.Lower(row.Code), pattern, ListSupport.LikeEscape)
+                || (row.ProductGroupCode != null && EF.Functions.Like(SqlText.Lower(row.ProductGroupCode), pattern, ListSupport.LikeEscape))
+                || (row.AdnocMaterialNumber != null && EF.Functions.Like(SqlText.Lower(row.AdnocMaterialNumber), pattern, ListSupport.LikeEscape))
                 || EF.Functions.Like(SqlText.Lower(row.Name), pattern, ListSupport.LikeEscape)
                 || (row.ManufacturerPartNumber != null && EF.Functions.Like(SqlText.Lower(row.ManufacturerPartNumber), pattern, ListSupport.LikeEscape))
                 || codes.Any(code => code.ItemId == row.Id && EF.Functions.Like(SqlText.Lower(code.MaterialNumber), pattern, ListSupport.LikeEscape)));
@@ -66,6 +70,8 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
         var descending = query.Page.SortDirection == SortDirection.Desc;
         var ordered = ListSupport.SortKey(query.Page.SortBy) switch
         {
+            "productgroupcode" => rows.OrderedBy(row => row.ProductGroupCode ?? string.Empty, descending),
+            "adnocmaterialnumber" => rows.OrderedBy(row => row.AdnocMaterialNumber ?? string.Empty, descending),
             "name" => rows.OrderedBy(row => SqlText.Lower(row.Name), descending),
             "manufacturerpartnumber" => rows.OrderedBy(row => row.ManufacturerPartNumber ?? string.Empty, descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
@@ -76,6 +82,8 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
             ordered.Select(row => new ItemRow(
                 row.Id,
                 row.Code,
+                row.ProductGroupCode,
+                row.AdnocMaterialNumber,
                 row.Name,
                 row.ProductGroupId,
                 row.UnitId,
@@ -94,6 +102,8 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
             .Select(item => new ItemSummary(
                 item.Id,
                 item.Code,
+                item.ProductGroupCode,
+                item.AdnocMaterialNumber,
                 item.Name,
                 item.ProductGroupId,
                 ItemReads.GroupOf(groups, item.ProductGroupId).MainGroup,
@@ -251,6 +261,8 @@ internal static class ItemReads
         return new ItemDetail(
             item.Id,
             item.Code,
+            item.ProductGroupCode,
+            item.AdnocMaterialNumber,
             item.Name,
             item.Specification,
             item.ProductGroupId,

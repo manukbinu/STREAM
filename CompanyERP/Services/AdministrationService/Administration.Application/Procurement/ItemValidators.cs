@@ -17,6 +17,14 @@ internal abstract class ItemInputValidator<TCommand> : AbstractValidator<TComman
             .Must(code => OrgText.CleanRequired(code).Length > 0).WithMessage("Enter the item ID.")
             .Must(OrgText.IsCode).WithMessage("The item ID is 1 to 30 letters, digits, hyphens or underscores, with no spaces.");
 
+        RuleFor(item => item.ProductGroupCode)
+            .Must(value => (ProcurementText.Tidy(value)?.Length ?? 0) <= Item.MaxProductGroupCode)
+            .WithMessage($"The product group ID can have at most {Item.MaxProductGroupCode} characters.");
+
+        RuleFor(item => item.AdnocMaterialNumber)
+            .Must(value => (ProcurementText.Tidy(value)?.Length ?? 0) <= Item.MaxAdnocMaterialNumber)
+            .WithMessage($"The ADNOC material number can have at most {Item.MaxAdnocMaterialNumber} characters.");
+
         RuleFor(item => item.Name).Cascade(CascadeMode.Stop)
             .Must(name => ProcurementText.TidyRequired(name).Length > 0).WithMessage("Enter the item name.")
             .Must(name => ProcurementText.TidyRequired(name).Length <= Item.MaxName).WithMessage($"The name can have at most {Item.MaxName} characters.");

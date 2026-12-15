@@ -15,6 +15,8 @@ import { ItemsApi } from './items-api';
 const SAVED: ItemDetail = {
   id: 41,
   code: 'ITM-00007',
+  productGroupCode: '122010',
+  adnocMaterialNumber: null,
   name: 'BREATHER, OLTC, POWER TRANSFORMER',
   specification: 'Class: BREATHER',
   productGroupId: null,

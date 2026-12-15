@@ -16,6 +16,8 @@
         <ng-container [formGroup]="form">
           <erp-form-grid>
             <erp-text-input label="Item ID" formControlName="code" required maxlength="30" autocomplete="off" [hint]="codeHint()" />
+            <erp-text-input label="Product group ID" formControlName="productGroupCode" maxlength="30" autocomplete="off" />
+            <erp-text-input label="ADNOC Material Number" formControlName="adnocMaterialNumber" maxlength="100" autocomplete="off" />
             <erp-text-input label="Name" formControlName="name" required maxlength="200" />
             <erp-textarea
               label="Specification"

@@ -5,6 +5,10 @@ import type { GroupReference } from '../product-groups/product-group-models';
 export interface ItemSummary {
   readonly id: number;
   readonly code: string;
+  /** The product group ID the customer's list gave the item. Not the item ID. */
+  readonly productGroupCode: string | null;
+  /** ADNOC's material number for the item, as a plain text field. */
+  readonly adnocMaterialNumber: string | null;
   readonly name: string;
   /** The group the item is listed under: its sub group, or its main group when it has none. */
   readonly productGroupId: number | null;
@@ -49,6 +53,10 @@ export interface ItemSupplierDetail extends ItemSupplier {
 export interface ItemDetail {
   readonly id: number;
   readonly code: string;
+  /** The product group ID the customer's list gave the item. Not the item ID. */
+  readonly productGroupCode: string | null;
+  /** ADNOC's material number for the item, as a plain text field. */
+  readonly adnocMaterialNumber: string | null;
   readonly name: string;
   readonly specification: string | null;
   readonly productGroupId: number | null;
@@ -84,6 +92,9 @@ export interface ItemSupplierInput {
 /** What the form sends. The customers' part numbers and the suppliers are the whole lists: a row that is left out is removed. */
 export interface ItemInput {
   readonly code: string;
+  readonly productGroupCode: string | null;
+  /** ADNOC's material number for the item, as a plain text field. */
+  readonly adnocMaterialNumber: string | null;
   readonly name: string;
   readonly specification: string | null;
   /** The sub group the item is listed under, or its main group when the person chose no sub group. */

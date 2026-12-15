@@ -49,7 +49,7 @@ export class ItemList {
 
   protected readonly query = injectListQuery({
     defaultSort: { by: 'code', direction: 'asc' },
-    sortKeys: ['code', 'name', 'manufacturerPartNumber', 'isActive'],
+    sortKeys: ['code', 'productGroupCode', 'adnocMaterialNumber', 'name', 'manufacturerPartNumber', 'isActive'],
     filters: {
       status: { default: 'all', values: STATUS_FILTER_VALUES },
       productGroupId: { default: '', numeric: true },

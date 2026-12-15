@@ -17,6 +17,8 @@ import { ItemsApi } from './items-api';
 const item = (id: number, overrides: Partial<ItemSummary> = {}): ItemSummary => ({
   id,
   code: `SED-I00${id}`,
+  productGroupCode: `1220${id}`,
+  adnocMaterialNumber: null,
   name: `Item ${id}`,
   productGroupId: 8,
   mainGroup: { id: 4, number: '12', description: 'Fasteners' },

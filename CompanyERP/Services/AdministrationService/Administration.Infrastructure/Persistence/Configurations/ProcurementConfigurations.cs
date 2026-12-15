@@ -169,6 +169,8 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
 
         builder.Property(item => item.Code).HasMaxLength(OrgText.MaxCode).IsRequired();
         builder.Property(item => item.NormalizedCode).HasMaxLength(OrgText.MaxCode).IsRequired();
+        builder.Property(item => item.ProductGroupCode).HasMaxLength(Item.MaxProductGroupCode);
+        builder.Property(item => item.AdnocMaterialNumber).HasMaxLength(Item.MaxAdnocMaterialNumber);
         builder.Property(item => item.Name).HasMaxLength(Item.MaxName).IsRequired();
         builder.Property(item => item.Specification).HasMaxLength(Item.MaxSpecification);
         builder.Property(item => item.ManufacturerPartNumber).HasMaxLength(Item.MaxPartNumber);

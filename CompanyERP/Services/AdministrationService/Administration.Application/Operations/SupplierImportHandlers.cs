@@ -7,6 +7,7 @@ using CompanyERP.Administration.Application.WorkingContexts;
 using CompanyERP.Administration.Domain.Countries;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Operations.Reading;
+using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.Administration.Domain.Procurement.Reading;
 using CompanyERP.Common.Application.Messaging;
@@ -238,7 +239,9 @@ internal sealed class ImportApprovedVendorListHandler(
     /// <summary>Everything the plan needs to know about what the company holds, read once and not tracked.</summary>
     private async Task<Snapshot> SnapshotAsync(IReadOnlyList<string> leftOut, CancellationToken cancellationToken)
     {
-        var items = await db.Items.AsNoTracking().Select(item => new { item.Id, item.Code, item.NormalizedCode, item.IsActive }).ToListAsync(cancellationToken);
+        var items = await db.Items.AsNoTracking().Select(item => new { item.Id, item.Code, item.NormalizedCode, item.ProductGroupCode, item.IsActive }).ToListAsync(cancellationToken);
+        // A list's number is the item's product group ID; an item without one (made by the company) is told by its own ID, as before.
+        string ListKey(string normalizedCode, string? productGroupCode) => VendorListNumbers.Key(productGroupCode is null ? normalizedCode : OrgText.NormalizeCode(productGroupCode));
         var reachable = (await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking().Select(supplier => supplier.Id).ToListAsync(cancellationToken)).ToHashSet();
         var suppliers = await db.AcrossBranches<Supplier>().AsNoTracking().Select(supplier => new { supplier.Id, supplier.Code, supplier.NormalizedCode, supplier.Name, supplier.IsActive }).ToListAsync(cancellationToken);
         var makers = await db.Manufacturers.AsNoTracking().Select(maker => new { maker.Id, maker.Code, maker.Name, maker.NormalizedCode, maker.NormalizedName, maker.IsActive }).ToListAsync(cancellationToken);
@@ -271,7 +274,7 @@ internal sealed class ImportApprovedVendorListHandler(
             .ToDictionary(group => group.Key, group => group.Select(approval => (approval.ManufacturerId, linkOf[group.Key].ItemId, linkOf[group.Key].SupplierId)).ToList());
 
         var context = new VendorListContext(
-            [.. items.Select(item => new ExistingVendorItem(item.Id, VendorListNumbers.Key(item.NormalizedCode), item.IsActive))],
+            [.. items.Select(item => new ExistingVendorItem(item.Id, ListKey(item.NormalizedCode, item.ProductGroupCode), item.IsActive))],
             [.. suppliers.Select(supplier => new ExistingVendorSupplier(supplier.Id, VendorListNumbers.Key(supplier.NormalizedCode), ProcurementText.Normalize(supplier.Name), supplier.IsActive, reachable.Contains(supplier.Id)))],
             [.. makers.Select(maker => new ExistingVendorManufacturer(
                 maker.Id,
@@ -289,7 +292,7 @@ internal sealed class ImportApprovedVendorListHandler(
 
         return new Snapshot(
             context,
-            items.ToDictionary(item => VendorListNumbers.Key(item.NormalizedCode), item => item.Id, StringComparer.Ordinal),
+            items.GroupBy(item => ListKey(item.NormalizedCode, item.ProductGroupCode), StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First().Id, StringComparer.Ordinal),
             suppliers.ToDictionary(supplier => VendorListNumbers.Key(supplier.NormalizedCode), supplier => supplier.Id, StringComparer.Ordinal),
             makers.Where(maker => maker.NormalizedCode is not null).ToDictionary(maker => VendorListNumbers.Key(maker.NormalizedCode!), maker => maker.Id, StringComparer.Ordinal),
             suppliers.ToDictionary(supplier => supplier.Id, supplier => supplier.Code),
@@ -315,7 +318,18 @@ internal sealed class ImportApprovedVendorListHandler(
         try
         {
             // 1. What is new. The suppliers are made while the branch is selected, and before anything asks to change a supplier of another branch.
-            var newItems = plan.NewItems.Select(planned => (planned.Key, Item: Item.Create(new ItemProfile(planned.Key, planned.Name, null, planned.GroupId), isActive: true))).ToList();
+            // The list's number is the item's product group ID. The item ID is the company's own: the next of its pattern, for the person to change.
+            var usedCodes = plan.NewItems.Count == 0
+                ? []
+                : await db.ItemsIncludingDeleted().AsNoTracking().Select(item => item.Code).ToListAsync(cancellationToken);
+            var newItems = new List<(string Key, Item Item)>();
+            foreach (var planned in plan.NewItems)
+            {
+                var code = RecordCodes.NextOwn(usedCodes) ?? "ITM-00001";
+                usedCodes.Add(code);
+                newItems.Add((planned.Key, Item.Create(new ItemProfile(code, planned.Name, null, planned.GroupId, ProductGroupCode: planned.Key), isActive: true)));
+            }
+
             var newMakers = plan.NewManufacturers.Select(planned => (planned.Key, Maker: Manufacturer.Create(planned.Name, planned.CountryCode, isActive: true, emirateCode: null, code: planned.Key))).ToList();
             var newSuppliers = plan.NewSuppliers.Select(planned => (planned.Key, Supplier: Supplier.Create(new SupplierProfile(planned.Key, planned.Name, today), isActive: true))).ToList();
             await db.Items.AddRangeAsync(newItems.Select(made => made.Item), cancellationToken);

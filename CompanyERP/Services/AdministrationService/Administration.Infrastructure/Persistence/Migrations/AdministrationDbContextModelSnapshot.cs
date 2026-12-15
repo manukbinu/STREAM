@@ -3941,6 +3941,11 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
 
+                    b.Property<string>("AdnocMaterialNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("adnoc_material_number");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -4005,6 +4010,11 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("normalized_code");
+
+                    b.Property<string>("ProductGroupCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("product_group_code");
 
                     b.Property<long?>("ProductGroupId")
                         .HasColumnType("bigint")
