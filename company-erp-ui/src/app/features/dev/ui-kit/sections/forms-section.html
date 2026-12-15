@@ -207,6 +207,40 @@
     <erp-multi-select label="Large" size="lg" [options]="roles" [formControl]="multiLarge" />
   </erp-form-section>
 
+  <erp-form-section
+    heading="Asking the server"
+    description="For a list too long to hold (the manufacturers of a company): the list is what a pretend server answers for what is typed, as it answers it. What is chosen stays chosen whatever is searched, in the order it was chosen in, and there is no Select all."
+  >
+    @for (case of serverMultiStates; track case.label) {
+      <erp-multi-select
+        [label]="case.label"
+        [hint]="case.hint"
+        [search]="findManufacturers"
+        [chosenOptions]="case.held"
+        [readonly]="case.readonly ?? false"
+        [formControl]="case.control"
+      />
+    }
+    <div class="demo">
+      <erp-multi-select
+        label="In the order they were chosen"
+        hint="Choose one, then another: the chips follow the order of the choosing, not of the list."
+        [search]="findManufacturers"
+        [chosenOptions]="[makers[17], makers[0]]"
+        [formControl]="makersInOrder"
+      />
+      <p class="caption">Value: {{ makersInOrder.value }}</p>
+    </div>
+    <div class="demo">
+      <erp-multi-select label="Fails the first time" hint="The list says so, with a row to try again." [search]="findManufacturersAfterAFailure" [formControl]="makersAfterAFailure" />
+      <erp-button size="sm" (action)="failMakersAgain()">Make it fail once more</erp-button>
+    </div>
+    <div class="demo">
+      <erp-multi-select label="Finds nothing" emptyText="This company has no manufacturers yet" [search]="findNoManufacturers" [formControl]="makersNothing" />
+      <p class="caption">Nothing typed and nothing found says what the screen says; typed and nothing found says so.</p>
+    </div>
+  </erp-form-section>
+
   <p class="group">As a chip, for a bar of filters (no label, no message: its accessible name is its aria label and what is chosen)</p>
   <div class="bar">
     <erp-multi-select variant="chip" icon="filter" ariaLabel="Status" placeholder="Any status" [options]="statuses" [(value)]="statusFilter" />

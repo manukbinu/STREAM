@@ -9,7 +9,7 @@ internal abstract class ItemInputValidator<TCommand> : AbstractValidator<TComman
     where TCommand : ItemInput
 {
     private const int MaxCustomerCodes = 200;
-    private const int MaxSuppliers = 200;
+    private const int MaxApprovalsPerSupplier = 100;
 
     protected ItemInputValidator()
     {
@@ -42,8 +42,23 @@ internal abstract class ItemInputValidator<TCommand> : AbstractValidator<TComman
         });
 
         RuleFor(item => item.SupplierIds)
-            .Must(suppliers => suppliers is null || suppliers.Count <= MaxSuppliers)
-            .WithMessage($"An item can have at most {MaxSuppliers} suppliers.");
+            .Must(suppliers => suppliers is null || suppliers.Count <= SupplyLimits.MaxSuppliersPerItem)
+            .WithMessage($"An item can have at most {SupplyLimits.MaxSuppliersPerItem} suppliers.");
+
+        RuleFor(item => item.Suppliers)
+            .Must(suppliers => suppliers is null || suppliers.Count <= SupplyLimits.MaxSuppliersPerItem)
+            .WithMessage($"An item can have at most {SupplyLimits.MaxSuppliersPerItem} suppliers.");
+        RuleForEach(item => item.Suppliers).ChildRules(supplier =>
+        {
+            supplier.RuleFor(row => row.SupplierId).NotNull().WithMessage("Choose the supplier.");
+            supplier.RuleFor(row => row.Approvals)
+                .Must(approvals => approvals is null || approvals.Count <= MaxApprovalsPerSupplier)
+                .WithMessage($"A supplier can be approved for at most {MaxApprovalsPerSupplier} things on one item.");
+            supplier.RuleForEach(row => row.Approvals).ChildRules(approval =>
+                approval.RuleFor(row => row.Remarks)
+                    .Must(value => (OrgText.Clean(value)?.Length ?? 0) <= ItemSupplierApproval.MaxRemarks)
+                    .WithMessage($"The remarks can have at most {ItemSupplierApproval.MaxRemarks} characters."));
+        });
     }
 }
 

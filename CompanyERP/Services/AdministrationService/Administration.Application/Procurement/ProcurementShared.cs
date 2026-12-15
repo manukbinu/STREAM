@@ -81,13 +81,22 @@ internal static class ProcurementReads
             : await db.UnitsOfMeasureIncludingDeleted().AsNoTracking().Where(unit => wanted.Contains(unit.Id)).ToDictionaryAsync(unit => unit.Id, unit => unit.Code, cancellationToken);
     }
 
-    /// <summary>The names of these manufacturers, deleted ones included.</summary>
-    public static async Task<IReadOnlyDictionary<long, string>> ManufacturerNamesAsync(this IAdministrationDb db, IEnumerable<long?> ids, CancellationToken cancellationToken)
+    /// <summary>
+    /// These manufacturers as they are named wherever a name alone would not tell two apart (<see cref="Manufacturer.LabelOf"/>: "29010420 · NORTHWIND CONTROLS CORP."), deleted ones included.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<long, string>> ManufacturerLabelsAsync(this IAdministrationDb db, IEnumerable<long?> ids, CancellationToken cancellationToken)
     {
         var wanted = ids.OfType<long>().Distinct().ToList();
-        return wanted.Count == 0
-            ? new Dictionary<long, string>()
-            : await db.ManufacturersIncludingDeleted().AsNoTracking().Where(manufacturer => wanted.Contains(manufacturer.Id)).ToDictionaryAsync(manufacturer => manufacturer.Id, manufacturer => manufacturer.Name, cancellationToken);
+        if (wanted.Count == 0)
+        {
+            return new Dictionary<long, string>();
+        }
+
+        var rows = await db.ManufacturersIncludingDeleted().AsNoTracking()
+            .Where(manufacturer => wanted.Contains(manufacturer.Id))
+            .Select(manufacturer => new { manufacturer.Id, manufacturer.Code, manufacturer.Name })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(row => row.Id, row => Manufacturer.LabelOf(row.Code, row.Name));
     }
 
     /// <summary>The other names of these units of measure, by unit.</summary>

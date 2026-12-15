@@ -24,7 +24,21 @@ public sealed class OperationsSettings : CompanyEntity
 
     public bool DocumentTypesBranchWise { get; private set; }
 
+    /// <summary>
+    /// The vendor numbers the import of an approved vendor list leaves out (the company's own number among them), as they were last used, separated by commas. The next import offers them again.
+    /// </summary>
+    public string? VendorsLeftOut { get; private set; }
+
     public static OperationsSettings Create() => new();
+
+    public const int MaxVendorsLeftOut = 4000;
+
+    /// <summary>Remembers the vendor numbers an import left out. Nothing (null) when there are none.</summary>
+    public void LeaveVendorsOut(IEnumerable<string> numbers)
+    {
+        var text = string.Join(',', numbers.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        VendorsLeftOut = text.Length is 0 or > MaxVendorsLeftOut ? null : text;
+    }
 
     public void Choose(bool customers, bool suppliers, bool paymentSchedules, bool terms, bool documentTypes)
     {

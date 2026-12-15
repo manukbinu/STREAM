@@ -108,6 +108,8 @@ internal sealed class ManufacturerConfiguration : IEntityTypeConfiguration<Manuf
     {
         builder.ToTable("manufacturers");
 
+        builder.Property(manufacturer => manufacturer.Code).HasMaxLength(OrgText.MaxCode);
+        builder.Property(manufacturer => manufacturer.NormalizedCode).HasMaxLength(OrgText.MaxCode);
         builder.Property(manufacturer => manufacturer.Name).HasMaxLength(Manufacturer.MaxName).IsRequired();
         builder.Property(manufacturer => manufacturer.NormalizedName).HasMaxLength(Manufacturer.MaxName).IsRequired();
         builder.Property(manufacturer => manufacturer.CountryCode).HasMaxLength(OrgText.CountryCodeLength);
@@ -117,10 +119,20 @@ internal sealed class ManufacturerConfiguration : IEntityTypeConfiguration<Manuf
 
         builder.HasAlternateKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId });
 
+        // A manufacturer that has an ID is told from another of the same name by it, so a name is unique only among those that have none. (That a name may be shared only when both have an ID is
+        // a fact about two rows; the handlers judge it, aliases included.)
         builder.HasIndex(manufacturer => new { manufacturer.CompanyId, manufacturer.NormalizedName })
             .IsUnique()
             .HasDatabaseName("ux_manufacturers_company_name")
-            .HasFilter("is_deleted = false");
+            .HasFilter("is_deleted = false AND normalized_code IS NULL");
+
+        builder.HasIndex(manufacturer => new { manufacturer.CompanyId, manufacturer.NormalizedCode })
+            .IsUnique()
+            .HasDatabaseName("ux_manufacturers_company_code")
+            .HasFilter("is_deleted = false AND normalized_code IS NOT NULL");
+
+        // What a name is looked up by (a second index over the same columns, so it has a name of its own).
+        builder.HasIndex(manufacturer => new { manufacturer.CompanyId, manufacturer.NormalizedName }, "ix_manufacturers_company_name_lookup");
     }
 }
 
@@ -240,6 +252,8 @@ internal sealed class ItemSupplierConfiguration : IEntityTypeConfiguration<ItemS
         builder.Property(link => link.ItemId).IsRequired();
         builder.Property(link => link.SupplierId).IsRequired();
 
+        builder.HasAlternateKey(link => new { link.Id, link.CompanyId });
+
         builder.HasOne<Item>()
             .WithMany()
             .HasForeignKey(link => new { link.ItemId, link.CompanyId })
@@ -318,5 +332,43 @@ internal sealed class SupplierProductGroupConfiguration : IEntityTypeConfigurati
             .HasFilter("is_deleted = false");
 
         builder.HasIndex(link => link.ProductGroupId).HasDatabaseName("ix_supplier_product_groups_group");
+    }
+}
+
+internal sealed class ItemSupplierApprovalConfiguration : IEntityTypeConfiguration<ItemSupplierApproval>
+{
+    public void Configure(EntityTypeBuilder<ItemSupplierApproval> builder)
+    {
+        builder.ToTable("item_supplier_approvals");
+
+        builder.Property(approval => approval.ItemSupplierId).IsRequired();
+        builder.Property(approval => approval.Remarks).HasMaxLength(ItemSupplierApproval.MaxRemarks);
+
+        builder.HasOne<ItemSupplier>()
+            .WithMany()
+            .HasForeignKey(approval => new { approval.ItemSupplierId, approval.CompanyId })
+            .HasPrincipalKey(link => new { link.Id, link.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // No manufacturer is local manufacture: the foreign key is not checked while one of its columns is null.
+        builder.HasOne<Manufacturer>()
+            .WithMany()
+            .HasForeignKey(approval => new { approval.ManufacturerId, approval.CompanyId })
+            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // A manufacturer is named once for a supplier on an item, and local manufacture once.
+        builder.HasIndex(approval => new { approval.ItemSupplierId, approval.ManufacturerId })
+            .IsUnique()
+            .HasDatabaseName("ux_item_supplier_approvals_link_manufacturer")
+            .HasFilter("is_deleted = false AND manufacturer_id IS NOT NULL");
+
+        builder.HasIndex(approval => approval.ItemSupplierId)
+            .IsUnique()
+            .HasDatabaseName("ux_item_supplier_approvals_link_local")
+            .HasFilter("is_deleted = false AND manufacturer_id IS NULL");
+
+        builder.HasIndex(approval => approval.ManufacturerId).HasDatabaseName("ix_item_supplier_approvals_manufacturer");
     }
 }

@@ -10,7 +10,9 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
+  ImportButton,
   ListPage,
+  ModalService,
   NotificationService,
   Paginator,
   RecordLink,
@@ -21,21 +23,26 @@ import {
   injectRecordRouting,
   type SelectOption,
 } from '@erp/ui';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, lastValueFrom } from 'rxjs';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
+import { SupplierImportDialog } from './supplier-import-dialog';
 import { supplierModal } from './supplier-modal';
-import type { SupplierSummary } from './supplier-models';
+import type { SupplierImportResult, SupplierSummary } from './supplier-models';
 import { SuppliersApi } from './suppliers-api';
 
-/** Suppliers: those of the working company that the person may see, which depends on whether the company keeps them branch-wise. */
+/**
+ * Suppliers: those of the working company that the person may see, which depends on whether the company keeps them branch-wise. An Excel approved vendor list is imported from here: the
+ * suppliers it adds belong to the branch that is selected, as one added by hand does, so Import, like Add, waits for a branch.
+ */
 @Component({
   selector: 'erp-supplier-list',
-  imports: [AddButton, Button, DataCell, DataColumn, DataTable, EmptyState, FilterBar, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge],
+  imports: [AddButton, Button, DataCell, DataColumn, DataTable, EmptyState, FilterBar, ImportButton, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge],
   templateUrl: './supplier-list.html',
 })
 export class SupplierList {
   private readonly api = inject(SuppliersApi);
   private readonly confirm = inject(ConfirmService);
+  private readonly modals = inject(ModalService);
   private readonly notifications = inject(NotificationService);
   private readonly countries = inject(CountryDirectory);
   protected readonly context = inject(WorkingContextStore);
@@ -85,6 +92,18 @@ export class SupplierList {
         break;
       default:
         void this.list.run(id as RowCommand, supplier);
+    }
+  }
+
+  /**
+   * Opens the window that reads an Excel approved vendor list and imports it. It closes with what was done (nothing, if it was dismissed), and then the list shows the suppliers that
+   * were added.
+   */
+  protected async importVendors(): Promise<void> {
+    const dialog = this.modals.open<SupplierImportDialog, SupplierImportResult>(SupplierImportDialog, { title: 'Import approved vendor list', mode: 'create', size: 'lg' });
+    const result = await lastValueFrom(dialog.closed, { defaultValue: undefined });
+    if (result !== undefined) {
+      this.list.reload();
     }
   }
 

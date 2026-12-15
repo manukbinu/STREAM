@@ -3,14 +3,15 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { CountryDirectory, WorkingContextStore } from '@erp/core';
-import { ConfirmService, PERMISSION_CHECKER, RecordModals, type RecordModalHandle, type RecordModalRequest } from '@erp/ui';
+import { ConfirmService, ModalService, PERMISSION_CHECKER, RecordModals, type RecordModalHandle, type RecordModalRequest } from '@erp/ui';
 import { of } from 'rxjs';
-import { beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, headingText, textOf } from '../../../../testing/dom';
+import { chooseFile } from '../../../../testing/images';
 import { pageOf } from '../../../../testing/financial';
 import { SupplierList } from './supplier-list';
-import type { SupplierDetail, SupplierSummary } from './supplier-models';
+import type { SupplierDetail, SupplierImportResult, SupplierSummary } from './supplier-models';
 import { SuppliersApi } from './suppliers-api';
 
 const supplier = (id: number, overrides: Partial<SupplierSummary> = {}): SupplierSummary => ({
@@ -34,22 +35,31 @@ describe('SupplierList', () => {
   const list = vi.fn<SuppliersApi['list']>();
   const deactivateFor = vi.fn<SuppliersApi['deactivateFor']>();
   const askReason = vi.fn<ConfirmService['askReason']>();
+  const checkImport = vi.fn<SuppliersApi['checkImport']>();
+  const doImport = vi.fn<SuppliersApi['import']>();
+  const leftOut = vi.fn<SuppliersApi['leftOut']>();
+  /** The permissions the person has been denied. */
+  const withheld = new Set<string>();
   const companyId = signal<number | null>(1);
   const branchId = signal<number | null>(5);
   const opened: RecordModalRequest[] = [];
 
   beforeEach(() => {
     opened.length = 0;
+    withheld.clear();
     companyId.set(1);
     branchId.set(5);
+    checkImport.mockReset();
+    doImport.mockReset();
+    leftOut.mockReset().mockReturnValue(of([]));
     list.mockReset().mockReturnValue(of(pageOf([supplier(1), supplier(2, { isActive: false })])));
     deactivateFor.mockReset().mockReturnValue(of({} as SupplierDetail));
     askReason.mockReset().mockResolvedValue('No longer trading.');
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'suppliers', component: SupplierList }]),
-        { provide: SuppliersApi, useValue: { list, deactivateFor, activate: vi.fn(), deactivate: vi.fn(), remove: vi.fn(), restore: vi.fn() } },
-        { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
+        { provide: SuppliersApi, useValue: { list, deactivateFor, checkImport, import: doImport, leftOut, activate: vi.fn(), deactivate: vi.fn(), remove: vi.fn(), restore: vi.fn() } },
+        { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => !withheld.has(code) } },
         { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true), askReason } },
         { provide: CountryDirectory, useValue: { options: () => [{ value: 'AE', label: 'United Arab Emirates' }], nameOf: (code: string | null) => (code === 'AE' ? 'United Arab Emirates' : ''), reload: () => undefined } },
         {
@@ -71,6 +81,11 @@ describe('SupplierList', () => {
         },
       ],
     });
+  });
+
+  afterEach(async () => {
+    TestBed.inject(ModalService).closeAll();
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   });
 
   async function open() {
@@ -106,6 +121,92 @@ describe('SupplierList', () => {
     branchId.set(null);
     harness.detectChanges();
     expect(isOff(buttonByName(element, 'Add supplier'))).toBe(true);
+  });
+
+  describe('importing the approved vendor list', () => {
+    const result = (overrides: Partial<SupplierImportResult> = {}): SupplierImportResult => ({
+      committed: false,
+      rowsRead: 12,
+      rowsLeftOut: 0,
+      rowsRefused: 0,
+      suppliers: { added: 3, existing: 0 },
+      manufacturers: { added: 2, existing: 0 },
+      items: { added: 1, existing: 4 },
+      itemSuppliers: { added: 5, existing: 0 },
+      supplierManufacturers: { added: 4, existing: 0 },
+      approvals: { added: 6, existing: 0 },
+      remarks: [],
+      remarksTotal: 0,
+      ...overrides,
+    });
+    const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
+    const workbook = () => new File(['xlsx'], 'Approved vendor list.xlsx');
+
+    it('has an Import button next to Add, for a person who may add suppliers', async () => {
+      const { element } = await loaded();
+
+      // Add says "Add" and is named "Add supplier"; Import is both.
+      const buttons = [...element.querySelectorAll('button')].map((button) => textOf(button));
+      expect(buttons.indexOf('Import')).toBeGreaterThanOrEqual(0);
+      expect(buttons.indexOf('Import')).toBeLessThan(buttons.indexOf('Add'));
+    });
+
+    it('has none for a person who may not add suppliers: the server would refuse them', async () => {
+      withheld.add('operations.basic.suppliers.supplier.create');
+      const { element } = await loaded();
+
+      expect(() => buttonByName(element, 'Import')).toThrow();
+    });
+
+    it('waits for a branch, as Add does, because the suppliers it adds belong to the branch that is selected', async () => {
+      const { harness, element } = await loaded();
+      expect(isOff(buttonByName(element, 'Import'))).toBe(false);
+
+      branchId.set(null);
+      harness.detectChanges();
+
+      expect(isOff(buttonByName(element, 'Import'))).toBe(true);
+      expect(isOff(buttonByName(element, 'Add supplier'))).toBe(true);
+    });
+
+    it('opens the window that reads the Excel list, over the list', async () => {
+      const { element } = await loaded();
+
+      buttonByName(element, 'Import').click();
+
+      await vi.waitFor(() => expect(dialog()?.querySelector('form')).toBeTruthy());
+      expect(textOf(dialog())).toContain('Import approved vendor list');
+      expect(textOf(dialog())).toContain('Vendors to leave out');
+      expect(leftOut).toHaveBeenCalledOnce();
+    });
+
+    it('reads the list again when the window closes with an import, so that the suppliers that were added are there', async () => {
+      checkImport.mockReturnValue(of(result()));
+      doImport.mockReturnValue(of(result({ committed: true })));
+      const { element } = await loaded();
+      expect(list).toHaveBeenCalledTimes(1);
+
+      buttonByName(element, 'Import').click();
+      await vi.waitFor(() => expect(dialog()?.querySelector('form')).toBeTruthy());
+      chooseFile(dialog(), workbook());
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Ready to import'));
+      buttonByName(dialog(), 'Import').click();
+
+      await vi.waitFor(() => expect(doImport).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    });
+
+    it('leaves the list as it is when the window is dismissed', async () => {
+      const { element } = await loaded();
+
+      buttonByName(element, 'Import').click();
+      await vi.waitFor(() => expect(dialog()?.querySelector('form')).toBeTruthy());
+      buttonByName(dialog(), 'Cancel').click();
+
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(doImport).not.toHaveBeenCalled();
+    });
   });
 
   it('asks why before switching a supplier off, and sends the answer', async () => {

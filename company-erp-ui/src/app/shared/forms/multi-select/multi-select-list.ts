@@ -32,6 +32,9 @@ export interface MultiSelectActions {
  * The options are not focusable on purpose: the focus stays on the control (or in the search box), which names the active option in
  * `aria-activedescendant`. A press on an option is the pointer's way of doing what Space does there. The two buttons are the one
  * exception: Tab goes into them from the control, and out of them again (see `leave`).
+ *
+ * For a multi-select that asks the server, the list can also say how many results there are (to a screen reader) and, when the search failed, ends in
+ * one more row, "Try again", that the keyboard reaches like the others (arrows and Enter), as the lookup's list does.
  */
 @Component({
   selector: 'erp-multi-select-list',
@@ -52,11 +55,17 @@ export class MultiSelectList<T = unknown> {
   readonly labelledBy = input<string | null>(null);
   readonly name = input<string | null>(null);
   readonly searchable = input(false);
+  /** What the search box says while it is empty and for a screen reader: the library's "Search" unless the multi-select says otherwise. */
+  readonly searchPlaceholder = input<string | null>(null);
   /** What is in the search box. */
   readonly query = input('');
   readonly loading = input(false);
   /** What the list says under its options (busy, empty, no matches, full); nothing when it has nothing to say. */
   readonly status = input('');
+  /** What a screen reader is told when the results are there, which is not shown. */
+  readonly announcement = input('');
+  /** The search failed: the last row offers to try it again. */
+  readonly retry = input(false);
   /** The two buttons at the top: `null` leaves them out. */
   readonly actions = input<MultiSelectActions | null>(null);
 
@@ -68,6 +77,8 @@ export class MultiSelectList<T = unknown> {
   readonly searchKeydown = output<KeyboardEvent>();
   readonly selectedAll = output<void>();
   readonly cleared = output<void>();
+  /** "Try again" was pressed. */
+  readonly retried = output<void>();
   /** Tab left the buttons, forwards (past the last) or backwards (before the first). The control takes the focus back. */
   readonly left = output<'next' | 'previous'>();
 

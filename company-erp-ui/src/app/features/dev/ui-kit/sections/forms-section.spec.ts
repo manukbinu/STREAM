@@ -127,7 +127,8 @@ describe('KitFormsSection', () => {
     it('shows the read-only ones as flat chips, and an empty one as a dash', async () => {
       const { element } = await render();
 
-      expect(element.querySelectorAll('erp-multi-select .chips[data-readonly]')).toHaveLength(1);
+      // One is the list that is held, and one the list that is asked of the server.
+      expect(element.querySelectorAll('erp-multi-select .chips[data-readonly]')).toHaveLength(2);
       expect(element.querySelector('erp-multi-select erp-field-value')).not.toBeNull();
     });
 
@@ -167,6 +168,77 @@ describe('KitFormsSection', () => {
       fixture.detectChanges();
 
       expect([...field.querySelectorAll('.chip .label')].map((chip) => chip.textContent?.trim())).toEqual(['Purchasing officer']);
+    });
+  });
+
+  describe('the demonstrations of a multi-select that asks the server', () => {
+    const fieldOf = (element: HTMLElement, label: string) =>
+      [...element.querySelectorAll('erp-multi-select')].find((candidate) => candidate.querySelector('label')?.textContent?.trim().startsWith(label)) as HTMLElement;
+    const chipsIn = (field: HTMLElement) => [...field.querySelectorAll('.chip .label')].map((chip) => chip.textContent?.trim());
+    const rowsOf = () => [...overlay().querySelectorAll('[role="option"]')].map((option) => (option.querySelector('.option-label') ?? option.querySelector('.option-text'))?.textContent?.trim());
+
+    beforeEach(() => vi.useFakeTimers());
+
+    it('names what is held from the labels it was given, with no question asked, and shows a value that nothing names as it is', async () => {
+      const { element } = await render();
+
+      expect(chipsIn(fieldOf(element, 'Manufacturers, some chosen'))).toEqual(['29010402 · Bluewater Pumps', '29010414 · Oasis Strainers']);
+      expect(chipsIn(fieldOf(element, 'A manufacturer nothing names'))).toEqual(['29010402 · Bluewater Pumps', '404']);
+      expect(fieldOf(element, 'A manufacturer nothing names').querySelector('.chip[data-unknown]')).not.toBeNull();
+    });
+
+    it('draws the chips in the order they were chosen in, which is the order of the value and not of the list', async () => {
+      const { element } = await render();
+
+      expect(chipsIn(fieldOf(element, 'In the order they were chosen'))).toEqual(['29010417 · Zeta Valves', '29010400 · Acme Fasteners']);
+    });
+
+    it('asks the pretend server when it is opened, shows what it answers, and turns a choice into a chip', async () => {
+      const { fixture, element } = await render();
+      const field = fieldOf(element, 'Manufacturers');
+
+      (field.querySelector('.trigger') as HTMLButtonElement).click();
+      await settle();
+      expect(overlay().textContent).toContain('Loading');
+
+      await vi.advanceTimersByTimeAsync(500);
+      await settle();
+      expect(rowsOf()).toHaveLength(8);
+      expect(rowsOf()[0]).toBe('29010400 · Acme Fasteners');
+
+      (overlay().querySelectorAll('[role="option"]')[1] as HTMLElement).click();
+      await settle();
+      fixture.detectChanges();
+      expect(chipsIn(field)).toEqual(['29010401 · Atlas Valves']);
+    });
+
+    it('says the search failed, and tries again when the row is pressed', async () => {
+      const { element } = await render();
+      const field = fieldOf(element, 'Fails the first time');
+
+      (field.querySelector('.trigger') as HTMLButtonElement).click();
+      await settle();
+      await vi.advanceTimersByTimeAsync(400);
+      await settle();
+      expect(overlay().textContent).toContain('The search failed.');
+
+      (overlay().querySelector('.retry') as HTMLElement).click();
+      await settle();
+      await vi.advanceTimersByTimeAsync(400);
+      await settle();
+
+      expect(rowsOf()).toHaveLength(8);
+    });
+
+    it('says what the screen says when there is nothing to find, with nothing typed', async () => {
+      const { element } = await render();
+
+      (fieldOf(element, 'Finds nothing').querySelector('.trigger') as HTMLButtonElement).click();
+      await settle();
+      await vi.advanceTimersByTimeAsync(300);
+      await settle();
+
+      expect(overlay().textContent).toContain('This company has no manufacturers yet');
     });
   });
 
@@ -403,9 +475,10 @@ describe('KitFormsSection', () => {
     });
   });
 
+  // Axe reads the whole card of every control of the group, which has grown with each of them: under the load of a whole run it takes more than the default five seconds of a test.
   it('has no accessibility violations (colour contrast is audited on the tokens and in the browser)', async () => {
     const { element } = await render();
 
     await expectNoAxeViolations(element);
-  });
+  }, 30_000);
 });

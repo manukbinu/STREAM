@@ -6,7 +6,7 @@
   (saved)="onSaved()"
   (editRequested)="context.requestEdit()"
 >
-  @if (manufacturerNote; as note) {
+  @if (manufacturerNote(); as note) {
     <erp-alert tone="info">{{ note }}</erp-alert>
   }
 
@@ -50,12 +50,12 @@
               clearable
               [readonly]="viewing"
             />
-            <erp-select
+            <erp-lookup
               label="Manufacturer"
               formControlName="manufacturerId"
-              [options]="manufacturerOptions()"
-              searchable
-              clearable
+              placeholder="Search by ID, name or other name"
+              [search]="findManufacturers"
+              [resolve]="manufacturerName"
               [readonly]="viewing"
             />
             <erp-text-input
@@ -91,16 +91,7 @@
     >
       <ng-template erpTabContent>
         <div class="suppliers">
-          <ng-container [formGroup]="form">
-            <erp-form-grid columns="1">
-              <erp-multi-select
-                label="Suppliers named for this item"
-                formControlName="supplierIds"
-                [options]="supplierOptions()"
-                hint="An enquiry for this item goes to these suppliers. Suppliers are shown by their ID."
-              />
-            </erp-form-grid>
-          </ng-container>
+          <erp-item-supplier-rows [suppliers]="suppliers()" [editable]="!viewing" [problem]="suppliersProblem()" (suppliersChange)="setSuppliers($event)" />
 
           @if (record !== null && !record.isDeleted && suppliersShown()) {
             <erp-item-suppliers [itemId]="record.id" [reload]="reloads()" [unsaved]="suppliersUnsaved()" />

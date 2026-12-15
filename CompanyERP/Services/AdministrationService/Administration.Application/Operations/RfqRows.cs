@@ -50,7 +50,7 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
         {
             if (line.NewItem is { } item && string.IsNullOrWhiteSpace(item.Code))
             {
-                var code = RecordCodes.Next(used) ?? FirstFreeCode(used);
+                var code = RecordCodes.NextOwn(used) ?? FirstFreeCode(used);
                 used.Add(code);
                 filled.Add(line with { NewItem = item with { Code = code } });
             }
@@ -66,7 +66,7 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
     /// <summary>
     /// A line that asks for a new item, names a manufacturer in its own words and has no manufacturer chosen for the new item is given the one the company has under that name: its own name or another
     /// name of it, compared exactly, among the manufacturers that are switched on (the reading of a customer's file finds an item by its manufacturer in the same way). Without it an item made from a
-    /// customer's RFQ would have nobody to be asked of, because suppliers are found through the item's manufacturer. A name that finds no manufacturer, or two, is not guessed: the item is made without one.
+    /// customer's RFQ would have nobody to be asked of, because suppliers are found through the item's manufacturer. The manufacturer number a customer's form gives (a SAP form: "0020019327 -COMEM") is looked for first, as a manufacturer ID. A name or number that finds no manufacturer, or two, is not guessed: the item is made without one.
     /// </summary>
     private async Task<RfqInput> WithNamedManufacturersAsync(RfqInput input, CancellationToken cancellationToken)
     {
@@ -75,23 +75,22 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
             return input;
         }
 
-        var asking = lines.Where(line => line.NewItem is { ManufacturerId: null } && ProcurementText.Tidy(line.ManufacturerName) is not null).ToList();
+        var asking = lines.Where(line => line.NewItem is { ManufacturerId: null } && ManufacturerLookup.Names(line.ManufacturerName, line.Details)).ToList();
         if (asking.Count == 0)
         {
             return input;
         }
 
-        var names = asking.Select(line => ProcurementText.Normalize(line.ManufacturerName)).Distinct().ToList();
-        var makers = await ManufacturerNames.FindAsync(db, names, activeOnly: true, cancellationToken);
+        var makers = await ManufacturerLookup.CreateAsync(db, asking.Select(line => (line.ManufacturerName, line.Details)), activeOnly: true, cancellationToken);
 
         var filled = new List<RfqLineInput>(lines.Count);
         foreach (var line in lines)
         {
             filled.Add(
                 line.NewItem is { ManufacturerId: null } item
-                && ProcurementText.Tidy(line.ManufacturerName) is not null
-                && makers.GetValueOrDefault(ProcurementText.Normalize(line.ManufacturerName)) is { Count: 1 } found
-                    ? line with { NewItem = item with { ManufacturerId = found.Single() } }
+                && ManufacturerLookup.Names(line.ManufacturerName, line.Details)
+                && makers.Single(line.ManufacturerName, line.Details) is { } found
+                    ? line with { NewItem = item with { ManufacturerId = found } }
                     : line);
         }
 

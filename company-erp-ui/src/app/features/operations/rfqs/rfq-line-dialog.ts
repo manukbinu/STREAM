@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators, type ValidationErrors, type ValidatorFn } from '@angular/forms';
+import { ManufacturerSearch } from '@erp/core';
 import { requiredText, textOrNull } from '@erp/core/records';
 import {
   Alert,
@@ -31,7 +32,6 @@ import {
   MAX_DETAILS,
   idsOnly,
   type ItemChoice,
-  type ManufacturerChoice,
   type ProductGroupChoice,
   type RfqLineRow,
   type SupplierResolution,
@@ -137,6 +137,7 @@ type Asked = { readonly status: 'idle' | 'loading' | 'failed' } | { readonly sta
 })
 export class RfqLineDialog {
   private readonly api = inject(RfqsApi);
+  private readonly manufacturerSearch = inject(ManufacturerSearch);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly data = injectModal<RfqLineDialogData>().data;
   private readonly line = this.data.line;
@@ -202,12 +203,10 @@ export class RfqLineDialog {
       : [],
   );
   private readonly groups = signal<readonly ProductGroupChoice[] | null>(null);
-  private readonly manufacturers = signal<readonly ManufacturerChoice[] | null>(null);
   private choicesAsked = false;
 
   protected readonly unitsLoading = computed(() => this.units() === null);
   protected readonly groupsLoading = computed(() => this.groups() === null);
-  protected readonly manufacturersLoading = computed(() => this.manufacturers() === null);
   /** A unit is chosen by its code, with its name beside it in the list. */
   protected readonly unitOptions = computed<readonly SelectOption<number>[]>(() => {
     const offered = (this.units() ?? []).map((unit) => ({ value: unit.id, label: unit.code, description: unit.name }));
@@ -225,9 +224,9 @@ export class RfqLineDialog {
           : `${group.mainGroup.number} — ${group.mainGroup.description}`,
     })),
   );
-  protected readonly manufacturerOptions = computed<readonly SelectOption<number>[]>(() =>
-    (this.manufacturers() ?? []).map((maker) => ({ value: maker.id, label: maker.name })),
-  );
+  /** A company has thousands of manufacturers, so the new item's Manufacturer asks the server as the person types (by ID, name or other name), and names the one the line holds by its id. */
+  protected readonly findManufacturers = this.manufacturerSearch.lookupSearch;
+  protected readonly manufacturerName = this.manufacturerSearch.lookupResolve;
 
   // --- the item ----------------------------------------------------------------------------------------------------------------
 
@@ -371,7 +370,7 @@ export class RfqLineDialog {
     );
   }
 
-  /** The groups and manufacturers a new item can have, asked for the first time one is wanted. */
+  /** The groups a new item can have, asked for the first time one is wanted. */
   private loadChoices(): void {
     if (this.choicesAsked) {
       return;
@@ -385,13 +384,6 @@ export class RfqLineDialog {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((groups) => this.groups.set(groups));
-    this.api
-      .manufacturers()
-      .pipe(
-        catchError(() => of<readonly ManufacturerChoice[]>([])),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((manufacturers) => this.manufacturers.set(manufacturers));
   }
 
   /** Fills in the next free item ID, unless the person has typed one meanwhile. */

@@ -1,6 +1,7 @@
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Operations;
 using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
@@ -36,8 +37,17 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
         }
 
         var currentId = current?.Id ?? 0;
-        return await CustomerCodeRefusalAsync(input.CustomerCodes, currentId, cancellationToken) ?? await SupplierRefusalAsync(input.SupplierIds, currentId, cancellationToken);
+        return await CustomerCodeRefusalAsync(input.CustomerCodes, currentId, cancellationToken) ?? await SupplierRefusalAsync(NamedSuppliers(input), currentId, cancellationToken);
     }
+
+    /// <summary>
+    /// The suppliers a form names, with what each is approved for: <see cref="ItemInput.Suppliers"/> when it is sent (it counts, and says what each is approved for), else the plain
+    /// <see cref="ItemInput.SupplierIds"/> (their approvals are left as they are). Null when the form names neither, so the suppliers are left as they are.
+    /// </summary>
+    private static List<(long SupplierId, IReadOnlyList<ItemApprovalInput>? Approvals)>? NamedSuppliers(ItemInput input) =>
+        input.Suppliers is { } named
+            ? [.. named.Select(supplier => (supplier.SupplierId!.Value, supplier.Approvals)).DistinctBy(supplier => supplier.Item1)]
+            : input.SupplierIds?.Distinct().Select(supplier => (supplier, (IReadOnlyList<ItemApprovalInput>?)null)).ToList();
 
     private async Task<Error?> CustomerCodeRefusalAsync(IReadOnlyList<ItemCustomerCodeInput>? codes, long currentId, CancellationToken cancellationToken)
     {
@@ -144,7 +154,7 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
         return true;
     }
 
-    private async Task<Error?> SupplierRefusalAsync(IReadOnlyList<long>? suppliers, long currentId, CancellationToken cancellationToken)
+    private async Task<Error?> SupplierRefusalAsync(List<(long SupplierId, IReadOnlyList<ItemApprovalInput>? Approvals)>? suppliers, long currentId, CancellationToken cancellationToken)
     {
         if (suppliers is null)
         {
@@ -152,16 +162,64 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
         }
 
         var held = await db.ItemSuppliers.Where(link => link.ItemId == currentId).Select(link => link.SupplierId).ToListAsync(cancellationToken);
-        var added = suppliers.Distinct().Where(supplier => !held.Contains(supplier)).ToList();
-        if (added.Count == 0)
+        var added = suppliers.Select(supplier => supplier.SupplierId).Where(supplier => !held.Contains(supplier)).ToList();
+        if (added.Count > 0)
+        {
+            var offered = await reach.VisibleAsync<Supplier>(false, cancellationToken);
+            if (await offered.CountAsync(supplier => added.Contains(supplier.Id) && supplier.IsActive, cancellationToken) != added.Count)
+            {
+                return ProcurementErrors.OnField("item.supplier_unavailable", "supplierIds", "One of the suppliers cannot be chosen.");
+            }
+        }
+
+        return await ApprovalRefusalAsync(suppliers, currentId, cancellationToken);
+    }
+
+    /// <summary>
+    /// What a supplier is approved for on the item: each manufacturer once and local manufacture once, and every manufacturer one the supplier deals in. A manufacturer that is new on the
+    /// supplier's approvals must be switched on; one it is approved for already may stay.
+    /// </summary>
+    private async Task<Error?> ApprovalRefusalAsync(List<(long SupplierId, IReadOnlyList<ItemApprovalInput>? Approvals)> suppliers, long currentId, CancellationToken cancellationToken)
+    {
+        var asked = suppliers.Where(supplier => supplier.Approvals is not null).ToList();
+        if (asked.Count == 0)
         {
             return null;
         }
 
-        var offered = await reach.VisibleAsync<Supplier>(false, cancellationToken);
-        return await offered.CountAsync(supplier => added.Contains(supplier.Id) && supplier.IsActive, cancellationToken) == added.Count
-            ? null
-            : ProcurementErrors.OnField("item.supplier_unavailable", "supplierIds", "One of the suppliers cannot be chosen.");
+        foreach (var (_, approvals) in asked)
+        {
+            var manufacturers = approvals!.Where(approval => approval.ManufacturerId is not null).Select(approval => approval.ManufacturerId!.Value).ToList();
+            if (manufacturers.Count != manufacturers.Distinct().Count() || approvals!.Count(approval => approval.ManufacturerId is null) > 1)
+            {
+                return ProcurementErrors.OnField("item.approval_duplicate", "suppliers", "A manufacturer, or local manufacture, is listed twice for one supplier.");
+            }
+        }
+
+        var supplierIds = asked.Select(supplier => supplier.SupplierId).ToList();
+        var dealt = (await db.SupplierManufacturers.AsNoTracking()
+            .Where(link => supplierIds.Contains(link.SupplierId))
+            .Select(link => new { link.SupplierId, link.ManufacturerId })
+            .ToListAsync(cancellationToken)).Select(link => (link.SupplierId, link.ManufacturerId)).ToHashSet();
+        if (asked.Any(supplier => supplier.Approvals!.Any(approval => approval.ManufacturerId is { } maker && !dealt.Contains((supplier.SupplierId, maker)))))
+        {
+            return ProcurementErrors.OnField(
+                "item.approval_manufacturer_not_dealt",
+                "suppliers",
+                "A supplier can be approved only for the manufacturers it deals in. Add the manufacturer to the supplier first.");
+        }
+
+        // The pairs the item already has, so that a manufacturer that has been switched off since may stay.
+        var heldPairs = (await db.ItemSupplierApprovals.AsNoTracking()
+            .Join(db.ItemSuppliers.Where(link => link.ItemId == currentId), approval => approval.ItemSupplierId, link => link.Id, (approval, link) => new { link.SupplierId, approval.ManufacturerId })
+            .ToListAsync(cancellationToken)).Select(pair => (pair.SupplierId, pair.ManufacturerId)).ToHashSet();
+        var fresh = asked
+            .SelectMany(supplier => supplier.Approvals!.Where(approval => approval.ManufacturerId is not null && !heldPairs.Contains((supplier.SupplierId, approval.ManufacturerId))).Select(approval => approval.ManufacturerId!.Value))
+            .Distinct()
+            .ToList();
+        return fresh.Count > 0 && await db.Manufacturers.CountAsync(maker => fresh.Contains(maker.Id) && maker.IsActive, cancellationToken) != fresh.Count
+            ? ProcurementErrors.OnField("item.approval_manufacturer_unavailable", "suppliers", "One of the manufacturers cannot be chosen.")
+            : null;
     }
 
     /// <summary>Makes the item's rows what the form says. Does not save.</summary>
@@ -173,9 +231,9 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             await ApplyCustomerCodesAsync(item, codes, change, cancellationToken);
         }
 
-        if (input.SupplierIds is { } suppliers)
+        if (NamedSuppliers(input) is { } suppliers)
         {
-            await ApplySuppliersAsync(item, [.. suppliers.Distinct()], change, cancellationToken);
+            await ApplySuppliersAsync(item, suppliers, change, cancellationToken);
         }
 
         return change;
@@ -219,9 +277,14 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             held.Where(code => !removed.Contains(code)).Select(code => Describe(code.CustomerId, code.MaterialNumber)).Concat(added.Select(row => Describe(row.Customer, row.Number))).ToList());
     }
 
-    private async Task ApplySuppliersAsync(Item item, List<long> wanted, RelatedChange change, CancellationToken cancellationToken)
+    /// <summary>
+    /// Makes the suppliers named for the item, and what each is approved for, what the form says. A supplier the person cannot see is neither shown nor taken away, and nor are its approvals.
+    /// The log names suppliers by their IDs only, and manufacturers by their IDs (or their names when they have none).
+    /// </summary>
+    private async Task ApplySuppliersAsync(Item item, List<(long SupplierId, IReadOnlyList<ItemApprovalInput>? Approvals)> named, RelatedChange change, CancellationToken cancellationToken)
     {
         var id = item.Id;
+        var wanted = named.Select(supplier => supplier.SupplierId).ToList();
         var held = await db.ItemSuppliers.Where(link => link.ItemId == id).ToListAsync(cancellationToken);
         var heldIds = held.Select(link => link.SupplierId).ToList();
         var seen = (await (await reach.VisibleAsync<Supplier>(true, cancellationToken)).AsNoTracking()
@@ -229,26 +292,139 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             .Select(supplier => supplier.Id)
             .ToListAsync(cancellationToken)).ToHashSet();
 
+        var linkIds = held.Select(link => link.Id).ToList();
+        var heldApprovals = linkIds.Count == 0 ? [] : await db.ItemSupplierApprovals.Where(approval => linkIds.Contains(approval.ItemSupplierId)).ToListAsync(cancellationToken);
+        var codes = await ManufacturerIdsOfAsync(heldApprovals.Select(approval => approval.ManufacturerId).Concat(named.SelectMany(supplier => supplier.Approvals ?? []).Select(approval => approval.ManufacturerId)), cancellationToken);
+
         var removed = held.Where(link => seen.Contains(link.SupplierId) && !wanted.Contains(link.SupplierId)).ToList();
         var added = wanted.Where(supplier => !heldIds.Contains(supplier)).ToList();
-        if (removed.Count == 0 && added.Count == 0)
+
+        // Each supplier's approvals as they will be: those of the links that stay (as the form says, or as they are when it does not say), and those of the links it makes.
+        var removedLinks = removed.Select(link => link.Id).ToHashSet();
+        var approvalChanged = false;
+
+        db.ItemSupplierApprovals.RemoveRange(heldApprovals.Where(approval => removedLinks.Contains(approval.ItemSupplierId)));
+        approvalChanged |= heldApprovals.Any(approval => removedLinks.Contains(approval.ItemSupplierId));
+        db.ItemSuppliers.RemoveRange(removed);
+
+        var newLinks = new Dictionary<long, ItemSupplier>();
+        foreach (var supplier in added)
+        {
+            var link = ItemSupplier.Create(item, supplier);
+            db.ItemSuppliers.Add(link);
+            newLinks[supplier] = link;
+        }
+
+        foreach (var (supplier, approvals) in named)
+        {
+            if (approvals is null)
+            {
+                continue;
+            }
+
+            if (newLinks.TryGetValue(supplier, out var made))
+            {
+                foreach (var approval in approvals)
+                {
+                    db.ItemSupplierApprovals.Add(ItemSupplierApproval.Create(made.Id, approval.ManufacturerId, approval.Remarks));
+                    approvalChanged = true;
+                }
+
+                continue;
+            }
+
+            var link = held.FirstOrDefault(candidate => candidate.SupplierId == supplier);
+            if (link is null || !seen.Contains(supplier))
+            {
+                continue;
+            }
+
+            var mine = heldApprovals.Where(approval => approval.ItemSupplierId == link.Id).ToList();
+            foreach (var gone in mine.Where(approval => approvals.All(wantedApproval => wantedApproval.ManufacturerId != approval.ManufacturerId)))
+            {
+                db.ItemSupplierApprovals.Remove(gone);
+                approvalChanged = true;
+            }
+
+            foreach (var approval in approvals)
+            {
+                var existing = mine.FirstOrDefault(candidate => candidate.ManufacturerId == approval.ManufacturerId);
+                if (existing is null)
+                {
+                    db.ItemSupplierApprovals.Add(ItemSupplierApproval.Create(link.Id, approval.ManufacturerId, approval.Remarks));
+                    approvalChanged = true;
+                }
+                else if (!string.Equals(existing.Remarks, OrgText.Clean(approval.Remarks), StringComparison.Ordinal))
+                {
+                    existing.SetRemarks(approval.Remarks);
+                    approvalChanged = true;
+                }
+            }
+        }
+
+        if (removed.Count == 0 && added.Count == 0 && !approvalChanged)
         {
             return;
         }
 
-        db.ItemSuppliers.RemoveRange(removed);
-        foreach (var supplier in added)
+        var supplierCodes = await SupplierCodesAsync(heldIds.Concat(added), cancellationToken);
+        string Code(long supplier) => supplierCodes.GetValueOrDefault(supplier, "?");
+
+        if (removed.Count > 0 || added.Count > 0)
         {
-            db.ItemSuppliers.Add(ItemSupplier.Create(item, supplier));
+            change.Add(
+                "suppliers",
+                heldIds.Select(Code).ToList(),
+                held.Where(link => !removed.Contains(link)).Select(link => link.SupplierId).Concat(added).Select(Code).ToList());
         }
 
-        var named = heldIds.Concat(added).Distinct().ToList();
-        var codes = await db.AcrossBranches<Supplier>(includeDeleted: true).AsNoTracking()
+        if (approvalChanged)
+        {
+            // What each supplier is approved for, as "supplier ID: manufacturer ID" or "supplier ID: local".
+            var before = heldApprovals.Select(approval => $"{Code(held.First(link => link.Id == approval.ItemSupplierId).SupplierId)}: {Describe(approval.ManufacturerId, codes)}").Order(StringComparer.Ordinal).ToList();
+            var after = new List<string>();
+            foreach (var link in held.Where(link => !removed.Contains(link)))
+            {
+                var approvals = named.FirstOrDefault(candidate => candidate.SupplierId == link.SupplierId).Approvals;
+                var stays = approvals is null || !seen.Contains(link.SupplierId)
+                    ? heldApprovals.Where(approval => approval.ItemSupplierId == link.Id).Select(approval => approval.ManufacturerId)
+                    : approvals.Select(approval => approval.ManufacturerId);
+                after.AddRange(stays.Select(manufacturer => $"{Code(link.SupplierId)}: {Describe(manufacturer, codes)}"));
+            }
+
+            foreach (var (supplier, approvals) in named.Where(candidate => newLinks.ContainsKey(candidate.SupplierId) && candidate.Approvals is not null))
+            {
+                after.AddRange(approvals!.Select(approval => $"{Code(supplier)}: {Describe(approval.ManufacturerId, codes)}"));
+            }
+
+            change.Add("supplier approvals", before, after.Order(StringComparer.Ordinal).ToList());
+        }
+    }
+
+    /// <summary>The supplier IDs of these suppliers (the ones the log names), deleted and invisible ones included: the log says only what the supplier is called by.</summary>
+    private async Task<Dictionary<long, string>> SupplierCodesAsync(IEnumerable<long> ids, CancellationToken cancellationToken)
+    {
+        var named = ids.Distinct().ToList();
+        return await db.AcrossBranches<Supplier>(includeDeleted: true).AsNoTracking()
             .Where(supplier => named.Contains(supplier.Id))
             .ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Code, cancellationToken);
-        change.Add(
-            "suppliers",
-            heldIds.Select(supplier => codes.GetValueOrDefault(supplier, "?")).ToList(),
-            held.Where(link => !removed.Contains(link)).Select(link => link.SupplierId).Concat(added).Select(supplier => codes.GetValueOrDefault(supplier, "?")).ToList());
     }
+
+    /// <summary>The ID a manufacturer goes by in the log: its ID, or its name when it has none.</summary>
+    private async Task<Dictionary<long, string>> ManufacturerIdsOfAsync(IEnumerable<long?> ids, CancellationToken cancellationToken)
+    {
+        var named = ids.OfType<long>().Distinct().ToList();
+        if (named.Count == 0)
+        {
+            return [];
+        }
+
+        var rows = await db.ManufacturersIncludingDeleted().AsNoTracking()
+            .Where(maker => named.Contains(maker.Id))
+            .Select(maker => new { maker.Id, maker.Code, maker.Name })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(row => row.Id, row => row.Code ?? row.Name);
+    }
+
+    private static string Describe(long? manufacturer, Dictionary<long, string> codes) => manufacturer is { } id ? codes.GetValueOrDefault(id, "?") : "local";
 }

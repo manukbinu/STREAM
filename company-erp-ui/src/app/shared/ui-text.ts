@@ -134,6 +134,12 @@ export interface UiText {
   readonly multiSelectActions: string;
   /** What the list says when no more can be chosen: "Choose at most {count}." */
   readonly multiSelectMax: string;
+  /**
+   * A multi-select that asks the server (`search`): what its search box says before anything is typed, and what its list says when the person has typed and the server
+   * found nothing. The rest it says with the lookup's words (busy, failed, "Try again", how many results).
+   */
+  readonly multiSelectSearchPlaceholder: string;
+  readonly multiSelectSearchNothing: string;
   /** What a lookup shows while it is empty. */
   readonly lookupPlaceholder: string;
   /** What its list says before a search has been made, and when the search is asked to wait for more letters: "{count}" is how many. */
@@ -468,6 +474,8 @@ export const DEFAULT_UI_TEXT: UiText = {
   multiSelectClear: 'Clear',
   multiSelectActions: 'Selection',
   multiSelectMax: 'Choose at most {count}.',
+  multiSelectSearchPlaceholder: 'Type to search',
+  multiSelectSearchNothing: 'Nothing found for what you typed.',
   lookupPlaceholder: 'Search',
   lookupIdle: 'Type to search.',
   lookupMinChars: 'Type at least {count} characters to search.',

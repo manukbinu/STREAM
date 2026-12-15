@@ -182,7 +182,6 @@ describe('RfqForm', () => {
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,
             units: () => of([{ id: 2, code: 'PCS', name: 'Pieces' }]),
             productGroups: () => of([]),
-            manufacturers: () => of([]),
             nextItemCode: () => of(null),
           },
         },

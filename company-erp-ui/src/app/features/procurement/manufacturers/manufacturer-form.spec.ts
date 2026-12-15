@@ -12,7 +12,7 @@ import { manufacturerModal } from './manufacturer-modal';
 import type { Manufacturer } from './manufacturer-models';
 import { ManufacturersApi } from './manufacturers-api';
 
-const MANUFACTURER: Manufacturer = { id: 9, name: 'Acme Fasteners', countryCode: 'DE', emirateCode: null, aliases: ['Acme', 'ACME GmbH'], isActive: true, isDeleted: false, version: 2 };
+const MANUFACTURER: Manufacturer = { id: 9, code: '29010420', name: 'Acme Fasteners', countryCode: 'DE', emirateCode: null, aliases: ['Acme', 'ACME GmbH'], isActive: true, isDeleted: false, version: 2 };
 
 const refusal = (status: number, error: unknown) => throwError(() => new HttpErrorResponse({ status, error }));
 
@@ -82,7 +82,7 @@ describe('ManufacturerForm', () => {
     buttonByName(dialog(), 'Save').click();
     await lastValueFrom(ref.closed);
 
-    expect(create).toHaveBeenCalledWith({ name: 'Acme Fasteners', countryCode: null, emirateCode: null, aliases: [], isActive: true });
+    expect(create).toHaveBeenCalledWith({ code: '', name: 'Acme Fasteners', countryCode: null, emirateCode: null, aliases: [], isActive: true });
   });
 
   it('sends the country that was chosen from the countries on offer, and the other names one to a line', async () => {
@@ -95,7 +95,7 @@ describe('ManufacturerForm', () => {
     buttonByName(dialog(), 'Save').click();
     await lastValueFrom(ref.closed);
 
-    expect(create).toHaveBeenCalledWith({ name: 'Acme Fasteners', countryCode: 'GB', emirateCode: null, aliases: ['Acme', 'ACME Ltd'], isActive: true });
+    expect(create).toHaveBeenCalledWith({ code: '', name: 'Acme Fasteners', countryCode: 'GB', emirateCode: null, aliases: ['Acme', 'ACME Ltd'], isActive: true });
   });
 
   it('asks for an emirate only in the United Arab Emirates, and sends it with that country', async () => {
@@ -110,7 +110,7 @@ describe('ManufacturerForm', () => {
     buttonByName(dialog(), 'Save').click();
     await lastValueFrom(ref.closed);
 
-    expect(create).toHaveBeenCalledWith({ name: 'Gulf Valves', countryCode: 'AE', emirateCode: 'DXB', aliases: [], isActive: true });
+    expect(create).toHaveBeenCalledWith({ code: '', name: 'Gulf Valves', countryCode: 'AE', emirateCode: 'DXB', aliases: [], isActive: true });
   });
 
   it('is happy with no emirate in the United Arab Emirates, and sends none for any other country even after one was chosen', async () => {
@@ -166,7 +166,7 @@ describe('ManufacturerForm', () => {
     buttonByName(dialog(), 'Save').click();
     await lastValueFrom(ref.closed);
 
-    expect(update).toHaveBeenCalledWith(9, { name: 'Acme Fasteners', countryCode: 'DE', emirateCode: null, aliases: ['Acme', 'ACME GmbH'], isActive: true, version: 2 });
+    expect(update).toHaveBeenCalledWith(9, { code: '29010420', name: 'Acme Fasteners', countryCode: 'DE', emirateCode: null, aliases: ['Acme', 'ACME GmbH'], isActive: true, version: 2 });
   });
 
   it('takes the country away when it is cleared, by sending none', async () => {
@@ -178,6 +178,101 @@ describe('ManufacturerForm', () => {
     await lastValueFrom(ref.closed);
 
     expect(update.mock.calls[0][1]).toMatchObject({ countryCode: null });
+  });
+
+  describe('the Manufacturer ID', () => {
+    it('is asked for first, as something a manufacturer need not have, and starts empty', async () => {
+      await open('create');
+
+      expect(field('Manufacturer ID').value).toBe('');
+      expect(field('Manufacturer ID').maxLength).toBe(30);
+      expect(field('Manufacturer ID').required).toBe(false);
+      expect(textOf(dialog())).toContain('Optional. Letters, digits, hyphens or underscores.');
+      const labels = [...dialog().querySelectorAll('label')].map((label) => textOf(label));
+      expect(labels.indexOf('Manufacturer ID')).toBeLessThan(labels.findIndex((label) => label.startsWith('Name')));
+    });
+
+    it('sends the ID as it was typed, without the spaces round it', async () => {
+      create.mockReturnValue(of(MANUFACTURER));
+      const ref = await open('create');
+
+      typeInto(field('Manufacturer ID'), '  29010420 ');
+      typeInto(field('Name'), 'Acme Fasteners');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0]).toMatchObject({ code: '29010420', name: 'Acme Fasteners' });
+    });
+
+    it('shows the ID a manufacturer has, and sends it back unchanged', async () => {
+      update.mockReturnValue(of(MANUFACTURER));
+      const ref = await open('edit', MANUFACTURER);
+
+      expect(field('Manufacturer ID').value).toBe('29010420');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1]).toMatchObject({ code: '29010420' });
+    });
+
+    it('sends an empty text, never nothing, for a manufacturer that has none, and for one whose ID was taken away, so that the server knows which is meant', async () => {
+      update.mockReturnValue(of(MANUFACTURER));
+      const ref = await open('edit', { ...MANUFACTURER, code: null });
+
+      expect(field('Manufacturer ID').value).toBe('');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+      expect(update.mock.calls[0][1].code).toBe('');
+      expect(update.mock.calls[0][1].code).not.toBeNull();
+
+      update.mockClear();
+      TestBed.inject(ModalService).closeAll();
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+      const again = await open('edit', MANUFACTURER);
+      typeInto(field('Manufacturer ID'), '   ');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(again.closed);
+      expect(update.mock.calls[0][1].code).toBe('');
+    });
+
+    it('does not take an ID with a space or a symbol in it, nor one longer than thirty characters', async () => {
+      await open('create');
+      typeInto(field('Name'), 'Acme Fasteners');
+
+      typeInto(field('Manufacturer ID'), '2901 0420');
+      buttonByName(dialog(), 'Save').click();
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Manufacturer ID is not in the expected format.'));
+
+      typeInto(field('Manufacturer ID'), '2901/0420');
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Manufacturer ID is not in the expected format.'));
+
+      typeInto(field('Manufacturer ID'), 'A'.repeat(31));
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Manufacturer ID must be at most 30 characters.'));
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('takes letters, digits, hyphens and underscores', async () => {
+      create.mockReturnValue(of(MANUFACTURER));
+      const ref = await open('create');
+
+      typeInto(field('Manufacturer ID'), 'ACME_20-01');
+      typeInto(field('Name'), 'Acme Fasteners');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0].code).toBe('ACME_20-01');
+    });
+
+    it('puts a taken ID beside its box', async () => {
+      await open('edit', MANUFACTURER);
+
+      update.mockReturnValueOnce(refusal(409, { code: 'manufacturer.code_taken', detail: 'Another manufacturer already has this ID.' }));
+      buttonByName(dialog(), 'Save').click();
+
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Another manufacturer already has this ID.'));
+      expect(field('Manufacturer ID').getAttribute('aria-invalid')).toBe('true');
+      expect(field('Name').getAttribute('aria-invalid')).not.toBe('true');
+    });
   });
 
   it('puts a taken name and a taken other name beside their boxes', async () => {

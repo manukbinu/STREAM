@@ -1,3 +1,4 @@
+import { manufacturerLabel } from '@erp/core';
 import { formatDate, formatInstant, humanize, toInstant } from '@erp/ui';
 import type { BranchDetail } from '../branches/branch-models';
 import type { CompanyDetail } from '../companies/company-models';
@@ -348,6 +349,7 @@ interface DeletedUnit extends DeletedRow {
 }
 
 interface DeletedManufacturer extends DeletedRow {
+  readonly code?: string | null;
   readonly name: string;
   readonly countryCode: string | null;
   readonly aliases?: readonly string[];
@@ -425,10 +427,12 @@ const PROCUREMENT_TYPES: readonly DeletedType[] = [
     permissions: procurementRecords('manufacturers.manufacturer'),
     needsCompany: true,
     changesContext: false,
-    columns: wasActive,
-    codeOf: (manufacturer) => manufacturer.name,
-    nameOf: (manufacturer) => manufacturer.name,
+    // Two manufacturers may go by one name when both have an ID, so a row says its ID and then its name.
+    columns: { ...wasActive, first: 'ID and name' },
+    codeOf: (manufacturer) => manufacturerLabel(manufacturer),
+    nameOf: (manufacturer) => manufacturerLabel(manufacturer),
     fieldsOf: (manufacturer, { countryName }) => [
+      ['Manufacturer ID', manufacturer.code],
       ['Name', manufacturer.name],
       ['Country', countryName(manufacturer.countryCode)],
       ['Other names', otherNames(manufacturer.aliases)],

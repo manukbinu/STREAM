@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
+using CompanyERP.Administration.Domain.Procurement;
 using FluentValidation;
 
 namespace CompanyERP.Administration.Application.Operations;
@@ -11,7 +12,6 @@ internal abstract class SupplierInputValidator<TCommand> : AbstractValidator<TCo
     private const int MaxContacts = 100;
     private const int MaxTerms = 50;
     private const int MaxDocuments = 100;
-    private const int MaxSupplies = 500;
 
     protected SupplierInputValidator()
     {
@@ -87,16 +87,16 @@ internal abstract class SupplierInputValidator<TCommand> : AbstractValidator<TCo
             .WithMessage($"A supplier can have at most {MaxTerms} sets of terms.");
 
         RuleFor(supplier => supplier.ManufacturerIds)
-            .Must(ids => ids is null || ids.Count <= MaxSupplies)
-            .WithMessage($"A supplier can deal in at most {MaxSupplies} manufacturers.");
+            .Must(ids => ids is null || ids.Count <= SupplyLimits.MaxManufacturersPerSupplier)
+            .WithMessage($"A supplier can deal in at most {SupplyLimits.MaxManufacturersPerSupplier} manufacturers.");
 
         RuleFor(supplier => supplier.ProductGroupIds)
-            .Must(ids => ids is null || ids.Count <= MaxSupplies)
-            .WithMessage($"A supplier can deal in at most {MaxSupplies} product groups.");
+            .Must(ids => ids is null || ids.Count <= SupplyLimits.MaxManufacturersPerSupplier)
+            .WithMessage($"A supplier can deal in at most {SupplyLimits.MaxManufacturersPerSupplier} product groups.");
 
         RuleFor(supplier => supplier.ItemIds)
-            .Must(ids => ids is null || ids.Count <= MaxSupplies)
-            .WithMessage($"A supplier can be named for at most {MaxSupplies} items.");
+            .Must(ids => ids is null || ids.Count <= SupplyLimits.MaxItemsPerSupplier)
+            .WithMessage($"A supplier can be named for at most {SupplyLimits.MaxItemsPerSupplier} items.");
 
         RuleFor(supplier => supplier.Contacts)
             .Must(contacts => contacts is null || contacts.Count <= MaxContacts)

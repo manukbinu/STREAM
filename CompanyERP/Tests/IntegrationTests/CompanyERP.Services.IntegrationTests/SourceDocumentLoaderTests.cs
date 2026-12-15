@@ -1,3 +1,4 @@
+using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Domain.Operations.Reading;
 using CompanyERP.Administration.Infrastructure.Documents;
 using CompanyERP.Services.IntegrationTests.Support;
@@ -99,5 +100,34 @@ public sealed class SourceDocumentLoaderTests
         // Right at the limit is fine.
         var atTheLimit = Enumerable.Range(0, SourceDocumentLoader.MaxRows).Select(row => (IReadOnlyList<object?>)[$"row {row}"]).ToList();
         (await Loader.LoadAsync("limit.xlsx", Xlsx, SampleFiles.Xlsx(("Rows", atTheLimit)), Ct)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_list_of_vendors_may_be_far_longer_than_an_RFQ_and_is_read_inside_limits_of_its_own()
+    {
+        // The limits an RFQ is read inside are written once more in SourceLimits.Rfq, which is what the loader uses when none is given.
+        (SourceLimits.Rfq.MaxRows, SourceLimits.Rfq.MaxColumns, SourceLimits.Rfq.MaxCells).ShouldBe((SourceDocumentLoader.MaxRows, SourceDocumentLoader.MaxColumns, SourceDocumentLoader.MaxCells));
+
+        var rows = Enumerable.Range(0, SourceDocumentLoader.MaxRows + 1).Select(row => (IReadOnlyList<object?>)[$"row {row}", "x"]).ToList();
+        var content = SampleFiles.Xlsx(("Vendors", rows));
+
+        (await Loader.LoadAsync("vendors.xlsx", Xlsx, content, Ct)).Error.Code.ShouldBe("rfq_import.file_too_large");
+        var loaded = await Loader.LoadAsync("vendors.xlsx", Xlsx, content, SourceLimits.MasterList, Ct);
+        loaded.IsSuccess.ShouldBeTrue(loaded.IsFailure ? loaded.Error.Message : string.Empty);
+        loaded.Value.Sheets.Single().Rows.Count.ShouldBe(SourceDocumentLoader.MaxRows + 1);
+
+        // A list is as long as the limits say and no longer.
+        var past = Enumerable.Range(0, SourceLimits.MasterList.MaxRows + 1).Select(row => (IReadOnlyList<object?>)[$"row {row}"]).ToList();
+        (await Loader.LoadAsync("past.xlsx", Xlsx, SampleFiles.Xlsx(("Vendors", past)), SourceLimits.MasterList, Ct)).Error.Code.ShouldBe("rfq_import.file_too_large");
+    }
+
+    [Fact]
+    public async Task Columns_past_the_limit_are_not_read_and_the_time_a_file_may_take_is_the_limits()
+    {
+        var wide = Enumerable.Range(0, 30).Select(column => (object?)$"c{column}").ToList();
+        var loaded = await Loader.LoadAsync("wide.xlsx", Xlsx, SampleFiles.Xlsx(("Vendors", [wide])), SourceLimits.MasterList, Ct);
+
+        loaded.Value.Sheets.Single().Rows.Single().Count.ShouldBe(SourceLimits.MasterList.MaxColumns);
+        SourceLimits.MasterList.TimeLimit.ShouldBeGreaterThan(SourceLimits.Rfq.TimeLimit);
     }
 }

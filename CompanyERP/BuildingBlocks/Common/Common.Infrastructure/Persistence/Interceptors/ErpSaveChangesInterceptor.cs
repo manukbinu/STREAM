@@ -110,7 +110,16 @@ public sealed class ErpSaveChangesInterceptor(
         var changes = new List<TrackedChange>();
         var raising = new List<AuditableEntity>();
 
-        foreach (var entry in context.ChangeTracker.Entries<AuditableEntity>().ToList())
+        var entries = context.ChangeTracker.Entries<AuditableEntity>().ToList();
+
+        // The companies being made in this very save, found once: the guard asks for each new row whether the company it names is one of them, and asking the tracker every time makes
+        // saving many rows slower with every row (the square of their number).
+        var companiesMade = entries
+            .Where(entry => entry.State == EntityState.Added && entry.Entity is ICompanyRecord)
+            .Select(entry => entry.Entity.Id)
+            .ToHashSet();
+
+        foreach (var entry in entries)
         {
             if (entry.Entity.HasRaisedActivities)
             {
@@ -122,7 +131,7 @@ public sealed class ErpSaveChangesInterceptor(
                 continue;
             }
 
-            OrgWriteGuard.Enforce(entry, orgContext);
+            OrgWriteGuard.Enforce(entry, orgContext, companiesMade);
 
             var kind = AuditStamper.Stamp(entry, userId, now);
             if (kind != ChangeKind.None)

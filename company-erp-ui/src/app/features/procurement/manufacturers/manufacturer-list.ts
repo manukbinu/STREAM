@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { CountryDirectory, EmirateDirectory, WorkingContextStore } from '@erp/core';
+import { CountryDirectory, EmirateDirectory, WorkingContextStore, manufacturerLabel } from '@erp/core';
 import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, injectEmptyText, injectRecordList, recordStatus, rowActionsFor, type RowCommand } from '@erp/core/records';
 import {
   AddButton,
@@ -46,14 +46,15 @@ export class ManufacturerList {
 
   protected readonly query = injectListQuery({
     defaultSort: { by: 'name', direction: 'asc' },
-    sortKeys: ['name', 'countryCode', 'isActive'],
+    sortKeys: ['code', 'name', 'countryCode', 'isActive'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES } },
   });
   protected readonly list = injectRecordList<Manufacturer>({
     api: inject(ManufacturersApi),
     query: this.query,
     noun: 'manufacturer',
-    nameOf: (row) => row.name,
+    // Two manufacturers may go by one name when both have an ID, so a question or a message says which by its ID.
+    nameOf: (row) => manufacturerLabel(row),
     // Another company is another list; a branch makes no difference to what a company's manufacturers are.
     scope: companyScope(this.context),
   });
@@ -64,6 +65,8 @@ export class ManufacturerList {
   protected readonly country = (row: Manufacturer): string => this.countries.nameOf(row.countryCode);
   /** The emirate of a row in words; empty for a manufacturer that has none. */
   protected readonly emirate = (row: Manufacturer): string => this.emirates.nameOf(row.emirateCode);
+  /** What names a row to a person: its ID, then its name. */
+  protected readonly label = (row: Manufacturer): string => manufacturerLabel(row);
   protected readonly rowKey = (row: Manufacturer): number => row.id;
   protected readonly tone = (row: Manufacturer) => (row.isDeleted ? ('removed' as const) : row.isActive ? null : ('muted' as const));
   protected readonly actionsOf = rowActionsFor(this.permissions);

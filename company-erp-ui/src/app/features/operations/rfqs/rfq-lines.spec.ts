@@ -48,7 +48,6 @@ describe('RfqLines', () => {
           useValue: {
             units: () => of([{ id: 2, code: 'PCS', name: 'Pieces' }]),
             productGroups: () => of([]),
-            manufacturers: () => of([]),
             findItems: () => of([]),
             nextItemCode: () => of(null),
             suppliersOfItem: () => of({ basis: null, suppliers: [] }),
@@ -426,13 +425,14 @@ describe('RfqLines', () => {
       expect(changed).not.toHaveBeenCalled();
     });
 
+    // Five hundred rows are drawn: under the load of a whole run that takes more than the default five seconds of a test.
     it('offers no more than the lines an RFQ can have', () => {
       const lines = Array.from({ length: MAX_LINES }, (_, index) => line({ id: index + 1, description: `Line ${index + 1}` }));
       const { element } = render(lines);
 
       const add = buttonByName(element, 'Add line');
       expect(add.disabled || add.getAttribute('aria-disabled') === 'true').toBe(true);
-    });
+    }, 30_000);
   });
 
   it('offers nothing to change when it is only being looked at', () => {

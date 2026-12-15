@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
+import { ManufacturerSearch } from '@erp/core';
 import { ModalService, PERMISSION_CHECKER } from '@erp/ui';
 import { Subject, lastValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
 import { chooseOption } from '../../../../testing/financial';
+import { chooseFromLookup } from '../../../../testing/lookup';
 import { MAKE_ITEMS_PERMISSION, RfqLineDialog, nextFree, quantity, type RfqLineDialogData } from './rfq-line-dialog';
 import type { ItemChoice, RfqLineRow, SupplierResolution } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
@@ -100,7 +102,9 @@ describe('RfqLineDialog', () => {
   const nextItemCode = vi.fn();
   const units = vi.fn();
   const productGroups = vi.fn();
-  const manufacturers = vi.fn();
+  /** What `ManufacturerSearch` does for the new item's Manufacturer: what the server finds for what was typed, and the label of the one the line holds. */
+  const findManufacturers = vi.fn();
+  const manufacturerByIds = vi.fn();
   let allowed: (code: string) => boolean = () => true;
 
   beforeEach(() => {
@@ -133,12 +137,12 @@ describe('RfqLineDialog', () => {
         },
       ]),
     );
-    manufacturers.mockReset().mockReturnValue(
-      of([
-        { id: 6, name: 'Acme Fasteners' },
-        { id: 9, name: 'Seal Co' },
-      ]),
-    );
+    const MAKERS = [
+      { value: 6, label: '29010420 · Acme Fasteners', description: 'DE' },
+      { value: 9, label: 'Seal Co' },
+    ];
+    findManufacturers.mockReset().mockImplementation((term: string) => of(MAKERS.filter((maker) => maker.label.toLowerCase().includes(term.toLowerCase()))));
+    manufacturerByIds.mockReset().mockImplementation((id: number) => of(MAKERS.find((maker) => maker.value === id) ?? null));
     TestBed.configureTestingModule({
       providers: [
         {
@@ -149,9 +153,9 @@ describe('RfqLineDialog', () => {
             nextItemCode,
             units,
             productGroups,
-            manufacturers,
           },
         },
+        { provide: ManufacturerSearch, useValue: { lookupSearch: findManufacturers, lookupResolve: manufacturerByIds } },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
       ],
     });
@@ -487,7 +491,8 @@ describe('RfqLineDialog', () => {
       expect(hasText('Item name')).toBe(false);
       expect(nextItemCode).not.toHaveBeenCalled();
       expect(productGroups).not.toHaveBeenCalled();
-      expect(manufacturers).not.toHaveBeenCalled();
+      expect(findManufacturers).not.toHaveBeenCalled();
+      expect(manufacturerByIds).not.toHaveBeenCalled();
       save();
       const saved = await lastValueFrom(ref.closed);
       expect(saved?.newItem).toBeNull();
@@ -508,9 +513,11 @@ describe('RfqLineDialog', () => {
         ),
       ).toBe(true);
       expect(selectText('Group')).toContain('Group');
-      expect(selectText('Manufacturer')).toContain('Manufacturer');
+      // The manufacturer is looked for on the server as the person types: nothing is asked until then.
+      expect(field('Manufacturer').getAttribute('role')).toBe('combobox');
+      expect(field('Manufacturer').getAttribute('placeholder')).toBe('Search by ID, name or other name');
       expect(productGroups).toHaveBeenCalledOnce();
-      expect(manufacturers).toHaveBeenCalledOnce();
+      expect(findManufacturers).not.toHaveBeenCalled();
     });
 
     it('leaves the ID to be typed, with the format said, when there is none to follow yet', async () => {
@@ -559,7 +566,8 @@ describe('RfqLineDialog', () => {
       typeInto(field('Item name'), '  Gasket   80 mm  ');
       await vi.waitFor(() => expect(productGroups).toHaveBeenCalled());
       await chooseOption(dialog(), 'Group', 'Gaskets');
-      await chooseOption(dialog(), 'Manufacturer', 'Seal Co');
+      await chooseFromLookup(dialog(), 'Manufacturer', 'seal', 'Seal Co');
+      expect(findManufacturers).toHaveBeenCalledWith('seal');
 
       save();
       const saved = await lastValueFrom(ref.closed);
@@ -579,6 +587,9 @@ describe('RfqLineDialog', () => {
       expect(makeItem()?.checked).toBe(true);
       expect(field('Item ID').value).toBe('SED-I010');
       expect(field('Item name').value).toBe('Gasket 80 mm');
+      // The manufacturer the line holds is named by asking the server for its id.
+      await vi.waitFor(() => expect(field('Manufacturer').value).toBe('29010420 · Acme Fasteners'));
+      expect(manufacturerByIds).toHaveBeenCalledWith(6);
       expect(lookup().disabled).toBe(true);
       expect(nextItemCode).not.toHaveBeenCalled();
       save();

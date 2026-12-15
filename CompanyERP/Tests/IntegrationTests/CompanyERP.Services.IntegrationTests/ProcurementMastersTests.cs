@@ -768,7 +768,9 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
             {
                 text.ShouldContain(supplier.StringProperty("code")!, Case.Sensitive);
                 var body = JsonDocument.Parse(text).RootElement.Clone();
-                body.GetProperty("suppliers").EnumerateArray().Single().EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ShouldBe(["code", "id"]);
+                // The item also says what each supplier is approved for (manufacturers, by label); who is asked about it is the ID alone.
+                var expected = url.EndsWith("/suppliers", StringComparison.Ordinal) ? new[] { "code", "id" } : new[] { "approvals", "code", "id" };
+                body.GetProperty("suppliers").EnumerateArray().Single().EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToList().ShouldBe(expected);
             }
         }
 

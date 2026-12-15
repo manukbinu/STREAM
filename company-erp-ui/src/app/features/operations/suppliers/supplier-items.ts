@@ -1,4 +1,5 @@
 import { Component, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { approvalName, type ApprovalDetail } from '@erp/core';
 import { DataCell, DataColumn, DataTable, Lookup, RowActions, StatusBadge, type LookupOption, type LookupSearch, type RowAction } from '@erp/ui';
 import { map } from 'rxjs';
 import type { ItemChoice, SupplierItem } from './supplier-models';
@@ -12,6 +13,8 @@ const ACTIONS: readonly RowAction[] = [{ id: 'remove', label: 'Remove', icon: 't
 /**
  * The items a supplier is named for: the same list as the suppliers named in each item's own window, read and written from the supplier's side. Items are many, so one is found by
  * searching for its ID, name or part number and added to the table; a row is taken away with its action. An item that has been switched off is still named, and says so.
+ * What the supplier is approved for on each item (the manufacturers, or local manufacture, with a remark each) is shown beside it and is not changed here: it is the item's own, and
+ * is changed in the item's window.
  */
 @Component({
   selector: 'erp-supplier-items',
@@ -41,6 +44,24 @@ const ACTIONS: readonly RowAction[] = [{ id: 'remove', label: 'Remove', icon: 't
       <erp-column id="name" header="Name">
         <ng-template erpCell let-row>{{ row.name }}</ng-template>
       </erp-column>
+      <erp-column id="approvals" header="Approved for">
+        <ng-template erpCell let-row>
+          @if (row.approvals.length === 0) {
+            <span class="none">Not stated</span>
+          } @else {
+            <ul class="approvals" [attr.aria-label]="'Approved for, ' + row.code">
+              @for (approval of row.approvals; track $index) {
+                <li>
+                  <span class="who">{{ name(approval) }}</span>
+                  @if (approval.remarks) {
+                    &ngsp;<span class="remarks">{{ approval.remarks }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </ng-template>
+      </erp-column>
       <erp-column id="status" header="Status" width="fit">
         <ng-template erpCell let-row>
           @if (!row.isActive) {
@@ -63,6 +84,24 @@ const ACTIONS: readonly RowAction[] = [{ id: 'remove', label: 'Remove', icon: 't
       gap: var(--erp-space-3);
       min-width: 0;
     }
+
+    .approvals {
+      display: grid;
+      gap: var(--erp-space-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .remarks {
+      margin-inline-start: var(--erp-space-2);
+      color: var(--erp-color-text-muted);
+      font-size: var(--erp-font-size-sm);
+    }
+
+    .none {
+      color: var(--erp-color-text-muted);
+    }
   `,
 })
 export class SupplierItems {
@@ -76,6 +115,7 @@ export class SupplierItems {
 
   protected readonly actions = ACTIONS;
   protected readonly rows = computed(() => this.items());
+  protected readonly name = (approval: ApprovalDetail): string => approvalName(approval);
   protected readonly rowKey = (row: SupplierItem): number => row.id;
   /** The item just picked in the search: it goes into the table, and the box is emptied for the next one. */
   protected readonly chosen = signal<ItemChoice | null>(null);
@@ -98,7 +138,8 @@ export class SupplierItems {
 
       untracked(() => {
         if (!this.items().some((item) => item.id === picked.id)) {
-          this.itemsChange.emit([...this.items(), { id: picked.id, code: picked.code, name: picked.name, isActive: true }]);
+          // Nothing is approved for the supplier on an item it has just been named for: that is said in the item's window.
+          this.itemsChange.emit([...this.items(), { id: picked.id, code: picked.code, name: picked.name, isActive: true, approvals: [] }]);
         }
 
         // The box is emptied once it has been shown holding the item: emptied at once, what the binding says would not have changed, and nothing would be pushed to the box.

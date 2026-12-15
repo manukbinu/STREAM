@@ -1,3 +1,4 @@
+import type { ApprovalDetail } from '@erp/core';
 import type { ContactRow, DocumentRow, StoredFile, TermsText } from '../record-parts/record-rows';
 
 /** A supplier as a row of the list. */
@@ -41,12 +42,16 @@ export interface SupplyChoice {
   readonly name: string;
 }
 
-/** An item a supplier is named for, by its ID and name, whether or not it is still offered (an item that is switched off is still named). */
+/**
+ * An item a supplier is named for, by its ID and name, whether or not it is still offered (an item that is switched off is still named), and what the supplier is approved
+ * for on it: the manufacturers it makes the item through, or local manufacture. That is shown here and changed in the item's own window, so the supplier's Save never sends it.
+ */
 export interface SupplierItem {
   readonly id: number;
   readonly code: string;
   readonly name: string;
   readonly isActive: boolean;
+  readonly approvals: readonly ApprovalDetail[];
 }
 
 /** An item the Supplies tab can add, found by searching for its ID, its name or its part number. */
@@ -152,3 +157,52 @@ export interface SupplierDuplicate {
   readonly sameTaxNumber: boolean;
   readonly sameTradeLicenceNumber: boolean;
 }
+
+/** How much a remark of the import matters: a row that cannot be loaded is a warning, one that was loaded on a guess is to be checked, and the rest is only said. */
+export type ImportSeverity = 'info' | 'check' | 'warning';
+
+export interface SupplierImportRemark {
+  /** The row of the sheet it is about, counting the heading as row 1. */
+  readonly row: number;
+  /** The number it is about: a vendor's, a manufacturer's or an item's. */
+  readonly number: string | null;
+  readonly code: string;
+  readonly severity: ImportSeverity;
+  readonly message: string;
+}
+
+/** How many of one kind the file holds that the company lacks (`added`: what importing it adds) and that it has already (`existing`). */
+export interface ImportCount {
+  readonly added: number;
+  readonly existing: number;
+}
+
+/** What reading an Excel approved vendor list found, and, once it is imported, what was done. Nothing a company has is ever changed or taken away. */
+export interface SupplierImportResult {
+  /** False for a check, which saves nothing; true once the list is saved. */
+  readonly committed: boolean;
+  readonly rowsRead: number;
+  /** Rows of the vendors that were asked to be left out. */
+  readonly rowsLeftOut: number;
+  /** Rows that cannot be loaded. */
+  readonly rowsRefused: number;
+  readonly suppliers: ImportCount;
+  readonly manufacturers: ImportCount;
+  readonly items: ImportCount;
+  /** Which supplier is named for which item. */
+  readonly itemSuppliers: ImportCount;
+  /** Which manufacturers a supplier deals in. */
+  readonly supplierManufacturers: ImportCount;
+  /** What a supplier is approved for on an item. */
+  readonly approvals: ImportCount;
+  /** The first of the remarks, as many as the server sends. */
+  readonly remarks: readonly SupplierImportRemark[];
+  /** All the remarks there are, which is more than `remarks` holds when the server sent only the first of them. */
+  readonly remarksTotal: number;
+}
+
+/** The vendor numbers the company left out the last time it imported a list, which the window offers again. */
+export interface LeftOutVendors {
+  readonly vendors: readonly string[];
+}
+

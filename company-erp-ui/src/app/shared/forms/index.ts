@@ -45,7 +45,7 @@ export {
   type DateParts,
   type DateStyle,
 } from './date-picker/dates';
-export { MultiSelect, type MultiSelectVariant } from './multi-select/multi-select';
+export { MultiSelect, type MultiSelectSearch, type MultiSelectVariant } from './multi-select/multi-select';
 export { Lookup, type LookupOption, type LookupResolve, type LookupSearch, type LookupStatus } from './lookup/lookup';
 export { FormGrid, FormSpan, type FormGridColumns } from './form-grid/form-grid';
 export { FormSection } from './form-section/form-section';

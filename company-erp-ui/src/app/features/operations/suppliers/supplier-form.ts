@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CountryDirectory, CurrencyRates, EmirateDirectory } from '@erp/core';
+import { CountryDirectory, CurrencyRates, EmirateDirectory, ManufacturerSearch } from '@erp/core';
 import { requiredText, saveRecord, textOrNull, trimmed } from '@erp/core/records';
 import {
   Alert,
@@ -53,8 +53,9 @@ const CONTACT_FIELDS = ['location', 'poBox', 'mobile', 'phone', 'email', 'websit
 const SUPPLY_FIELDS = ['manufacturerIds', 'productGroupIds'] as const;
 
 /**
- * What a Supplies list offers: what is on offer, and what the supplier already deals in even if it is no longer offered (a manufacturer or a product group that
- * a supplier deals in is switched off, never deleted). The held ones say so beside their name.
+ * What the product groups list offers: what is on offer, and what the supplier already deals in even if it is no longer offered (a product group that a supplier deals
+ * in is switched off, never deleted). The held ones say so beside their name. The manufacturers are not held here: there are thousands, so that list asks the
+ * server as the person types.
  */
 function offeredAndHeld(offered: readonly SupplyChoice[], held: readonly SupplyChoice[]): readonly SelectOption<number>[] {
   const options: SelectOption<number>[] = offered.map((choice) => ({ value: choice.id, label: choice.name }));
@@ -104,6 +105,8 @@ export class SupplierForm {
   private readonly rates = inject(CurrencyRates);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly emirates = inject(EmirateDirectory);
+  /** What "Manufacturers it deals in" asks as the person types: the options of its list are whatever the server answers. */
+  protected readonly findManufacturers = inject(ManufacturerSearch).selectSearch;
   protected readonly context = injectRecordModal<SupplierDetail, SupplierDetail>();
 
   protected readonly record = this.context.record;
@@ -169,7 +172,8 @@ export class SupplierForm {
   /** Whether the person may change which items the supplier is named for: the list is the items' own, so it takes the right to change items. */
   protected readonly canNameItems = computed(() => this.permissions.can(NAME_ITEMS_PERMISSION));
   protected readonly itemsDescription = computed(() => {
-    const said = "The same list as the suppliers named in each item's window. An item that names suppliers is asked of those suppliers only.";
+    const said =
+      "The same list as the suppliers named in each item's window. An item that names suppliers is asked of those suppliers only. What this supplier is approved for on each item is shown here and changed in the item's window.";
     return this.viewing || this.canNameItems() ? said : `${said} You may not change it: that takes the right to change items.`;
   });
   /** How many manufacturers, product groups and items the supplier deals in or is named for, for the tab's badge. */
@@ -200,21 +204,14 @@ export class SupplierForm {
   protected readonly documentTypes = toSignal(this.api.documentTypes().pipe(catchError(() => of([]))), { initialValue: [] });
   protected readonly offeredTerms = toSignal(this.api.terms().pipe(catchError(() => of([]))), { initialValue: [] });
   private readonly schedules = toSignal(this.api.paymentSchedules().pipe(catchError(() => of([]))), { initialValue: [] });
-  // Null until they have come. What the supplier already deals in is named from its own record meanwhile, so a bare number is never shown.
-  private readonly manufacturers = toSignal(
-    this.api.manufacturers().pipe(catchError(() => of([]))),
-    { initialValue: null },
-  );
+  /** What the manufacturers the supplier already deals in are called, as the server wrote them ("ID · name"): the chips are drawn from this, with nothing asked. */
+  protected readonly heldManufacturers: readonly SelectOption<number>[] = (this.record?.manufacturers ?? []).map((choice) => ({ value: choice.id, label: choice.name }));
+  // Null until it has come. What the supplier already deals in is named from its own record meanwhile, so a bare number is never shown.
   private readonly productGroups = toSignal(
     this.api.productGroups().pipe(catchError(() => of([]))),
     { initialValue: null },
   );
-  protected readonly manufacturersLoading = computed(() => this.manufacturers() === null);
   protected readonly productGroupsLoading = computed(() => this.productGroups() === null);
-  /** The manufacturers on offer, and the ones the supplier already deals in that are no longer offered, so that they can be seen and taken away. */
-  protected readonly manufacturerOptions = computed(() =>
-    offeredAndHeld(this.manufacturers() ?? [], this.record?.manufacturers ?? []),
-  );
   protected readonly productGroupOptions = computed(() =>
     offeredAndHeld(this.productGroups() ?? [], this.record?.productGroups ?? []),
   );

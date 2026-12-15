@@ -116,7 +116,7 @@ internal sealed class GetNextSupplierCodeHandler(IAdministrationDb db) : IHandle
             .OrderBy(supplier => supplier.CreatedAt).ThenBy(supplier => supplier.Id)
             .Select(supplier => supplier.Code)
             .ToListAsync(cancellationToken);
-        return new NextSupplierCode(RecordCodes.Next(used));
+        return new NextSupplierCode(RecordCodes.NextOwn(used));
     }
 }
 
@@ -213,8 +213,8 @@ internal static class SupplierReads
             .OrderBy(link => link.Id)
             .Select(link => link.ManufacturerId)
             .ToListAsync(cancellationToken);
-        var manufacturerNames = await db.ManufacturerNamesAsync(manufacturerIds.Select(manufacturerId => (long?)manufacturerId), cancellationToken);
-        var manufacturers = manufacturerIds.Select(manufacturerId => new SupplierSupplyDetail(manufacturerId, manufacturerNames.GetValueOrDefault(manufacturerId, string.Empty))).ToList();
+        var manufacturerLabels = await db.ManufacturerLabelsAsync(manufacturerIds.Select(manufacturerId => (long?)manufacturerId), cancellationToken);
+        var manufacturers = manufacturerIds.Select(manufacturerId => new SupplierSupplyDetail(manufacturerId, manufacturerLabels.GetValueOrDefault(manufacturerId, string.Empty))).ToList();
 
         var groupIds = await db.SupplierProductGroups.AsNoTracking()
             .Where(link => link.SupplierId == id)
@@ -227,13 +227,33 @@ internal static class SupplierReads
         // The items the supplier is named for: the items' own list, read from this side. An item that has been deleted is not shown (its row stays, and is back with the item).
         var itemLinks = await db.ItemSuppliers.AsNoTracking()
             .Where(link => link.SupplierId == id)
-            .Select(link => link.ItemId)
+            .Select(link => new { link.Id, link.ItemId })
             .ToListAsync(cancellationToken);
-        var items = await db.Items.AsNoTracking()
-            .Where(item => itemLinks.Contains(item.Id))
+        var linkedItems = itemLinks.Select(link => link.ItemId).ToList();
+        var itemRows = await db.Items.AsNoTracking()
+            .Where(item => linkedItems.Contains(item.Id))
             .OrderBy(item => item.NormalizedCode).ThenBy(item => item.Id)
-            .Select(item => new SupplierItemDetail(item.Id, item.Code, item.Name, item.IsActive))
+            .Select(item => new { item.Id, item.Code, item.Name, item.IsActive })
             .ToListAsync(cancellationToken);
+
+        // What the supplier is approved for on each of them, which the item's window changes.
+        var linkIds = itemLinks.Select(link => link.Id).ToList();
+        var approvals = linkIds.Count == 0
+            ? []
+            : await db.ItemSupplierApprovals.AsNoTracking()
+                .Where(approval => linkIds.Contains(approval.ItemSupplierId))
+                .Select(approval => new { approval.ItemSupplierId, approval.ManufacturerId, approval.Remarks })
+                .ToListAsync(cancellationToken);
+        var approvalLabels = await db.ManufacturerLabelsAsync(approvals.Select(approval => approval.ManufacturerId), cancellationToken);
+        var linkOf = itemLinks.ToDictionary(link => link.ItemId, link => link.Id);
+        var items = itemRows
+            .Select(item => new SupplierItemDetail(
+                item.Id,
+                item.Code,
+                item.Name,
+                item.IsActive,
+                ItemReads.ApprovalsOf(approvals.Where(approval => approval.ItemSupplierId == linkOf[item.Id]).Select(approval => (approval.ManufacturerId, approval.Remarks)), approvalLabels)))
+            .ToList();
 
         var branches = await db.BranchNamesAsync([supplier.BranchId], cancellationToken);
         var schedules = await db.PaymentScheduleNamesAsync([supplier.PaymentScheduleId], cancellationToken);
@@ -286,17 +306,50 @@ internal static class SupplierReads
 }
 
 /// <summary>
-/// The active suppliers the person may see, by their IDs and nothing else. For whoever has to name suppliers without being shown who they are (the suppliers named for an item);
-/// which suppliers there are is the same as the supplier list shows, but there is no name, number, address or e-mail here to show.
+/// The active suppliers the person may see whose ID contains what was typed, by their IDs and nothing else, at most 50: for whoever has to name suppliers without being shown who they are
+/// (the suppliers named for an item). Which suppliers there are is the same as the supplier list shows, but there is no name, number, address or e-mail here to show. The suppliers a form
+/// already holds are named by <c>Ids</c>, whatever their status.
 /// </summary>
 internal sealed class ListSupplierIdOptionsHandler(BranchReach reach) : IHandler<ListSupplierIdOptionsQuery, IReadOnlyList<SupplierIdOption>>
 {
-    public async Task<Result<IReadOnlyList<SupplierIdOption>>> HandleAsync(ListSupplierIdOptionsQuery query, CancellationToken cancellationToken) =>
-        await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking()
-            .Where(supplier => supplier.IsActive)
-            .OrderBy(supplier => supplier.NormalizedCode)
-            .Select(supplier => new SupplierIdOption(supplier.Id, supplier.Code))
-            .ToListAsync(cancellationToken);
+    public const int MaxTake = 50;
+
+    public async Task<Result<IReadOnlyList<SupplierIdOption>>> HandleAsync(ListSupplierIdOptionsQuery query, CancellationToken cancellationToken)
+    {
+        var visible = (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking();
+        var take = Math.Clamp(query.Take ?? MaxTake, 1, MaxTake);
+        var ids = (query.Ids ?? []).Distinct().Take(100).ToList();
+        var term = ListSupport.SearchTerm(query.Search);
+        var found = new List<SupplierIdOption>();
+
+        if (ids.Count > 0)
+        {
+            found.AddRange(await visible
+                .Where(supplier => ids.Contains(supplier.Id))
+                .OrderBy(supplier => supplier.NormalizedCode)
+                .Select(supplier => new SupplierIdOption(supplier.Id, supplier.Code))
+                .ToListAsync(cancellationToken));
+        }
+
+        if (term is not null || query.Ids is null)
+        {
+            var active = visible.Where(supplier => supplier.IsActive);
+            if (term is not null)
+            {
+                var pattern = ListSupport.ContainsPattern(term);
+                active = active.Where(supplier => EF.Functions.Like(SqlText.Lower(supplier.Code), pattern, ListSupport.LikeEscape));
+            }
+
+            var matched = await active
+                .OrderBy(supplier => supplier.NormalizedCode)
+                .Take(take)
+                .Select(supplier => new SupplierIdOption(supplier.Id, supplier.Code))
+                .ToListAsync(cancellationToken);
+            found.AddRange(matched.Where(option => found.TrueForAll(held => held.Id != option.Id)));
+        }
+
+        return found;
+    }
 }
 
 internal sealed class ListSuppliersQueryValidator : AbstractValidator<ListSuppliersQuery>

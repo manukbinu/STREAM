@@ -193,10 +193,10 @@ internal sealed class TableDocumentWriter : ITableDocumentWriter
     }
 }
 
-/// <summary>How many rows a list may have to be printed or exported at once, under <c>Exports:MaxRows</c> in configuration (5,000 unless it says otherwise).</summary>
+/// <summary>How many rows a list may have to be printed or exported at once, under <c>Exports:MaxRows</c> in configuration (10,000 unless it says otherwise).</summary>
 internal sealed class ExportLimits(Microsoft.Extensions.Configuration.IConfiguration configuration) : IExportLimits
 {
-    public const int Default = 5_000;
+    public const int Default = 10_000;
 
     public int MaxRows => int.TryParse(configuration["Exports:MaxRows"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : Default;
 }

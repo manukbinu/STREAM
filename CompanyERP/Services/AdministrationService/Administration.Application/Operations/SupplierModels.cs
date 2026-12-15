@@ -1,4 +1,5 @@
 using CompanyERP.Administration.Application.Common;
+using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.SharedKernel.Paging;
@@ -95,12 +96,15 @@ public sealed record SupplierSupplyDetail(long Id, string Name);
 /// An item the supplier is named for: the item names the supplier, which is the same list the item's own window shows, read from the supplier's side. It is told by its ID and name
 /// whether or not it is still offered (an item that is switched off is still named); an item that has been deleted is not shown, and is named again if it is brought back.
 /// </summary>
-public sealed record SupplierItemDetail(long Id, string Code, string Name, bool IsActive);
+public sealed record SupplierItemDetail(long Id, string Code, string Name, bool IsActive, IReadOnlyList<ItemApprovalDetail> Approvals);
 
 /// <summary>A supplier by its ID and nothing else, for what is chosen by ID (the suppliers named for an item).</summary>
 public sealed record SupplierIdOption(long Id, string Code);
 
-public sealed record ListSupplierIdOptionsQuery : IQuery<IReadOnlyList<SupplierIdOption>>;
+/// <param name="Search">Active suppliers whose ID contains it.</param>
+/// <param name="Ids">These suppliers whatever their status (a form that already holds one asks for it); with no search, only these.</param>
+/// <param name="Take">At most this many found by the search, never more than 50.</param>
+public sealed record ListSupplierIdOptionsQuery(string? Search = null, IReadOnlyList<long>? Ids = null, int? Take = null) : IQuery<IReadOnlyList<SupplierIdOption>>;
 
 /// <summary>Another supplier with the same TRN or trade licence number. A warning: saving is never refused for it.</summary>
 public sealed record SupplierDuplicate(long Id, string Code, string Name, bool SameTaxNumber, bool SameTradeLicenceNumber);

@@ -147,11 +147,11 @@ public sealed class ListExportTests(PlatformFixture platform)
         Table(await LoadAsync("g.xlsx", Xlsx, groups), "Number").Rows.Select(row => (row[0], row[1])).ShouldBe([("12", "Valves"), ("1220", "Relief valves"), ("14", "Gaskets")]);
 
         var (makers, _) = await GetFileAsync(world.Person, world, $"{Makers}/export?format=xlsx&sortBy=name");
-        var makerTable = Table(await LoadAsync("m.xlsx", Xlsx, makers), "Name");
-        makerTable.Headings.ShouldBe(["Name", "Country", "Emirate", "Other names", "Status"]);
-        makerTable.Rows.Select(row => (row[0], row[1], row[2], row[3])).ShouldBe(
-            [("COMEM", "IT", string.Empty, "COMEM S.p.A."), ("Expo Technologies", "GB", string.Empty, string.Empty), ("Gulf Valves", "AE", "Dubai", string.Empty)],
-            "the emirate is said by its name, as the screen says it");
+        var makerTable = Table(await LoadAsync("m.xlsx", Xlsx, makers), "Manufacturer ID");
+        makerTable.Headings.ShouldBe(["Manufacturer ID", "Name", "Country", "Emirate", "Other names", "Status"]);
+        makerTable.Rows.Select(row => (row[0], row[1], row[2], row[3], row[4])).ShouldBe(
+            [(string.Empty, "COMEM", "IT", string.Empty, "COMEM S.p.A."), (string.Empty, "Expo Technologies", "GB", string.Empty, string.Empty), (string.Empty, "Gulf Valves", "AE", "Dubai", string.Empty)],
+            "the emirate is said by its name, as the screen says it, and a manufacturer that has no ID has an empty first cell");
     }
 
     [Fact]

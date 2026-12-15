@@ -13,13 +13,19 @@ using Microsoft.EntityFrameworkCore;
 namespace CompanyERP.Administration.Application.Procurement;
 
 /// <summary>A manufacturer, as a row of the list and as one record.</summary>
-public sealed record ManufacturerDetail(long Id, string Name, string? CountryCode, string? EmirateCode, IReadOnlyList<string> Aliases, bool IsActive, bool IsDeleted, uint Version);
+public sealed record ManufacturerDetail(long Id, string? Code, string Name, string? CountryCode, string? EmirateCode, IReadOnlyList<string> Aliases, bool IsActive, bool IsDeleted, uint Version);
 
-/// <summary>A manufacturer as a dropdown needs it.</summary>
-public sealed record ManufacturerOption(long Id, string Name);
+/// <summary>A manufacturer as a dropdown needs it: its ID and name, and its country, which tell two of one name apart.</summary>
+public sealed record ManufacturerOption(long Id, string? Code, string Name, string? CountryCode);
 
 public record ManufacturerInput
 {
+    /// <summary>
+    /// The manufacturer ID, the number a customer's list gives it. Left out (null), the manufacturer keeps the ID it has, so a client that does not know it cannot wipe it; blank takes it away.
+    /// A manufacturer without an ID must have a name nobody else goes by; two with IDs may share one.
+    /// </summary>
+    public string? Code { get; init; }
+
     public string? Name { get; init; }
 
     public string? CountryCode { get; init; }
@@ -40,7 +46,10 @@ public sealed record UpdateManufacturerInput : ManufacturerInput
 
 public sealed record ListManufacturersQuery(PageRequest Page, string? Status) : IQuery<PagedResult<ManufacturerDetail>>;
 
-public sealed record ListManufacturerOptionsQuery : IQuery<IReadOnlyList<ManufacturerOption>>;
+/// <param name="Search">Active manufacturers whose ID, name or other name contains it.</param>
+/// <param name="Ids">These manufacturers whatever their status (a form that already holds one asks for its label); with no search, only these.</param>
+/// <param name="Take">At most this many found by the search, never more than 50.</param>
+public sealed record ListManufacturerOptionsQuery(string? Search = null, IReadOnlyList<long>? Ids = null, int? Take = null) : IQuery<IReadOnlyList<ManufacturerOption>>;
 
 public sealed record GetManufacturerQuery(long Id, bool IncludeDeleted = false) : IQuery<ManufacturerDetail>;
 
@@ -72,14 +81,19 @@ public sealed record DeleteManufacturerCommand(long Id) : IRequest<Unit>;
 
 public sealed record RestoreManufacturerCommand(long Id) : IRequest<ManufacturerDetail>;
 
-internal sealed record ManufacturerRow(long Id, string Name, string? CountryCode, string? EmirateCode, bool IsActive, bool IsDeleted, uint Version);
+internal sealed record ManufacturerRow(long Id, string? Code, string Name, string? CountryCode, string? EmirateCode, bool IsActive, bool IsDeleted, uint Version);
 
 internal static class ManufacturerSupport
 {
     public static readonly Error NotFound = Error.NotFound("manufacturer.not_found", "The manufacturer was not found.");
 
     public static Error NameTaken() =>
-        CommonErrors.ConflictOnField("manufacturer.name_taken", "name", "Another manufacturer already has this name, or goes by it as another name.");
+        CommonErrors.ConflictOnField("manufacturer.name_taken", "name", "Another manufacturer already has this name, or goes by it as another name. Give both an ID to keep two of one name.");
+
+    public static Error CodeTaken() => CommonErrors.ConflictOnField("manufacturer.code_taken", "code", "Another manufacturer already has this ID.");
+
+    /// <summary>What a refused save says: the ID's index, or else the name's.</summary>
+    public static Error UniqueViolation(DbUpdateException exception) => DbFailures.IsIndex(exception, "ux_manufacturers_company_code") ? CodeTaken() : NameTaken();
 
     public static Error AliasTaken() =>
         CommonErrors.ConflictOnField("manufacturer.alias_taken", "aliases", "Another manufacturer already has, or goes by, one of these names.");
@@ -91,6 +105,7 @@ internal static class ManufacturerSupport
         var aliases = await db.ManufacturerAliasesAsync([manufacturer.Id], cancellationToken);
         return new ManufacturerDetail(
             manufacturer.Id,
+            manufacturer.Code,
             manufacturer.Name,
             manufacturer.CountryCode,
             manufacturer.EmirateCode,
@@ -121,16 +136,24 @@ internal static class ManufacturerSupport
         [.. ProcurementText.TidyAliases(typed).Where(alias => ProcurementText.Normalize(alias) != manufacturer.NormalizedName)];
 
     /// <summary>
-    /// Whether another live manufacturer already goes by the name or one of the other names: a manufacturer is found by any of them, so each must find one. Manufacturers that
-    /// are deleted keep their rows but are not looked at.
+    /// Whether another live manufacturer already goes by the ID, or by the name or one of the other names: a manufacturer is found by any of them, so each must find one. Two manufacturers
+    /// may share a name only when both have an ID, which tells them apart. Manufacturers that are deleted keep their rows but are not looked at.
     /// </summary>
     public static async Task<Error?> TakenAsync(IAdministrationDb db, Manufacturer manufacturer, IReadOnlyList<string> otherNames, CancellationToken cancellationToken)
     {
         var id = manufacturer.Id;
         var name = manufacturer.NormalizedName;
+        var code = manufacturer.NormalizedCode;
         var keys = otherNames.Select(ProcurementText.Normalize).ToList();
 
-        var others = db.Manufacturers.Where(other => other.Id != id);
+        if (code is not null && await db.Manufacturers.AnyAsync(other => other.Id != id && other.NormalizedCode == code, cancellationToken))
+        {
+            return CodeTaken();
+        }
+
+        // With an ID the manufacturer is told from the others that have one, so only a name that a manufacturer without an ID goes by is taken; without one, every name is.
+        var hasCode = code is not null;
+        var others = db.Manufacturers.Where(other => other.Id != id && (!hasCode || other.NormalizedCode == null));
         var theirNames = db.ManufacturerAliases.Where(alias => alias.ManufacturerId != id && others.Any(other => other.Id == alias.ManufacturerId));
 
         if (await others.AnyAsync(other => other.NormalizedName == name, cancellationToken) || await theirNames.AnyAsync(alias => alias.NormalizedAlias == name, cancellationToken))
@@ -182,24 +205,26 @@ internal sealed class ListManufacturersHandler(IAdministrationDb db) : IHandler<
             var names = db.ManufacturerAliases.Where(alias => !alias.IsDeleted);
             rows = rows.Where(row =>
                 EF.Functions.Like(SqlText.Lower(row.Name), pattern, ListSupport.LikeEscape)
+                || (row.Code != null && EF.Functions.Like(SqlText.Lower(row.Code), pattern, ListSupport.LikeEscape))
                 || names.Any(alias => alias.ManufacturerId == row.Id && EF.Functions.Like(SqlText.Lower(alias.Alias), pattern, ListSupport.LikeEscape)));
         }
 
         var descending = query.Page.SortDirection == SortDirection.Desc;
         var ordered = ListSupport.SortKey(query.Page.SortBy) switch
         {
+            "code" => rows.OrderedBy(row => row.NormalizedCode ?? string.Empty, descending),
             "countrycode" => rows.OrderedBy(row => row.CountryCode ?? string.Empty, descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
             _ => rows.OrderedBy(row => row.NormalizedName, descending),
         };
 
         var page = await ListSupport.PageAsync(
-            ordered.Select(row => new ManufacturerRow(row.Id, row.Name, row.CountryCode, row.EmirateCode, row.IsActive, row.IsDeleted, EF.Property<uint>(row, OperationsReads.VersionColumn))),
+            ordered.Select(row => new ManufacturerRow(row.Id, row.Code, row.Name, row.CountryCode, row.EmirateCode, row.IsActive, row.IsDeleted, EF.Property<uint>(row, OperationsReads.VersionColumn))),
             query.Page,
             cancellationToken);
         var aliases = await db.ManufacturerAliasesAsync(page.Items.Select(item => item.Id), cancellationToken);
         var items = page.Items
-            .Select(item => new ManufacturerDetail(item.Id, item.Name, item.CountryCode, item.EmirateCode, aliases.GetValueOrDefault(item.Id, []), item.IsActive, item.IsDeleted, item.Version))
+            .Select(item => new ManufacturerDetail(item.Id, item.Code, item.Name, item.CountryCode, item.EmirateCode, aliases.GetValueOrDefault(item.Id, []), item.IsActive, item.IsDeleted, item.Version))
             .ToList();
         return PagedResult.Create(items, query.Page, page.TotalCount);
     }
@@ -207,12 +232,49 @@ internal sealed class ListManufacturersHandler(IAdministrationDb db) : IHandler<
 
 internal sealed class ListManufacturerOptionsHandler(IAdministrationDb db) : IHandler<ListManufacturerOptionsQuery, IReadOnlyList<ManufacturerOption>>
 {
-    public async Task<Result<IReadOnlyList<ManufacturerOption>>> HandleAsync(ListManufacturerOptionsQuery query, CancellationToken cancellationToken) =>
-        await db.Manufacturers.AsNoTracking()
-            .Where(row => row.IsActive)
-            .OrderBy(row => row.NormalizedName)
-            .Select(row => new ManufacturerOption(row.Id, row.Name))
-            .ToListAsync(cancellationToken);
+    public const int MaxTake = 50;
+    public const int MaxIds = 100;
+
+    public async Task<Result<IReadOnlyList<ManufacturerOption>>> HandleAsync(ListManufacturerOptionsQuery query, CancellationToken cancellationToken)
+    {
+        var take = Math.Clamp(query.Take ?? MaxTake, 1, MaxTake);
+        var ids = (query.Ids ?? []).Distinct().Take(MaxIds).ToList();
+        var term = ListSupport.SearchTerm(query.Search);
+        var found = new List<ManufacturerOption>();
+
+        // What a form already holds, whatever its status, so that it can be named. A list of ids that names nobody names nobody: it is not "no list".
+        if (ids.Count > 0)
+        {
+            found.AddRange(await db.Manufacturers.AsNoTracking()
+                .Where(row => ids.Contains(row.Id))
+                .OrderBy(row => row.NormalizedName).ThenBy(row => row.Id)
+                .Select(row => new ManufacturerOption(row.Id, row.Code, row.Name, row.CountryCode))
+                .ToListAsync(cancellationToken));
+        }
+
+        if (term is not null || query.Ids is null)
+        {
+            var rows = db.Manufacturers.AsNoTracking().Where(row => row.IsActive);
+            if (term is not null)
+            {
+                var pattern = ListSupport.ContainsPattern(term);
+                var names = db.ManufacturerAliases.Where(alias => !alias.IsDeleted);
+                rows = rows.Where(row =>
+                    EF.Functions.Like(SqlText.Lower(row.Name), pattern, ListSupport.LikeEscape)
+                    || (row.Code != null && EF.Functions.Like(SqlText.Lower(row.Code), pattern, ListSupport.LikeEscape))
+                    || names.Any(alias => alias.ManufacturerId == row.Id && EF.Functions.Like(SqlText.Lower(alias.Alias), pattern, ListSupport.LikeEscape)));
+            }
+
+            var matched = await rows
+                .OrderBy(row => row.NormalizedName).ThenBy(row => row.Id)
+                .Take(take)
+                .Select(row => new ManufacturerOption(row.Id, row.Code, row.Name, row.CountryCode))
+                .ToListAsync(cancellationToken);
+            found.AddRange(matched.Where(option => found.TrueForAll(held => held.Id != option.Id)));
+        }
+
+        return found;
+    }
 }
 
 internal sealed class GetManufacturerHandler(IAdministrationDb db) : IHandler<GetManufacturerQuery, ManufacturerDetail>
@@ -222,7 +284,7 @@ internal sealed class GetManufacturerHandler(IAdministrationDb db) : IHandler<Ge
         var rows = (query.IncludeDeleted ? db.ManufacturersIncludingDeleted() : db.Manufacturers).AsNoTracking();
         var row = await rows
             .Where(candidate => candidate.Id == query.Id)
-            .Select(candidate => new ManufacturerRow(candidate.Id, candidate.Name, candidate.CountryCode, candidate.EmirateCode, candidate.IsActive, candidate.IsDeleted, EF.Property<uint>(candidate, OperationsReads.VersionColumn)))
+            .Select(candidate => new ManufacturerRow(candidate.Id, candidate.Code, candidate.Name, candidate.CountryCode, candidate.EmirateCode, candidate.IsActive, candidate.IsDeleted, EF.Property<uint>(candidate, OperationsReads.VersionColumn)))
             .FirstOrDefaultAsync(cancellationToken);
         if (row is null)
         {
@@ -230,7 +292,7 @@ internal sealed class GetManufacturerHandler(IAdministrationDb db) : IHandler<Ge
         }
 
         var aliases = await db.ManufacturerAliasesAsync([row.Id], cancellationToken);
-        return new ManufacturerDetail(row.Id, row.Name, row.CountryCode, row.EmirateCode, aliases.GetValueOrDefault(row.Id, []), row.IsActive, row.IsDeleted, row.Version);
+        return new ManufacturerDetail(row.Id, row.Code, row.Name, row.CountryCode, row.EmirateCode, aliases.GetValueOrDefault(row.Id, []), row.IsActive, row.IsDeleted, row.Version);
     }
 }
 
@@ -243,7 +305,7 @@ internal sealed class CreateManufacturerHandler(IAdministrationDb db) : IHandler
             return unknown;
         }
 
-        var manufacturer = Manufacturer.Create(command.Name!, command.CountryCode, command.IsActive, command.EmirateCode);
+        var manufacturer = Manufacturer.Create(command.Name!, command.CountryCode, command.IsActive, command.EmirateCode, command.Code);
         var otherNames = ManufacturerSupport.OtherNames(manufacturer, command.Aliases);
         if (await ManufacturerSupport.TakenAsync(db, manufacturer, otherNames, cancellationToken) is { } taken)
         {
@@ -257,7 +319,7 @@ internal sealed class CreateManufacturerHandler(IAdministrationDb db) : IHandler
         }
         catch (DbUpdateException exception) when (DbFailures.IsUniqueViolation(exception))
         {
-            return ManufacturerSupport.NameTaken();
+            return ManufacturerSupport.UniqueViolation(exception);
         }
 
         // The manufacturer has its company now, which the rows that belong to it take. Both saves are one transaction.
@@ -295,6 +357,11 @@ internal sealed class UpdateManufacturerHandler(IAdministrationDb db) : IHandler
         }
 
         manufacturer.Update(command.Name!, command.CountryCode, command.EmirateCode);
+        if (command.Code is not null)
+        {
+            manufacturer.SetCode(command.Code);
+        }
+
         var id = manufacturer.Id;
         var held = await db.ManufacturerAliases.AsNoTracking().Where(alias => alias.ManufacturerId == id).Select(alias => alias.Alias).ToListAsync(cancellationToken);
         var otherNames = ManufacturerSupport.OtherNames(manufacturer, command.Aliases ?? held);
@@ -316,7 +383,7 @@ internal sealed class UpdateManufacturerHandler(IAdministrationDb db) : IHandler
         }
         catch (DbUpdateException exception) when (DbFailures.IsUniqueViolation(exception))
         {
-            return ManufacturerSupport.NameTaken();
+            return ManufacturerSupport.UniqueViolation(exception);
         }
 
         return await ManufacturerSupport.DetailAsync(db, manufacturer, cancellationToken);
@@ -355,7 +422,8 @@ internal sealed class DeleteManufacturerHandler(IAdministrationDb db) : IHandler
             {
                 var id = manufacturer.Id;
                 if (await db.Items.AnyAsync(item => item.ManufacturerId == id, cancellationToken)
-                    || await db.SupplierManufacturers.AnyAsync(link => link.ManufacturerId == id, cancellationToken))
+                    || await db.SupplierManufacturers.AnyAsync(link => link.ManufacturerId == id, cancellationToken)
+                    || await db.ItemSupplierApprovals.AnyAsync(approval => approval.ManufacturerId == id, cancellationToken))
                 {
                     return ManufacturerSupport.InUse;
                 }
@@ -400,7 +468,7 @@ internal sealed class RestoreManufacturerHandler(IAdministrationDb db) : IHandle
                 }
                 catch (DbUpdateException exception) when (DbFailures.IsUniqueViolation(exception))
                 {
-                    return ManufacturerSupport.NameTaken();
+                    return ManufacturerSupport.UniqueViolation(exception);
                 }
             }
 
@@ -416,6 +484,10 @@ internal abstract class ManufacturerInputValidator<TCommand> : AbstractValidator
         RuleFor(manufacturer => manufacturer.Name).Cascade(CascadeMode.Stop)
             .Must(name => ProcurementText.TidyRequired(name).Length > 0).WithMessage("Enter the name.")
             .Must(name => ProcurementText.TidyRequired(name).Length <= Manufacturer.MaxName).WithMessage($"The name can have at most {Manufacturer.MaxName} characters.");
+
+        RuleFor(manufacturer => manufacturer.Code)
+            .Must(value => OrgText.Clean(value) is null || OrgText.IsCode(value))
+            .WithMessage("The manufacturer ID is 1 to 30 letters, digits, hyphens or underscores, with no spaces.");
 
         RuleFor(manufacturer => manufacturer.CountryCode)
             .Must(value => OrgText.Clean(value) is null || OrgText.IsCountryCode(value))

@@ -27,6 +27,7 @@ public sealed class ItemsController(
     IHandler<GetItemQuery, ItemDetail> get,
     IHandler<GetNextItemCodeQuery, NextItemCode> nextCode,
     IHandler<GetItemSuppliersQuery, ItemSupplierResolution> suppliers,
+    IHandler<ListSupplierManufacturersQuery, IReadOnlyList<ManufacturerOption>> supplierManufacturers,
     IHandler<CreateItemCommand, ItemDetail> create,
     IHandler<UpdateItemCommand, ItemDetail> update,
     IHandler<SetItemActiveCommand, ItemDetail> setActive,
@@ -63,6 +64,15 @@ public sealed class ItemsController(
     [HasPermission(PermissionCodes.Procurement.Basic.Items.Item.View)]
     public async Task<IActionResult> Suppliers(long id, CancellationToken cancellationToken) =>
         FromResult(await suppliers.HandleAsync(new GetItemSuppliersQuery(id), cancellationToken));
+
+    /// <summary>
+    /// The manufacturers a supplier deals in, for choosing what the supplier is approved for on an item. The supplier is named by the ID the caller already has; nothing about it is shown. A
+    /// supplier the person may not see is not found.
+    /// </summary>
+    [HttpGet("suppliers/{supplierId:long}/manufacturers")]
+    [HasPermission(PermissionCodes.Procurement.Basic.Items.Item.View)]
+    public async Task<IActionResult> SupplierManufacturers(long supplierId, CancellationToken cancellationToken) =>
+        FromResult(await supplierManufacturers.HandleAsync(new ListSupplierManufacturersQuery(supplierId), cancellationToken));
 
     [HttpPost]
     [HasPermission(PermissionCodes.Procurement.Basic.Items.Item.Create)]

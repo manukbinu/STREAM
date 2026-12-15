@@ -505,11 +505,6 @@ export interface ProductGroupChoice {
   } | null;
 }
 
-export interface ManufacturerChoice {
-  readonly id: number;
-  readonly name: string;
-}
-
 /** Most lines an RFQ can have, and most files: the limits the server holds it to. */
 export const MAX_LINES = 500;
 export const MAX_FILES = 20;

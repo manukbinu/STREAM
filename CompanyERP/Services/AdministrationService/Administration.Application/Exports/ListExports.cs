@@ -135,7 +135,7 @@ internal sealed class ManufacturersExportSource(IHandler<ListManufacturersQuery,
 
     public string Title => "Manufacturers";
 
-    public IReadOnlyList<TableColumn> Columns { get; } = [new("Name", 3), new("Country", 1), new("Emirate", 1), new("Other names", 3), new("Status", 1)];
+    public IReadOnlyList<TableColumn> Columns { get; } = [new("Manufacturer ID", 1), new("Name", 3), new("Country", 1), new("Emirate", 1), new("Other names", 3), new("Status", 1)];
 
     public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
     {
@@ -150,6 +150,7 @@ internal sealed class ManufacturersExportSource(IHandler<ListManufacturersQuery,
         return new ExportPage(
             result.Value.TotalCount,
             [.. result.Value.Items.Select(maker => ExportText.Cells(
+                maker.Code,
                 maker.Name,
                 maker.CountryCode,
                 maker.EmirateCode is { } code ? emirates.GetValueOrDefault(code, code) : null,

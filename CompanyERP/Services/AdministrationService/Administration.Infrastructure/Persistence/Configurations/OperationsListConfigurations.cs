@@ -81,6 +81,8 @@ internal sealed class OperationsSettingsConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("operations_settings");
 
+        builder.Property(settings => settings.VendorsLeftOut).HasMaxLength(OperationsSettings.MaxVendorsLeftOut);
+
         builder.HasIndex(settings => settings.CompanyId)
             .IsUnique()
             .HasDatabaseName("ux_operations_settings_company_id")

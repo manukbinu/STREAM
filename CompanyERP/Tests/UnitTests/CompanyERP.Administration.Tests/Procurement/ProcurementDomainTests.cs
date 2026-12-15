@@ -32,7 +32,7 @@ public sealed class ProcurementDomainTests
     {
         ProcurementText.Normalize(" Pieces ").ShouldBe(ProcurementText.Normalize("PIECES"));
         ProcurementText.Normalize("Expo   Technologies Ltd").ShouldBe(ProcurementText.Normalize("expo technologies ltd"));
-        ProcurementText.Normalize("0020019327 -COMEM").ShouldBe("0020019327 -COMEM");
+        ProcurementText.Normalize("0029019327 -COMEM").ShouldBe("0029019327 -COMEM");
     }
 
     [Fact]
@@ -113,6 +113,62 @@ public sealed class ProcurementDomainTests
         Manufacturer.Create("COMEM", "  ").CountryCode.ShouldBeNull();
         Manufacturer.Create("  Expo   Technologies ", null).Name.ShouldBe("Expo Technologies");
         Should.Throw<DomainException>(() => Manufacturer.Create("", null)).Code.ShouldBe("manufacturer.invalid_name");
+    }
+
+    [Fact]
+    public void A_manufacturer_may_have_an_ID_which_is_tidied_judged_and_taken_away_by_a_blank()
+    {
+        var maker = Manufacturer.Create("CARRIER", "us", code: " 29010420 ");
+        maker.Code.ShouldBe("29010420");
+        maker.NormalizedCode.ShouldBe("29010420");
+        maker.Label.ShouldBe("29010420 · CARRIER");
+        maker.AuditLabel.ShouldBe("29010420 · CARRIER");
+
+        Manufacturer.Create("carrier", null, code: "ab-1").NormalizedCode.ShouldBe("AB-1", "an ID is compared in capitals");
+        Manufacturer.Create("COMEM", null).Code.ShouldBeNull();
+        Manufacturer.Create("COMEM", null).Label.ShouldBe("COMEM", "without an ID the name alone is the label");
+        Manufacturer.Create("COMEM", null, code: "  ").Code.ShouldBeNull();
+
+        maker.Update("NORTHWIND CONTROLS", "US");
+        maker.Code.ShouldBe("29010420", "changing the name leaves the ID alone");
+        maker.SetCode("  ");
+        maker.Code.ShouldBeNull();
+        maker.NormalizedCode.ShouldBeNull();
+
+        foreach (var wrong in new[] { "has space", "bad/slash", new string('1', 31) })
+        {
+            Should.Throw<DomainException>(() => maker.SetCode(wrong)).Code.ShouldBe("manufacturer.invalid_code");
+        }
+
+        Manufacturer.LabelOf(null, "COMEM").ShouldBe("COMEM");
+        Manufacturer.LabelOf("", "COMEM").ShouldBe("COMEM");
+    }
+
+    [Fact]
+    public void What_a_supplier_is_approved_for_is_a_manufacturer_or_local_manufacture_with_tidy_remarks()
+    {
+        var named = ItemSupplierApproval.Create(7, 11, "  Migrated  ");
+        named.ItemSupplierId.ShouldBe(7);
+        named.ManufacturerId.ShouldBe(11);
+        named.IsLocal.ShouldBeFalse();
+        named.Remarks.ShouldBe("Migrated");
+
+        var local = ItemSupplierApproval.Create(7, null, "   ");
+        local.IsLocal.ShouldBeTrue();
+        local.Remarks.ShouldBeNull();
+
+        named.SetRemarks(new string('x', ItemSupplierApproval.MaxRemarks));
+        named.Remarks!.Length.ShouldBe(ItemSupplierApproval.MaxRemarks);
+        Should.Throw<DomainException>(() => named.SetRemarks(new string('x', ItemSupplierApproval.MaxRemarks + 1))).Code.ShouldBe("item.invalid_approval_remarks");
+    }
+
+    [Fact]
+    public void Links_made_from_ids_alone_name_no_company_so_that_the_platform_stamps_it()
+    {
+        var itemLink = ItemSupplier.Link(3, 4);
+        (itemLink.ItemId, itemLink.SupplierId, itemLink.CompanyId).ShouldBe((3L, 4L, 0L));
+        var supplierLink = SupplierManufacturer.Link(4, 5);
+        (supplierLink.SupplierId, supplierLink.ManufacturerId, supplierLink.CompanyId).ShouldBe((4L, 5L, 0L));
     }
 
     [Fact]
@@ -202,13 +258,13 @@ public sealed class ProcurementDomainTests
             scope.Section.ShouldBe("Basic");
         }
 
-        foreach (var (type, property) in new[] { (typeof(Item), "NormalizedCode"), (typeof(Item), "Revision"), (typeof(UnitOfMeasure), "NormalizedCode"), (typeof(UnitOfMeasure), "NormalizedName"), (typeof(Manufacturer), "NormalizedName"), (typeof(ProductGroup), "NormalizedNumber") })
+        foreach (var (type, property) in new[] { (typeof(Item), "NormalizedCode"), (typeof(Item), "Revision"), (typeof(UnitOfMeasure), "NormalizedCode"), (typeof(UnitOfMeasure), "NormalizedName"), (typeof(Manufacturer), "NormalizedName"), (typeof(Manufacturer), "NormalizedCode"), (typeof(ProductGroup), "NormalizedNumber") })
         {
             type.GetProperty(property)!.IsDefined(typeof(OperationalDataAttribute), inherit: true).ShouldBeTrue($"{type.Name}.{property}");
         }
 
         // What belongs to a master is logged through it, never row by row.
-        foreach (var child in new[] { typeof(UnitAlias), typeof(ManufacturerAlias), typeof(ItemCustomerCode), typeof(ItemSupplier), typeof(SupplierManufacturer), typeof(SupplierProductGroup) })
+        foreach (var child in new[] { typeof(UnitAlias), typeof(ManufacturerAlias), typeof(ItemCustomerCode), typeof(ItemSupplier), typeof(ItemSupplierApproval), typeof(SupplierManufacturer), typeof(SupplierProductGroup) })
         {
             child.IsDefined(typeof(NotAuditedAttribute), inherit: false).ShouldBeTrue(child.Name);
         }
@@ -220,6 +276,15 @@ public sealed class ProcurementDomainTests
     [InlineData(new[] { "ITM-00012", "ITM-00009" }, "ITM-00013")]
     [InlineData(new[] { "100", "ITM-7" }, "ITM-8")]
     public void The_next_item_id_follows_the_pattern_in_use(string[] used, string? next) => RecordCodes.Next(used).ShouldBe(next);
+
+    [Theory]
+    [InlineData(new string[0], null)]
+    [InlineData(new[] { "SED-V921", "SED-V922", "91000020", "91092547" }, "SED-V923")]
+    [InlineData(new[] { "SED-V001", "91092547" }, "SED-V002")]
+    [InlineData(new[] { "ITM-00001", "ITM-00009", "122010", "900085" }, "ITM-00010")]
+    [InlineData(new[] { "122010", "900085" }, "900086")]
+    [InlineData(new[] { "ABC" }, null)]
+    public void The_next_own_id_follows_the_companys_own_pattern_and_not_the_numbers_a_list_brought(string[] used, string? next) => RecordCodes.NextOwn(used).ShouldBe(next);
 
     // ---- which suppliers an item is asked of -----------------------------------------------------------------------------------
 

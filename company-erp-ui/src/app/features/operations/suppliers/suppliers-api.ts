@@ -4,7 +4,7 @@ import { API_PREFIX } from '@erp/core';
 import { RecordsApi } from '@erp/core/records';
 import { map, type Observable } from 'rxjs';
 import type { DocumentTypeChoice, StoredFile, TermsText } from '../record-parts/record-rows';
-import type { ItemChoice, SupplierDetail, SupplierDuplicate, SupplierInput, SupplierSummary, SupplyChoice } from './supplier-models';
+import type { ItemChoice, LeftOutVendors, SupplierDetail, SupplierDuplicate, SupplierImportResult, SupplierInput, SupplierSummary, SupplyChoice } from './supplier-models';
 
 /** How many items one search shows: the person types more to narrow it. */
 const ITEMS_AT_A_TIME = 50;
@@ -70,11 +70,6 @@ export class SuppliersApi extends RecordsApi<SupplierSummary, SupplierDetail, Su
     return this.http.get<readonly ScheduleChoice[]>(`${API_PREFIX}/operations/payment-schedules/options`);
   }
 
-  /** The manufacturers a supplier can be said to deal in. */
-  manufacturers(): Observable<readonly SupplyChoice[]> {
-    return this.http.get<readonly SupplyChoice[]>(`${API_PREFIX}/procurement/manufacturers/options`);
-  }
-
   /** The main groups and sub groups a supplier can be said to deal in, each named by its number and description. The third level of the product groups is the items themselves. */
   productGroups(): Observable<readonly SupplyChoice[]> {
     return this.http
@@ -96,6 +91,31 @@ export class SuppliersApi extends RecordsApi<SupplierSummary, SupplierDetail, Su
       params = params.set('search', text);
     }
     return this.http.get<readonly ItemChoice[]>(`${API_PREFIX}/procurement/items/options`, { params });
+  }
+
+  /** Reads an Excel approved vendor list and says what importing it would do, leaving out the vendors in `leaveOut`. Nothing is saved. */
+  checkImport(file: File, leaveOut: string): Observable<SupplierImportResult> {
+    return this.send(file, leaveOut, false);
+  }
+
+  /**
+   * Reads an Excel approved vendor list and saves it, leaving out the vendors in `leaveOut` (which the server remembers for next time): the suppliers, manufacturers and items
+   * it names that the company lacks are added, and so is what links them. Nothing the company has is changed, switched on or off, or deleted.
+   */
+  import(file: File, leaveOut: string): Observable<SupplierImportResult> {
+    return this.send(file, leaveOut, true);
+  }
+
+  /** The vendor numbers the company left out the last time, which the import window offers again. */
+  leftOut(): Observable<readonly string[]> {
+    return this.http.get<LeftOutVendors>(`${this.base}/import/left-out`).pipe(map((left) => left.vendors));
+  }
+
+  private send(file: File, leaveOut: string, commit: boolean): Observable<SupplierImportResult> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('leaveOut', leaveOut);
+    return this.http.post<SupplierImportResult>(`${this.base}/import`, form, { params: { commit } });
   }
 
   /** The terms that can apply to a supplier, with their wording. */

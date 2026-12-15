@@ -242,17 +242,15 @@ describe('RfqsApi', () => {
   });
 
   describe('what the form chooses from', () => {
-    it('asks the customers where Operations keeps them, and the rest where Procurement keeps them', () => {
+    it('asks the customers where Operations keeps them, and the rest where Procurement keeps them (the manufacturers are asked of the server as the person types: ManufacturerSearch)', () => {
       api.customers().subscribe();
       api.units().subscribe();
       api.productGroups().subscribe();
-      api.manufacturers().subscribe();
 
       for (const url of [
         '/api/v1/operations/customers/options',
         '/api/v1/procurement/units-of-measure/options',
         '/api/v1/procurement/product-groups/options',
-        '/api/v1/procurement/manufacturers/options',
       ]) {
         const request = http.expectOne(url);
         expect(request.request.method).toBe('GET');

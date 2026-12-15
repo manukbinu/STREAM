@@ -39,13 +39,12 @@
           searchable
           clearable
         />
-        <erp-select
+        <erp-lookup
           label="Manufacturer"
           formControlName="newItemManufacturerId"
-          [options]="manufacturerOptions()"
-          [loading]="manufacturersLoading()"
-          searchable
-          clearable
+          placeholder="Search by ID, name or other name"
+          [search]="findManufacturers"
+          [resolve]="manufacturerName"
         />
       </erp-form-grid>
     }

@@ -1,5 +1,6 @@
+import { HttpParams } from '@angular/common/http';
 import { Service } from '@angular/core';
-import { API_PREFIX } from '@erp/core';
+import { API_PREFIX, type ManufacturerChoice } from '@erp/core';
 import { map, type Observable } from 'rxjs';
 import { ProcurementApi } from '../record-parts/procurement-api';
 import type { ProductGroupOption } from '../product-groups/product-group-models';
@@ -9,7 +10,6 @@ import type {
   ItemInput,
   ItemSummary,
   ItemSupplierResolution,
-  ManufacturerChoice,
   SupplierIdChoice,
   UnitChoice,
 } from './item-models';
@@ -42,17 +42,29 @@ export class ItemsApi extends ProcurementApi<ItemSummary, ItemDetail, ItemInput>
     return this.http.get<readonly UnitChoice[]>(`${API_PREFIX}/procurement/units-of-measure/options`);
   }
 
-  manufacturers(): Observable<readonly ManufacturerChoice[]> {
-    return this.http.get<readonly ManufacturerChoice[]>(`${API_PREFIX}/procurement/manufacturers/options`);
-  }
-
   /** The customers a part number can be given for. */
   customers(): Observable<readonly CustomerChoice[]> {
     return this.http.get<readonly CustomerChoice[]>(`${API_PREFIX}/operations/customers/options`);
   }
 
-  /** The suppliers an item can name, by ID and nothing else: an item never shows who a supplier is. */
-  supplierIds(): Observable<readonly SupplierIdChoice[]> {
-    return this.http.get<readonly SupplierIdChoice[]>(`${API_PREFIX}/operations/suppliers/id-options`);
+  /**
+   * The suppliers an item can name, by ID and nothing else: an item never shows who a supplier is. The active suppliers whose ID contains `search`, fifty at the most (a company
+   * has more than a thousand); with `ids`, those as well, whatever their status.
+   */
+  supplierIds(search = '', ids: readonly number[] = []): Observable<readonly SupplierIdChoice[]> {
+    let params = new HttpParams();
+    const text = search.trim();
+    if (text !== '') {
+      params = params.set('search', text);
+    }
+    if (ids.length > 0) {
+      params = params.set('ids', ids.join(','));
+    }
+    return this.http.get<readonly SupplierIdChoice[]>(`${API_PREFIX}/operations/suppliers/id-options`, { params });
+  }
+
+  /** The manufacturers a supplier deals in: what it can be approved for on an item. A supplier the person may not see is not found. */
+  manufacturersOfSupplier(supplierId: number): Observable<readonly ManufacturerChoice[]> {
+    return this.http.get<readonly ManufacturerChoice[]>(`${this.base}/suppliers/${supplierId}/manufacturers`);
   }
 }

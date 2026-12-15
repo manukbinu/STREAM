@@ -7,7 +7,8 @@ namespace CompanyERP.Administration.Domain.Procurement;
 
 /// <summary>
 /// Who makes an item (COMEM, Expo Technologies). The other names a document calls it by ("COMEM S.p.A.", "Expo Technologies United Kingdom") are its aliases, rows of their own
-/// that name it, so that a customer's RFQ finds the manufacturer however it writes it. A supplier is linked to the manufacturers it deals in.
+/// that name it, so that a customer's RFQ finds the manufacturer however it writes it. A supplier is linked to the manufacturers it deals in. A manufacturer may have an ID, the number
+/// a customer's list gives it (ADNOC's 29010420): two manufacturers may then share a name, because their IDs tell them apart.
 /// </summary>
 [ActivityScope("Procurement", "Basic")]
 public sealed class Manufacturer : ProcurementEntry
@@ -17,6 +18,12 @@ public sealed class Manufacturer : ProcurementEntry
     private Manufacturer()
     {
     }
+
+    /// <summary>The manufacturer ID as the customer or the company writes it. Optional: a manufacturer made by hand has none. Unique in the company among live manufacturers that have one.</summary>
+    public string? Code { get; private set; }
+
+    [OperationalData]
+    public string? NormalizedCode { get; private set; }
 
     public string Name { get; private set; } = string.Empty;
 
@@ -33,16 +40,37 @@ public sealed class Manufacturer : ProcurementEntry
     [OperationalData]
     public int Revision { get; private set; }
 
-    public override string AuditLabel => Name;
+    /// <summary>How the manufacturer is told from another that goes by the same name: its ID and its name, or its name alone when it has no ID.</summary>
+    public string Label => LabelOf(Code, Name);
+
+    public override string AuditLabel => Label;
 
     protected override string Noun => "Manufacturer";
 
+    /// <summary>"29010420 · COMEM S.p.A.", or just the name when there is no ID: the one form a manufacturer is named in wherever the name alone would not tell two apart.</summary>
+    public static string LabelOf(string? code, string name) => string.IsNullOrEmpty(code) ? name : $"{code} · {name}";
+
     /// <exception cref="DomainException">A part is not acceptable. The validators judge them first.</exception>
-    public static Manufacturer Create(string name, string? countryCode, bool isActive = true, string? emirateCode = null)
+    public static Manufacturer Create(string name, string? countryCode, bool isActive = true, string? emirateCode = null, string? code = null)
     {
         var manufacturer = new Manufacturer { IsActive = isActive };
         manufacturer.Update(name, countryCode, emirateCode);
+        manufacturer.SetCode(code);
         return manufacturer;
+    }
+
+    /// <summary>Gives the manufacturer an ID, or takes it away (blank).</summary>
+    /// <exception cref="DomainException">The ID is not 1 to 30 letters, digits, hyphens or underscores.</exception>
+    public void SetCode(string? code)
+    {
+        var clean = OrgText.Clean(code);
+        if (clean is not null && !OrgText.IsCode(clean))
+        {
+            throw new DomainException("manufacturer.invalid_code", "A manufacturer ID is 1 to 30 letters, digits, hyphens or underscores, with no spaces.");
+        }
+
+        Code = clean;
+        NormalizedCode = clean is null ? null : OrgText.NormalizeCode(clean);
     }
 
     /// <exception cref="DomainException">A part is not acceptable.</exception>

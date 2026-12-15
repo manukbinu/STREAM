@@ -2,7 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CountryDirectory, EmirateDirectory } from '@erp/core';
-import { requiredText, saveRecord } from '@erp/core/records';
+import { requiredText, saveRecord, trimmed } from '@erp/core/records';
 import { FormModal, FormSection, FormSpan, PERMISSION_CHECKER, Select, Switch, TextInput, Textarea, injectRecordModal, type FormSaveResult } from '@erp/ui';
 import { PROCUREMENT_PERMISSIONS } from '../permissions';
 import { OTHER_NAMES_MESSAGES, namesFromText, otherNames, textFromNames } from '../record-parts/other-names';
@@ -12,7 +12,13 @@ import { ManufacturersApi } from './manufacturers-api';
 /** The one country whose records name an emirate. */
 const EMIRATES = 'AE';
 
-/** A manufacturer: its name, the country it is in (and the emirate, in the United Arab Emirates), the other names it goes by (one to a line) and whether it is in use. */
+/** Letters, digits, hyphens and underscores: what a manufacturer ID may be, as the server judges it. */
+const MANUFACTURER_ID = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * A manufacturer: its ID (which it need not have), its name, the country it is in (and the emirate, in the United Arab Emirates), the other names it goes by (one to a line) and
+ * whether it is in use. Two manufacturers may go by one name when both have an ID, which is what the ID is for.
+ */
 @Component({
   selector: 'erp-manufacturer-form',
   imports: [ReactiveFormsModule, FormModal, FormSection, FormSpan, Select, Switch, TextInput, Textarea],
@@ -34,6 +40,7 @@ export class ManufacturerForm {
   protected readonly countryOptions = computed(() => this.countries.options(this.context.record?.countryCode ?? null));
 
   protected readonly form = new FormGroup({
+    code: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(30), trimmed(Validators.pattern(MANUFACTURER_ID))] }),
     name: new FormControl('', { nonNullable: true, validators: [requiredText, Validators.maxLength(200)] }),
     countryCode: new FormControl<string | null>(null),
     emirateCode: new FormControl<string | null>(null),
@@ -52,6 +59,7 @@ export class ManufacturerForm {
     const record = this.context.record;
     if (record !== null) {
       this.form.patchValue({
+        code: record.code ?? '',
         name: record.name,
         countryCode: record.countryCode,
         emirateCode: record.emirateCode,
@@ -64,7 +72,9 @@ export class ManufacturerForm {
   protected readonly save = (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<Manufacturer>> => {
     // The list of other names is always sent: left out, the server keeps the ones it has, and an empty one takes them all away.
     // An emirate goes with the United Arab Emirates only: for any other country none is sent.
+    // The ID is always sent, as the text: an empty one takes the ID away, and one that is not sent would leave it.
     const input = {
+      code: value.code.trim(),
       name: value.name.trim(),
       countryCode: value.countryCode,
       emirateCode: value.countryCode === EMIRATES ? value.emirateCode : null,
@@ -74,6 +84,7 @@ export class ManufacturerForm {
 
     const record = this.context.record;
     return saveRecord(record === null ? this.api.create(input) : this.api.update(record.id, { ...input, version: record.version }), {
+      'manufacturer.code_taken': 'code',
       'manufacturer.name_taken': 'name',
       'manufacturer.alias_taken': 'aliases',
     });

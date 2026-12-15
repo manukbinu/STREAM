@@ -31,7 +31,16 @@ export {
   type PeriodOption,
   type PeriodStatus,
 } from './context/context-models';
+export { LOCAL_MANUFACTURE, approvalName, type ApprovalDetail } from './reference/approvals';
 export { CountryDirectory, type CountryOption } from './reference/country-directory';
+export {
+  MANUFACTURERS_AT_A_TIME,
+  ManufacturerSearch,
+  manufacturerLabel,
+  manufacturerLookupOption,
+  manufacturerSelectOption,
+  type ManufacturerChoice,
+} from './reference/manufacturer-search';
 export { CurrencyRates } from './reference/currency-rates';
 export { EmirateDirectory } from './reference/emirate-directory';
 export { PERIOD_STATUSES, periodStatusPresentation, readPeriodStatus, type StatusPresentation } from './context/period-status';

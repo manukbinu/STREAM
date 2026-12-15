@@ -65,7 +65,7 @@ Outbox behaviour, under `Outbox:` in Identity and Administration. The defaults a
 |---|---|---|
 | `Enabled` | `true` | Runs the dispatcher. The automated tests turn it off and drive it by hand |
 | `PollInterval` | 2 s | How often the dispatcher looks for work |
-| `BatchSize` | 50 | Events per request |
+| `BatchSize` | 50 (200 in Administration's `appsettings.json`) | Events per request. Administration sends more, because loading an approved vendor list ([`adr/0058`](adr/0058-an-approved-vendor-list-is-loaded-from-excel-by-number-and-only-adds.md)) makes several thousand log entries at once; the Audit service takes 500 |
 | `Lease` | 1 min | How long a claimed event is reserved; if the process dies mid-delivery it is retried after this |
 | `MaxRejections` | 5 | Rejections after which an event is parked (kept, alerted on, re-queueable) |
 | `RejectionBackoff` | 30 s | Wait after a rejection, multiplied by the rejections so far |
@@ -180,7 +180,7 @@ The AI reader (ADR 0051) exists only where a key is set. Set it as a secret, nev
 | `RfqAi:LeaseMinutes` | `10` | How long a worker holds a reading before another may take it up (a reading is tried three times at most) |
 | `RfqAi:MaxTextCharacters` | `350000` | The most text of a workbook that is sent; a file with more is refused, never cut |
 | `RfqAi:MaxOutputTokens` | `32000` | The most the reader may answer with |
-| `Exports:MaxRows` | `5000` | How many rows a list may have to be printed or exported (ADR 0050); a list with more is refused, never cut |
+| `Exports:MaxRows` | `10000` | How many rows a list may have to be printed or exported (ADR 0050); a list with more is refused, never cut. It was 5000 until the Manufacturer list passed that with an approved vendor list (5,700 manufacturers export as Excel in under a second and print as a PDF in two) |
 
 To send real email from your machine:
 

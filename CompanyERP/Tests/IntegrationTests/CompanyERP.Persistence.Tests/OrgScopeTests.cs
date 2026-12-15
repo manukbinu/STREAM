@@ -214,6 +214,24 @@ public sealed class OrgScopeTests(PersistenceFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Thousands_of_rows_naming_the_company_made_in_the_same_save_are_saved_in_one_go_and_each_is_judged_without_looking_at_all_the_others()
+    {
+        // The guard once asked the tracker, for every new row, whether the company it names is one of those being made: the more rows, the longer each took, so a load of tens of
+        // thousands of rows (an approved vendor list) took longer than a request may. The companies made in the save are found once.
+        await using var scope = fixture.NewScope(org => org.SetScoped(1));
+        var db = PersistenceFixture.Db(scope);
+        var company = new TestCompany { Name = "New company" };
+        db.Companies.Add(company);
+        db.Customers.AddRange(Enumerable.Range(0, 30_000).Select(number => new Customer { Name = $"row {number}" }.InCompany(company.Id)));
+
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        await db.SaveChangesAsync(Ct);
+
+        System.Diagnostics.Stopwatch.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromSeconds(120), "the guard once took about twenty seconds for eight thousand rows, and the time grew with the square of the rows: four minutes for thirty thousand");
+        (await db.Customers.IgnoreQueryFilters([ErpFilters.Company]).Where(c => c.CompanyId == company.Id).CountAsync(Ct)).ShouldBe(30_000);
+    }
+
+    [Fact]
     public async Task It_is_let_through_with_no_working_company_at_all_which_is_how_a_company_is_made()
     {
         await using var scope = fixture.NewScope(org => org.SetScoped(1));

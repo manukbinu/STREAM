@@ -241,25 +241,21 @@ public static class ProductGroupImporter
             return declaredKey;
         }
 
-        var own = Key(row.Number);
-        for (var length = own.Length - 1; length >= 1; length--)
+        var prefix = ProductGroupNumbers.LongestLeadingGroup(Key(row.Number), candidate => levelOf.TryGetValue(candidate, out var prefixKind) && prefixKind == wanted);
+        if (prefix is null)
         {
-            var prefix = own[..length];
-            if (levelOf.TryGetValue(prefix, out var prefixKind) && prefixKind == wanted)
-            {
-                var column = row.Level == ProductGroupLevel.Sub ? "main group" : "sub group";
-                remarks.Add(new ProductGroupImportRemark(
-                    row.Row,
-                    row.Number,
-                    "parent_from_number",
-                    ReadSeverity.Check,
-                    declared is null
-                        ? $"Row {row.Row} ({row.Number}) names no {column}, so it is placed under {prefix}, which its own number starts with."
-                        : $"Row {row.Row} ({row.Number}) names {declared} as its {column}, which is not a {ProductGroupLevels.Name(wanted).ToLowerInvariant()} in the file or in the company's groups, so it is placed under {prefix}, which its own number starts with."));
-                return prefix;
-            }
+            return null;
         }
 
-        return null;
+        var column = row.Level == ProductGroupLevel.Sub ? "main group" : "sub group";
+        remarks.Add(new ProductGroupImportRemark(
+            row.Row,
+            row.Number,
+            "parent_from_number",
+            ReadSeverity.Check,
+            declared is null
+                ? $"Row {row.Row} ({row.Number}) names no {column}, so it is placed under {prefix}, which its own number starts with."
+                : $"Row {row.Row} ({row.Number}) names {declared} as its {column}, which is not a {ProductGroupLevels.Name(wanted).ToLowerInvariant()} in the file or in the company's groups, so it is placed under {prefix}, which its own number starts with."));
+        return prefix;
     }
 }

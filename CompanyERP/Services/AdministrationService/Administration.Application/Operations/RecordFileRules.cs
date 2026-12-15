@@ -63,6 +63,17 @@ public sealed class RecordFileRules
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         });
 
+    /// <summary>What a customer's approved vendor list is sent in: an Excel sheet in either format. Nothing of it is kept; it is read, and what it says is saved.</summary>
+    public static RecordFileRules VendorLists { get; } = new(
+        "supplier_import",
+        "suppliers",
+        picturesAllowed: false,
+        documentTypes: new HashSet<string>(StringComparer.Ordinal)
+        {
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+
     public Error NotAllowed { get; }
 
     public Error NotFound => Error.NotFound($"{prefix}.not_found", "The file was not found.");

@@ -7,8 +7,17 @@ import { SupplierItems } from './supplier-items';
 import type { ItemChoice, SupplierItem } from './supplier-models';
 import { SuppliersApi } from './suppliers-api';
 
-const NAMED: SupplierItem = { id: 31, code: 'ITM-00031', name: 'Hex bolt M8', isActive: true };
-const SWITCHED_OFF: SupplierItem = { id: 32, code: 'ITM-00032', name: 'Old gasket', isActive: false };
+const NAMED: SupplierItem = {
+  id: 31,
+  code: 'ITM-00031',
+  name: 'Hex bolt M8',
+  isActive: true,
+  approvals: [
+    { manufacturerId: 6, manufacturer: '29010420 · Acme Fasteners', remarks: 'Migrated' },
+    { manufacturerId: null, manufacturer: null, remarks: null },
+  ],
+};
+const SWITCHED_OFF: SupplierItem = { id: 32, code: 'ITM-00032', name: 'Old gasket', isActive: false, approvals: [] };
 
 // What a search finds: the item the supplier is already named for is among it, and has to be left out.
 const FOUND: readonly ItemChoice[] = [
@@ -66,6 +75,37 @@ describe('SupplierItems', () => {
     expect(textOf(element).match(/Switched off/g)).toHaveLength(1);
   });
 
+  describe('what the supplier is approved for on each item', () => {
+    it('has a column for it, "Approved for", after the item\'s name', () => {
+      const { element } = render([NAMED]);
+
+      expect([...element.querySelectorAll('thead th')].map((heading) => textOf(heading))).toEqual(['Item ID', 'Name', 'Approved for', 'Status', 'Actions']);
+    });
+
+    it('says each manufacturer by its label, local manufacture, and each remark', () => {
+      const { element } = render([NAMED]);
+
+      expect([...element.querySelectorAll('ul.approvals li')].map((item) => textOf(item))).toEqual(['29010420 · Acme Fasteners Migrated', 'Local manufacture']);
+      expect(element.querySelector('ul.approvals')?.getAttribute('aria-label')).toBe('Approved for, ITM-00031');
+    });
+
+    it('says "Not stated" for an item it is approved for nothing on', () => {
+      const { element } = render([SWITCHED_OFF]);
+
+      expect(textOf(element)).toContain('Not stated');
+      expect(element.querySelector('ul.approvals')).toBeNull();
+    });
+
+    it('only shows it: there is nothing here to change it with, in either case', () => {
+      const { element } = render([NAMED], true);
+      const inputs = [...element.querySelectorAll('input')].filter((input) => !input.closest('erp-lookup'));
+      expect(inputs).toHaveLength(0);
+
+      const { element: looked } = render([NAMED], false);
+      expect(textOf(looked)).toContain('29010420 · Acme Fasteners');
+    });
+  });
+
   it('adds the item that is picked in the search, leaves out the ones it is already named for, and empties the box for the next', async () => {
     const { element, changed } = render([NAMED]);
 
@@ -76,7 +116,7 @@ describe('SupplierItems', () => {
 
     options()[0].click();
 
-    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith([NAMED, { id: 33, code: 'ITM-00033', name: 'Hex bolt M10', isActive: true }]));
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith([NAMED, { id: 33, code: 'ITM-00033', name: 'Hex bolt M10', isActive: true, approvals: [] }]));
     await vi.waitFor(() => expect((lookup(element) as HTMLInputElement).value).toBe(''));
     expect(changed).toHaveBeenCalledTimes(1);
   });
@@ -86,7 +126,7 @@ describe('SupplierItems', () => {
 
     await pick(element, 'nut', 'Hex nut M10');
 
-    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith([{ id: 34, code: 'ITM-00034', name: 'Hex nut M10', isActive: true }]));
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith([{ id: 34, code: 'ITM-00034', name: 'Hex nut M10', isActive: true, approvals: [] }]));
   });
 
   it('takes an item away with its action and keeps the others', () => {

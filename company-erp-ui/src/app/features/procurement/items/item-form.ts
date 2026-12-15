@@ -1,14 +1,14 @@
 import { Component, DestroyRef, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { NewItemRequest } from '@erp/core';
+import { ManufacturerSearch, type NewItemRequest } from '@erp/core';
 import { requiredText, saveRecord, textOrNull, trimmed } from '@erp/core/records';
 import {
   Alert,
   FormGrid,
   FormModal,
   FormSpan,
-  MultiSelect,
+  Lookup,
   PERMISSION_CHECKER,
   Select,
   Switch,
@@ -19,6 +19,7 @@ import {
   Textarea,
   injectRecordModal,
   type FormSaveResult,
+  type LookupResolve,
   type SelectOption,
 } from '@erp/ui';
 import { catchError, of, type Observable } from 'rxjs';
@@ -26,8 +27,9 @@ import { PROCUREMENT_PERMISSIONS } from '../permissions';
 import { groupLabel } from '../product-groups/product-group-models';
 import { sayAboveTheForm } from '../record-parts/above-the-form';
 import { CustomerNumbers } from './customer-numbers';
-import type { CustomerPartNumber, ItemDetail, ItemInput } from './item-models';
+import type { CustomerPartNumber, ItemDetail, ItemInput, ItemSupplierDetail } from './item-models';
 import { ITEM_START } from './item-start';
+import { ItemSupplierRows } from './item-supplier-rows';
 import { ItemSuppliers } from './item-suppliers';
 import { ItemsApi } from './items-api';
 
@@ -45,9 +47,9 @@ const DETAIL_FIELDS = [
   'manufacturerId',
   'manufacturerPartNumber',
 ] as const;
-const SUPPLIER_FIELDS = ['supplierIds'] as const;
+const SUPPLIER_FIELDS = ['suppliers'] as const;
 
-/** The parts of the form that are tables: what the server says about one of them is said above the form. */
+/** The parts of the form that are tables: what the server says about one of them is said above the form. (The suppliers' table says it itself, above the table.) */
 const TABLES = ['customerCodes'] as const;
 
 /** What a dropdown offers, and the one the item already has even if it is no longer offered. */
@@ -72,6 +74,28 @@ function besideTheGroup<T>(
   return { ...result, fieldErrors: { ...Object.fromEntries(others), [field]: said } };
 }
 
+/** Whether two names are the same name: as the server compares them, without the spaces round them and between words more than one, whatever their case. */
+const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * The server may name what is wrong with the suppliers as the suppliers (`suppliers`, or a path in them such as `suppliers[0].approvals`) or, as it always has, as the list of ids
+ * (`supplierIds`): the form has one table for all of it, so what it says is put beside the table, which says it above itself.
+ */
+function besideTheSuppliers<T>(result: FormSaveResult<T>): FormSaveResult<T> {
+  if (result.ok || result.fieldErrors === undefined) {
+    return result;
+  }
+
+  const about = /^(suppliers|supplierIds)(\[|\.|$)/i;
+  const said = Object.entries(result.fieldErrors).flatMap(([name, messages]) => (about.test(name) ? messages : []));
+  if (said.length === 0) {
+    return result;
+  }
+
+  const others = Object.entries(result.fieldErrors).filter(([name]) => !about.test(name));
+  return { ...result, fieldErrors: { ...Object.fromEntries(others), suppliers: said } };
+}
+
 /** Whether two lists name the same ids, whatever their order. */
 const sameIds = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
@@ -87,7 +111,7 @@ const sameIds = (a: readonly number[], b: readonly number[]): boolean => a.lengt
  */
 @Component({
   selector: 'erp-item-form',
-  imports: [ReactiveFormsModule, Alert, CustomerNumbers, FormGrid, FormModal, FormSpan, ItemSuppliers, MultiSelect, Select, Switch, Tab, TabContent, Tabs, TextInput, Textarea],
+  imports: [ReactiveFormsModule, Alert, CustomerNumbers, FormGrid, FormModal, FormSpan, ItemSupplierRows, ItemSuppliers, Lookup, Select, Switch, Tab, TabContent, Tabs, TextInput, Textarea],
   templateUrl: './item-form.html',
   styleUrl: './item-form.scss',
 })
@@ -95,6 +119,7 @@ export class ItemForm {
   private readonly api = inject(ItemsApi);
   private readonly permissions = inject(PERMISSION_CHECKER);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly manufacturers = inject(ManufacturerSearch);
   /** What a customer's file said of the item, when another screen opened this window for one; otherwise null. */
   private readonly start = inject(ITEM_START, { optional: true });
   protected readonly context = injectRecordModal<ItemDetail, ItemDetail>();
@@ -129,12 +154,13 @@ export class ItemForm {
     manufacturerPartNumber: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
     isActive: new FormControl(true, { nonNullable: true }),
     customerCodes: new FormControl<readonly CustomerPartNumber[]>([], { nonNullable: true }),
-    supplierIds: new FormControl<readonly number[]>([], { nonNullable: true }),
+    /** The suppliers named for the item, by ID, each with what it is approved for there. */
+    suppliers: new FormControl<readonly ItemSupplierDetail[]>([], { nonNullable: true }),
   });
 
   private readonly mainGroupChanged = toSignal(this.form.controls.mainGroupId.valueChanges);
   private readonly codesChanged = toSignal(this.form.controls.customerCodes.valueChanges);
-  private readonly suppliersChanged = toSignal(this.form.controls.supplierIds.valueChanges);
+  private readonly suppliersChanged = toSignal(this.form.controls.suppliers.valueChanges);
   private readonly formEvents = toSignal(this.form.events);
 
   /** The main group chosen, which decides what the sub group offers. */
@@ -144,19 +170,23 @@ export class ItemForm {
   protected readonly customerCodes = computed(
     () => this.codesChanged() ?? this.form.controls.customerCodes.value,
   );
-  protected readonly supplierIds = computed(
-    () => this.suppliersChanged() ?? this.form.controls.supplierIds.value,
-  );
-  /** The suppliers named above are not the ones the item has saved, so who is asked below is as it was before. */
+  protected readonly suppliers = computed(() => this.suppliersChanged() ?? this.form.controls.suppliers.value);
+  protected readonly supplierIds = computed(() => this.suppliers().map((supplier) => supplier.id));
+  /** The suppliers named above are not the ones the item has saved, so who is asked below is as it was before. (What a supplier is approved for changes nobody's being asked.) */
   protected readonly suppliersUnsaved = computed(() => !sameIds(this.supplierIds(), this.record?.suppliers.map((supplier) => supplier.id) ?? []));
+  /** What the server said about the suppliers, which has no box to stand beside: it is said above their table. */
+  protected readonly suppliersProblem = computed(() => {
+    this.formEvents();
+    const control = this.form.controls.suppliers;
+    const said: unknown = control.errors?.['server'];
+    return control.touched && typeof said === 'string' ? said : null;
+  });
 
   protected readonly detailsInvalid = computed(() => this.anyWrong(DETAIL_FIELDS));
   protected readonly suppliersInvalid = computed(() => this.anyWrong(SUPPLIER_FIELDS));
 
   private readonly groups = this.offered(() => this.api.productGroups());
   private readonly units = this.offered(() => this.api.units());
-  private readonly manufacturers = this.offered(() => this.api.manufacturers());
-  private readonly offeredSuppliers = this.offered(() => this.api.supplierIds());
   /** The customers a number can be given for. */
   protected readonly customers = this.offered(() => this.api.customers());
 
@@ -196,25 +226,25 @@ export class ItemForm {
       this.record?.unit,
     ),
   );
-  protected readonly manufacturerOptions = computed(() =>
-    withHeld(
-      this.manufacturers().map((manufacturer) => ({ value: manufacturer.id, label: manufacturer.name })),
-      this.record?.manufacturerId,
-      this.record?.manufacturer,
-    ),
-  );
-  /** The suppliers on offer, by ID only, and the ones the item already names even if they are no longer offered. */
-  protected readonly supplierOptions = computed<readonly SelectOption<number>[]>(() => {
-    const options = this.offeredSuppliers().map((supplier) => ({ value: supplier.id, label: supplier.code }));
-    const kept = (this.record?.suppliers ?? []).filter((held) => !options.some((option) => option.value === held.id)).map((held) => ({ value: held.id, label: held.code }));
-    return [...options, ...kept];
-  });
-
-  /** Said above the form when the file names a manufacturer that none of the company's goes by, so that the empty box is no surprise. */
-  protected readonly manufacturerNote =
+  /** A company has thousands of manufacturers, so the Manufacturer box asks the server as the person types (by ID, name or other name). */
+  protected readonly findManufacturers = this.manufacturers.lookupSearch;
+  /**
+   * What the manufacturer the form holds is called: the item's own is named by the label the server wrote with it, with nothing asked (a view asks for nothing); any other, such as the
+   * one a customer's file started the window with, is asked of the server by its id.
+   */
+  protected readonly manufacturerName: LookupResolve<number> = (id) =>
+    this.record !== null && this.record.manufacturerId === id && this.record.manufacturer !== null
+      ? of({ value: id, label: this.record.manufacturer })
+      : this.manufacturers.lookupResolve(id);
+  /**
+   * Said above the form when the file names a manufacturer that the server could not match to one of the company's, so that the empty box is no surprise. It is either that none
+   * goes by the name, or that more than one does (two manufacturers that have an ID may share a name), which the server never guesses at: the server is asked for the name to tell which.
+   */
+  protected readonly manufacturerNote = signal<string | null>(
     this.start !== null && this.start.manufacturerId === null && this.start.manufacturerName !== null
       ? `The file names the manufacturer "${this.start.manufacturerName}", which none of your manufacturers goes by, so none is chosen. Choose one, or leave it empty.`
-      : null;
+      : null,
+  );
 
   /** Whether the ID in the box is the one the application proposed. */
   private readonly proposed = signal<string | null>(null);
@@ -234,7 +264,7 @@ export class ItemForm {
         manufacturerPartNumber: record.manufacturerPartNumber ?? '',
         isActive: record.isActive,
         customerCodes: record.customerCodes,
-        supplierIds: record.suppliers.map((supplier) => supplier.id),
+        suppliers: record.suppliers,
       });
     } else {
       this.proposeCode();
@@ -243,10 +273,35 @@ export class ItemForm {
       }
     }
 
+    this.tellWhetherSeveralGoByTheName();
+
     // A sub group belongs to one main group, so choosing another main group leaves the sub group empty. (After the form is filled in: filling it in is not a choice.)
     this.form.controls.mainGroupId.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.form.controls.subGroupId.setValue(null));
+  }
+
+  /** The file names a manufacturer that was not matched: if two or more of the company's have exactly that name, say that, which is not the same as there being none. */
+  private tellWhetherSeveralGoByTheName(): void {
+    const named = this.start?.manufacturerId === null ? this.start.manufacturerName : null;
+    if (named === null || named === undefined) {
+      return;
+    }
+
+    this.manufacturers
+      .search(named)
+      .pipe(
+        // The server cannot be asked: what is said stays what it was.
+        catchError(() => of([])),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((found) => {
+        if (found.filter((manufacturer) => sameName(manufacturer.name, named)).length >= 2) {
+          this.manufacturerNote.set(
+            `The file names the manufacturer "${named}", and more than one of your manufacturers goes by this name, so none is chosen. Choose one, or leave it empty.`,
+          );
+        }
+      });
   }
 
   /** Starts the form with what the customer's file said of the item. It is the person's to complete, so nothing in it counts as typed yet. */
@@ -264,6 +319,11 @@ export class ItemForm {
   protected setCustomerCodes(codes: readonly CustomerPartNumber[]): void {
     this.form.controls.customerCodes.setValue(codes);
     this.form.controls.customerCodes.markAsDirty();
+  }
+
+  protected setSuppliers(suppliers: readonly ItemSupplierDetail[]): void {
+    this.form.controls.suppliers.setValue(suppliers);
+    this.form.controls.suppliers.markAsDirty();
   }
 
   /** The item is saved: who is asked about it is read again, and after Save and New the form starts over on its first tab with the next ID. */
@@ -304,7 +364,7 @@ export class ItemForm {
   }
 
   protected readonly save = async (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<ItemDetail>> => {
-    // Both lists are always sent: left out, the server keeps the ones it has, and an empty one takes them all away.
+    // Both lists are always sent: left out, the server keeps the ones it has, and an empty one takes them all away. So is what each supplier is approved for.
     const input: ItemInput = {
       code: value.code.trim(),
       name: value.name.trim(),
@@ -315,7 +375,10 @@ export class ItemForm {
       manufacturerPartNumber: textOrNull(value.manufacturerPartNumber),
       isActive: value.isActive,
       customerCodes: value.customerCodes.map(({ customerId, materialNumber }) => ({ customerId, materialNumber })),
-      supplierIds: value.supplierIds,
+      suppliers: value.suppliers.map((supplier) => ({
+        supplierId: supplier.id,
+        approvals: supplier.approvals.map((approval) => ({ manufacturerId: approval.manufacturerId, remarks: textOrNull(approval.remarks) })),
+      })),
     };
 
     const record = this.record;
@@ -325,11 +388,14 @@ export class ItemForm {
         : this.api.update(record.id, { ...input, version: record.version }),
       {
         'item.code_taken': 'code',
+        'item.approval_manufacturer_not_dealt': 'suppliers',
       },
     );
-    return sayAboveTheForm(
-      besideTheGroup(result, value.subGroupId === null ? 'mainGroupId' : 'subGroupId'),
-      TABLES,
-    );
+    const said = sayAboveTheForm(besideTheGroup(besideTheSuppliers(result), value.subGroupId === null ? 'mainGroupId' : 'subGroupId'), TABLES);
+    if (!said.ok && said.fieldErrors?.['suppliers'] !== undefined) {
+      // Their table is on the tab that is not shown: the person is taken there.
+      this.tab.set('suppliers');
+    }
+    return said;
   };
 }

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { NewItemRequest } from '@erp/core';
+import { ManufacturerSearch, type NewItemRequest } from '@erp/core';
 import { ModalService, PERMISSION_CHECKER } from '@erp/ui';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -66,11 +66,14 @@ describe('createItem', () => {
                 { id: 4, level: 'main', number: '12', description: 'Fasteners', mainGroup: null },
               ]),
             units: () => of([{ id: 3, code: 'KG', name: 'Kilogram' }]),
-            manufacturers: () => of([{ id: 7, name: 'Bolt & Co' }]),
             customers: () => of([{ id: 11, code: 'SED-C001', name: 'Acme Energy LLC' }]),
             supplierIds: () => of([{ id: 3, code: 'SED-S003' }]),
             suppliersOf: () => of({ basis: null, suppliers: [] }),
           },
+        },
+        {
+          provide: ManufacturerSearch,
+          useValue: { lookupSearch: () => of([]), lookupResolve: () => of({ value: 7, label: 'Bolt & Co' }), search: () => of([]) },
         },
         { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
       ],

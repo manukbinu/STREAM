@@ -58,7 +58,6 @@ describe('RfqForm: adding the missing items', () => {
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,
             units: () => of([]),
             productGroups: () => of([]),
-            manufacturers: () => of([]),
             nextItemCode: () => of(null),
           },
         },

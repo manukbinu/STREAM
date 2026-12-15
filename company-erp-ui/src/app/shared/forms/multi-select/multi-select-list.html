@@ -12,7 +12,7 @@
       [attr.aria-controls]="listboxId()"
       [attr.aria-activedescendant]="activeId()"
       [attr.aria-label]="text.selectSearch"
-      [placeholder]="text.selectSearch"
+      [placeholder]="searchPlaceholder() ?? text.selectSearch"
       [value]="query()"
       (input)="onInput($event)"
       (keydown)="searchKeydown.emit($event)"
@@ -38,7 +38,7 @@
   [attr.aria-labelledby]="labelledBy()"
   [attr.aria-label]="name()"
   [attr.aria-busy]="loading() ? 'true' : null"
-  [hidden]="rows().length === 0"
+  [hidden]="rows().length === 0 && !retry()"
   (mousedown)="$event.preventDefault()"
 >
   @for (row of rows(); track $index) {
@@ -61,6 +61,20 @@
       </span>
     </div>
   }
+  @if (retry()) {
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+    <div
+      class="option retry"
+      role="option"
+      aria-selected="false"
+      [id]="optionId(rows().length)"
+      [attr.data-active]="rows().length === activeIndex() ? '' : null"
+      (click)="retried.emit()"
+    >
+      <erp-icon class="option-icon" name="refresh-cw" />
+      <span class="option-text">{{ text.lookupRetry }}</span>
+    </div>
+  }
 </div>
 
 <div class="status" role="status" [attr.data-empty]="status() ? null : ''">
@@ -68,4 +82,7 @@
     <erp-spinner size="sm" label="" />
   }
   {{ status() }}
+  @if (announcement()) {
+    <span class="sr">{{ announcement() }}</span>
+  }
 </div>

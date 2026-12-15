@@ -6,6 +6,7 @@
   (editRequested)="context.requestEdit()"
 >
   <erp-form-section heading="Manufacturer">
+    <erp-text-input label="Manufacturer ID" formControlName="code" maxlength="30" autocomplete="off" hint="Optional. Letters, digits, hyphens or underscores." />
     <erp-text-input label="Name" formControlName="name" required maxlength="200" />
     <erp-select label="Country" formControlName="countryCode" [options]="countryOptions()" searchable clearable [readonly]="viewing" />
     @if (inEmirates()) {

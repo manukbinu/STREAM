@@ -1,0 +1,75 @@
+<erp-form-modal [form]="form" saveLabel="Import" [save]="save">
+  <erp-form-grid columns="1">
+    <erp-file-upload
+      label="Excel file"
+      formControlName="file"
+      [accept]="accept"
+      hint="The approved vendor list as an Excel file (.xlsx or .xls). It is read here, and nothing is saved until you press Import."
+    />
+    <erp-textarea
+      label="Vendors to leave out"
+      formControlName="leaveOut"
+      [rows]="3"
+      hint="Vendor numbers, separated by commas, spaces or new lines. Your own company's vendor number belongs here: the rows that are its own load nothing."
+    />
+  </erp-form-grid>
+
+  <!-- A live region that is there before it has anything to say, so that what it says is heard. -->
+  <p class="progress" role="status">
+    @if (checking()) {
+      <span class="working"><erp-spinner size="sm" label="" /> Reading the file…</span>
+    }
+  </p>
+
+  @if (failure(); as words) {
+    <erp-alert tone="danger" heading="The file could not be read">{{ words }}</erp-alert>
+  }
+
+  @if (result(); as found) {
+    <erp-alert [tone]="tone()" [heading]="heading()">
+      <p class="line">{{ readLine(found) }}</p>
+      @if (nothingToDo()) {
+        <p class="line">Everything in the file that is not left out is there already, so there is nothing to add.</p>
+      } @else {
+        <p class="line">What is there already is never changed, switched on or off, or deleted.</p>
+      }
+    </erp-alert>
+
+    <erp-data-table label="What the file would add" class="counts" [rows]="counts()" [rowKey]="rowKey">
+      <erp-column id="what" header="In the file" primary>
+        <ng-template erpCell let-row>{{ row.what }}</ng-template>
+      </erp-column>
+      <erp-column id="added" header="Will be added" align="end" width="fit">
+        <ng-template erpCell let-row>{{ added(row) }}</ng-template>
+      </erp-column>
+      <erp-column id="existing" header="Already there" align="end" width="fit">
+        <ng-template erpCell let-row>{{ existing(row) }}</ng-template>
+      </erp-column>
+    </erp-data-table>
+
+    @if (toLook().length > 0) {
+      <p class="caption">To look at</p>
+      <ul class="remarks" aria-label="Rows to look at">
+        @for (remark of toLook(); track $index) {
+          <li>
+            <erp-status-badge [tone]="remark.severity === 'warning' ? 'warning' : 'info'" [label]="remark.severity === 'warning' ? 'Warning' : 'Check'" />&ngsp;<span class="where">{{ where(remark) }}</span>&ngsp;<span class="words">{{ remark.message }}</span>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (noted().length > 0) {
+      <erp-disclosure [label]="'Noted (' + noted().length + ')'">
+        <ul class="remarks" aria-label="Rows that were noted">
+          @for (remark of noted(); track $index) {
+            <li><span class="where">{{ where(remark) }}</span>&ngsp;<span class="words">{{ remark.message }}</span></li>
+          }
+        </ul>
+      </erp-disclosure>
+    }
+
+    @if (unsent() > 0) {
+      <p class="more">And {{ unsent() }} more that are not listed here.</p>
+    }
+  }
+</erp-form-modal>

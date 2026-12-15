@@ -136,6 +136,8 @@ public sealed class AdministrationDbContext(
 
     public DbSet<ItemSupplier> ItemSuppliers => Set<ItemSupplier>();
 
+    public DbSet<ItemSupplierApproval> ItemSupplierApprovals => Set<ItemSupplierApproval>();
+
     public DbSet<Rfq> Rfqs => Set<Rfq>();
 
     public IQueryable<Rfq> RfqsIncludingDeleted() => Rfqs.IncludeDeleted();

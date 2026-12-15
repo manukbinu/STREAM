@@ -40,13 +40,14 @@ public sealed class SuppliersController(
         FromResult(await list.HandleAsync(new ListSuppliersQuery(request.ToPage(), request.Status, countryCode), cancellationToken));
 
     /// <summary>
-    /// The active suppliers the person may see, by ID and nothing else: no name, no address, no e-mail. For whoever names suppliers without being shown who they are (the suppliers of an
-    /// item), whatever they may do with the supplier list.
+    /// The active suppliers the person may see whose ID contains <c>search</c>, at most <c>take</c> (never more than 50), by ID and nothing else: no name, no address, no e-mail; and the
+    /// ones named in <c>ids</c> (comma separated) whatever their status. For whoever names suppliers without being shown who they are (the suppliers of an item), whatever they may do
+    /// with the supplier list.
     /// </summary>
     [HttpGet("id-options")]
     [Authorize]
-    public async Task<IActionResult> IdOptions(CancellationToken cancellationToken) =>
-        FromResult(await idOptions.HandleAsync(new ListSupplierIdOptionsQuery(), cancellationToken));
+    public async Task<IActionResult> IdOptions([FromQuery] string? search, [FromQuery] string? ids, [FromQuery] int? take, CancellationToken cancellationToken) =>
+        FromResult(await idOptions.HandleAsync(new ListSupplierIdOptionsQuery(search, IdLists.Parse(ids), take), cancellationToken));
 
     /// <summary>The ID to propose for a new supplier.</summary>
     [HttpGet("next-code")]

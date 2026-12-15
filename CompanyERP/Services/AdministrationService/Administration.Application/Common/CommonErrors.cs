@@ -39,4 +39,8 @@ internal static class DbFailures
     /// first; the index is what really decides, and the loser is told the same thing the first look would have told them.
     /// </summary>
     public static bool IsUniqueViolation(DbUpdateException exception) => exception.InnerException is DbException { SqlState: "23505" };
+
+    /// <summary>Whether it was this index that refused the save (the database names it in its message).</summary>
+    public static bool IsIndex(DbUpdateException exception, string indexName) =>
+        exception.InnerException?.Message.Contains(indexName, StringComparison.Ordinal) == true;
 }

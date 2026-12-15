@@ -30,6 +30,15 @@ public sealed record ItemCustomerCodeDetail(long Id, long CustomerId, string Cus
 public sealed record ItemSupplierDetail(long Id, string Code);
 
 /// <summary>
+/// What a supplier is approved for on an item: one manufacturer's goods (<c>Manufacturer</c> is its label, "29010420 · NORTHWIND CONTROLS CORP."), or, with no manufacturer, the supplier's
+/// own make (local manufacture); and what the list that says so remarks about it.
+/// </summary>
+public sealed record ItemApprovalDetail(long? ManufacturerId, string? Manufacturer, string? Remarks);
+
+/// <summary>A supplier named for the item, by its ID and nothing else, with what it is approved for on the item.</summary>
+public sealed record ItemNamedSupplierDetail(long Id, string Code, IReadOnlyList<ItemApprovalDetail> Approvals);
+
+/// <summary>
 /// The suppliers an enquiry for an item goes to, and where they were found: <c>item</c> (the item names them), <c>manufacturer</c> (the item names none, so the ones that deal
 /// in its manufacturer), <c>sub_group</c> (nor does its manufacturer, so the ones that deal in its sub group), <c>main_group</c> (nor does its sub group, so the ones that deal in its
 /// main group), or null when nobody was found.
@@ -52,7 +61,7 @@ public sealed record ItemDetail(
     string? ManufacturerPartNumber,
     bool IsActive,
     IReadOnlyList<ItemCustomerCodeDetail> CustomerCodes,
-    IReadOnlyList<ItemSupplierDetail> Suppliers,
+    IReadOnlyList<ItemNamedSupplierDetail> Suppliers,
     bool IsDeleted,
     DateTimeOffset CreatedAt,
     DateTimeOffset? ModifiedAt,
@@ -67,6 +76,22 @@ public sealed record ItemCustomerCodeInput
     public long? CustomerId { get; init; }
 
     public string? MaterialNumber { get; init; }
+}
+
+/// <summary>One of the things a supplier is approved for on an item: a manufacturer, or, with none (null), local manufacture.</summary>
+public sealed record ItemApprovalInput
+{
+    public long? ManufacturerId { get; init; }
+
+    public string? Remarks { get; init; }
+}
+
+/// <summary>A supplier named for the item, with what it is approved for there. Approvals left out (null) leave the supplier's as they are; a list is the whole list (empty takes them all away).</summary>
+public sealed record ItemSupplierInput
+{
+    public long? SupplierId { get; init; }
+
+    public IReadOnlyList<ItemApprovalInput>? Approvals { get; init; }
 }
 
 /// <summary>
@@ -95,6 +120,12 @@ public record ItemInput
     public IReadOnlyList<ItemCustomerCodeInput>? CustomerCodes { get; init; }
 
     public IReadOnlyList<long>? SupplierIds { get; init; }
+
+    /// <summary>
+    /// The suppliers named for the item with what each is approved for: the whole list, left as it is when it is left out (null). When it is sent it is what counts and
+    /// <see cref="SupplierIds"/> is not looked at; a client that does not know it sends <see cref="SupplierIds"/> and leaves the approvals as they are.
+    /// </summary>
+    public IReadOnlyList<ItemSupplierInput>? Suppliers { get; init; }
 }
 
 public sealed record UpdateItemInput : ItemInput
@@ -110,6 +141,9 @@ public sealed record GetItemQuery(long Id, bool IncludeDeleted = false) : IQuery
 public sealed record GetNextItemCodeQuery : IQuery<NextItemCode>;
 
 public sealed record GetItemSuppliersQuery(long Id) : IQuery<ItemSupplierResolution>;
+
+/// <summary>The manufacturers a supplier deals in, for the item window to choose what the supplier is approved for. The supplier is named by the ID the caller already has, never shown.</summary>
+public sealed record ListSupplierManufacturersQuery(long SupplierId) : IQuery<IReadOnlyList<ManufacturerOption>>;
 
 public sealed record CreateItemCommand : ItemInput, ICommand<ItemDetail>
 {

@@ -10,9 +10,27 @@ namespace CompanyERP.Administration.Application.Abstractions;
 /// </summary>
 public interface ISourceDocumentLoader
 {
+    /// <summary>Loads a customer's RFQ file, inside the limits of an RFQ (<see cref="SourceLimits.Rfq"/>).</summary>
     /// <param name="fileName">The name the file was uploaded under; some readers take what the RFQ is about from it.</param>
     /// <param name="contentType">What the bytes were found to be when they were uploaded (never what the browser said).</param>
-    Task<Result<SourceDocument>> LoadAsync(string fileName, string contentType, byte[] content, CancellationToken cancellationToken);
+    Task<Result<SourceDocument>> LoadAsync(string fileName, string contentType, byte[] content, CancellationToken cancellationToken) =>
+        LoadAsync(fileName, contentType, content, SourceLimits.Rfq, cancellationToken);
+
+    /// <summary>Loads a file inside the limits given: a list of vendors is far longer than an RFQ.</summary>
+    Task<Result<SourceDocument>> LoadAsync(string fileName, string contentType, byte[] content, SourceLimits limits, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// How much of a workbook may be read: its rows and columns on a sheet, all its cells, and how long reading may take. A file past the first three is refused as too large and one that takes
+/// longer is stopped, so that a customer's file, which is somebody else's, cannot hold a request. Columns beyond <paramref name="MaxColumns"/> are not read.
+/// </summary>
+public sealed record SourceLimits(int MaxRows, int MaxColumns, long MaxCells, TimeSpan TimeLimit)
+{
+    /// <summary>A customer's RFQ: a few hundred lines at most.</summary>
+    public static SourceLimits Rfq { get; } = new(5_000, 80, 400_000, TimeSpan.FromSeconds(30));
+
+    /// <summary>A customer's list of what it approves (vendors, manufacturers, products): tens of thousands of rows of a few columns.</summary>
+    public static SourceLimits MasterList { get; } = new(60_000, 20, 1_200_000, TimeSpan.FromSeconds(60));
 }
 
 /// <summary>What a loader answers when it cannot do what it was asked.</summary>

@@ -9,7 +9,6 @@ import type {
   ImportOptions,
   ImportRfqInput,
   ItemChoice,
-  ManufacturerChoice,
   ProductGroupChoice,
   RfqDetail,
   RfqFile,
@@ -112,10 +111,6 @@ export class RfqsApi extends RecordsApi<RfqSummary, RfqDetail, RfqInput> {
     return this.http.get<readonly ProductGroupChoice[]>(
       `${API_PREFIX}/procurement/product-groups/options`,
     );
-  }
-
-  manufacturers(): Observable<readonly ManufacturerChoice[]> {
-    return this.http.get<readonly ManufacturerChoice[]>(`${API_PREFIX}/procurement/manufacturers/options`);
   }
 
   /** The active items that go with what was typed (an ID, a name, a part number or a customer's part number), by ID. */

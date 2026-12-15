@@ -16,10 +16,12 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, Subject, catchError, concat, debounce, defer, map, of, switchMap, timer, type Observable } from 'rxjs';
 import { Icon } from '../../components/icon/icon';
 import type { IconName } from '../../components/icon/icons';
 import { formatText } from '../../overlays/internal/format';
-import { ListNavigation } from '../../overlays/internal/list-navigation';
+import { ListNavigation, type NavigableItem } from '../../overlays/internal/list-navigation';
 import { normalizeText } from '../../overlays/internal/text';
 import { PopoverController } from '../../overlays/popover/popover-controller';
 import type { SelectOption } from '../../overlays/select/select';
@@ -32,6 +34,24 @@ import { MultiSelectList, multiOptionId, type MultiSelectActions, type MultiSele
 
 /** `field` is the inset well of a form, with its chips; `chip` is the small raised pill of a bar of filters, which says how many. */
 export type MultiSelectVariant = 'field' | 'chip';
+
+/**
+ * Asks the server for the options that go with what was typed (`''` when nothing was): the same shape as the lookup's, with the options of a select. A promise or an
+ * observable; a search that is still out when a newer one starts is dropped, so an older answer never overwrites a newer one.
+ */
+export type MultiSelectSearch<T = unknown> = (term: string) => Observable<readonly SelectOption<T>[]> | Promise<readonly SelectOption<T>[]>;
+
+/** What the list of a multi-select that asks the server is doing: nothing asked yet, asking, answered with something, answered with nothing, or could not be answered. */
+type SearchStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
+
+/** What came of a question: `options` is left out while it is being asked, so that what was shown stays until the answer is there. */
+interface Answer<T> {
+  readonly status: SearchStatus;
+  readonly options?: readonly SelectOption<T>[];
+}
+
+/** A question for the server: wait for a pause in the typing first (typing) or ask at once (opening the list, trying again). `null` withdraws whatever is asked or about to be. */
+type Question = { readonly term: string; readonly wait: boolean } | null;
 
 /** What the template draws for a chosen value: a chosen option, or a value that no option has (kept, so that it can be seen and taken away). */
 interface Chip<T> {
@@ -46,6 +66,8 @@ interface Chip<T> {
 
 /** Where the active option starts when the list opens. */
 type StartAt = 'selected' | 'first' | 'last';
+
+const whole = (fallback: number) => (value: unknown) => Math.max(0, numberAttribute(value, fallback));
 
 /** A limit is a whole number of one or more; anything else is no limit. */
 const toLimit = (value: unknown): number | undefined => {
@@ -83,6 +105,15 @@ const isCharacter = (event: KeyboardEvent): boolean => event.key.length === 1 &&
  *
  * Read-only (or in a modal that shows a record) it is the chips alone, without the buttons. `[reserve]="false"` gives up the line under
  * the control where there is nothing to say, for a control in a row of filters.
+ *
+ * **Asking the server.** For a list too long to hold (the 5,000 manufacturers of a company) give it `search` and the options come from the server, as the lookup's
+ * do: the list is what the server answers for what is typed (opening it asks for `''`, typing asks once the person stops for `debounceMs`, a newer question
+ * drops an older one), shown as it came, never filtered or put in another order here; `options`, `searchThreshold` and `showSelectAll` have no effect (there is no "Select
+ * all" of a list nobody holds), and the search box is always there. Where the server cannot answer, the list says so and ends in a row "Try again". What is chosen
+ * stays chosen across searches, as the value keeps it, so the values already held are named by `chosenOptions` (their labels, which the screen has from its
+ * record), and the ones the person ticks are remembered as they are ticked: the chips are drawn from those, in the order the value has, which is the order the
+ * person chose in. A value that nothing names is shown as the dashed chip with the value itself, so it can be seen and taken away; it never blocks anything.
+ * Without `search` the control is exactly what it was.
  */
 @Component({
   selector: 'erp-multi-select',
@@ -115,6 +146,12 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   readonly compareWith = input<(a: T, b: T) => boolean>(Object.is);
   /** Keeps the line under the control for a message even when there is nothing to say (the default). Leave it off for a row of filters. */
   readonly reserve = input(true, { transform: booleanAttribute });
+  /** Asks the server for the options that go with what was typed: with it the control is a list too long to hold, and `options` is not used (see above). */
+  readonly search = input<MultiSelectSearch<T> | undefined>(undefined);
+  /** What the values already held are called, for a control that asks the server: the chips of a record's own values are drawn from these. */
+  readonly chosenOptions = input<readonly SelectOption<T>[]>([]);
+  /** How long the person has to stop typing before the server is asked, in milliseconds. */
+  readonly debounceMs = input(250, { transform: whole(250) });
 
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
@@ -145,10 +182,24 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   private readonly query = signal('');
   protected readonly searchText = this.query.asReadonly();
 
+  // --- asking the server ------------------------------------------------------------------------------------------------------
+
+  /** The options come from the server (`search` is given), not from `options`. */
+  protected readonly serverSearch = computed(() => this.search() !== undefined);
+  /** What the server last answered, as it came. */
+  private readonly found = signal<readonly SelectOption<T>[]>([]);
+  protected readonly status = signal<SearchStatus>('idle');
+  /** The options the person ticked, so that their labels are known to the chips after another search has taken them out of the list. */
+  private readonly ticked = signal<readonly SelectOption<T>[]>([]);
+  /** The questions to ask: those from typing wait for a pause, those from opening the list or trying again do not. */
+  private readonly questions = new Subject<Question>();
+  /** Where the active option starts when the next answer arrives: the one that opened the list starts where the key that opened it said. */
+  private startAt: StartAt = 'selected';
+
   // --- what is chosen ---------------------------------------------------------------------------------------------------------
 
   /** Everything the value holds: the chosen options in the order of the options, then the values that no option has. */
-  protected readonly chips = computed<readonly Chip<T>[]>(() => {
+  private readonly optionChips = computed<readonly Chip<T>[]>(() => {
     const values = this.value() ?? [];
     const options = this.options();
     const same = this.compareWith();
@@ -166,6 +217,26 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
     }
     return [...known, ...unknown];
   });
+  /**
+   * Everything the value holds, for a control that asks the server, in the order the value has (which is the order the person chose in): named by `chosenOptions`, or by
+   * the option that was ticked, or, failing both, the value itself. A value listed twice is one chip.
+   */
+  private readonly heldChips = computed<readonly Chip<T>[]>(() => {
+    const same = this.compareWith();
+    const names = [...this.chosenOptions(), ...this.ticked()];
+    const chips: Chip<T>[] = [];
+    for (const value of this.value() ?? []) {
+      if (chips.some((chip) => same(chip.value, value))) {
+        continue;
+      }
+
+      const named = names.find((option) => same(option.value, value));
+      chips.push({ key: `v${chips.length}`, value, label: named?.label ?? String(value), known: named !== undefined, locked: named?.disabled === true });
+    }
+    return chips;
+  });
+  /** Everything the value holds, however the options are had. */
+  protected readonly chips = computed<readonly Chip<T>[]>(() => (this.serverSearch() ? this.heldChips() : this.optionChips()));
   /** What is drawn: while the options are on their way, a value without an option is not yet known to be one without. */
   protected readonly drawn = computed(() => (this.loading() ? this.chips().filter((chip) => chip.known) : this.chips()));
   protected readonly count = computed(() => this.chips().length);
@@ -182,26 +253,35 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
 
   // --- what the list shows -----------------------------------------------------------------------------------------------------
 
-  protected readonly searchable = computed(() => this.options().length > this.searchThreshold());
+  /** A list that asks the server always has a search box: what is typed is what is asked. */
+  protected readonly searchable = computed(() => this.serverSearch() || this.options().length > this.searchThreshold());
   protected readonly rows = computed<readonly MultiSelectRow<T>[]>(() => {
-    const needle = this.searchable() ? normalizeText(this.query().trim()) : '';
     const full = this.full();
+    if (this.serverSearch()) {
+      // As the server answered: nothing is filtered here, and nothing is put in another order.
+      return this.found().map((option) => this.rowOf(option, full));
+    }
+
+    const needle = this.searchable() ? normalizeText(this.query().trim()) : '';
     return this.options()
       .filter(
         (option) =>
           needle === '' || normalizeText(option.label).includes(needle) || (option.description !== undefined && normalizeText(option.description).includes(needle)),
       )
-      .map((option) => {
-        const selected = this.isChosen(option);
-        return { option, label: option.label, selected, disabled: option.disabled === true || (full && !selected) };
-      });
+      .map((option) => this.rowOf(option, full));
   });
-  protected readonly nav = new ListNavigation(() => this.rows());
+  /** The search failed: the list ends in a row that asks again. */
+  protected readonly retry = computed(() => this.serverSearch() && this.status() === 'error');
+  /** The rows the keyboard goes through: the options, and "Try again" when the search failed. */
+  private readonly navRows = computed<readonly NavigableItem[]>(() => (this.retry() ? [...this.rows(), { label: this.text.lookupRetry }] : this.rows()));
+  protected readonly nav = new ListNavigation(() => this.navRows());
   protected readonly activeId = computed(() => (this.open() && this.nav.activeIndex() >= 0 ? multiOptionId(this.id, this.nav.activeIndex()) : null));
 
+  /** "Select all" and "Clear" are for a list that is held; nobody holds the list of one that asks the server. */
+  protected readonly buttons = computed(() => this.showSelectAll() && !this.serverSearch());
   /** The two buttons at the top of the list, and which of them can be pressed. */
   protected readonly actions = computed<MultiSelectActions | null>(() => {
-    if (!this.showSelectAll()) {
+    if (!this.buttons()) {
       return null;
     }
 
@@ -213,16 +293,36 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
     };
   });
 
-  protected readonly emptyMessage = computed(() => (this.options().length > 0 && this.rows().length === 0 ? this.text.noMatches : (this.emptyText() ?? this.text.noOptions)));
-  /** What the list says under its options: that it is busy, that there is nothing in it, or that no more can be chosen. */
+  /** The list is waiting for something: the options are on their way, or the server has not answered yet. */
+  protected readonly busy = computed(() => this.loading() || (this.serverSearch() && this.status() === 'loading'));
+  protected readonly emptyMessage = computed(() => {
+    if (this.serverSearch()) {
+      // What was typed found nothing; or nothing was typed and there is nothing to find, which the screen may say in its own words.
+      return this.query().trim() === '' ? (this.emptyText() ?? this.text.noOptions) : this.text.multiSelectSearchNothing;
+    }
+    return this.options().length > 0 && this.rows().length === 0 ? this.text.noMatches : (this.emptyText() ?? this.text.noOptions);
+  });
+  /** What the list says under its options: that it is busy, that the search failed, that there is nothing in it, or that no more can be chosen. */
   protected readonly statusText = computed(() => {
-    if (this.loading()) {
+    if (this.busy()) {
       return this.text.loading;
     }
+    if (this.retry()) {
+      return this.text.lookupError;
+    }
     if (this.rows().length === 0) {
-      return this.emptyMessage();
+      // A list that asks the server has nothing to say about itself until it has been answered.
+      return this.serverSearch() && this.status() !== 'empty' ? '' : this.emptyMessage();
     }
     return this.full() ? formatText(this.text.multiSelectMax, { count: this.maxSelected() ?? 0 }) : '';
+  });
+  /** What a screen reader is told when the results are in. */
+  protected readonly announcement = computed(() => {
+    if (!this.serverSearch() || this.status() !== 'ready') {
+      return '';
+    }
+    const count = this.rows().length;
+    return count === 1 ? this.text.lookupOneResult : formatText(this.text.lookupResults, { count });
   });
 
   // --- what the control shows --------------------------------------------------------------------------------------------------
@@ -280,6 +380,15 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
         }
       });
     });
+
+    // What the server is asked (a control that asks it): a pause in the typing first, and a newer question withdraws the older one, answered or not.
+    this.questions
+      .pipe(
+        debounce((question) => (question !== null && question.wait ? timer(this.debounceMs()) : of(0))),
+        switchMap((question) => (question === null ? EMPTY : this.ask(question.term))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((answer) => this.answered(answer));
 
     // The active option is kept in view as the arrows move it.
     afterRenderEffect({
@@ -369,9 +478,12 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   }
 
   protected onSearch(text: string): void {
-    this.query.set(text);
-    // What was typed changes what is in the list, so the active option starts again at the top.
-    this.nav.first();
+    this.setQuery(text);
+  }
+
+  /** "Try again": the same question, at once. */
+  protected tryAgain(): void {
+    this.questions.next({ term: this.query(), wait: false });
   }
 
   protected toggle(option: SelectOption<T>): void {
@@ -381,6 +493,11 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
 
     const chosen = this.isChosen(option);
     if (!chosen && this.full()) {
+      return;
+    }
+
+    if (this.serverSearch()) {
+      this.toggleFound(option, chosen);
       return;
     }
     this.apply((candidate) => (candidate === option ? !chosen : this.isChosen(candidate)));
@@ -394,7 +511,7 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   }
 
   protected clear(): void {
-    if (!this.interactive()) {
+    if (!this.interactive() || this.serverSearch()) {
       return;
     }
     // What cannot be changed stays (an option that is switched off); everything else, what no option has included, goes.
@@ -458,7 +575,7 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   private onOpenKeydown(event: KeyboardEvent, from: 'trigger' | 'search'): void {
     // Ctrl+A chooses everything, or nothing when everything is chosen, as the listbox pattern says. In the search box it selects the text.
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
-      if (from === 'trigger' && this.showSelectAll()) {
+      if (from === 'trigger' && this.buttons()) {
         event.preventDefault();
         this.toggleAll();
       }
@@ -513,8 +630,7 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
       event.preventDefault();
       if (this.searchable()) {
         // The search box takes the focus in a moment; what is typed before it does is the start of the search, not a jump to an option.
-        this.query.update((query) => query + event.key);
-        this.nav.first();
+        this.setQuery(this.query() + event.key);
       } else {
         this.nav.typeahead(event.key);
       }
@@ -530,6 +646,13 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
 
     this.query.set(this.searchable() ? typed : '');
     if (this.popover.open()) {
+      if (this.serverSearch()) {
+        // What the last time left in the list is not what this time asked for. The list is what the server answers, and the active option starts when it has.
+        this.found.set([]);
+        this.status.set('loading');
+        this.startAt = startAt;
+        this.questions.next({ term: this.query(), wait: false });
+      }
       this.activate(startAt);
     }
   }
@@ -569,6 +692,12 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   private onClosed(): void {
     this.query.set('');
     this.nav.clear();
+    if (this.serverSearch()) {
+      // Nothing that was asked is wanted any more, and the next time the list opens it asks again.
+      this.questions.next(null);
+      this.found.set([]);
+      this.status.set('idle');
+    }
     this.touch();
   }
 
@@ -580,10 +709,51 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   }
 
   private toggleActive(): void {
-    const row = this.rows()[this.nav.activeIndex()];
+    const index = this.nav.activeIndex();
+    const row = this.rows()[index];
     if (row) {
       this.toggle(row.option);
+    } else if (index >= 0 && this.retry()) {
+      this.tryAgain();
     }
+  }
+
+  // --- asking the server ------------------------------------------------------------------------------------------------------
+
+  /** What is typed changes what is asked (a control that asks the server) or what is shown (one that holds its options), and the active option starts again at the top. */
+  private setQuery(text: string): void {
+    this.query.set(text);
+    if (this.serverSearch()) {
+      this.questions.next({ term: text, wait: true });
+    } else {
+      this.nav.first();
+    }
+  }
+
+  /** What the list says to a term: that it is being asked, and what came of it. An expected failure is a state of the list, with a way to try again; it is not an exception. */
+  private ask(term: string): Observable<Answer<T>> {
+    return concat(
+      of<Answer<T>>({ status: 'loading' }),
+      defer(() => this.search()?.(term) ?? of<readonly SelectOption<T>[]>([])).pipe(
+        map((options): Answer<T> => ({ status: options.length > 0 ? 'ready' : 'empty', options })),
+        catchError(() => of<Answer<T>>({ status: 'error', options: [] })),
+      ),
+    );
+  }
+
+  /** The server answered, or is being asked: what is in the list changes only with an answer. */
+  private answered(answer: Answer<T>): void {
+    this.status.set(answer.status);
+    if (answer.options === undefined) {
+      return;
+    }
+
+    this.found.set(answer.options);
+    // A new list: the active option starts again. For the answer to the question that opened the list it is where the key that opened it said; after that, at the top.
+    if (this.open()) {
+      this.activate(this.startAt);
+    }
+    this.startAt = 'first';
   }
 
   // --- changing the value -----------------------------------------------------------------------------------------------------
@@ -591,6 +761,28 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   private isChosen(option: SelectOption<T>): boolean {
     const same = this.compareWith();
     return (this.value() ?? []).some((value) => same(value, option.value));
+  }
+
+  /** A row of the list: the option, and whether it is chosen and whether it can be changed. */
+  private rowOf(option: SelectOption<T>, full: boolean): MultiSelectRow<T> {
+    const selected = this.isChosen(option);
+    return { option, label: option.label, selected, disabled: option.disabled === true || (full && !selected) };
+  }
+
+  /**
+   * A control that asks the server turns an option on or off in the value, which keeps the order it was chosen in: a new choice goes at the end. An option that is turned
+   * on is remembered, so that its chip can say what it is when another search has taken it out of the list.
+   */
+  private toggleFound(option: SelectOption<T>, chosen: boolean): void {
+    const same = this.compareWith();
+    const current = this.value() ?? [];
+    if (chosen) {
+      this.commit(current.filter((value) => !same(value, option.value)));
+      return;
+    }
+
+    this.ticked.update((ticked) => [...ticked.filter((each) => !same(each.value, option.value)), option]);
+    this.commit([...current, option.value]);
   }
 
   /**
@@ -612,6 +804,11 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
     }
 
     const same = this.compareWith();
+    if (this.serverSearch()) {
+      this.commit((this.value() ?? []).filter((value) => !same(value, chip.value)));
+      return;
+    }
+
     this.apply(
       (option) => this.isChosen(option) && !same(option.value, chip.value),
       (value) => !same(value, chip.value),

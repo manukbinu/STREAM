@@ -33,11 +33,14 @@ public sealed class ManufacturersController(
     public async Task<IActionResult> List([FromQuery] ListRequest request, CancellationToken cancellationToken) =>
         FromResult(await list.HandleAsync(new ListManufacturersQuery(request.ToPage(), request.Status), cancellationToken));
 
-    /// <summary>The active ones, for a dropdown. Whoever fills in a form needs them, whatever they may do with the list.</summary>
+    /// <summary>
+    /// The active manufacturers whose ID, name or other name contains <c>search</c>, at most <c>take</c> (never more than 50), for a dropdown that searches as the person types; and the ones named
+    /// in <c>ids</c> (comma separated) whatever their status. Whoever fills in a form needs them, whatever they may do with the list.
+    /// </summary>
     [HttpGet("options")]
     [Authorize]
-    public async Task<IActionResult> Options(CancellationToken cancellationToken) =>
-        FromResult(await options.HandleAsync(new ListManufacturerOptionsQuery(), cancellationToken));
+    public async Task<IActionResult> Options([FromQuery] string? search, [FromQuery] string? ids, [FromQuery] int? take, CancellationToken cancellationToken) =>
+        FromResult(await options.HandleAsync(new ListManufacturerOptionsQuery(search, IdLists.Parse(ids), take), cancellationToken));
 
     [HttpGet("{id:long}")]
     [HasPermission(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.View)]

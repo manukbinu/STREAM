@@ -1,3 +1,4 @@
+@use '../../styles/mixins';
 @use '../option-list';
 
 // The list of a multi-select, inside the popover's glass panel (docs/adr/0014). The rows are the same flat rows as the select's; what it
@@ -5,6 +6,21 @@
 
 @include option-list.option-list;
 @include option-list.option-search;
+
+// What a screen reader is told when the results are there (a multi-select that asks the server): not for the eyes.
+.sr {
+  @include mixins.visually-hidden;
+}
+
+// "Try again", when the search failed: a row like the others, with the icon that says what it does.
+.retry {
+  color: var(--erp-color-link);
+  font-weight: var(--erp-font-weight-medium);
+}
+
+.option-icon {
+  flex: none;
+}
 
 // "Select all" and "Clear": two quiet buttons, as a menu's heading would hold, over a hairline that sets them off from the rows.
 .actions {

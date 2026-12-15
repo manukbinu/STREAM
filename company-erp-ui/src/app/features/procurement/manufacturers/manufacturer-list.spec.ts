@@ -16,6 +16,7 @@ import { ManufacturersApi } from './manufacturers-api';
 
 const manufacturer = (id: number, overrides: Partial<Manufacturer> = {}): Manufacturer => ({
   id,
+  code: null,
   name: `Manufacturer ${id}`,
   countryCode: null,
   emirateCode: null,
@@ -42,7 +43,7 @@ describe('ManufacturerList', () => {
     opened.length = 0;
     companyId.set(1);
     branchId.set(5);
-    list.mockReset().mockReturnValue(of(pageOf([manufacturer(1, { name: 'Acme Fasteners', countryCode: 'DE', aliases: ['Acme', 'ACME GmbH'] }), manufacturer(2, { isActive: false }), manufacturer(3, { name: 'Gulf Valves', countryCode: 'AE', emirateCode: 'DXB' })])));
+    list.mockReset().mockReturnValue(of(pageOf([manufacturer(1, { code: '29010420', name: 'Acme Fasteners', countryCode: 'DE', aliases: ['Acme', 'ACME GmbH'] }), manufacturer(2, { isActive: false }), manufacturer(3, { name: 'Gulf Valves', countryCode: 'AE', emirateCode: 'DXB' })])));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'manufacturers', component: ManufacturerList }]),
@@ -85,14 +86,42 @@ describe('ManufacturerList', () => {
     return page;
   }
 
-  it('lists each manufacturer with its name, the name of its country, its emirate, other names and status', async () => {
+  it('lists each manufacturer with its ID, name, the name of its country, its emirate, other names and status', async () => {
     const { element } = await loaded();
 
     expect(headingText(element)).toBe('Manufacturers');
-    for (const text of ['Acme Fasteners', 'Germany', 'Gulf Valves', 'Dubai', 'Acme, ACME GmbH', 'Active', 'Inactive']) {
+    for (const text of ['29010420', 'Acme Fasteners', 'Germany', 'Gulf Valves', 'Dubai', 'Acme, ACME GmbH', 'Active', 'Inactive']) {
       expect(textOf(element)).toContain(text);
     }
-    expect([...element.querySelectorAll('th')].map((heading) => heading.textContent?.trim())).toEqual(expect.arrayContaining(['Name', 'Country', 'Emirate', 'Other names', 'Status']));
+    expect([...element.querySelectorAll('th')].map((heading) => heading.textContent?.trim())).toEqual(expect.arrayContaining(['Manufacturer ID', 'Name', 'Country', 'Emirate', 'Other names', 'Status']));
+  });
+
+  it('puts the ID first, before the name, and leaves it empty for a manufacturer that has none', async () => {
+    const { element } = await loaded();
+
+    expect([...element.querySelectorAll('thead th')].slice(0, 2).map((heading) => textOf(heading))).toEqual(['Manufacturer ID', 'Name']);
+    const rows = [...element.querySelectorAll('tbody tr')].map((row) => [...row.querySelectorAll('th, td')].slice(0, 2).map((cell) => textOf(cell)));
+    expect(rows).toEqual([['29010420', 'Acme Fasteners'], ['', 'Manufacturer 2'], ['', 'Gulf Valves']]);
+  });
+
+  it('searches by ID, name or other name', async () => {
+    const { element } = await loaded();
+
+    expect(element.querySelector<HTMLInputElement>('input[type="search"]')?.placeholder).toBe('ID, name or other name');
+  });
+
+  it('sorts by ID when it is asked to, asking the server for the key `code`', async () => {
+    await open('/manufacturers?sort=code:desc');
+
+    await vi.waitFor(() => expect(list).toHaveBeenCalled());
+    expect(list.mock.calls[0][0]).toMatchObject({ sortBy: 'code', sortDirection: 'desc' });
+  });
+
+  it('names a row to a screen reader by its ID and name, so that two that go by one name are told apart', async () => {
+    const { element } = await loaded();
+
+    expect(element.querySelector('button[aria-label="Edit, 29010420 · Acme Fasteners"]')).not.toBeNull();
+    expect(element.querySelector('button[aria-label="Edit, Gulf Valves"]')).not.toBeNull();
   });
 
   it('asks for the first page by name, of every manufacturer that is not deleted', async () => {

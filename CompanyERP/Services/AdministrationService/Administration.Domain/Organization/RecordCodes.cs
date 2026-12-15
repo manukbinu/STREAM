@@ -29,6 +29,19 @@ public static class RecordCodes
         return next.Length <= OrgText.MaxCode ? next : null;
     }
 
+    /// <summary>
+    /// <see cref="Next"/> for the company's own IDs: when some IDs have letters in them (SED-S012, ITM-00009), only those are followed, so that numbers a customer's list brought in
+    /// (a supplier's 91000020, an item's 122010) are never taken for the company's own pattern and "one past the highest" is never an ID a later list might bring. Without such IDs it is
+    /// <see cref="Next"/> itself.
+    /// </summary>
+    public static string? NextOwn(IReadOnlyList<string> used)
+    {
+        ArgumentNullException.ThrowIfNull(used);
+
+        var lettered = used.Where(code => code.Any(character => !char.IsAsciiDigit(character))).ToList();
+        return Next(lettered.Count > 0 ? lettered : used);
+    }
+
     private static (string Prefix, long Number, int Width)? Split(string code)
     {
         var digits = 0;

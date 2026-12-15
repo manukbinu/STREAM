@@ -161,6 +161,57 @@ public sealed class ItemSupplier : CompanyEntity
     public long SupplierId { get; private set; }
 
     public static ItemSupplier Create(Item item, long supplierId) => new() { ItemId = item.Id, CompanyId = item.CompanyId, SupplierId = supplierId };
+
+    /// <summary>
+    /// A link made from the two ids alone, for loading many at once. It names no company: the platform stamps the working company when the row is saved, as it does for every new row
+    /// (a row that names one is looked for among the rows saved with it, which for tens of thousands of rows is what makes a load slow).
+    /// </summary>
+    public static ItemSupplier Link(long itemId, long supplierId) => new() { ItemId = itemId, SupplierId = supplierId };
+}
+
+/// <summary>
+/// What a supplier is approved for on an item: one manufacturer's goods, or the supplier's own make ("local manufacture", no manufacturer), and what the list that says so remarks about it.
+/// The manufacturer is one the supplier deals in. Changes are logged as changes of the item.
+/// </summary>
+[NotAudited]
+public sealed class ItemSupplierApproval : CompanyEntity
+{
+    public const int MaxRemarks = 500;
+
+    private ItemSupplierApproval()
+    {
+    }
+
+    /// <summary>The link of the item to the supplier this belongs to (<see cref="ItemSupplier"/>).</summary>
+    public long ItemSupplierId { get; private set; }
+
+    /// <summary>The manufacturer; null is local manufacture.</summary>
+    public long? ManufacturerId { get; private set; }
+
+    public string? Remarks { get; private set; }
+
+    public bool IsLocal => ManufacturerId is null;
+
+    /// <summary>A row made from the ids alone (the platform stamps the company when it is saved).</summary>
+    /// <exception cref="DomainException">The remarks are too long. The validators judge them first.</exception>
+    public static ItemSupplierApproval Create(long itemSupplierId, long? manufacturerId, string? remarks)
+    {
+        var approval = new ItemSupplierApproval { ItemSupplierId = itemSupplierId, ManufacturerId = manufacturerId };
+        approval.SetRemarks(remarks);
+        return approval;
+    }
+
+    /// <exception cref="DomainException">The remarks are too long.</exception>
+    public void SetRemarks(string? remarks)
+    {
+        var clean = OrgText.Clean(remarks);
+        if (clean is { Length: > MaxRemarks })
+        {
+            throw new DomainException("item.invalid_approval_remarks", $"The remarks can have at most {MaxRemarks} characters.");
+        }
+
+        Remarks = clean;
+    }
 }
 
 /// <summary>That a supplier deals in a manufacturer's goods. Changes are logged as changes of the supplier.</summary>
@@ -177,6 +228,9 @@ public sealed class SupplierManufacturer : CompanyEntity
 
     public static SupplierManufacturer Create(Supplier supplier, long manufacturerId) =>
         new() { SupplierId = supplier.Id, CompanyId = supplier.CompanyId, ManufacturerId = manufacturerId };
+
+    /// <summary>A link made from the two ids alone, for loading many at once (see <see cref="ItemSupplier.Link"/>).</summary>
+    public static SupplierManufacturer Link(long supplierId, long manufacturerId) => new() { SupplierId = supplierId, ManufacturerId = manufacturerId };
 }
 
 /// <summary>

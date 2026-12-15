@@ -89,7 +89,7 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
 
         var groups = await db.GroupsOfAsync(page.Items.Select(item => item.ProductGroupId), cancellationToken);
         var units = await db.UnitCodesAsync(page.Items.Select(item => item.UnitId), cancellationToken);
-        var manufacturers = await db.ManufacturerNamesAsync(page.Items.Select(item => item.ManufacturerId), cancellationToken);
+        var manufacturers = await db.ManufacturerLabelsAsync(page.Items.Select(item => item.ManufacturerId), cancellationToken);
         var items = page.Items
             .Select(item => new ItemSummary(
                 item.Id,
@@ -141,7 +141,7 @@ internal sealed class GetNextItemCodeHandler(IAdministrationDb db) : IHandler<Ge
             .OrderBy(item => item.CreatedAt).ThenBy(item => item.Id)
             .Select(item => item.Code)
             .ToListAsync(cancellationToken);
-        return new NextItemCode(RecordCodes.Next(used));
+        return new NextItemCode(RecordCodes.NextOwn(used));
     }
 }
 
@@ -160,8 +160,41 @@ internal sealed class GetItemSuppliersHandler(IAdministrationDb db, SupplierReso
     }
 }
 
+/// <summary>
+/// The manufacturers a supplier deals in, for the item window to say what the supplier is approved for. The supplier is one the person names by the ID they have; nothing about it is shown
+/// but the manufacturers, which are the company's own list. A supplier the person may not see is not found.
+/// </summary>
+internal sealed class ListSupplierManufacturersHandler(IAdministrationDb db, BranchReach reach) : IHandler<ListSupplierManufacturersQuery, IReadOnlyList<ManufacturerOption>>
+{
+    public async Task<Result<IReadOnlyList<ManufacturerOption>>> HandleAsync(ListSupplierManufacturersQuery query, CancellationToken cancellationToken)
+    {
+        var id = query.SupplierId;
+        if (!await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AnyAsync(supplier => supplier.Id == id, cancellationToken))
+        {
+            return Operations.SupplierErrors.NotFound;
+        }
+
+        var dealt = db.SupplierManufacturers.Where(link => link.SupplierId == id).Select(link => link.ManufacturerId);
+        return await db.Manufacturers.AsNoTracking()
+            .Where(maker => dealt.Contains(maker.Id))
+            .OrderBy(maker => maker.NormalizedName).ThenBy(maker => maker.Id)
+            .Select(maker => new ManufacturerOption(maker.Id, maker.Code, maker.Name, maker.CountryCode))
+            .ToListAsync(cancellationToken);
+    }
+}
+
 internal static class ItemReads
 {
+    /// <summary>What a supplier is approved for on an item, as it is answered: the manufacturers by label, then local manufacture.</summary>
+    public static List<ItemApprovalDetail> ApprovalsOf(IEnumerable<(long? ManufacturerId, string? Remarks)> approvals, IReadOnlyDictionary<long, string> labels) =>
+    [
+        .. approvals
+            .Select(approval => new ItemApprovalDetail(approval.ManufacturerId, approval.ManufacturerId is { } maker ? labels.GetValueOrDefault(maker) : null, approval.Remarks))
+            .OrderBy(approval => approval.ManufacturerId is null)
+            .ThenBy(approval => approval.Manufacturer, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(approval => approval.ManufacturerId),
+    ];
+
     public static ItemGroups GroupOf(IReadOnlyDictionary<long, ItemGroups> groups, long? id) =>
         id is { } known && groups.TryGetValue(known, out var found) ? found : ItemGroups.None;
 
@@ -184,18 +217,36 @@ internal static class ItemReads
             .ThenBy(code => code.MaterialNumber, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var linked = await db.ItemSuppliers.AsNoTracking().Where(link => link.ItemId == id).Select(link => link.SupplierId).ToListAsync(cancellationToken);
-        var suppliers = (await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking()
+        var links = await db.ItemSuppliers.AsNoTracking().Where(link => link.ItemId == id).Select(link => new { link.Id, link.SupplierId }).ToListAsync(cancellationToken);
+        var linked = links.Select(link => link.SupplierId).ToList();
+        var visible = (await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking()
                 .Where(supplier => linked.Contains(supplier.Id))
                 .Select(supplier => new { supplier.Id, supplier.Code, supplier.NormalizedCode })
                 .ToListAsync(cancellationToken))
             .OrderBy(supplier => supplier.NormalizedCode, StringComparer.Ordinal)
-            .Select(supplier => new ItemSupplierDetail(supplier.Id, supplier.Code))
+            .ToList();
+
+        // What each supplier is approved for here: the manufacturers by label, then local manufacture.
+        var linkIds = links.Select(link => link.Id).ToList();
+        var approvals = linkIds.Count == 0
+            ? []
+            : await db.ItemSupplierApprovals.AsNoTracking()
+                .Where(approval => linkIds.Contains(approval.ItemSupplierId))
+                .Select(approval => new { approval.ItemSupplierId, approval.ManufacturerId, approval.Remarks })
+                .ToListAsync(cancellationToken);
+        var approvalLabels = await db.ManufacturerLabelsAsync(approvals.Select(approval => approval.ManufacturerId), cancellationToken);
+        var suppliers = visible
+            .Select(supplier =>
+            {
+                var linkId = links.First(link => link.SupplierId == supplier.Id).Id;
+                var approved = ApprovalsOf(approvals.Where(approval => approval.ItemSupplierId == linkId).Select(approval => (approval.ManufacturerId, approval.Remarks)), approvalLabels);
+                return new ItemNamedSupplierDetail(supplier.Id, supplier.Code, approved);
+            })
             .ToList();
 
         var groups = await db.GroupsOfAsync([item.ProductGroupId], cancellationToken);
         var units = await db.UnitCodesAsync([item.UnitId], cancellationToken);
-        var manufacturers = await db.ManufacturerNamesAsync([item.ManufacturerId], cancellationToken);
+        var manufacturers = await db.ManufacturerLabelsAsync([item.ManufacturerId], cancellationToken);
 
         return new ItemDetail(
             item.Id,

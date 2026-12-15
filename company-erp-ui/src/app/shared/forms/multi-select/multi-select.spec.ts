@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { ModalService } from '../../modal/modal-service';
@@ -8,7 +9,7 @@ import { ModalSizing } from '../../modal/modal-sizing';
 import { TYPEAHEAD_PAUSE_MS } from '../../overlays/internal/list-navigation';
 import type { SelectOption } from '../../overlays/select/select';
 import { DEFAULT_UI_TEXT } from '../../ui-text';
-import { MultiSelect, type MultiSelectVariant } from './multi-select';
+import { MultiSelect, type MultiSelectSearch, type MultiSelectVariant } from './multi-select';
 
 const ROLES: readonly SelectOption<number>[] = [
   { value: 1, label: 'Administrator', description: 'Everything, in every module' },
@@ -100,6 +101,69 @@ class Several {
   readonly options = ROLES;
   readonly one = new FormControl<readonly number[] | null>([]);
   readonly two = new FormControl<readonly number[] | null>([]);
+}
+
+/** What a server that is asked for manufacturers has: the first, with an ID, for the order in which it is answered. */
+const MAKERS: readonly SelectOption<number>[] = [
+  { value: 11, label: '29010420 · NORTHWIND CONTROLS CORP.', description: 'AE' },
+  { value: 12, label: '29010421 · Acme Fasteners', description: 'DE' },
+  { value: 13, label: 'Zeta Valves' },
+];
+
+/** One question the control put to the server, which the test answers (or does not) when it likes. */
+interface Call {
+  readonly term: string;
+  /** The control stopped waiting for the answer. */
+  unsubscribed: boolean;
+  reply(options: readonly SelectOption<number>[]): void;
+  fail(): void;
+}
+
+let calls: Call[] = [];
+
+/** The search the host gives the control: an observable per question, answered by the test. */
+const askServer: MultiSelectSearch<number> = (term) =>
+  new Observable<readonly SelectOption<number>[]>((subscriber) => {
+    const call: Call = {
+      term,
+      unsubscribed: false,
+      reply: (options) => {
+        subscriber.next(options);
+        subscriber.complete();
+      },
+      fail: () => subscriber.error(new Error('The server is away.')),
+    };
+    calls.push(call);
+    return () => {
+      call.unsubscribed = true;
+    };
+  });
+
+@Component({
+  imports: [MultiSelect, ReactiveFormsModule],
+  template: `
+    <erp-multi-select
+      label="Manufacturers"
+      [search]="search()"
+      [chosenOptions]="chosen()"
+      [formControl]="control"
+      [showSelectAll]="true"
+      [maxSelected]="maxSelected()"
+      [emptyText]="emptyText()"
+      [loading]="loading()"
+      [readonly]="readonly()"
+    />
+    <button type="button" class="outside">Outside</button>
+  `,
+})
+class SearchHost {
+  readonly search = signal<MultiSelectSearch<number>>(askServer);
+  readonly control = new FormControl<readonly number[] | null>([]);
+  readonly chosen = signal<readonly SelectOption<number>[]>([]);
+  readonly maxSelected = signal<number | undefined>(undefined);
+  readonly emptyText = signal<string | undefined>(undefined);
+  readonly loading = signal(false);
+  readonly readonly = signal(false);
 }
 
 describe('MultiSelect', () => {
@@ -1706,6 +1770,726 @@ describe('MultiSelect', () => {
 
       expect(chipTexts()).toEqual(['Accountant']);
       expect(modalElements()).toHaveLength(1);
+    });
+  });
+
+  describe('asking the server', () => {
+    beforeEach(() => {
+      calls = [];
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function renderSearch(value: readonly number[] = [], chosen: readonly SelectOption<number>[] = []) {
+      const fixture = TestBed.createComponent(SearchHost);
+      fixture.componentInstance.control.setValue(value);
+      fixture.componentInstance.chosen.set(chosen);
+      fixture.detectChanges();
+      await settle();
+      return { fixture, host: fixture.componentInstance, control: fixture.componentInstance.control };
+    }
+
+    /** Waits out the pause after typing, so that the question is asked. */
+    async function pause(ms = 250) {
+      await vi.advanceTimersByTimeAsync(ms);
+      await settle();
+    }
+
+    /** Opens the list and has the server answer the question that opening it asks. */
+    async function openAnswered(answer: readonly SelectOption<number>[] = MAKERS) {
+      await open();
+      calls[0].reply(answer);
+      await settle();
+    }
+
+    const asked = () => calls.map((call) => call.term);
+    const searchField = () => searchBox() as HTMLInputElement;
+
+    describe('what it asks, and when', () => {
+      it('asks the server nothing until the list is opened, and then asks for nothing in particular, at once, and says that it waits', async () => {
+        await renderSearch();
+        await pause(1000);
+        expect(calls).toHaveLength(0);
+
+        await open();
+
+        expect(asked()).toEqual(['']);
+        expect(status()).toBe(DEFAULT_UI_TEXT.loading);
+        expect(listbox()?.getAttribute('aria-busy')).toBe('true');
+      });
+
+      it('lists what the server answers as it answers it, with a search box that is always there', async () => {
+        await renderSearch();
+        await open();
+
+        calls[0].reply([MAKERS[2], MAKERS[0]]);
+        await settle();
+
+        expect(labels()).toEqual(['Zeta Valves', '29010420 · NORTHWIND CONTROLS CORP.']);
+        expect(options()[1].querySelector('.option-description')?.textContent).toBe('AE');
+        expect(searchBox()?.getAttribute('placeholder')).toBe(DEFAULT_UI_TEXT.multiSelectSearchPlaceholder);
+        expect(searchBox()?.getAttribute('aria-label')).toBe(DEFAULT_UI_TEXT.selectSearch);
+        expect(document.activeElement).toBe(searchBox());
+        expect(status()).toBe('2 results available.');
+        expect(listbox()?.hasAttribute('aria-busy')).toBe(false);
+      });
+
+      it('tells a screen reader that there is one result, in the singular', async () => {
+        await renderSearch();
+        await openAnswered([MAKERS[1]]);
+
+        expect(status()).toBe(DEFAULT_UI_TEXT.lookupOneResult);
+      });
+
+      it('asks again once the person has stopped typing, for the whole of what was typed, and not before', async () => {
+        await renderSearch();
+        await openAnswered();
+
+        type(searchField(), 'c');
+        await pause(200);
+        type(searchField(), 'ca');
+        await pause(249);
+        expect(asked()).toEqual(['']);
+
+        await pause(1);
+        expect(asked()).toEqual(['', 'ca']);
+      });
+
+      it('takes the pause from `debounceMs`', async () => {
+        @Component({
+          imports: [MultiSelect],
+          template: `<erp-multi-select label="Manufacturers" [search]="search" [debounceMs]="50" [(value)]="value" />`,
+        })
+        class Quick {
+          readonly search = askServer;
+          readonly value = signal<readonly number[] | null>([]);
+        }
+        const fixture = TestBed.createComponent(Quick);
+        fixture.detectChanges();
+        await settle();
+        await open();
+
+        type(searchField(), 'x');
+        await pause(49);
+        expect(asked()).toEqual(['']);
+
+        await pause(1);
+        expect(asked()).toEqual(['', 'x']);
+      });
+
+      it('does not filter what the server answered by what is typed, nor put it in another order: the list is what the server says', async () => {
+        await renderSearch();
+        await openAnswered();
+
+        type(searchField(), 'zz');
+        await settle();
+        // Nothing has been asked yet, and nothing is taken out of what is shown.
+        expect(labels()).toHaveLength(3);
+
+        await pause();
+        calls[1].reply([MAKERS[1], MAKERS[2]]);
+        await settle();
+
+        expect(labels()).toEqual(['29010421 · Acme Fasteners', 'Zeta Valves']);
+      });
+
+      it('says it is asking while it waits, and keeps what was in the list until the answer comes', async () => {
+        await renderSearch();
+        await openAnswered();
+
+        type(searchField(), 'ca');
+        await pause();
+
+        expect(status()).toBe(DEFAULT_UI_TEXT.loading);
+        expect(labels()).toHaveLength(3);
+        expect(listbox()?.getAttribute('aria-busy')).toBe('true');
+
+        calls[1].reply([MAKERS[0]]);
+        await settle();
+
+        expect(labels()).toEqual([MAKERS[0].label]);
+        expect(listbox()?.hasAttribute('aria-busy')).toBe(false);
+      });
+
+      it('drops the answer to a question that was overtaken, so that an older answer never overwrites a newer one', async () => {
+        await renderSearch();
+        await open();
+        type(searchField(), 'ca');
+        await pause();
+        expect(asked()).toEqual(['', 'ca']);
+        expect(calls[0].unsubscribed).toBe(true);
+
+        calls[0].reply(MAKERS);
+        calls[1].reply([MAKERS[0]]);
+        await settle();
+
+        expect(labels()).toEqual([MAKERS[0].label]);
+      });
+
+      it('takes a promise as well as an observable', async () => {
+        const { host, fixture } = await renderSearch();
+        host.search.set(() => Promise.resolve(MAKERS));
+        fixture.detectChanges();
+
+        await open();
+
+        expect(labels()).toEqual(MAKERS.map((option) => option.label));
+      });
+
+      it('starts the search with the letters typed on the closed control, and asks at once for them', async () => {
+        await renderSearch();
+        trigger().focus();
+
+        press(trigger(), 'c');
+        await settle();
+
+        expect(asked()).toEqual(['c']);
+        expect(searchBox()?.value).toBe('c');
+        expect(document.activeElement).toBe(searchBox());
+      });
+
+      it('takes what is typed on the control while the list is on its way to the search box as the start of the search', async () => {
+        await renderSearch();
+        trigger().focus();
+
+        press(trigger(), 'Enter');
+        press(trigger(), 'c');
+        press(trigger(), 'a');
+        await pause();
+
+        expect(asked()).toEqual(['', 'ca']);
+        expect(searchBox()?.value).toBe('ca');
+      });
+    });
+
+    describe('what is chosen', () => {
+      it('keeps what was ticked ticked, and its chip, when another search takes it out of the list', async () => {
+        const { control } = await renderSearch();
+        await openAnswered();
+        options()[1].click();
+        await settle();
+        expect(control.value).toEqual([12]);
+        expect(chipTexts()).toEqual(['29010421 · Acme Fasteners']);
+
+        type(searchField(), 'zeta');
+        await pause();
+        calls[1].reply([MAKERS[2]]);
+        await settle();
+        expect(labels()).toEqual(['Zeta Valves']);
+        expect(chipTexts()).toEqual(['29010421 · Acme Fasteners']);
+        expect(checked()).toEqual([false]);
+
+        type(searchField(), '');
+        await pause();
+        calls[2].reply(MAKERS);
+        await settle();
+        expect(checked()).toEqual([false, true, false]);
+      });
+
+      it('keeps the order the person chose in, whatever the order of the list, and puts a new choice at the end', async () => {
+        const { control } = await renderSearch();
+        await openAnswered();
+
+        options()[2].click();
+        options()[0].click();
+        await settle();
+        expect(control.value).toEqual([13, 11]);
+        expect(chipTexts()).toEqual(['Zeta Valves', '29010420 · NORTHWIND CONTROLS CORP.']);
+        expect(control.dirty).toBe(true);
+
+        options()[2].click();
+        options()[1].click();
+        await settle();
+        expect(control.value).toEqual([11, 12]);
+        expect(chipTexts()).toEqual(['29010420 · NORTHWIND CONTROLS CORP.', '29010421 · Acme Fasteners']);
+      });
+
+      it('draws what is already held from `chosenOptions`, in the order of the value', async () => {
+        await renderSearch([12, 11], [MAKERS[0], MAKERS[1]]);
+
+        expect(chipTexts()).toEqual(['29010421 · Acme Fasteners', '29010420 · NORTHWIND CONTROLS CORP.']);
+        expect(chips().every((chip) => !chip.hasAttribute('data-unknown'))).toBe(true);
+      });
+
+      it('names a value with the labels that arrive later, as `chosenOptions` changes', async () => {
+        const { host, fixture } = await renderSearch([11]);
+        expect(chipTexts()).toEqual(['11']);
+
+        host.chosen.set([MAKERS[0]]);
+        fixture.detectChanges();
+        await settle();
+
+        expect(chipTexts()).toEqual(['29010420 · NORTHWIND CONTROLS CORP.']);
+        expect(chips()[0].hasAttribute('data-unknown')).toBe(false);
+      });
+
+      it('shows a value that nothing names as the dashed chip with the value itself, which can be taken away, and is not stopped by it', async () => {
+        const { control } = await renderSearch([99], [MAKERS[0]]);
+        expect(chipTexts()).toEqual(['99']);
+        expect(chips()[0].hasAttribute('data-unknown')).toBe(true);
+
+        await openAnswered();
+        options()[0].click();
+        await settle();
+        expect(control.value).toEqual([99, 11]);
+        expect(chipTexts()).toEqual(['99', '29010420 · NORTHWIND CONTROLS CORP.']);
+
+        remover('99').click();
+        expect(control.value).toEqual([11]);
+      });
+
+      it('is never in the form twice: a value listed twice is one chip, and turning its option off takes both', async () => {
+        const { control } = await renderSearch([11, 11], [MAKERS[0]]);
+        expect(chipTexts()).toEqual(['29010420 · NORTHWIND CONTROLS CORP.']);
+
+        await openAnswered();
+        options()[0].click();
+        await settle();
+
+        expect(control.value).toEqual([]);
+      });
+
+      it('takes a chip away with its button, without opening the list or asking the server', async () => {
+        const { control } = await renderSearch([11, 12], [MAKERS[0], MAKERS[1]]);
+
+        remover('29010420 · NORTHWIND CONTROLS CORP.').click();
+        await settle();
+
+        expect(control.value).toEqual([12]);
+        expect(listbox()).toBeNull();
+        expect(calls).toHaveLength(0);
+      });
+
+      it('takes the last chip away with Backspace, which is the last one chosen, while there is nothing in the search box to delete', async () => {
+        const { control } = await renderSearch([13, 11], [MAKERS[0], MAKERS[2]]);
+        await openAnswered();
+
+        type(searchField(), 'ca');
+        const withText = press(searchBox() as HTMLElement, 'Backspace');
+        expect(withText.defaultPrevented).toBe(false);
+        expect(control.value).toEqual([13, 11]);
+
+        type(searchField(), '');
+        const empty = press(searchBox() as HTMLElement, 'Backspace');
+        await settle();
+
+        expect(empty.defaultPrevented).toBe(true);
+        expect(control.value).toEqual([13]);
+      });
+
+      it('tells objects apart with `compareWith`', async () => {
+        interface Maker {
+          id: number;
+          name: string;
+        }
+        @Component({
+          imports: [MultiSelect, ReactiveFormsModule],
+          template: `<erp-multi-select label="Makers" [search]="search" [chosenOptions]="chosen" [compareWith]="same" [formControl]="control" />`,
+        })
+        class Objects {
+          readonly search: MultiSelectSearch<Maker> = () => of([{ value: { id: 2, name: 'Two' }, label: 'Two' }, { value: { id: 3, name: 'Three' }, label: 'Three' }]);
+          readonly chosen: SelectOption<Maker>[] = [{ value: { id: 2, name: 'Two' }, label: 'Two' }];
+          readonly same = (a: Maker, b: Maker) => a.id === b.id;
+          // Another object with the same id: what a record loaded from the server looks like.
+          readonly control = new FormControl<readonly Maker[] | null>([{ id: 2, name: 'Two, loaded' }]);
+        }
+        const fixture = TestBed.createComponent(Objects);
+        fixture.detectChanges();
+        await settle();
+        expect(chipTexts()).toEqual(['Two']);
+
+        await open();
+        expect(checked()).toEqual([true, false]);
+        options()[1].click();
+        await settle();
+        expect(chipTexts()).toEqual(['Two', 'Three']);
+
+        options()[0].click();
+        await settle();
+        expect(chipTexts()).toEqual(['Three']);
+        expect(fixture.componentInstance.control.value).toEqual([{ id: 3, name: 'Three' }]);
+      });
+
+      it('follows the form as it changes from outside, and starts over when it is reset', async () => {
+        const { control, host, fixture } = await renderSearch([], MAKERS);
+
+        control.setValue([13, 12]);
+        fixture.detectChanges();
+        await settle();
+        expect(chipTexts()).toEqual(['Zeta Valves', '29010421 · Acme Fasteners']);
+
+        control.reset([]);
+        fixture.detectChanges();
+        await settle();
+        expect(chipTexts()).toEqual([]);
+        expect(host.control.pristine).toBe(true);
+      });
+
+      it('holds back a value that nothing names while the screen says its options are on their way', async () => {
+        const { host, fixture } = await renderSearch([99]);
+        expect(chipTexts()).toEqual(['99']);
+
+        host.loading.set(true);
+        fixture.detectChanges();
+        await settle();
+
+        expect(chips()).toHaveLength(0);
+        expect(trigger().textContent).toContain(DEFAULT_UI_TEXT.loading);
+      });
+    });
+
+    describe('what is not offered', () => {
+      it('has no Select all and no Clear, even when it is asked for them, and Ctrl+A chooses nothing', async () => {
+        const { control } = await renderSearch([11], MAKERS);
+        await openAnswered();
+
+        expect(document.querySelector('.cdk-overlay-container .actions')).toBeNull();
+        const event = press(trigger(), 'a', { ctrlKey: true });
+        await settle();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(control.value).toEqual([11]);
+      });
+
+      it('stops at the limit: what is not chosen is switched off, and the list says why', async () => {
+        const { host, fixture, control } = await renderSearch();
+        host.maxSelected.set(1);
+        fixture.detectChanges();
+        await openAnswered();
+
+        options()[0].click();
+        await settle();
+
+        expect(options().map((option) => option.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true']);
+        expect(status()).toContain('Choose at most 1.');
+        options()[1].click();
+        await settle();
+        expect(control.value).toEqual([11]);
+      });
+
+      it('is only its chips when it is read-only, named by what names them, and asks the server nothing', async () => {
+        const { host, fixture } = await renderSearch([11, 13], [MAKERS[0], MAKERS[2]]);
+
+        host.readonly.set(true);
+        fixture.detectChanges();
+        await settle();
+
+        const flat = [...document.querySelectorAll('erp-multi-select .chips[data-readonly] .chip .label')].map((label) => label.textContent?.trim());
+        expect(flat).toEqual(['29010420 · NORTHWIND CONTROLS CORP.', 'Zeta Valves']);
+        expect(trigger()).toBeUndefined();
+        expect(calls).toHaveLength(0);
+      });
+
+      it('does not open when it is disabled', async () => {
+        const { control } = await renderSearch();
+
+        control.disable();
+        await settle();
+        trigger().click();
+        await settle();
+
+        expect(listbox()).toBeNull();
+        expect(calls).toHaveLength(0);
+      });
+    });
+
+    describe('the keyboard', () => {
+      it('starts on the first option that is chosen, and moves with the arrows, turning the active option on and off with Enter, while the list stays open', async () => {
+        const { control } = await renderSearch([12], [MAKERS[1]]);
+        await openAnswered();
+        expect(activeLabel()).toBe('29010421 · Acme Fasteners');
+
+        press(searchBox() as HTMLElement, 'ArrowDown');
+        press(searchBox() as HTMLElement, 'Enter');
+        await settle();
+        expect(control.value).toEqual([12, 13]);
+        expect(listbox()).not.toBeNull();
+
+        press(searchBox() as HTMLElement, 'Enter');
+        await settle();
+        expect(control.value).toEqual([12]);
+      });
+
+      it('starts again at the top of the list when the server answers for what was typed', async () => {
+        await renderSearch();
+        await openAnswered();
+        expect(activeLabel()).toBe('29010420 · NORTHWIND CONTROLS CORP.');
+        press(searchBox() as HTMLElement, 'ArrowDown');
+        await settle();
+        expect(activeLabel()).toBe('29010421 · Acme Fasteners');
+
+        type(searchField(), 'z');
+        await pause();
+        calls[1].reply([MAKERS[1], MAKERS[2]]);
+        await settle();
+
+        expect(active()).toBe(options()[0]);
+        expect(activeLabel()).toBe('29010421 · Acme Fasteners');
+      });
+
+      it('starts where the key that opened the list said, once the server has answered', async () => {
+        await renderSearch();
+        trigger().focus();
+
+        press(trigger(), 'End');
+        await settle();
+        calls[0].reply(MAKERS);
+        await settle();
+
+        expect(activeLabel()).toBe('Zeta Valves');
+      });
+
+      it('closes on Escape without changing anything, and gives the focus back to the control', async () => {
+        const { control } = await renderSearch();
+        await openAnswered();
+        type(searchField(), 'ca');
+
+        press(searchBox() as HTMLElement, 'Escape');
+        await settle();
+
+        expect(listbox()).toBeNull();
+        expect(control.value).toEqual([]);
+        expect(document.activeElement).toBe(trigger());
+      });
+
+      it('names the active option through the search box, which keeps the focus, and not through the control', async () => {
+        await renderSearch();
+        await openAnswered();
+
+        expect(searchBox()?.getAttribute('aria-activedescendant')).toBe(active()?.id);
+        expect(trigger().hasAttribute('aria-activedescendant')).toBe(false);
+        expect(trigger().getAttribute('aria-expanded')).toBe('true');
+      });
+    });
+
+    describe('when it cannot be answered', () => {
+      it('says the search failed, ends in a row that tries again that the keyboard reaches, and asks the same question again', async () => {
+        await renderSearch();
+        await open();
+        type(searchField(), 'ca');
+        await pause();
+
+        calls[1].fail();
+        await settle();
+
+        expect(status()).toBe(DEFAULT_UI_TEXT.lookupError);
+        expect(options().map((option) => option.textContent?.trim())).toEqual([DEFAULT_UI_TEXT.lookupRetry]);
+        expect(active()).toBe(options()[0]);
+        expect(listbox()?.hasAttribute('hidden')).toBe(false);
+
+        press(searchBox() as HTMLElement, 'Enter');
+        await settle();
+        expect(asked()).toEqual(['', 'ca', 'ca']);
+        expect(status()).toBe(DEFAULT_UI_TEXT.loading);
+
+        calls[2].reply([MAKERS[0]]);
+        await settle();
+        expect(labels()).toEqual([MAKERS[0].label]);
+        expect(status()).toBe(DEFAULT_UI_TEXT.lookupOneResult);
+      });
+
+      it('tries again when the row is pressed, and says so again when it fails again', async () => {
+        await renderSearch();
+        await open();
+        calls[0].fail();
+        await settle();
+
+        options()[0].click();
+        await settle();
+        expect(asked()).toEqual(['', '']);
+
+        calls[1].fail();
+        await settle();
+        expect(status()).toBe(DEFAULT_UI_TEXT.lookupError);
+        expect(options()).toHaveLength(1);
+      });
+
+      it('takes a search that throws as a search that failed', async () => {
+        const { host, fixture } = await renderSearch();
+        host.search.set(() => {
+          throw new Error('The function is broken.');
+        });
+        fixture.detectChanges();
+
+        await open();
+
+        expect(status()).toBe(DEFAULT_UI_TEXT.lookupError);
+      });
+
+      it('keeps what was chosen when the search fails', async () => {
+        const { control } = await renderSearch([11], [MAKERS[0]]);
+        await open();
+
+        calls[0].fail();
+        await settle();
+
+        expect(control.value).toEqual([11]);
+        expect(chipTexts()).toEqual(['29010420 · NORTHWIND CONTROLS CORP.']);
+      });
+
+      it('says nothing was found for what was typed, and, for nothing typed, says what the screen says', async () => {
+        const { host, fixture } = await renderSearch();
+        host.emptyText.set('No manufacturers yet');
+        fixture.detectChanges();
+        await open();
+        calls[0].reply([]);
+        await settle();
+        expect(status()).toBe('No manufacturers yet');
+        expect(listbox()?.hasAttribute('hidden')).toBe(true);
+
+        type(searchField(), 'zzz');
+        await pause();
+        calls[1].reply([]);
+        await settle();
+        expect(status()).toBe(DEFAULT_UI_TEXT.multiSelectSearchNothing);
+      });
+    });
+
+    describe('closing', () => {
+      it('forgets the search, asks again for nothing in particular when it opens again, and shows nothing of the last time meanwhile', async () => {
+        await renderSearch();
+        await open();
+        type(searchField(), 'ca');
+        await pause();
+        calls[1].reply([MAKERS[0]]);
+        await settle();
+        press(searchBox() as HTMLElement, 'Escape');
+        await settle();
+
+        await open();
+
+        expect(searchBox()?.value).toBe('');
+        expect(asked()).toEqual(['', 'ca', '']);
+        expect(options()).toHaveLength(0);
+        expect(status()).toBe(DEFAULT_UI_TEXT.loading);
+      });
+
+      it('asks nothing that was about to be asked when the list closed', async () => {
+        await renderSearch();
+        await open();
+        type(searchField(), 'ca');
+
+        press(searchBox() as HTMLElement, 'Escape');
+        await settle();
+        await pause(1000);
+
+        expect(asked()).toEqual(['']);
+      });
+
+      it('stops waiting for a question that is out when the list closes, and shows nothing of its answer', async () => {
+        await renderSearch();
+        await open();
+
+        press(searchBox() as HTMLElement, 'Escape');
+        await settle();
+        expect(calls[0].unsubscribed).toBe(true);
+
+        calls[0].reply(MAKERS);
+        await settle();
+        await open();
+        expect(options()).toHaveLength(0);
+      });
+
+      it('marks the control touched when it closes', async () => {
+        const { control } = await renderSearch();
+        await openAnswered();
+        expect(control.touched).toBe(false);
+
+        press(searchBox() as HTMLElement, 'Escape');
+        await settle();
+
+        expect(control.touched).toBe(true);
+      });
+    });
+
+    describe('in a modal', () => {
+      @Component({
+        imports: [MultiSelect, ReactiveFormsModule],
+        template: `<erp-multi-select label="Manufacturers" [search]="search" [chosenOptions]="chosen" [formControl]="control" />`,
+      })
+      class SearchInModal {
+        readonly search = askServer;
+        readonly chosen: readonly SelectOption<number>[] = [MAKERS[0]];
+        readonly control = new FormControl<readonly number[] | null>([11]);
+      }
+
+      it('asks above the modal, and turns options on without closing it', async () => {
+        const modals = TestBed.inject(ModalService);
+        const ref = modals.open(SearchInModal, { mode: 'edit', title: 'A record', size: 'md' });
+        await settle();
+        const dialogs = () => document.querySelectorAll('[role="dialog"]');
+        expect(dialogs()).toHaveLength(1);
+
+        trigger().click();
+        await settle();
+        calls[0].reply(MAKERS);
+        await settle();
+        options()[1].click();
+        await settle();
+
+        expect(chipTexts()).toEqual(['29010420 · NORTHWIND CONTROLS CORP.', '29010421 · Acme Fasteners']);
+        expect(dialogs()).toHaveLength(1);
+        ref.close();
+        await settle();
+      });
+    });
+
+    describe('accessibility', () => {
+      it('has no axe violations closed, with a chip that is named and one that is not', async () => {
+        await renderSearch([11, 99], [MAKERS[0]]);
+
+        vi.useRealTimers(); // axe waits on timers of its own
+        await expectNoAxeViolations(document.body);
+      });
+
+      it('has no axe violations while it waits for the server', async () => {
+        await renderSearch();
+        await open();
+
+        vi.useRealTimers(); // axe waits on timers of its own
+        await expectNoAxeViolations(document.body);
+      });
+
+      it('has no axe violations with what the server answered, and something chosen', async () => {
+        await renderSearch([12], [MAKERS[1]]);
+        await openAnswered();
+        press(searchBox() as HTMLElement, 'ArrowDown');
+        await settle();
+
+        vi.useRealTimers(); // axe waits on timers of its own
+        await expectNoAxeViolations(document.body);
+      });
+
+      it('has no axe violations when it is at its limit', async () => {
+        const { host, fixture } = await renderSearch([12], [MAKERS[1]]);
+        host.maxSelected.set(1);
+        fixture.detectChanges();
+        await openAnswered();
+
+        vi.useRealTimers(); // axe waits on timers of its own
+        await expectNoAxeViolations(document.body);
+      });
+
+      it('has no axe violations when the search failed', async () => {
+        await renderSearch();
+        await open();
+        calls[0].fail();
+        await settle();
+
+        vi.useRealTimers(); // axe waits on timers of its own
+        await expectNoAxeViolations(document.body);
+      });
+
+      it('has no axe violations when nothing was found', async () => {
+        await renderSearch();
+        await openAnswered([]);
+
+        vi.useRealTimers(); // axe waits on timers of its own
+        await expectNoAxeViolations(document.body);
+      });
     });
   });
 

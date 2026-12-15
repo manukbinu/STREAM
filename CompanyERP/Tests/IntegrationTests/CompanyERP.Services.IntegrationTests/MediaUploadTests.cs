@@ -833,7 +833,11 @@ public sealed class MediaUploadTests(PlatformFixture platform)
         routes["administration-product-group-import"].Match.Path.ShouldBe("/api/v1/procurement/product-groups/import");
         routes["administration-product-group-import"].MaxRequestBodySize.ShouldBe(Administration.API.Controllers.ProductGroupsController.MaxRequestBytes);
         routes["administration-product-group-import"].ClusterId.ShouldBe("administration");
-        routes.Where(route => route.Key is not ("administration-media-upload" or "administration-customer-file-upload" or "administration-supplier-file-upload" or "administration-rfq-file-upload" or "administration-product-group-import"))
+        // And the one that takes a vendor list, which is read and not kept either.
+        routes["administration-supplier-import"].Match.Path.ShouldBe("/api/v1/operations/suppliers/import");
+        routes["administration-supplier-import"].MaxRequestBodySize.ShouldBe(Administration.API.Controllers.SupplierImportController.MaxRequestBytes);
+        routes["administration-supplier-import"].ClusterId.ShouldBe("administration");
+        routes.Where(route => route.Key is not ("administration-media-upload" or "administration-customer-file-upload" or "administration-supplier-file-upload" or "administration-rfq-file-upload" or "administration-product-group-import" or "administration-supplier-import"))
             .ShouldAllBe(route => route.Value.MaxRequestBodySize == null);
         await Task.CompletedTask;
     }

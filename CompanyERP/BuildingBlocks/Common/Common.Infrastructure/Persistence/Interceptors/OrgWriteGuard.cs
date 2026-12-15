@@ -20,14 +20,15 @@ namespace CompanyERP.Common.Infrastructure.Persistence.Interceptors;
 /// </summary>
 internal static class OrgWriteGuard
 {
-    public static void Enforce(EntityEntry<AuditableEntity> entry, IOrgContext org)
+    /// <param name="companiesMade">The ids of the companies that are being made in the save this row is part of, worked out once by the caller.</param>
+    public static void Enforce(EntityEntry<AuditableEntity> entry, IOrgContext org, IReadOnlySet<long> companiesMade)
     {
         if (entry.Entity is not ICompanyScoped)
         {
             return;
         }
 
-        if (NamesACompanyMadeInThisSave(entry))
+        if (NamesACompanyMadeInThisSave(entry, companiesMade))
         {
             return;
         }
@@ -64,7 +65,7 @@ internal static class OrgWriteGuard
     /// stamped with one; it names the company itself (never from a request: only the code that makes the company can know the id it is given), and the company
     /// being new in the same save is what lets it. A row of a branch or a financial period is never let through this way: those need the branch and the period to be selected.
     /// </summary>
-    private static bool NamesACompanyMadeInThisSave(EntityEntry<AuditableEntity> entry)
+    private static bool NamesACompanyMadeInThisSave(EntityEntry<AuditableEntity> entry, IReadOnlySet<long> companiesMade)
     {
         if (entry.State != EntityState.Added || entry.Entity is IBranchScoped or IFinancialPeriodScoped)
         {
@@ -72,8 +73,7 @@ internal static class OrgWriteGuard
         }
 
         var named = (long)entry.Property(nameof(ICompanyScoped.CompanyId)).CurrentValue!;
-        return named != 0
-            && entry.Context.ChangeTracker.Entries<AuditableEntity>().Any(other => other.State == EntityState.Added && other.Entity is ICompanyRecord && other.Entity.Id == named);
+        return named != 0 && companiesMade.Contains(named);
     }
 
     /// <summary>A background job has no working context to stamp from, so what it creates must say where it belongs.</summary>

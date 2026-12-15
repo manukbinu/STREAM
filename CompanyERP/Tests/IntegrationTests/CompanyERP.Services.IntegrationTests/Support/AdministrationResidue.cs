@@ -32,7 +32,7 @@ internal static class AdministrationResidue
         await AdminDb.ExecuteAsync($"DELETE FROM administration.rfq_enquiries WHERE rfq_id IN ({OldTestRfqs})", limit);
 
         // What was added in a branch of the tests refers to that branch, so it goes before the branches.
-        foreach (var table in new[] { "notification_reads", "notifications", "rfq_imports", "rfq_settings", "rfq_lines", "rfq_files", "rfqs", "document_sequences", "item_customer_codes", "item_suppliers", "supplier_manufacturers", "supplier_product_groups", "items", "unit_aliases", "units_of_measure", "manufacturer_aliases", "manufacturers", "supplier_documents", "supplier_terms", "supplier_contacts", "supplier_bank_accounts", "supplier_files", "suppliers", "customer_documents", "customer_terms", "customer_contacts", "customer_files", "customers", "payment_schedules", "terms_and_conditions", "document_types", "operations_settings" })
+        foreach (var table in new[] { "notification_reads", "notifications", "rfq_imports", "rfq_settings", "rfq_lines", "rfq_files", "rfqs", "document_sequences", "item_customer_codes", "item_supplier_approvals", "item_suppliers", "supplier_manufacturers", "supplier_product_groups", "items", "unit_aliases", "units_of_measure", "manufacturer_aliases", "manufacturers", "supplier_documents", "supplier_terms", "supplier_contacts", "supplier_bank_accounts", "supplier_files", "suppliers", "customer_documents", "customer_terms", "customer_contacts", "customer_files", "customers", "payment_schedules", "terms_and_conditions", "document_types", "operations_settings" })
         {
             await AdminDb.ExecuteAsync($"DELETE FROM administration.{table} WHERE created_by >= @first AND {OldEnough}", limit);
         }

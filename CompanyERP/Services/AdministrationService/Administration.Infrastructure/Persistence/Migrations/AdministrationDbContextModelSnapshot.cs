@@ -1789,6 +1789,11 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("terms_branch_wise");
 
+                    b.Property<string>("VendorsLeftOut")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("vendors_left_out");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -4205,6 +4210,9 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_item_suppliers");
 
+                    b.HasAlternateKey("Id", "CompanyId")
+                        .HasName("ak_item_suppliers_id_company_id");
+
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_item_suppliers_company_id");
 
@@ -4225,6 +4233,96 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                     b.ToTable("item_suppliers", "administration");
                 });
 
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ItemSupplierApproval", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<long>("ItemSupplierId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("item_supplier_id");
+
+                    b.Property<long?>("ManufacturerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("manufacturer_id");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_item_supplier_approvals");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_item_supplier_approvals_company_id");
+
+                    b.HasIndex("ItemSupplierId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_item_supplier_approvals_link_local")
+                        .HasFilter("is_deleted = false AND manufacturer_id IS NULL");
+
+                    b.HasIndex("ManufacturerId")
+                        .HasDatabaseName("ix_item_supplier_approvals_manufacturer");
+
+                    b.HasIndex("ItemSupplierId", "CompanyId")
+                        .HasDatabaseName("ix_item_supplier_approvals_item_supplier_id_company_id");
+
+                    b.HasIndex("ItemSupplierId", "ManufacturerId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_item_supplier_approvals_link_manufacturer")
+                        .HasFilter("is_deleted = false AND manufacturer_id IS NOT NULL");
+
+                    b.HasIndex("ManufacturerId", "CompanyId")
+                        .HasDatabaseName("ix_item_supplier_approvals_manufacturer_id_company_id");
+
+                    b.ToTable("item_supplier_approvals", "administration");
+                });
+
             modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.Manufacturer", b =>
                 {
                     b.Property<long>("Id")
@@ -4233,6 +4331,11 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
 
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint")
@@ -4288,6 +4391,11 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NormalizedCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("normalized_code");
+
                     b.Property<string>("NormalizedName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -4313,10 +4421,18 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_manufacturers_company_id");
 
+                    b.HasIndex("CompanyId", "NormalizedCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_manufacturers_company_code")
+                        .HasFilter("is_deleted = false AND normalized_code IS NOT NULL");
+
                     b.HasIndex("CompanyId", "NormalizedName")
                         .IsUnique()
                         .HasDatabaseName("ux_manufacturers_company_name")
-                        .HasFilter("is_deleted = false");
+                        .HasFilter("is_deleted = false AND normalized_code IS NULL");
+
+                    b.HasIndex(new[] { "CompanyId", "NormalizedName" }, "ix_manufacturers_company_name_lookup")
+                        .HasDatabaseName("ix_manufacturers_company_id_normalized_name");
 
                     b.ToTable("manufacturers", "administration");
                 });
@@ -5581,6 +5697,24 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_item_suppliers_suppliers_supplier_id_company_id");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ItemSupplierApproval", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Procurement.ItemSupplier", null)
+                        .WithMany()
+                        .HasForeignKey("ItemSupplierId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_supplier_approvals_item_suppliers_item_supplier_id_com");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Procurement.Manufacturer", null)
+                        .WithMany()
+                        .HasForeignKey("ManufacturerId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_item_supplier_approvals_manufacturers_manufacturer_id_compa");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ManufacturerAlias", b =>

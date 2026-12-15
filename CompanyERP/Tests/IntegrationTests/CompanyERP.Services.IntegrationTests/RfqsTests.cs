@@ -501,6 +501,33 @@ public sealed class RfqsTests(PlatformFixture platform)
     }
 
     [Fact]
+    public async Task A_line_that_gives_the_manufacturers_number_finds_it_by_its_ID_first_and_a_name_two_manufacturers_share_finds_neither()
+    {
+        // ADNOC's SAP form writes the manufacturer as "0029019327 -COMEM": its number is the manufacturer's ID in the approved vendor list, and two manufacturers of one name tell themselves apart
+        // by it. The number is looked for first (leading zeros do not count); a name both go by finds none of them, because nothing is guessed.
+        var world = await SetUpAsync();
+        var first = await CreateAsync(world, Manufacturers, new { code = "29019327", name = "COMEM" });
+        var second = await CreateAsync(world, Manufacturers, new { code = "29035265", name = "COMEM" });
+        object[] Number(string value) => [new { label = "Manufacturer number", value }];
+
+        var rfq = await CreateRfqAsync(world, Body(world, ("lines", new object[]
+        {
+            Line("By its number", 1, ("manufacturerName", "COMEM"), ("details", Number("0029019327 -COMEM"))),
+            Line("By the other number", 1, ("manufacturerName", "COMEM"), ("details", Number("29035265"))),
+            Line("By a number alone", 1, ("details", Number("0029035265 -SOMEBODY"))),
+            Line("By a name two share", 1, ("manufacturerName", "COMEM")),
+            Line("A number nobody has", 1, ("manufacturerName", "COMEM"), ("details", Number("0099999999 -COMEM"))),
+        })));
+
+        static List<long?> Makers(JsonElement record) =>
+            [.. Rows(record, "lines").Select(line => Nothing(line, "manufacturerId") ? (long?)null : line.GetProperty("manufacturerId").GetInt64())];
+
+        var expected = new List<long?> { first.Id(), second.Id(), second.Id(), null, null };
+        Makers(rfq).ShouldBe(expected);
+        Makers(await ReadAsync(world, At(Rfqs, rfq.Id()))).ShouldBe(expected, "read again, it says the same");
+    }
+
+    [Fact]
     public async Task An_item_made_on_its_own_is_named_for_a_line_that_had_none_by_saving_the_RFQ_and_a_customer_number_it_already_has_is_not_added_twice()
     {
         // What the import does after the person has made the missing items in the item's own window: the RFQ is saved with those items named on its lines. The line keeps its place,

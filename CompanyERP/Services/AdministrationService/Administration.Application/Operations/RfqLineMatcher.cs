@@ -173,22 +173,21 @@ internal sealed class RfqLineMatcher(IAdministrationDb db)
 
     private sealed record ItemHit(string Key, long ItemId, bool Active);
 
-    /// <summary>For the lines that name a manufacturer and a part number: the live items with that part number made by a manufacturer that goes by that name.</summary>
+    /// <summary>For the lines that name a manufacturer (by its number, or else by its name) and a part number: the live items with that part number made by that manufacturer.</summary>
     private async Task<Dictionary<int, List<ItemHit>>> ByManufacturerAsync(IReadOnlyList<ReadLine> lines, CancellationToken cancellationToken)
     {
         var result = new Dictionary<int, List<ItemHit>>();
         var asked = Enumerable.Range(0, lines.Count)
-            .Where(index => ProcurementText.Tidy(lines[index].ManufacturerName) is not null && ProcurementText.Tidy(lines[index].PartNumber) is not null)
+            .Where(index => ManufacturerLookup.Names(lines[index].ManufacturerName, lines[index].Extras) && ProcurementText.Tidy(lines[index].PartNumber) is not null)
             .ToList();
         if (asked.Count == 0)
         {
             return result;
         }
 
-        var names = asked.Select(index => ProcurementText.Normalize(lines[index].ManufacturerName)).Distinct().ToList();
-        var makers = await ManufacturerNames.FindAsync(db, names, activeOnly: false, cancellationToken);
+        var makers = await ManufacturerLookup.CreateAsync(db, asked.Select(index => (lines[index].ManufacturerName, lines[index].Extras)), activeOnly: false, cancellationToken);
 
-        var makerIds = makers.Values.SelectMany(ids => ids).Distinct().ToList();
+        var makerIds = asked.SelectMany(index => makers.Find(lines[index].ManufacturerName, lines[index].Extras)).Distinct().ToList();
         if (makerIds.Count == 0)
         {
             return result;
@@ -202,9 +201,9 @@ internal sealed class RfqLineMatcher(IAdministrationDb db)
 
         foreach (var index in asked)
         {
-            var maker = makers.GetValueOrDefault(ProcurementText.Normalize(lines[index].ManufacturerName));
+            var maker = makers.Find(lines[index].ManufacturerName, lines[index].Extras);
             var part = ProcurementText.Normalize(lines[index].PartNumber);
-            if (maker is null)
+            if (maker.Count == 0)
             {
                 continue;
             }

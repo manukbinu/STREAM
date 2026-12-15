@@ -17,7 +17,11 @@ public abstract class RecordFileUploadController : ErpControllerBase
     public const long MaxRequestBytes = 11 * 1024 * 1024;
 
     /// <param name="onKept">What is answered when the file was taken. A file that is kept is answered with 201 Created; a file that is only read (a list to be loaded) says otherwise.</param>
-    protected async Task<IActionResult> ReceiveAsync<T>(RecordFileRules rules, Func<string?, string, byte[], Task<Result<T>>> keep, CancellationToken cancellationToken, Func<T, IActionResult>? onKept = null)
+    protected Task<IActionResult> ReceiveAsync<T>(RecordFileRules rules, Func<string?, string, byte[], Task<Result<T>>> keep, CancellationToken cancellationToken, Func<T, IActionResult>? onKept = null) =>
+        ReceiveAsync(rules, (purpose, fileName, content, _) => keep(purpose, fileName, content), cancellationToken, onKept);
+
+    /// <summary>As above, for a request that carries more than the file: <c>keep</c> is also handed the form, whose text parts it can read.</summary>
+    protected async Task<IActionResult> ReceiveAsync<T>(RecordFileRules rules, Func<string?, string, byte[], IFormCollection, Task<Result<T>>> keep, CancellationToken cancellationToken, Func<T, IActionResult>? onKept = null)
     {
         if (!Request.HasFormContentType)
         {
@@ -59,7 +63,7 @@ public abstract class RecordFileUploadController : ErpControllerBase
         }
 
         var purposes = form["purpose"];
-        return FromResult(await keep(purposes.Count == 1 ? purposes[0] : null, file.FileName, content), onKept ?? (stored => Created((string?)null, stored)));
+        return FromResult(await keep(purposes.Count == 1 ? purposes[0] : null, file.FileName, content, form), onKept ?? (stored => Created((string?)null, stored)));
     }
 }
 

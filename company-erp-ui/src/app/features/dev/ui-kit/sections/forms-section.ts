@@ -195,6 +195,47 @@ const SUPPLIERS: readonly LookupOption<number>[] = SUPPLIER_NAMES.map((label, in
 const matches = (term: string): readonly LookupOption<number>[] =>
   SUPPLIERS.filter((supplier) => supplier.label.toLowerCase().includes(term.trim().toLowerCase())).slice(0, 8);
 
+/** Manufacturers, by an ID and a name: a list too long to hold, which a multi-select asks the server for. Made up. */
+const MAKER_NAMES = [
+  'Acme Fasteners',
+  'Atlas Valves',
+  'Bluewater Pumps',
+  'Carrier Cooling',
+  'Cedar Gaskets',
+  'Crescent Bearings',
+  'Delta Flow Controls',
+  'Gulf Compressors',
+  'Harbour Hose',
+  'Horizon Filters',
+  'Indus Couplings',
+  'Keystone Seals',
+  'Lotus Cables',
+  'Northwind Motors',
+  'Oasis Strainers',
+  'Quayside Gauges',
+  'Summit Actuators',
+  'Zeta Valves',
+];
+const MAKERS: readonly SelectOption<number>[] = MAKER_NAMES.map((name, index) => ({
+  value: index + 1,
+  label: `${29010400 + index} · ${name}`,
+  description: ['AE', 'DE', 'IT', 'US'][index % 4],
+}));
+/** How many a server answers at most. */
+const MAKERS_AT_A_TIME = 8;
+
+const findMakers = (term: string): readonly SelectOption<number>[] =>
+  MAKERS.filter((maker) => maker.label.toLowerCase().includes(term.trim().toLowerCase())).slice(0, MAKERS_AT_A_TIME);
+
+interface ServerMultiCase {
+  readonly label: string;
+  readonly control: FormControl<readonly number[]>;
+  /** What the screen knows the values it holds are called. */
+  readonly held: readonly SelectOption<number>[];
+  readonly hint?: string;
+  readonly readonly?: boolean;
+}
+
 interface MultiCase {
   readonly label: string;
   readonly control: FormControl<readonly number[]>;
@@ -361,6 +402,7 @@ export class KitFormsSection {
 
   // --- multi-select ---
   protected readonly roles = ROLES;
+  protected readonly makers = MAKERS;
   protected readonly branches = BRANCHES;
   protected readonly statuses = STATUSES;
   protected readonly multiStates: readonly MultiCase[] = [
@@ -377,6 +419,28 @@ export class KitFormsSection {
     { label: 'Branches, more than fit', control: control<readonly number[]>(ALL_BRANCHES), options: BRANCHES, narrow: true, hint: 'The ones that do not fit are "+N more".' },
     { label: 'Offices with long names', control: control<readonly number[]>([1, 2, 3]), options: LONG_OFFICES, narrow: true, hint: 'Cut with an ellipsis; the tooltip has the whole name.' },
   ];
+  // --- multi-select that asks the server ---
+  /** A server that takes its time, as one does: what is asked comes back half a second later. */
+  protected readonly findManufacturers = (term: string): Observable<readonly SelectOption<number>[]> => timer(500).pipe(map(() => findMakers(term)));
+  /** One that fails the first time it is asked, and answers when it is asked again: the list says so, and offers to try again. */
+  private askedMakers = 0;
+  protected readonly findManufacturersAfterAFailure = (term: string): Observable<readonly SelectOption<number>[]> =>
+    this.askedMakers++ === 0 ? timer(400).pipe(switchMap(() => throwError(() => new Error('The server did not answer.')))) : timer(400).pipe(map(() => findMakers(term)));
+  protected readonly findNoManufacturers = (): Observable<readonly SelectOption<number>[]> => timer(300).pipe(map(() => []));
+  protected readonly serverMultiStates: readonly ServerMultiCase[] = [
+    { label: 'Manufacturers', control: control<readonly number[]>([]), held: [], hint: 'Open it, or type: the server is asked, and answers eight at most.' },
+    { label: 'Manufacturers, some chosen', control: control<readonly number[]>([3, 15]), held: [MAKERS[2], MAKERS[14]], hint: 'What is held is named by `chosenOptions`, with no question asked.' },
+    { label: 'A manufacturer nothing names', control: control<readonly number[]>([3, 404]), held: [MAKERS[2]], hint: 'The value is kept and shown as it is, so it can be seen and taken away.' },
+    { label: 'Manufacturers, read-only', control: control<readonly number[]>([1, 2]), held: [MAKERS[0], MAKERS[1]], readonly: true },
+  ];
+  protected readonly makersAfterAFailure = control<readonly number[]>([]);
+  protected readonly makersNothing = control<readonly number[]>([]);
+  protected readonly makersInOrder = control<readonly number[]>([18, 1]);
+
+  protected failMakersAgain(): void {
+    this.askedMakers = 0;
+  }
+
   protected readonly searchable = control<readonly number[]>([2, 11]);
   protected readonly withButtons = control<readonly number[]>([1]);
   protected readonly atMostThree = control<readonly number[]>([2, 4]);

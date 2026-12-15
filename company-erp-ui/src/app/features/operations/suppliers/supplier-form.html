@@ -123,8 +123,9 @@
             <erp-multi-select
               label="Manufacturers it deals in"
               formControlName="manufacturerIds"
-              [options]="manufacturerOptions()"
-              [loading]="manufacturersLoading()"
+              hint="Open the list and search by ID, name or other name."
+              [search]="findManufacturers"
+              [chosenOptions]="heldManufacturers"
             />
             <erp-multi-select
               label="Main groups and sub groups it deals in"

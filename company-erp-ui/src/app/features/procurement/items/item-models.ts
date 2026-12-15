@@ -1,3 +1,4 @@
+import type { ApprovalDetail } from '@erp/core';
 import type { GroupReference } from '../product-groups/product-group-models';
 
 /** An item as a row of the list. */
@@ -36,6 +37,14 @@ export interface ItemSupplier {
   readonly code: string;
 }
 
+/**
+ * A supplier named for an item, with what it is approved for there: one manufacturer, or local manufacture, each with a remark. Nothing at all is "not stated". The item's window
+ * changes this list with the item's own Save.
+ */
+export interface ItemSupplierDetail extends ItemSupplier {
+  readonly approvals: readonly ApprovalDetail[];
+}
+
 /** An item with everything that belongs to it. */
 export interface ItemDetail {
   readonly id: number;
@@ -53,11 +62,23 @@ export interface ItemDetail {
   readonly manufacturerPartNumber: string | null;
   readonly isActive: boolean;
   readonly customerCodes: readonly CustomerPartNumber[];
-  readonly suppliers: readonly ItemSupplier[];
+  readonly suppliers: readonly ItemSupplierDetail[];
   readonly isDeleted: boolean;
   readonly createdAt: string;
   readonly modifiedAt: string | null;
   readonly version: number;
+}
+
+/** What the form sends for what a supplier is approved for: the manufacturer (none is local manufacture) and the remark (none when there is nothing to say). */
+export interface ItemApprovalInput {
+  readonly manufacturerId: number | null;
+  readonly remarks: string | null;
+}
+
+/** What the form sends for a supplier named for the item, with the whole list of what it is approved for there (an empty one says it is not stated for any). */
+export interface ItemSupplierInput {
+  readonly supplierId: number;
+  readonly approvals: readonly ItemApprovalInput[];
 }
 
 /** What the form sends. The customers' part numbers and the suppliers are the whole lists: a row that is left out is removed. */
@@ -72,7 +93,8 @@ export interface ItemInput {
   readonly manufacturerPartNumber: string | null;
   readonly isActive: boolean;
   readonly customerCodes: readonly { readonly customerId: number; readonly materialNumber: string }[];
-  readonly supplierIds: readonly number[];
+  /** The suppliers named for the item, each with what it is approved for: the whole list, always sent. (The plain list of ids, `supplierIds`, is not sent any more: `suppliers` would win over it.) */
+  readonly suppliers: readonly ItemSupplierInput[];
 }
 
 /** Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer, else through its sub group, else through its main group. */
@@ -84,15 +106,10 @@ export interface ItemSupplierResolution {
   readonly suppliers: readonly ItemSupplier[];
 }
 
-/** A unit of measure, a manufacturer, a customer and a supplier as the item's form offers them. (The groups are the product groups' own options.) */
+/** A unit of measure, a customer and a supplier as the item's form offers them. (The groups are the product groups' own options, and a manufacturer is asked of the server as the person types.) */
 export interface UnitChoice {
   readonly id: number;
   readonly code: string;
-  readonly name: string;
-}
-
-export interface ManufacturerChoice {
-  readonly id: number;
   readonly name: string;
 }
 

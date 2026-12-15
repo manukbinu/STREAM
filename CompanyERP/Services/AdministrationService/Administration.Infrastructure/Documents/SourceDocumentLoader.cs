@@ -29,8 +29,6 @@ internal sealed class SourceDocumentLoader : ISourceDocumentLoader
     internal const long MaxCells = 400_000;
     internal const long MaxUnpackedBytes = 200L * 1024 * 1024;
 
-    private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(30);
-
     static SourceDocumentLoader()
     {
         // The old Excel format (.xls) keeps its text in code pages that .NET does not know until they are registered.
@@ -40,9 +38,13 @@ internal sealed class SourceDocumentLoader : ISourceDocumentLoader
     /// <summary>Raised inside the reading thread when a limit is passed; becomes <see cref="SourceDocumentErrors.TooLarge"/>.</summary>
     private sealed class TooLargeException : Exception;
 
-    public async Task<Result<SourceDocument>> LoadAsync(string fileName, string contentType, byte[] content, CancellationToken cancellationToken)
+    public Task<Result<SourceDocument>> LoadAsync(string fileName, string contentType, byte[] content, CancellationToken cancellationToken) =>
+        LoadAsync(fileName, contentType, content, SourceLimits.Rfq, cancellationToken);
+
+    public async Task<Result<SourceDocument>> LoadAsync(string fileName, string contentType, byte[] content, SourceLimits limits, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(limits);
 
         if (contentType is not (Pdf or Xls or Xlsx))
         {
@@ -52,8 +54,8 @@ internal sealed class SourceDocumentLoader : ISourceDocumentLoader
         try
         {
             // The libraries are synchronous. They run on a thread of the pool, and the request stops waiting for them after the limit (what they were doing ends with them).
-            var work = Task.Run(() => contentType == Pdf ? ReadPdf(fileName, content) : ReadWorkbook(fileName, contentType, content), CancellationToken.None);
-            return await work.WaitAsync(TimeLimit, cancellationToken);
+            var work = Task.Run(() => contentType == Pdf ? ReadPdf(fileName, content) : ReadWorkbook(fileName, contentType, content, limits), CancellationToken.None);
+            return await work.WaitAsync(limits.TimeLimit, cancellationToken);
         }
         catch (TimeoutException)
         {
@@ -111,7 +113,7 @@ internal sealed class SourceDocumentLoader : ISourceDocumentLoader
 
     private static double Middle(Word word) => (word.BoundingBox.Top + word.BoundingBox.Bottom) / 2;
 
-    private static SourceDocument ReadWorkbook(string fileName, string contentType, byte[] content)
+    private static SourceDocument ReadWorkbook(string fileName, string contentType, byte[] content, SourceLimits limits)
     {
         // A workbook of the new format is a zip: one that unpacks to more than any RFQ could is not read.
         if (contentType == Xlsx)
@@ -138,12 +140,12 @@ internal sealed class SourceDocumentLoader : ISourceDocumentLoader
             var rows = new List<IReadOnlyList<SourceCell>>();
             while (reader.Read())
             {
-                if (rows.Count >= MaxRows)
+                if (rows.Count >= limits.MaxRows)
                 {
                     throw new TooLargeException();
                 }
 
-                var columns = Math.Min(reader.FieldCount, MaxColumns);
+                var columns = Math.Min(reader.FieldCount, limits.MaxColumns);
                 var row = new SourceCell[columns];
                 for (var column = 0; column < columns; column++)
                 {
@@ -151,7 +153,7 @@ internal sealed class SourceDocumentLoader : ISourceDocumentLoader
                 }
 
                 cells += columns;
-                if (cells > MaxCells)
+                if (cells > limits.MaxCells)
                 {
                     throw new TooLargeException();
                 }

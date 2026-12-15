@@ -95,16 +95,27 @@ describe('the records of Procurement that can be brought back', () => {
     expect(fieldsOf('units-of-measure', { ...row, aliases: [] })['Other names']).toBeNull();
   });
 
-  it('say a manufacturer by its name, and in the list whether it was in use', () => {
-    const manufacturer = { name: 'Acme Fasteners', countryCode: 'DE', aliases: ['Acme'], isActive: false };
+  it('say a manufacturer by its ID and then its name, and in the list whether it was in use', () => {
+    const manufacturer = { code: '29010420', name: 'Acme Fasteners', countryCode: 'DE', aliases: ['Acme'], isActive: false };
 
     const type = typeOf('manufacturers');
-    expect(type.codeOf(manufacturer as unknown as DeletedRow)).toBe(manufacturer.name);
-    expect(type.nameOf(manufacturer as unknown as DeletedRow)).toBe(manufacturer.name);
-    expect(type.columns?.first).toBe('Name');
+    expect(type.codeOf(manufacturer as unknown as DeletedRow)).toBe('29010420 · Acme Fasteners');
+    expect(type.nameOf(manufacturer as unknown as DeletedRow)).toBe('29010420 · Acme Fasteners');
+    expect(type.columns?.first).toBe('ID and name');
     expect(type.columns?.second).toBe('Was active');
     expect(type.columns?.secondOf(manufacturer as unknown as DeletedRow)).toBe(manufacturer.isActive ? 'Yes' : 'No');
-    expect(fieldsOf('manufacturers', manufacturer)).toEqual({ Name: 'Acme Fasteners', Country: 'Germany', 'Other names': 'Acme', 'Was active': 'No' });
+    expect(fieldsOf('manufacturers', manufacturer)).toEqual({ 'Manufacturer ID': '29010420', Name: 'Acme Fasteners', Country: 'Germany', 'Other names': 'Acme', 'Was active': 'No' });
+  });
+
+  it('say a manufacturer that has no ID by its name alone', () => {
+    const manufacturer = { code: null, name: 'Acme Fasteners', countryCode: 'DE', aliases: [], isActive: true };
+
+    const type = typeOf('manufacturers');
+    expect(type.codeOf(manufacturer as unknown as DeletedRow)).toBe('Acme Fasteners');
+    expect(type.nameOf(manufacturer as unknown as DeletedRow)).toBe('Acme Fasteners');
+    expect(fieldsOf('manufacturers', manufacturer)['Manufacturer ID']).toBeNull();
+    // A record the server sent before it had IDs says none at all: the same.
+    expect(type.codeOf({ name: 'Old', countryCode: null, aliases: [], isActive: true } as unknown as DeletedRow)).toBe('Old');
   });
 
   it('say a item group by its number and description, with the groups it sat under, and in the list by its number first', () => {

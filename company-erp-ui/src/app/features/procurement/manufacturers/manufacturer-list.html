@@ -15,7 +15,7 @@
       erpListFilters
       label="Filter manufacturers"
       searchLabel="Search manufacturers"
-      searchPlaceholder="Name or other name"
+      searchPlaceholder="ID, name or other name"
       [search]="query.search()"
       (searchChange)="query.setSearch($event)"
       [activeCount]="query.activeFilterCount()"
@@ -37,6 +37,9 @@
       [emptyTitle]="query.activeFilterCount() > 0 ? 'No manufacturer matches' : 'No manufacturers yet'"
       [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filter, or clear them.' : emptyText('Add the first manufacturer.')"
     >
+      <erp-column id="code" header="Manufacturer ID" sortable width="fit">
+        <ng-template erpCell let-row>{{ row.code }}</ng-template>
+      </erp-column>
       <erp-column id="name" header="Name" sortable primary>
         <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.name }}</erp-record-link></ng-template>
       </erp-column>
@@ -54,7 +57,7 @@
       </erp-column>
       <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
         <ng-template erpCell let-row>
-          <erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="act($event, row)" />
+          <erp-row-actions [actions]="actionsOf(row)" [context]="label(row)" (action)="act($event, row)" />
         </ng-template>
       </erp-column>
 
