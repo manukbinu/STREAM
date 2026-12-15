@@ -146,6 +146,12 @@ public sealed class AdministrationDbContext(
 
     public DbSet<RfqFile> RfqFiles => Set<RfqFile>();
 
+    public DbSet<RfqBid> RfqBids => Set<RfqBid>();
+
+    public DbSet<RfqPrincipal> RfqPrincipals => Set<RfqPrincipal>();
+
+    public DbSet<RfqBidDocument> RfqBidDocuments => Set<RfqBidDocument>();
+
     public DbSet<RfqEnquiry> RfqEnquiries => Set<RfqEnquiry>();
 
     public DbSet<RfqEnquiryLine> RfqEnquiryLines => Set<RfqEnquiryLine>();

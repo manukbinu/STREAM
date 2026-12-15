@@ -4,6 +4,10 @@
     <erp-alert class="notice" tone="info">{{ why }}</erp-alert>
   }
 
+  @if (bidNotice(); as words) {
+    <erp-alert class="notice" tone="info">{{ words }}</erp-alert>
+  }
+
   @if (problem().length > 0) {
     <erp-alert class="notice" tone="danger" dismissible (dismissed)="problem.set([])">
       @for (message of problem(); track $index) {
@@ -91,6 +95,54 @@
       </ng-template>
     </erp-tab>
 
+    <erp-tab id="technical" label="Technical details" icon="ruler" [error]="technicalInvalid()">
+      <ng-template erpTabContent>
+        <erp-rfq-technical-details
+          [group]="form.controls.bid"
+          [editable]="bidEditable()"
+          [documents]="bidDocuments()"
+          [saved]="bidBaseline().documents"
+          [fileUrl]="bidFileUrl()"
+          [upload]="uploadBid"
+          (documentsChange)="setBidDocuments($event)"
+        />
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="icv" label="Bidder ICV" icon="factory" [error]="icvInvalid()">
+      <ng-template erpTabContent>
+        <erp-rfq-bidder-icv
+          [group]="form.controls.bid"
+          [editable]="bidEditable()"
+          [documents]="bidDocuments()"
+          [saved]="bidBaseline().documents"
+          [fileUrl]="bidFileUrl()"
+          [upload]="uploadBid"
+          (documentsChange)="setBidDocuments($event)"
+        />
+      </ng-template>
+    </erp-tab>
+
+    @if (principalVisible()) {
+      <erp-tab id="principal" label="Principal documents" icon="folder-tree" [badge]="principalDocuments().length || undefined" [error]="principalInvalid()">
+        <ng-template erpTabContent>
+          <erp-rfq-principal-documents
+            [group]="form.controls.principal"
+            [status]="principalStatus()"
+            [failure]="principalFailure()"
+            [editable]="principalEditable()"
+            [documents]="principalDocuments()"
+            [saved]="principalSaved()"
+            [fileUrl]="principalFileUrl()"
+            [documentTypes]="documentTypes()"
+            [upload]="uploadPrincipal"
+            (documentsChange)="setPrincipalDocuments($event)"
+            (retry)="retryPrincipal()"
+          />
+        </ng-template>
+      </erp-tab>
+    }
+
     @if (suppliersOf(); as rfq) {
       <erp-tab id="suppliers" label="Suppliers" icon="handshake">
         <ng-template erpTabContent>
@@ -103,7 +155,7 @@
 
 @if (reading()) {
   <!-- Asked for editing, and it cannot be changed (it was sent in for approval since the list was drawn, or a link has gone stale): the same
-       window, with every field switched off and nothing to save, and a way to close it. -->
+       window, with every field of the RFQ switched off. What can still be changed is its bid (docs/adr/0059), which has a Save of its own, and a way to close it. -->
   <div class="reading" [formGroup]="form">
     <ng-container [ngTemplateOutlet]="content" />
   </div>
@@ -117,11 +169,22 @@
         <erp-button icon="undo-2" [loading]="acting() === 'return'" [disabled]="acting() !== null" (action)="sendBack()">Return</erp-button>
         <erp-button icon="check" [loading]="acting() === 'approve'" [disabled]="acting() !== null" (action)="approve()">Approve</erp-button>
       }
-      <erp-button variant="primary" [disabled]="acting() !== null" (action)="context.modal.requestClose()">Close</erp-button>
+      @if (canSaveBid()) {
+        <erp-button
+          icon="save"
+          [variant]="bidTabShown() ? 'primary' : 'secondary'"
+          [loading]="acting() === 'bid'"
+          [disabled]="acting() !== null || !bidDirty()"
+          (action)="saveBidDetails()"
+        >
+          Save bid details
+        </erp-button>
+      }
+      <erp-button [variant]="canSaveBid() && bidTabShown() ? 'secondary' : 'primary'" [disabled]="acting() !== null" (action)="context.modal.requestClose()">Close</erp-button>
     </erp-form-actions>
   </ng-template>
 } @else {
-  <erp-form-modal [form]="form" [save]="save" [canEdit]="canEdit()" (editRequested)="context.requestEdit()">
+  <erp-form-modal [form]="form" [save]="save" [canEdit]="canOpenForEditing()" (editRequested)="context.requestEdit()">
     <ng-container [ngTemplateOutlet]="content" />
 
     <!-- The window's own actions, raised beside Save (which stays the one filled action). Each is one element, which is how the form modal finds it. -->

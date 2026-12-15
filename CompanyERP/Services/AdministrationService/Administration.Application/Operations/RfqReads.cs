@@ -304,6 +304,7 @@ internal static class RfqReads
             rfq.IsDeleted,
             rfq.CreatedAt,
             rfq.ModifiedAt,
-            version);
+            version,
+            await RfqBidReads.BidAsync(db, id, rfq.IsDeleted, cancellationToken));
     }
 }

@@ -6,7 +6,7 @@ import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
-import { rfqDetail, rfqLineDetail, submittedRfq } from '../../../../testing/rfq';
+import { bidApi, rfqDetail, rfqLineDetail, submittedRfq } from '../../../../testing/rfq';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
 import { RfqForm } from './rfq-form';
 import type { RfqDetail } from './rfq-models';
@@ -59,6 +59,7 @@ describe('RfqForm: adding the missing items', () => {
             units: () => of([]),
             productGroups: () => of([]),
             nextItemCode: () => of(null),
+            ...bidApi(),
           },
         },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },

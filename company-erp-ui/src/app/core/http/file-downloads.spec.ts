@@ -166,4 +166,59 @@ describe('FileDownloads', () => {
       expect(open).not.toHaveBeenCalled();
     });
   });
+
+  describe('view', () => {
+    it.each([
+      ['a PDF', 'application/pdf'],
+      ['a PNG picture', 'image/png'],
+      ['a JPEG picture', 'image/jpeg'],
+      ['a WebP picture', 'image/webp'],
+    ])('shows %s in a tab of its own', async (_name, type) => {
+      const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+      const answer = downloads().view('/api/v1/x/file', 'Document');
+      http().expectOne('/api/v1/x/file').flush(new Blob(['x'], { type }));
+
+      expect(await answer).toBe('opened');
+      expect(open).toHaveBeenCalledWith('blob:file-1', '_blank');
+      expect(clicked).toEqual([]);
+      vi.advanceTimersByTime(60_000);
+      expect(revoked).toEqual(['blob:file-1']);
+    });
+
+    it.each([
+      ['a Word file', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+      ['an Excel file', 'application/vnd.ms-excel'],
+      ['a .zip', 'application/zip'],
+      ['a picture a tab might run', 'image/svg+xml'],
+      ['a page', 'text/html'],
+      ['something with no kind at all', ''],
+    ])('saves %s and opens no tab, whatever it is called', async (_name, type) => {
+      const open = vi.spyOn(window, 'open');
+      const answer = downloads().view('/api/v1/x/file', 'Document');
+      http().expectOne('/api/v1/x/file').flush(new Blob(['x'], { type }), { headers: { 'Content-Disposition': 'attachment; filename="RFQ-26-00001 Price breakdown.xlsx"' } });
+
+      expect(await answer).toBe('saved');
+      expect(open).not.toHaveBeenCalled();
+      expect(clicked.map((link) => link.download)).toEqual(['RFQ-26-00001 Price breakdown.xlsx']);
+    });
+
+    it('saves a file the browser would not let a tab open, under the name the server gave it, else the fallback', async () => {
+      vi.spyOn(window, 'open').mockReturnValue(null);
+      const answer = downloads().view('/api/v1/x/file', 'Document.pdf');
+      http().expectOne('/api/v1/x/file').flush(pdf());
+
+      expect(await answer).toBe('saved');
+      expect(clicked.map((link) => link.download)).toEqual(['Document.pdf']);
+    });
+
+    it('shows nothing when the server refuses', async () => {
+      const open = vi.spyOn(window, 'open');
+      const answer = downloads().view('/api/v1/x/file', 'Document');
+      http().expectOne('/api/v1/x/file').flush(new Blob(['no']), { status: 403, statusText: 'Forbidden' });
+
+      await expect(answer).rejects.toBeTruthy();
+      expect(open).not.toHaveBeenCalled();
+      expect(clicked).toEqual([]);
+    });
+  });
 });

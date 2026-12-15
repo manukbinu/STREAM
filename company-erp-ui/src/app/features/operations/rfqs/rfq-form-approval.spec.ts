@@ -6,7 +6,7 @@ import { Subject, lastValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
-import { rfqDetail, rfqReading, submittedRfq } from '../../../../testing/rfq';
+import { bidApi, rfqDetail, rfqReading, submittedRfq } from '../../../../testing/rfq';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
 import { RfqForm } from './rfq-form';
 import type { RfqDetail } from './rfq-models';
@@ -55,6 +55,7 @@ describe('RfqForm: submitting, approving and returning', () => {
             units: () => of([]),
             productGroups: () => of([]),
             nextItemCode: () => of(null),
+            ...bidApi(),
           },
         },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
@@ -123,7 +124,7 @@ describe('RfqForm: submitting, approving and returning', () => {
       await closeAll();
       allowed = () => true;
       await open('view', submittedRfq());
-      expect(buttons()).toEqual(['Close']);
+      expect(buttons()).toEqual(['Edit', 'Close']);
     });
 
     it('hands over an RFQ that has nothing unsaved at once, with the version it was opened at, and shows it as the server says it is now', async () => {
@@ -138,7 +139,7 @@ describe('RfqForm: submitting, approving and returning', () => {
       expect(hasText('Waiting for approval by Buyers.')).toBe(true);
       expect(hasText('Submitted by Aisha Khan on 12 December 2026')).toBe(true);
       expect(toasts()).toEqual(['Submitted for approval']);
-      expect(buttons()).toEqual(['Close']);
+      expect(buttons()).toEqual(['Edit', 'Close']);
       // The list that opened the window loads again, while the window stays open.
       expect(saved).toHaveBeenCalledWith(expect.objectContaining({ status: 'submitted', version: 42 }));
     });
@@ -149,7 +150,7 @@ describe('RfqForm: submitting, approving and returning', () => {
 
       buttonByName(dialog(), 'Submit for approval').click();
 
-      await vi.waitFor(() => expect(buttons()).toEqual(['Close']));
+      await vi.waitFor(() => expect(buttons()).toEqual(['Save bid details', 'Close']));
       expect(field('Title').disabled).toBe(true);
       expect(hasText('This RFQ is waiting for approval, so it cannot be changed.')).toBe(true);
       expect(() => buttonByName(dialog(), 'Save')).toThrow();
@@ -302,13 +303,13 @@ describe('RfqForm: submitting, approving and returning', () => {
     it('are offered to a person in the role that approves it, in a window that reads it, before Close', async () => {
       await open('view', waiting());
 
-      expect(buttons()).toEqual(['Return', 'Approve', 'Close']);
+      expect(buttons()).toEqual(['Return', 'Approve', 'Edit', 'Close']);
     });
 
     it('are offered in a window that was asked for editing too: it reads the RFQ, and has them beside Close', async () => {
       await open('edit', waiting());
 
-      expect(buttons()).toEqual(['Return', 'Approve', 'Close']);
+      expect(buttons()).toEqual(['Return', 'Approve', 'Save bid details', 'Close']);
     });
 
     it('are offered to a person who may only see RFQs: the role decides, not a permission', async () => {
@@ -320,7 +321,7 @@ describe('RfqForm: submitting, approving and returning', () => {
 
     it('are not offered to anybody else, whatever else they may do, nor for an RFQ that is not waiting', async () => {
       await open('view', submittedRfq({ canApprove: false }));
-      expect(buttons()).toEqual(['Close']);
+      expect(buttons()).toEqual(['Edit', 'Close']);
 
       await closeAll();
       await open('view', rfqDetail({ canApprove: true }));
@@ -334,7 +335,7 @@ describe('RfqForm: submitting, approving and returning', () => {
       buttonByName(dialog(), 'Approve').click();
 
       await vi.waitFor(() => expect(approve).toHaveBeenCalledWith(7));
-      await vi.waitFor(() => expect(buttons()).toEqual(['Close']));
+      await vi.waitFor(() => expect(buttons()).toEqual(['Edit', 'Close']));
       expect(hasText('Approved by Omar Said on 12 December 2026')).toBe(true);
       expect(hasText('This RFQ is approved, so it cannot be changed.')).toBe(true);
       expect(toasts()).toEqual(['RFQ approved']);
@@ -394,7 +395,7 @@ describe('RfqForm: submitting, approving and returning', () => {
 
       await vi.waitFor(() => expect(alerts()).toEqual(['This RFQ is not waiting for approval any more.']));
       await vi.waitFor(() => expect(hasText('Approved by Omar Said')).toBe(true));
-      expect(buttons()).toEqual(['Close']);
+      expect(buttons()).toEqual(['Edit', 'Close']);
     });
   });
 

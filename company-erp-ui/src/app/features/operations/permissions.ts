@@ -11,10 +11,16 @@ const records = (page: string) => ({
 });
 
 const RFQ = 'operations.activity.rfqs.rfq';
+const PRINCIPAL_DOCUMENTS = 'operations.activity.rfqs.principal-documents';
 
 export const OPERATIONS_PERMISSIONS = {
   /** An RFQ has the actions of a record and three more: sending its enquiries, and making it (and the list of RFQs) into a file to print or to keep. */
   rfq: { ...records(RFQ), send: `${RFQ}.send`, export: `${RFQ}.export`, print: `${RFQ}.print` },
+  /**
+   * The principal's documents of an RFQ (docs/adr/0059): a right of its own, because they say who the principal is and what it quoted. It is the right to see the tab and to
+   * change what is in it; the screen still opens an RFQ for changing only for a person who may edit RFQs.
+   */
+  principalDocuments: { view: `${PRINCIPAL_DOCUMENTS}.view`, edit: `${PRINCIPAL_DOCUMENTS}.edit` },
   customer: records('operations.basic.customers.customer'),
   supplier: records('operations.basic.suppliers.supplier'),
   paymentSchedule: records('operations.basic.payment-schedules.payment-schedule'),

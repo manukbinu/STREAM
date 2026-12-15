@@ -6,14 +6,32 @@ import { firstValueFrom } from 'rxjs';
 import { fileRefusal } from './file-refusal';
 import type { DocumentRow, DocumentTypeChoice, SendFile } from './record-rows';
 
+/**
+ * What a record that keeps documents differently asks of the dialog. A customer and a supplier ask for none of it: a document there has a type, an expiry date, a file and a remark,
+ * and takes a PDF, a picture or an Office file. An RFQ's principal documents have no date and no remark, take a .zip too, and are never shown by the name of the file.
+ */
+export interface DocumentDialogOptions {
+  /** Asks for the expiry date. Default: yes. */
+  readonly expiry?: boolean;
+  /** Asks for remarks. Default: yes. */
+  readonly remarks?: boolean;
+  /** The endings of the files it takes, as the file box reads them. Default: a PDF, a picture or an Office file. */
+  readonly accept?: string;
+  /** What is said under the file box. Default: what a customer's or supplier's document takes. */
+  readonly fileHint?: string;
+  /** Never says what a stored file is called: its name is not for the screen to show. Default: it is shown. */
+  readonly hideFileName?: boolean;
+}
+
 /** What the dialog is opened with: the document to change, or null for a new one, the types that can be chosen, and how a file is sent. */
-export interface DocumentDialogData {
+export interface DocumentDialogData extends DocumentDialogOptions {
   readonly document: DocumentRow | null;
   readonly types: readonly DocumentTypeChoice[];
   readonly upload: SendFile;
 }
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
+const FILE_HINT = 'PDF, an image, or a Word, Excel or PowerPoint file.';
 
 /**
  * One row of the documents table. Its Save sends the file and puts the row in the table; the record's own Save keeps it, and a file whose
@@ -26,24 +44,33 @@ const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
     <erp-form-modal [form]="form" [save]="save">
       <erp-form-grid>
         <erp-select label="Document type" formControlName="documentTypeId" [options]="types()" required />
-        <erp-date-picker label="Expiry date" formControlName="expiryDate" />
+        @if (showExpiry) {
+          <erp-date-picker label="Expiry date" formControlName="expiryDate" />
+        }
         <erp-file-upload
           erpFormSpan="full"
           label="Attachment"
           formControlName="file"
           [accept]="accept"
-          [currentName]="data.document?.file?.fileName"
+          [currentName]="currentName"
           [required]="data.document === null"
-          hint="PDF, an image, or a Word, Excel or PowerPoint file."
+          [hint]="fileHint"
         />
-        <erp-textarea erpFormSpan="full" label="Remarks" formControlName="remarks" [rows]="2" [maxlength]="500" />
+        @if (showRemarks) {
+          <erp-textarea erpFormSpan="full" label="Remarks" formControlName="remarks" [rows]="2" [maxlength]="500" />
+        }
       </erp-form-grid>
     </erp-form-modal>
   `,
 })
 export class DocumentDialog {
   protected readonly data = injectModal<DocumentDialogData>().data;
-  protected readonly accept = ACCEPT;
+  protected readonly accept = this.data.accept ?? ACCEPT;
+  protected readonly fileHint = this.data.fileHint ?? FILE_HINT;
+  protected readonly showExpiry = this.data.expiry ?? true;
+  protected readonly showRemarks = this.data.remarks ?? true;
+  /** The name of the file that is attached already, shown while no other is chosen: not for a record that does not say what its files are called. */
+  protected readonly currentName = this.data.hideFileName === true ? undefined : this.data.document?.file?.fileName;
 
   /** The types offered, and the one the row already has even if it is no longer offered. */
   protected readonly types = computed<readonly SelectOption<number>[]>(() => {

@@ -113,6 +113,13 @@ public sealed class ManifestTests
         // The RFQ is the one page that can also be sent: it has the usual actions of a page of records and the one to send it on (docs/adr/0044).
         Manifest("operations").Nodes().Single(node => node.Code == "operations.activity.rfqs.rfq").Actions
             .ShouldBe(["view", "create", "edit", "delete", "restore", "send", "export", "print"]);
+
+        // The principal documents of an RFQ's bid are a tab of its window with a right of its own, to see and to change (docs/adr/0059): under the RFQ menu, and no menu of their own.
+        var principal = Manifest("operations").Nodes().Single(node => node.Code == PermissionCodes.Operations.Activity.Rfqs.PrincipalDocuments.Page);
+        principal.Actions.ShouldBe(["view", "edit"]);
+        principal.ParentCode.ShouldBe(PermissionCodes.Operations.Activity.Rfqs.Menu);
+        principal.Route.ShouldBeNull();
+        nodes.Where(node => node.ParentCode == PermissionCodes.Operations.Activity.Rfqs.Menu).Select(node => node.Name).ShouldBe(["RFQ", "Principal documents"]);
     }
 
     [Fact]
@@ -341,9 +348,10 @@ public sealed class ManifestTests
     [Fact]
     public void The_pages_without_a_route_are_the_tabs_of_a_record_and_nothing_else()
     {
-        // A user's access and a role's permissions open inside the user's and the role's record (docs/adr/0015): permissions to give apart, not places to go.
+        // A user's access and a role's permissions open inside the user's and the role's record (docs/adr/0015), and an RFQ's principal documents inside the RFQ's window (docs/adr/0059):
+        // permissions to give apart, not places to go.
         AllNodes().Where(node => node.Type == ManifestNodeType.Page && node.Route is null).Select(node => node.Code).Order().ToList().ShouldBe(
-            [PermissionCodes.Administration.Basic.Roles.Permissions.Page, PermissionCodes.Administration.Basic.Users.Access.Page]);
+            [PermissionCodes.Administration.Basic.Roles.Permissions.Page, PermissionCodes.Administration.Basic.Users.Access.Page, PermissionCodes.Operations.Activity.Rfqs.PrincipalDocuments.Page]);
     }
 
     [Fact]

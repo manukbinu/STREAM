@@ -318,6 +318,16 @@ public static class PermissionCodes
                     public const string Export = Page + ".export";
                     public const string Print = Page + ".print";
                 }
+
+                /// <summary>
+                /// The principal documents of an RFQ's bid (docs/adr/0059): a tab of the RFQ's window, not a page of its own, with a right of its own because what a principal quoted says who the supplier is.
+                /// </summary>
+                public static class PrincipalDocuments
+                {
+                    public const string Page = "operations.activity.rfqs.principal-documents";
+                    public const string View = Page + ".view";
+                    public const string Edit = Page + ".edit";
+                }
             }
         }
 
@@ -512,7 +522,8 @@ public static class PermissionManifests
     public static PermissionManifest Hr { get; } = NotYetDefined("hr", "HR", "users");
 
     /// <summary>
-    /// Operations: Basic holds the customer, the supplier and the three lists their records pick from; Activity holds the RFQ (docs/adr/0044); Settings holds which of those
+    /// Operations: Basic holds the customer, the supplier and the three lists their records pick from; Activity holds the RFQ (docs/adr/0044) and, as a right of its own and no page, the principal documents of
+    /// its bid (docs/adr/0059); Settings holds which of those
     /// lists each branch keeps to itself (docs/adr/0041), the role that approves RFQs (docs/adr/0046) and a page for each person's own mail, the address and mail server their
     /// enquiries go out from (docs/adr/0048, 0054). Report has no menus yet.
     /// </summary>
@@ -530,7 +541,8 @@ public static class PermissionManifests
                 Node.Page("document-type", "Document Type", PermissionActions.Records).Route("/operations/document-types")).Icon("file-text")).Icon("layers"),
         Node.Section("activity", "Activity",
             Node.Menu("rfqs", "RFQ",
-                Node.Page("rfq", "RFQ", PermissionActions.Sendable).Route("/operations/rfqs")).Icon("file-question")).Icon("clock"),
+                Node.Page("rfq", "RFQ", PermissionActions.Sendable).Route("/operations/rfqs"),
+                Node.Page("principal-documents", "Principal documents", PermissionActions.Settings)).Icon("file-question")).Icon("clock"),
         Node.Section("report", "Report").Icon("table"),
         Node.Section("settings", "Settings",
             Node.Menu("branch-settings", "Branch-wise Settings",

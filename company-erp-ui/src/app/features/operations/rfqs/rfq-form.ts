@@ -1,7 +1,16 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, FormSubmittedEvent, ReactiveFormsModule, Validators, type ValidationErrors, type ValidatorFn } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  FormSubmittedEvent,
+  ReactiveFormsModule,
+  Validators,
+  type AbstractControl,
+  type ValidationErrors,
+  type ValidatorFn,
+} from '@angular/forms';
 import { ApiError } from '@erp/core';
 import { saveRecord, textOrNull, trimmed } from '@erp/core/records';
 import {
@@ -33,20 +42,52 @@ import {
   type FormSaveResult,
   type SelectOption,
 } from '@erp/ui';
-import { catchError, filter, firstValueFrom, of } from 'rxjs';
+import { catchError, filter, firstValueFrom, map, of } from 'rxjs';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
+import type { DocumentTypeChoice } from '../record-parts/record-rows';
 import { OUT_OF_DATE, approvalNote, instant, refusalWords } from './rfq-approval';
+import { RfqBidderIcv } from './rfq-bidder-icv';
+import {
+  BID_VALIDATION_MESSAGES,
+  EMPTY_BID,
+  EMPTY_PRINCIPAL,
+  bidFormValueOf,
+  bidInputOf,
+  principalFormValueOf,
+  principalInputOf,
+  validDays,
+  validPercent,
+  type BiddingAs,
+  type IcvType,
+  type PrincipalStructure,
+  type RfqBid,
+  type RfqBidDocument,
+  type RfqBidDocumentKind,
+  type RfqPrincipal,
+  type RfqPrincipalDocument,
+  type YesPartialNo,
+} from './rfq-bid-models';
 import { RfqFiles } from './rfq-files';
 import { RfqImportPanel } from './rfq-import-panel';
 import type { RfqEnquiryPlan } from './rfq-enquiry-models';
 import { RfqLines } from './rfq-lines';
 import { RfqNewItems, type NewItemsOutcome } from './rfq-new-items';
+import { RfqPrincipalDocuments, type PrincipalStatus } from './rfq-principal-documents';
 import { RfqSuppliers, type RfqIdentity } from './rfq-suppliers';
+import { RfqTechnicalDetails } from './rfq-technical-details';
 import { canChange, lineInputOf, lineRowOf, rfqStatus, type CustomerChoice, type RfqDetail, type RfqFile, type RfqInput, type RfqLineRow } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
 
 /** The fields of the first tab, for marking it when one of them is wrong. */
 const DETAIL_FIELDS = ['customerId', 'customerRfqNumber', 'rfqDate', 'title', 'buyerName', 'buyerEmail', 'currency', 'incoterm', 'incotermPlace', 'shipTo', 'remarks'] as const;
+
+/** The fields of the tabs of the bid, for marking a tab when one of them is wrong. */
+const TECHNICAL_FIELDS = ['biddingAs', 'hasTechnicalDeviation', 'bidValidityDays', 'specialInstructions'] as const;
+const ICV_FIELDS = ['bidderIcvType', 'bidderIcvScore', 'icvCertificateExpiry', 'isLocalManufacturer', 'prequalification', 'localSourcing'] as const;
+const PRINCIPAL_FIELDS = ['icvType', 'structure', 'icvScore'] as const;
+
+/** Where the bid's tabs and the principal's are, for the footer of a window whose RFQ cannot be changed: Save bid details is the filled button while one of them is shown. */
+const BID_TABS: readonly string[] = ['technical', 'icv', 'principal'];
 
 /** Three letters, whatever their case: the server keeps them in capitals. */
 const currencyCode: ValidatorFn = (control): ValidationErrors | null => {
@@ -105,14 +146,56 @@ export function sayAboutLines(result: FormSaveRefusal): { readonly result: FormS
 }
 
 /**
- * An RFQ, in the whole window: its details on the first tab, the lines the customer asked for on the second, their files on the third. It is
- * added, changed while it is a draft or has been returned, and only looked at once it is waiting for approval, approved or sent; a sentence says
- * why. A supplier is shown by its ID and by nothing else, anywhere in it.
+ * What the server says about a part of the bid, put where the window can place it: a field of the part is named by its path (`bid.bidValidityDays`), so that the form finds the
+ * control in its group; what is about the documents as a whole has no field to stand beside, and is a sentence of its own in the alert above the tabs.
+ */
+export function placeOnPart(result: FormSaveRefusal, part: 'bid' | 'principal'): FormSaveRefusal {
+  if (result.fieldErrors === undefined) {
+    return result;
+  }
+
+  const placed: Record<string, readonly string[]> = {};
+  const add = (place: string, messages: readonly string[]): void => {
+    placed[place] = [...(placed[place] ?? []), ...messages];
+  };
+  for (const [name, messages] of Object.entries(result.fieldErrors)) {
+    if (/^(documentIds?|documents)(?:[.[]|$)/i.test(name)) {
+      add(part === 'bid' ? 'The documents' : 'The principal documents', messages);
+    } else {
+      add(`${part}.${name}`, messages);
+    }
+  }
+  return { ok: false, message: result.message, fieldErrors: placed };
+}
+
+/** What was kept when a later part of a save is refused: said first, so that nobody saves the same RFQ twice or wonders what happened to what they typed. */
+function keptWords(rfq: boolean, bid: boolean): string | null {
+  if (rfq && bid) {
+    return 'The RFQ and its bid details were saved';
+  }
+  if (rfq) {
+    return 'The RFQ was saved';
+  }
+  return bid ? 'The bid details were saved' : null;
+}
+
+/**
+ * An RFQ, in the whole window: its details on the first tab, the lines the customer asked for on the second, their files on the third, and the company's answers to the
+ * customer's bid sheet on the next: the technical details, the bidder ICV and (for a person who may see them) the principal documents (docs/adr/0059). It is added, changed while
+ * it is a draft or has been returned, and only looked at once it is waiting for approval, approved or sent; a sentence says why. A supplier is shown by its ID and by nothing else,
+ * anywhere in it.
  *
  * The lines and the files are kept whole by the form and sent whole with the RFQ: a row or a file that is left out is removed by the server.
  *
+ * **The bid is the one part that can be changed in every status** (of an RFQ that is not deleted): the answers are typed after the RFQ was imported, and the principal's quotation
+ * only exists after the enquiries went out. It is saved through addresses of its own, so that saving it does not touch the RFQ, whose version the Suppliers tab saves against.
+ * One Save does what changed, one part after another, and stops at the first the server refuses; what was kept before that is said, and the window shows it (a new RFQ that was
+ * made becomes the RFQ the window is about, so that the next Save changes it and does not make another). In the window of an RFQ that cannot be changed the footer has Save bid
+ * details, which does the same for the bid alone and leaves the window open.
+ *
  * What the window says it holds is what the server last said (`record`): what it opened with, and then each answer to what the person did in it. That is
- * how it can stay open while an RFQ is submitted, approved or returned, and show where it stands afterwards. The window's own buttons are
+ * how it can stay open while an RFQ is submitted, approved or returned, and show where it stands afterwards. What was typed in the bid and not saved is the person's: asking the
+ * server again (after an approval, an enquiry that was sent) does not take it away. The window's own buttons are
  *
  *  - **Submit for approval**, for a draft or a returned RFQ the person may change. Changes that were not saved are saved first, and what is sent is the
  *    version that save answered with. What is missing is the server's to say (`submitProblems`): the button waits while the list is not empty, unless
@@ -138,10 +221,13 @@ export function sayAboutLines(result: FormSaveRefusal): { readonly result: FormS
     FormModal,
     FormSpan,
     ModalFooter,
+    RfqBidderIcv,
     RfqFiles,
     RfqImportPanel,
     RfqLines,
+    RfqPrincipalDocuments,
     RfqSuppliers,
+    RfqTechnicalDetails,
     Select,
     StatusBadge,
     Tab,
@@ -150,7 +236,7 @@ export function sayAboutLines(result: FormSaveRefusal): { readonly result: FormS
     TextInput,
     Textarea,
   ],
-  providers: [provideValidationMessages({ currency: () => 'A currency is three letters, such as USD.' })],
+  providers: [provideValidationMessages({ currency: () => 'A currency is three letters, such as USD.', ...BID_VALIDATION_MESSAGES })],
   templateUrl: './rfq-form.html',
   styleUrl: './rfq-form.scss',
 })
@@ -184,6 +270,11 @@ export class RfqForm {
     return rfq === null || this.changeable() ? null : whyNotChangeable(rfq);
   });
   protected readonly canEdit = computed(() => this.changeable() && this.permissions.can(OPERATIONS_PERMISSIONS.rfq.edit));
+  /**
+   * Whether a person looking at the RFQ is offered to open it for changing: any RFQ that is not deleted, for a person who may edit RFQs, because the bid can be changed in every
+   * status. (What it lets them change in one that cannot be changed is said by the notice above the tabs.)
+   */
+  protected readonly canOpenForEditing = computed(() => this.record()?.isDeleted !== true && this.permissions.can(OPERATIONS_PERMISSIONS.rfq.edit));
   protected readonly status = computed(() => {
     const rfq = this.record();
     return rfq === null ? null : rfqStatus(rfq);
@@ -218,27 +309,125 @@ export class RfqForm {
     remarks: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
     lines: new FormControl<readonly RfqLineRow[]>([], { nonNullable: true }),
     files: new FormControl<readonly RfqFile[]>([], { nonNullable: true }),
+    /** The technical details and the bidder ICV: ten answers, and the documents attached to them. Typed numbers are kept as typed until they are sent. */
+    bid: new FormGroup({
+      biddingAs: new FormControl<BiddingAs | null>(null),
+      specialInstructions: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
+      hasTechnicalDeviation: new FormControl<boolean | null>(null),
+      bidValidityDays: new FormControl('', { nonNullable: true, validators: [validDays] }),
+      bidderIcvType: new FormControl<IcvType | null>(null),
+      bidderIcvScore: new FormControl('', { nonNullable: true, validators: [validPercent] }),
+      icvCertificateExpiry: new FormControl<string | null>(null),
+      isLocalManufacturer: new FormControl<boolean | null>(null),
+      prequalification: new FormControl<YesPartialNo | null>(null),
+      localSourcing: new FormControl<YesPartialNo | null>(null),
+      documents: new FormControl<readonly RfqBidDocument[]>([], { nonNullable: true }),
+    }),
+    /** The principal's ICV and documents: a part of its own, read apart from the RFQ and only for a person who may see it. */
+    principal: new FormGroup({
+      icvType: new FormControl<IcvType | null>(null),
+      structure: new FormControl<PrincipalStructure | null>(null),
+      icvScore: new FormControl('', { nonNullable: true, validators: [validPercent] }),
+      documents: new FormControl<readonly RfqPrincipalDocument[]>([], { nonNullable: true }),
+    }),
+    /**
+     * Stands for words typed on the Suppliers tab and not saved there, so that the window's "something is unsaved" counts them (closing asks first) without anything else of what the
+     * form holds being taken for saved or not. It is never sent and never shown.
+     */
+    suppliersUnsaved: new FormControl(false, { nonNullable: true }),
   });
+
+  /** The controls that are the RFQ itself (its details, lines and files): what the window of an RFQ that cannot be changed switches off, and what a save of the RFQ looks at. */
+  private readonly ownControls: readonly AbstractControl[] = [
+    this.form.controls.customerId,
+    this.form.controls.customerRfqNumber,
+    this.form.controls.rfqDate,
+    this.form.controls.title,
+    this.form.controls.buyerName,
+    this.form.controls.buyerEmail,
+    this.form.controls.currency,
+    this.form.controls.incoterm,
+    this.form.controls.incotermPlace,
+    this.form.controls.shipTo,
+    this.form.controls.remarks,
+    this.form.controls.lines,
+    this.form.controls.files,
+  ];
 
   private readonly linesChanged = toSignal(this.form.controls.lines.valueChanges);
   private readonly filesChanged = toSignal(this.form.controls.files.valueChanges);
+  private readonly bidDocumentsChanged = toSignal(this.form.controls.bid.controls.documents.valueChanges);
+  private readonly principalDocumentsChanged = toSignal(this.form.controls.principal.controls.documents.valueChanges);
   private readonly formEvents = toSignal(this.form.events);
 
   protected readonly lines = computed(() => this.linesChanged() ?? this.form.controls.lines.value);
   protected readonly files = computed(() => this.filesChanged() ?? this.form.controls.files.value);
-  protected readonly detailsInvalid = computed(() => this.anyWrong(DETAIL_FIELDS));
-  /** Something has been changed and not saved. */
-  protected readonly dirty = computed(() => {
+  protected readonly bidDocuments = computed(() => this.bidDocumentsChanged() ?? this.form.controls.bid.controls.documents.value);
+  protected readonly principalDocuments = computed(() => this.principalDocumentsChanged() ?? this.form.controls.principal.controls.documents.value);
+  protected readonly detailsInvalid = computed(() => this.anyWrong(this.form, DETAIL_FIELDS));
+  protected readonly technicalInvalid = computed(() => this.anyWrong(this.form.controls.bid, TECHNICAL_FIELDS));
+  protected readonly icvInvalid = computed(() => this.anyWrong(this.form.controls.bid, ICV_FIELDS));
+  protected readonly principalInvalid = computed(() => this.anyWrong(this.form.controls.principal, PRINCIPAL_FIELDS));
+  /** Something of the RFQ itself (not the bid, not the Suppliers tab) has been changed and not saved. */
+  protected readonly ownDirty = computed(() => {
     this.formEvents();
-    return this.form.dirty;
+    return this.ownControls.some((control) => control.dirty);
+  });
+  /** Something of the bid, or of the principal's part, has been changed and not saved. */
+  protected readonly bidDirty = computed(() => {
+    this.formEvents();
+    return this.form.controls.bid.dirty || this.form.controls.principal.dirty;
   });
   /** The server refused something about the lines: their tab says so until they are changed. */
   protected readonly linesRefused = signal(false);
 
+  // --- the bid ------------------------------------------------------------------------------------------------------------------------
+
+  /** The bid as the server last said it: the version a save of it is sent with, and the documents that can be read back. */
+  protected readonly bidBaseline = signal<RfqBid>(EMPTY_BID);
+  /** The principal's part as the server last said it. */
+  private readonly principalBaseline = signal<RfqPrincipal>(EMPTY_PRINCIPAL);
+  protected readonly principalStatus = signal<PrincipalStatus>('ready');
+  protected readonly principalFailure = signal<string | null>(null);
+  /** Whether the person may see the principal's documents: the tab is not made for anybody else, and nothing of it is asked of the server. */
+  protected readonly principalVisible = computed(() => this.permissions.can(OPERATIONS_PERMISSIONS.principalDocuments.view));
+  /** The technical details and the bidder ICV can be typed into: the window is for changing, the RFQ is not deleted, and the person may edit RFQs. */
+  protected readonly bidEditable = computed(() => !this.viewing && this.record()?.isDeleted !== true && this.permissions.can(OPERATIONS_PERMISSIONS.rfq.edit));
+  /** The principal's tab can be typed into: as the bid, and the person may change the principal's documents, once they have been read. */
+  protected readonly principalEditable = computed(
+    () => this.bidEditable() && this.permissions.can(OPERATIONS_PERMISSIONS.principalDocuments.edit) && this.principalStatus() === 'ready',
+  );
+  /** The footer of the window of an RFQ that cannot be changed has Save bid details: for a person who can change the bid. */
+  protected readonly canSaveBid = computed(() => this.reading() && this.bidEditable());
+  /** One of the tabs of the bid is the one shown: Save bid details is the filled button then, and Close is plain. */
+  protected readonly bidTabShown = computed(() => BID_TABS.includes(this.tab() ?? ''));
+  /** What the notice above the tabs of an RFQ that cannot be changed says can still be changed. */
+  protected readonly bidNotice = computed(() => {
+    if (!this.canSaveBid()) {
+      return null;
+    }
+
+    const what = this.principalVisible() ? 'the technical details, the bidder ICV and the principal documents' : 'the technical details and the bidder ICV';
+    return `You can still change ${what}. Save them with Save bid details.`;
+  });
+  /** Where a saved document of the bid is read from. Only a saved RFQ has any. */
+  protected readonly bidFileUrl = computed<((documentId: number) => string) | null>(() => {
+    const rfq = this.record();
+    return rfq === null ? null : (documentId) => this.api.bidDocumentUrl(rfq.id, documentId);
+  });
+  protected readonly principalFileUrl = computed<((documentId: number) => string) | null>(() => {
+    const rfq = this.record();
+    return rfq === null ? null : (documentId) => this.api.principalDocumentUrl(rfq.id, documentId);
+  });
+  protected readonly principalSaved = computed(() => this.principalBaseline().documents);
+  protected readonly uploadBid = (kind: RfqBidDocumentKind, file: File) => this.api.uploadBidFile(kind, file);
+  /** A principal's document is sent as a file with no name worth showing: whatever the server answers with is dropped here, so that nothing downstream can show it. */
+  protected readonly uploadPrincipal = (file: File) => this.api.uploadBidFile('principal', file).pipe(map(({ id, contentType, size }) => ({ id, fileName: '', contentType, size })));
+
   // --- what the buttons of the window do -----------------------------------------------------------------------------------------------
 
   /** What the window is doing for the person, while it is doing it: one thing at a time. */
-  protected readonly acting = signal<'submit' | 'approve' | 'return' | 'check' | 'items' | null>(null);
+  protected readonly acting = signal<'submit' | 'approve' | 'return' | 'check' | 'items' | 'bid' | null>(null);
   /** What the last thing the person asked for was refused with, in words. */
   protected readonly problem = signal<readonly string[]>([]);
   /** What a submit was refused for (`rfq.not_ready`): newer than what the RFQ was opened with, so it is what the list says. */
@@ -254,9 +443,9 @@ export class RfqForm {
   protected readonly canSubmit = computed(() => this.submittable() && this.permissions.can(OPERATIONS_PERMISSIONS.rfq.edit));
   /**
    * What is missing is read from what was saved, so while it is not empty the button waits. Unless something has been changed and not saved: that
-   * may be what puts it right, and saving first (which is what the button does) says whether it did.
+   * may be what puts it right, and saving first (which is what the button does) says whether it did. (Only the RFQ itself counts: the bid is no part of what an approver approves.)
    */
-  protected readonly submitWaits = computed(() => this.acting() !== null || (this.submitProblems().length > 0 && !this.dirty()));
+  protected readonly submitWaits = computed(() => this.acting() !== null || (this.submitProblems().length > 0 && !this.ownDirty()));
   /** The RFQ is waiting, and the person is in the role that approves it: the server says so. */
   protected readonly canDecide = computed(() => {
     const rfq = this.record();
@@ -274,6 +463,11 @@ export class RfqForm {
   private readonly customers = toSignal(this.editable() ? this.api.customers().pipe(catchError(() => of<readonly CustomerChoice[]>([]))) : of<readonly CustomerChoice[]>([]), {
     initialValue: [],
   });
+  /** The document types a principal's document can be of. Asked for only where a person can add one. */
+  protected readonly documentTypes = toSignal(
+    this.principalVisible() && !this.viewing ? this.api.documentTypes().pipe(catchError(() => of<readonly DocumentTypeChoice[]>([]))) : of<readonly DocumentTypeChoice[]>([]),
+    { initialValue: [] },
+  );
   /** The customers on offer as "ID — name", and the one the RFQ already has even if it is no longer offered. */
   protected readonly customerOptions = computed<readonly SelectOption<number>[]>(() => {
     const options = this.customers().map((customer) => ({ value: customer.id, label: `${customer.code} — ${customer.name}` }));
@@ -304,6 +498,9 @@ export class RfqForm {
     const rfq = this.record();
     if (rfq !== null) {
       this.fill(rfq);
+      if (this.principalVisible()) {
+        void this.loadPrincipal(rfq.id);
+      }
     }
 
     // A currency is written in capitals, whatever is typed.
@@ -314,8 +511,8 @@ export class RfqForm {
       }
     });
 
-    // Everything that can be wrong with the form itself is on the first tab (the lines and the files have nothing to check), so Save goes there
-    // when it finds something, and puts the focus on it once the page shows it: a select says it is wrong only after it has been drawn again.
+    // Everything that can be wrong with the form is looked for when Save is pressed, and the tab that holds the first thing wrong is shown, with the focus on it once the page
+    // shows it: a select says it is wrong only after it has been drawn again.
     this.form.events
       .pipe(
         filter((event) => event instanceof FormSubmittedEvent),
@@ -333,18 +530,38 @@ export class RfqForm {
       this.linesRefused.set(false);
     });
 
-    // An RFQ that was asked for editing and cannot be changed has every field switched off; one that can be changed again (it was returned) has them on.
+    // An RFQ that was asked for editing and cannot be changed has the fields of the RFQ itself switched off (the bid is not the RFQ's own: it is switched off, or not, by what the
+    // person may do); one that can be changed again (it was returned) has them on.
     effect(() => {
-      if (this.reading()) {
-        this.form.disable({ emitEvent: false });
-      } else {
-        this.form.enable({ emitEvent: false });
+      const off = this.reading();
+      for (const control of this.ownControls) {
+        if (off) {
+          control.disable({ emitEvent: false });
+        } else {
+          control.enable({ emitEvent: false });
+        }
       }
+    });
+
+    // The window tells its modal whether something is unsaved: closing asks first. The form modal does the same for the window it makes; the window of an RFQ that cannot be changed
+    // has none, and what is typed in the bid, or in the Suppliers tab, is as much the person's.
+    effect(() => {
+      this.formEvents();
+      this.context.modal.setDirty(this.form.dirty);
     });
   }
 
-  /** Makes what the server says what the form holds. Nothing in it is changed or touched any more. */
+  /**
+   * Makes what the server says what the form holds, apart from what the person has typed in the bid and not saved, and the words of the Suppliers tab: those stay theirs, as
+   * they were. (The principal's part is not a part of the RFQ's detail: it is read apart, and is never touched here.)
+   */
   private fill(rfq: RfqDetail): void {
+    const { bid, principal, suppliersUnsaved } = this.form.controls;
+    const keepBid = bid.dirty;
+    const keepPrincipal = principal.dirty;
+    const keepSuppliers = suppliersUnsaved.dirty;
+    const held = rfq.bid ?? EMPTY_BID;
+
     this.form.reset({
       customerId: rfq.customerId,
       customerRfqNumber: rfq.customerRfqNumber ?? '',
@@ -359,7 +576,22 @@ export class RfqForm {
       remarks: rfq.remarks ?? '',
       lines: rfq.lines.map(lineRowOf),
       files: rfq.files,
+      bid: keepBid ? bid.getRawValue() : bidFormValueOf(held),
+      principal: principal.getRawValue(),
+      suppliersUnsaved: false,
     });
+
+    if (keepBid) {
+      bid.markAsDirty();
+    } else {
+      this.bidBaseline.set(held);
+    }
+    if (keepPrincipal) {
+      principal.markAsDirty();
+    }
+    if (keepSuppliers) {
+      suppliersUnsaved.markAsDirty();
+    }
   }
 
   /** The answer of the server to something done to the RFQ is what the window shows from now on. */
@@ -367,6 +599,36 @@ export class RfqForm {
     this.record.set(rfq);
     this.refused.set(null);
     this.fill(rfq);
+  }
+
+  /** Reads the principal's ICV and documents, which the RFQ's own answer does not carry. */
+  protected async loadPrincipal(rfqId: number): Promise<void> {
+    this.principalStatus.set('loading');
+    try {
+      const principal = await firstValueFrom(this.api.principal(rfqId));
+      if (!this.here) {
+        return;
+      }
+
+      this.principalBaseline.set(principal);
+      if (!this.form.controls.principal.dirty) {
+        this.form.controls.principal.reset(principalFormValueOf(principal));
+      }
+      this.principalFailure.set(null);
+      this.principalStatus.set('ready');
+    } catch (error) {
+      if (this.here) {
+        this.principalFailure.set(ApiError.from(error).message);
+        this.principalStatus.set('failed');
+      }
+    }
+  }
+
+  protected retryPrincipal(): void {
+    const rfq = this.record();
+    if (rfq !== null) {
+      void this.loadPrincipal(rfq.id);
+    }
   }
 
   /**
@@ -388,14 +650,17 @@ export class RfqForm {
     }
   }
 
-  /** What was decided on the Suppliers tab and not saved is something that would be lost: closing the window asks first, as it does for what the form holds. */
+  /**
+   * What was decided on the Suppliers tab and not saved is something that would be lost: closing the window asks first, as it does for what the form holds. It is kept in a control
+   * of its own, so that it adds to what else is unsaved and never takes it away.
+   */
   protected onEnquiriesDirty(dirty: boolean): void {
+    const marker = this.form.controls.suppliersUnsaved;
     if (dirty) {
-      this.form.markAsDirty();
+      marker.markAsDirty();
     } else {
-      this.form.markAsPristine();
+      marker.markAsPristine();
     }
-    this.context.modal.setDirty(dirty);
   }
 
   protected setLines(lines: readonly RfqLineRow[]): void {
@@ -408,14 +673,43 @@ export class RfqForm {
     this.form.controls.files.markAsDirty();
   }
 
-  private anyWrong(fields: readonly (keyof typeof this.form.controls)[]): boolean {
-    this.formEvents();
-    return fields.some((name) => this.form.controls[name].touched && this.form.controls[name].invalid);
+  protected setBidDocuments(documents: readonly RfqBidDocument[]): void {
+    this.form.controls.bid.controls.documents.setValue(documents);
+    this.form.controls.bid.controls.documents.markAsDirty();
   }
 
-  /** Shows the first tab, where everything that can be wrong with the form is, and puts the focus on what is. */
+  protected setPrincipalDocuments(documents: readonly RfqPrincipalDocument[]): void {
+    this.form.controls.principal.controls.documents.setValue(documents);
+    this.form.controls.principal.controls.documents.markAsDirty();
+  }
+
+  /** Whether one of these fields of a part of the form has been looked at and is wrong. */
+  private anyWrong(group: AbstractControl, fields: readonly string[]): boolean {
+    this.formEvents();
+    return fields.some((name) => {
+      const control = group.get(name);
+      return control !== null && control.touched && control.invalid;
+    });
+  }
+
+  /** The tab that holds the first thing that is wrong, in the order of the tabs. The first tab when nothing is found: it is where the form's own checks are. */
+  private firstWrongTab(): string {
+    const wrongIn = (group: AbstractControl, fields: readonly string[]): boolean => fields.some((name) => group.get(name)?.invalid === true);
+    if (wrongIn(this.form, DETAIL_FIELDS)) {
+      return 'details';
+    }
+    if (wrongIn(this.form.controls.bid, TECHNICAL_FIELDS)) {
+      return 'technical';
+    }
+    if (wrongIn(this.form.controls.bid, ICV_FIELDS)) {
+      return 'icv';
+    }
+    return this.principalVisible() && wrongIn(this.form.controls.principal, PRINCIPAL_FIELDS) ? 'principal' : 'details';
+  }
+
+  /** Shows the tab that holds what is wrong, and puts the focus on it once the page shows it. */
   private revealWhatIsWrong(): void {
-    this.tab.set('details');
+    this.tab.set(this.firstWrongTab());
     afterNextRender(() => void focusFirstInvalid(this.host.nativeElement), { injector: this.injector });
   }
 
@@ -440,36 +734,165 @@ export class RfqForm {
     };
   }
 
-  /** Sends what the form holds: a new RFQ, or a change to this one, with the version it was read at. */
+  /** Sends what the form holds of the RFQ itself: a new RFQ, or a change to this one, with the version it was read at. */
   private persist(value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<RfqDetail>> {
     const record = this.record();
     const input = this.inputOf(value);
     return saveRecord(record === null ? this.api.create(input) : this.api.update(record.id, { ...input, version: record.version }));
   }
 
+  /** Sends the technical details and the bidder ICV, with the version they were read at, and shows them as the server kept them. */
+  private async persistBid(): Promise<FormSaveResult<RfqBid>> {
+    const rfq = this.record() as RfqDetail;
+    const group = this.form.controls.bid;
+    const saved = await saveRecord(this.api.saveBid(rfq.id, bidInputOf(group.getRawValue(), this.bidBaseline().version)));
+    if (saved.ok) {
+      const bid = saved.value as RfqBid;
+      this.bidBaseline.set(bid);
+      this.record.update((current) => (current === null ? current : { ...current, bid }));
+      group.reset(bidFormValueOf(bid));
+    }
+    return saved;
+  }
+
+  /** Sends the principal's ICV and documents, with the version they were read at, and shows them as the server kept them. */
+  private async persistPrincipal(): Promise<FormSaveResult<RfqPrincipal>> {
+    const rfq = this.record() as RfqDetail;
+    const group = this.form.controls.principal;
+    const saved = await saveRecord(this.api.savePrincipal(rfq.id, principalInputOf(group.getRawValue(), this.principalBaseline().version)));
+    if (saved.ok) {
+      const principal = saved.value as RfqPrincipal;
+      this.principalBaseline.set(principal);
+      group.reset(principalFormValueOf(principal));
+    }
+    return saved;
+  }
+
+  /**
+   * Saves what changed of the bid, the technical details and the bidder ICV first and then the principal's part, and stops at the first the server refuses. What was kept before
+   * the refusal is said first (`rfqKept`: the RFQ itself was, a moment ago), so that the person knows what is saved and what is not.
+   */
+  private async saveBidParts(rfqKept: boolean): Promise<FormSaveResult<null>> {
+    let bidKept = false;
+    if (this.form.controls.bid.dirty) {
+      const saved = await this.persistBid();
+      if (!saved.ok) {
+        return this.refusedPart(saved, 'bid', 'its bid details were not', keptWords(rfqKept, false));
+      }
+      bidKept = true;
+    }
+
+    if (this.form.controls.principal.dirty) {
+      const saved = await this.persistPrincipal();
+      if (!saved.ok) {
+        return this.refusedPart(saved, 'principal', 'the principal documents were not', keptWords(rfqKept, bidKept));
+      }
+    }
+
+    return { ok: true, value: null };
+  }
+
+  /** A part of the bid was refused: said with what was kept before it, and the words about its fields put where the form finds them. */
+  private refusedPart(refused: FormSaveRefusal, part: 'bid' | 'principal', failed: string, kept: string | null): FormSaveRefusal {
+    const placed = placeOnPart(refused, part);
+    if (kept === null) {
+      return placed;
+    }
+
+    const reason = placed.message ?? (placed.fieldErrors === undefined ? '' : 'Put right what is marked.');
+    return { ok: false, message: `${kept}, but ${failed}.${reason === '' ? '' : ` ${reason}`}`, fieldErrors: placed.fieldErrors };
+  }
+
+  /**
+   * One Save does what changed, one part after another: the RFQ itself (when it is new, or its details, lines or files changed; or when nothing at all changed, which is what
+   * Save has always done), then the bid, then the principal's part. A new RFQ that was made becomes the RFQ the window is about, so that when a later part is refused the next Save
+   * changes it and does not make another; the list is told, since the window stays open.
+   */
+  private async saveInSteps(value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<RfqDetail>> {
+    const before = this.record();
+    const bidWanted = this.bidDirty();
+    let rfqKept = false;
+
+    if (before === null || this.ownDirty() || !bidWanted) {
+      const result = await this.persist(value);
+      if (!result.ok) {
+        const said = sayAboutLines(result);
+        // The tab of the lines says so, as the tab of a field that is wrong does. It is set after the lines have been looked at again.
+        if (said.aboutLines) {
+          queueMicrotask(() => this.linesRefused.set(true));
+        }
+        return said.result;
+      }
+
+      const rfq = result.value as RfqDetail;
+      if (!bidWanted) {
+        // The number is given by the server when the RFQ is first saved, so it is said here, where it is known: the form modal reads its own
+        // words before this view is drawn again.
+        this.notifications.success(`${rfq.number} ${before === null ? 'added' : 'saved'}.`);
+        return result;
+      }
+
+      this.adopt(rfq);
+      this.context.modal.notifySaved(rfq);
+      rfqKept = true;
+    }
+
+    const saved = await this.saveBidParts(rfqKept);
+    if (!saved.ok) {
+      return saved;
+    }
+
+    const rfq = this.record() as RfqDetail;
+    this.notifications.success(`${rfq.number} ${before === null ? 'added' : 'saved'}.`);
+    return { ok: true, value: rfq };
+  }
+
   protected readonly save = async (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<RfqDetail>> => {
-    const record = this.record();
     if (!this.editable()) {
       // A view has no Save, and one that was asked for editing and cannot be changed has none either: nothing gets here, and nothing is sent if it does.
       return { ok: false, message: this.notice() ?? 'This RFQ cannot be changed now.' };
     }
 
     this.linesRefused.set(false);
-    const result = await this.persist(value);
-    if (result.ok) {
-      // The number is given by the server when the RFQ is first saved, so it is said here, where it is known: the form modal reads its own
-      // words before this view is drawn again.
-      this.notifications.success(`${result.value?.number ?? 'RFQ'} ${record === null ? 'added' : 'saved'}.`);
-      return result;
+    return this.saveInSteps(value);
+  };
+
+  /**
+   * Save bid details, in the window of an RFQ that cannot be changed: what was changed in the bid and in the principal's part is saved, one after the other, and the window stays
+   * open. What is wrong is looked for first and shown where it is; what the server refuses is said as Save says it.
+   */
+  protected async saveBidDetails(): Promise<void> {
+    const rfq = this.record();
+    if (rfq === null || this.acting() !== null || !this.bidDirty()) {
+      return;
     }
 
-    const said = sayAboutLines(result);
-    // The tab of the lines says so, as the tab of a field that is wrong does. It is set after the lines have been looked at again.
-    if (said.aboutLines) {
-      queueMicrotask(() => this.linesRefused.set(true));
+    const { bid, principal } = this.form.controls;
+    bid.markAllAsTouched();
+    principal.markAllAsTouched();
+    if (bid.invalid || principal.invalid) {
+      this.revealWhatIsWrong();
+      return;
     }
-    return said.result;
-  };
+
+    this.acting.set('bid');
+    this.context.modal.setBusy(true);
+    this.problem.set([]);
+    try {
+      const saved = await this.saveBidParts(false);
+      if (saved.ok) {
+        this.notifications.success('Bid details saved');
+      } else {
+        this.showRefusal(saved);
+        if (this.form.invalid) {
+          this.revealWhatIsWrong();
+        }
+      }
+    } finally {
+      this.acting.set(null);
+      this.context.modal.setBusy(false);
+    }
+  }
 
   // --- what the buttons of the window do -----------------------------------------------------------------------------------------------
 
@@ -483,7 +906,7 @@ export class RfqForm {
       'submit',
       async () => {
         let rfq = this.record() as RfqDetail;
-        if (this.form.dirty) {
+        if (this.ownDirty()) {
           const saved = await this.saveUnsaved();
           if (saved === null) {
             return null;
@@ -548,19 +971,21 @@ export class RfqForm {
         // The check is made; what is missing is read again the next time the RFQ is opened.
       }
     } catch (error) {
-      this.problem.set([refusalWords(ApiError.from(error), this.form.dirty)]);
+      this.problem.set([refusalWords(ApiError.from(error), this.ownDirty())]);
     } finally {
       this.acting.set(null);
     }
   }
 
   /**
-   * Saves what the person changed and did not save, and shows the RFQ as that save answered. Null when that cannot be done: the form is not right (the first tab says
-   * what is wrong) or the server refused it (said as Save says it).
+   * Saves what the person changed of the RFQ itself and did not save, and shows the RFQ as that save answered. Null when that cannot be done: what the RFQ holds is not right
+   * (the first tab says what is wrong) or the server refused it (said as Save says it).
    */
   private async saveUnsaved(): Promise<RfqDetail | null> {
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
+    for (const control of this.ownControls) {
+      control.markAsTouched();
+    }
+    if (this.ownControls.some((control) => control.invalid)) {
       this.revealWhatIsWrong();
       return null;
     }
@@ -592,7 +1017,7 @@ export class RfqForm {
     this.context.modal.setBusy(true);
     this.problem.set([]);
     try {
-      if (this.form.dirty) {
+      if (this.ownDirty()) {
         const saved = await this.saveUnsaved();
         if (saved === null) {
           return;
@@ -688,7 +1113,7 @@ export class RfqForm {
       return;
     }
 
-    const unsaved = this.form.dirty;
+    const unsaved = this.ownDirty();
     this.problem.set([refusalWords(failure, unsaved)]);
     const rfq = this.record();
     if (OUT_OF_DATE.includes(failure.code) && !unsaved && rfq !== null) {

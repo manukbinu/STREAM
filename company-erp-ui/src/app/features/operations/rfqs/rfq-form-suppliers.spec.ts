@@ -6,7 +6,7 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
-import { enquiryPlan, enquirySupplier, rfqDetail } from '../../../../testing/rfq';
+import { bidApi, enquiryPlan, enquirySupplier, rfqDetail } from '../../../../testing/rfq';
 import { RfqForm } from './rfq-form';
 import type { RfqDetail } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
@@ -48,6 +48,7 @@ describe('RfqForm: the Suppliers tab', () => {
             units: () => of([]),
             productGroups: () => of([]),
             nextItemCode: () => of(null),
+            ...bidApi(),
           },
         },
         { provide: MailAccountApi, useValue: { get: () => of({ mode: 'smtp', address: 'ada@example.test', canSend: true, problem: null }) } },

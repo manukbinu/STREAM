@@ -164,6 +164,15 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>The uploaded files of RFQs, attached or not yet.</summary>
     DbSet<RfqFile> RfqFiles { get; }
 
+    /// <summary>The answers of the working company's RFQs' bids (docs/adr/0059): at most one live row for an RFQ.</summary>
+    DbSet<RfqBid> RfqBids { get; }
+
+    /// <summary>The principal's part of the bids: at most one live row for an RFQ. Read and changed only by whoever holds the right to the principal's documents.</summary>
+    DbSet<RfqPrincipal> RfqPrincipals { get; }
+
+    /// <summary>The documents of the bids, with their files, attached to an RFQ or not yet. A principal's are read only by whoever holds the right to them.</summary>
+    DbSet<RfqBidDocument> RfqBidDocuments { get; }
+
     DbSet<RfqEnquiry> RfqEnquiries { get; }
 
     DbSet<RfqEnquiryLine> RfqEnquiryLines { get; }

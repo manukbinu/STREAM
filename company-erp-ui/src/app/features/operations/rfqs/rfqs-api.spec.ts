@@ -241,6 +241,86 @@ describe('RfqsApi', () => {
     });
   });
 
+  describe('the bid: technical details, bidder ICV and principal documents', () => {
+    const BID_INPUT = {
+      version: 3,
+      biddingAs: 'direct',
+      specialInstructions: 'None.',
+      hasTechnicalDeviation: false,
+      bidValidityDays: 30,
+      bidderIcvType: 'service_provider',
+      bidderIcvScore: 70.3,
+      icvCertificateExpiry: '2027-12-31',
+      isLocalManufacturer: null,
+      prequalification: 'partial',
+      localSourcing: null,
+      documentIds: [31, 32],
+    } as const;
+
+    it('saves the technical details and the bidder ICV under the RFQ, with the version they were read at, in one body', () => {
+      const saved = vi.fn();
+      api.saveBid(7, BID_INPUT).subscribe(saved);
+
+      const request = http.expectOne(`${BASE}/7/bid`);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual(BID_INPUT);
+      request.flush({ ...BID_INPUT, isChangeable: true, version: 4, documents: [] });
+
+      expect(saved).toHaveBeenCalledOnce();
+    });
+
+    it('reads the principal\'s part apart from the RFQ, and saves it with the version it was read at', () => {
+      api.principal(7).subscribe();
+      const read = http.expectOne(`${BASE}/7/principal`);
+      expect(read.request.method).toBe('GET');
+      read.flush({ version: 0, icvType: null, structure: null, icvScore: null, documents: [] });
+
+      const input = { version: 0, icvType: 'goods_manufacturer', structure: 'consortium', icvScore: 55, documents: [{ id: 41, documentTypeId: 4 }] } as const;
+      api.savePrincipal(7, input).subscribe();
+      const write = http.expectOne(`${BASE}/7/principal`);
+      expect(write.request.method).toBe('PUT');
+      expect(write.request.body).toEqual(input);
+      write.flush({ ...input, version: 1, documents: [] });
+    });
+
+    it('sends a document of the bid ahead of its save as a multipart form: the file, and which entry of the sheet it is for', () => {
+      const file = new File(['%PDF-1.7'], 'tech-bid.pdf', { type: 'application/pdf' });
+      const stored = vi.fn();
+      api.uploadBidFile('technical_bid', file).subscribe(stored);
+
+      const request = http.expectOne('/api/v1/operations/rfq-bid-files');
+      expect(request.request.method).toBe('POST');
+      const body = request.request.body as FormData;
+      expect(body.get('file')).toBe(file);
+      expect(body.get('kind')).toBe('technical_bid');
+      request.flush({ id: 31, kind: 'technical_bid', fileName: 'tech-bid.pdf', contentType: 'application/pdf', size: 8 });
+
+      expect(stored).toHaveBeenCalledWith({ id: 31, kind: 'technical_bid', fileName: 'tech-bid.pdf', contentType: 'application/pdf', size: 8 });
+    });
+
+    it('sends a principal\'s document the same way, as a principal\'s', () => {
+      const file = new File(['%PDF-1.7'], 'quotation.pdf', { type: 'application/pdf' });
+      api.uploadBidFile('principal', file).subscribe();
+
+      const request = http.expectOne('/api/v1/operations/rfq-bid-files');
+      expect((request.request.body as FormData).get('kind')).toBe('principal');
+      request.flush({ id: 41, fileName: 'document.pdf', contentType: 'application/pdf', size: 8 });
+    });
+
+    it('says where a saved document is read from: through its RFQ, a principal\'s by an address of its own', () => {
+      expect(api.bidDocumentUrl(7, 31)).toBe('/api/v1/operations/rfqs/7/bid-documents/31/file');
+      expect(api.principalDocumentUrl(7, 41)).toBe('/api/v1/operations/rfqs/7/principal/documents/41/file');
+    });
+
+    it('asks for the document types a principal\'s document can be of where the customers and suppliers ask for theirs', () => {
+      api.documentTypes().subscribe();
+
+      const request = http.expectOne('/api/v1/operations/document-types/options');
+      expect(request.request.method).toBe('GET');
+      request.flush([]);
+    });
+  });
+
   describe('what the form chooses from', () => {
     it('asks the customers where Operations keeps them, and the rest where Procurement keeps them (the manufacturers are asked of the server as the person types: ManufacturerSearch)', () => {
       api.customers().subscribe();

@@ -1,5 +1,6 @@
 import type { MadeItem, NewItemRequest } from '@erp/core';
 import type { StatusTone } from '@erp/ui';
+import type { RfqBid } from './rfq-bid-models';
 
 /** Where an RFQ stands, as the API writes it. */
 export type RfqStatus = 'draft' | 'submitted' | 'returned' | 'approved' | 'sent';
@@ -171,6 +172,8 @@ export interface RfqDetail {
   readonly files: readonly RfqFile[];
   /** How it was made from the customer's files, with what the reading had to say; null for one that was typed. */
   readonly import: RfqImportDetail | null;
+  /** The technical details and the bidder ICV, with their documents (docs/adr/0059). They can be changed in every status of an RFQ that is not deleted. */
+  readonly bid: RfqBid;
   readonly branchId: number;
   readonly branchName: string;
   readonly isDeleted: boolean;

@@ -2124,6 +2124,266 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqBid", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<int?>("BidValidityDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("bid_validity_days");
+
+                    b.Property<decimal?>("BidderIcvScore")
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("bidder_icv_score");
+
+                    b.Property<string>("BidderIcvType")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("bidder_icv_type");
+
+                    b.Property<string>("BiddingAs")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("bidding_as");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool?>("HasTechnicalDeviation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_technical_deviation");
+
+                    b.Property<DateOnly?>("IcvCertificateExpiry")
+                        .HasColumnType("date")
+                        .HasColumnName("icv_certificate_expiry");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool?>("IsLocalManufacturer")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_local_manufacturer");
+
+                    b.Property<string>("LocalSourcing")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("local_sourcing");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Prequalification")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("prequalification");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<long>("RfqId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rfq_id");
+
+                    b.Property<string>("SpecialInstructions")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("special_instructions");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rfq_bids");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_rfq_bids_company_id");
+
+                    b.HasIndex("RfqId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_rfq_bids_rfq")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("RfqId", "CompanyId")
+                        .HasDatabaseName("ix_rfq_bids_rfq_id_company_id");
+
+                    b.ToTable("rfq_bids", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_rfq_bids_bid_validity_days", "bid_validity_days IS NULL OR bid_validity_days BETWEEN 1 AND 999");
+
+                            t.HasCheckConstraint("ck_rfq_bids_bidder_icv_score", "bidder_icv_score IS NULL OR bidder_icv_score BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_rfq_bids_bidder_icv_type", "bidder_icv_type IS NULL OR bidder_icv_type IN ('ServiceProvider', 'GoodsManufacturer')");
+
+                            t.HasCheckConstraint("ck_rfq_bids_bidding_as", "bidding_as IS NULL OR bidding_as IN ('Agent', 'Direct')");
+
+                            t.HasCheckConstraint("ck_rfq_bids_local_sourcing", "local_sourcing IS NULL OR local_sourcing IN ('Yes', 'Partial', 'No')");
+
+                            t.HasCheckConstraint("ck_rfq_bids_prequalification", "prequalification IS NULL OR prequalification IN ('Yes', 'Partial', 'No')");
+                        });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqBidDocument", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<string>("Checksum")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("checksum");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<long?>("DocumentTypeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("document_type_id");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("file_name");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<long?>("RfqId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rfq_id");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("StorageName")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("storage_name");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rfq_bid_documents");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_rfq_bid_documents_company_id");
+
+                    b.HasIndex("StorageName")
+                        .IsUnique()
+                        .HasDatabaseName("ux_rfq_bid_documents_storage_name");
+
+                    b.HasIndex("DocumentTypeId", "CompanyId")
+                        .HasDatabaseName("ix_rfq_bid_documents_document_type_id_company_id");
+
+                    b.HasIndex("RfqId", "CompanyId")
+                        .HasDatabaseName("ix_rfq_bid_documents_rfq_id_company_id");
+
+                    b.HasIndex("RfqId", "SortOrder")
+                        .HasDatabaseName("ix_rfq_bid_documents_rfq_sort_order");
+
+                    b.ToTable("rfq_bid_documents", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_rfq_bid_documents_checksum", "checksum ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_rfq_bid_documents_document_type", "(kind = 'Principal' OR document_type_id IS NULL) AND (kind <> 'Principal' OR rfq_id IS NULL OR document_type_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_rfq_bid_documents_kind", "kind IN ('TechnicalBid', 'Catalogue', 'TazizDocument', 'TechnicalQualification', 'CommercialQualification', 'PowerOfAttorney', 'IcvCertificate', 'EmiratizationReport', 'Principal')");
+
+                            t.HasCheckConstraint("ck_rfq_bid_documents_size", "size_bytes > 0");
+
+                            t.HasCheckConstraint("ck_rfq_bid_documents_storage_name", "storage_name ~ '^[0-9a-f]{32}$'");
+                        });
+                });
+
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqEnquiry", b =>
                 {
                     b.Property<long>("Id")
@@ -2838,6 +3098,101 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_rfq_lines_details_is_array", "jsonb_typeof(details) = 'array'");
 
                             t.HasCheckConstraint("ck_rfq_lines_quantity", "quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqPrincipal", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<decimal?>("IcvScore")
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("icv_score");
+
+                    b.Property<string>("IcvType")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("icv_type");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<long>("RfqId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rfq_id");
+
+                    b.Property<string>("Structure")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("structure");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rfq_principals");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_rfq_principals_company_id");
+
+                    b.HasIndex("RfqId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_rfq_principals_rfq")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("RfqId", "CompanyId")
+                        .HasDatabaseName("ix_rfq_principals_rfq_id_company_id");
+
+                    b.ToTable("rfq_principals", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_rfq_principals_icv_score", "icv_score IS NULL OR icv_score BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_rfq_principals_icv_type", "icv_type IS NULL OR icv_type IN ('ServiceProvider', 'GoodsManufacturer')");
+
+                            t.HasCheckConstraint("ck_rfq_principals_structure", "structure IS NULL OR structure IN ('NotApplicable', 'Consortium', 'JointVenture')");
                         });
                 });
 
@@ -5430,6 +5785,34 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_rfqs_customers_customer_id_company_id");
                 });
 
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqBid", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.Rfq", null)
+                        .WithMany()
+                        .HasForeignKey("RfqId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rfq_bids_rfqs_rfq_id_company_id");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqBidDocument", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.DocumentType", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentTypeId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_rfq_bid_documents_document_types_document_type_id_company_id");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.Rfq", null)
+                        .WithMany()
+                        .HasForeignKey("RfqId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_rfq_bid_documents_rfqs_rfq_id_company_id");
+                });
+
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqEnquiry", b =>
                 {
                     b.HasOne("CompanyERP.Administration.Domain.Operations.Rfq", null)
@@ -5538,6 +5921,17 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Id", "CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_rfq_lines_units_of_measure_unit_id_company_id");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqPrincipal", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.Rfq", null)
+                        .WithMany()
+                        .HasForeignKey("RfqId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rfq_principals_rfqs_rfq_id_company_id");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.Supplier", b =>

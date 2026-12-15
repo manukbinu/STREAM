@@ -1,0 +1,31 @@
+import { OPERATIONS_PERMISSIONS } from './permissions';
+
+/** Every code in the table, in the order it is written. */
+const codes = (): string[] => Object.values(OPERATIONS_PERMISSIONS).flatMap((group) => Object.values(group));
+
+describe('OPERATIONS_PERMISSIONS', () => {
+  it('writes the codes of the RFQ as the server does', () => {
+    expect(OPERATIONS_PERMISSIONS.rfq).toMatchObject({
+      view: 'operations.activity.rfqs.rfq.view',
+      create: 'operations.activity.rfqs.rfq.create',
+      edit: 'operations.activity.rfqs.rfq.edit',
+      delete: 'operations.activity.rfqs.rfq.delete',
+    });
+  });
+
+  it('has a right of its own for the principal\'s documents, beside the RFQ\'s: to see them and to change them (docs/adr/0059)', () => {
+    expect(OPERATIONS_PERMISSIONS.principalDocuments).toEqual({
+      view: 'operations.activity.rfqs.principal-documents.view',
+      edit: 'operations.activity.rfqs.principal-documents.edit',
+    });
+    // It is a page of the RFQ's menu, not one of the RFQ's own actions: holding the RFQ's rights does not say it.
+    expect(Object.values(OPERATIONS_PERMISSIONS.rfq)).not.toContain(OPERATIONS_PERMISSIONS.principalDocuments.view);
+  });
+
+  it('has only codes that are lower case, with dots, and each only once', () => {
+    const all = codes();
+
+    expect(all.every((code) => /^[a-z]+(\.[a-z-]+)+$/.test(code))).toBe(true);
+    expect(new Set(all).size).toBe(all.length);
+  });
+});

@@ -19,6 +19,7 @@ public static class DependencyInjection
             .AddScoped<SupplierResolver>()
             .AddScoped<DocumentNumberService>()
             .AddScoped<RfqRows>()
+            .AddScoped<RfqBidRows>()
             .AddScoped<RfqCreator>()
             .AddScoped<RfqDetails>()
             .AddScoped<Notifier>()

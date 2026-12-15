@@ -77,7 +77,7 @@ internal static class DocumentTypeSupport
     public static Error NameTaken() =>
         CommonErrors.ConflictOnField("document_type.name_taken", "name", "Another document type already has this name.");
 
-    public static readonly Error InUse = Error.Conflict("document_type.in_use", "Customer or supplier documents use this type. Make it inactive instead of deleting it.");
+    public static readonly Error InUse = Error.Conflict("document_type.in_use", "Customer, supplier or RFQ documents use this type. Make it inactive instead of deleting it.");
 
     /// <summary>A row without the name of its branch, which is filled in afterwards.</summary>
     public static readonly Expression<Func<DocumentType, DocumentTypeDetail>> RowOf = type => new DocumentTypeDetail(
@@ -283,7 +283,8 @@ internal sealed class DeleteDocumentTypeHandler(IAdministrationDb db, BranchReac
                 var customers = db.AcrossBranches<Customer>();
                 var suppliers = db.AcrossBranches<Supplier>();
                 if (await db.CustomerDocuments.AnyAsync(document => document.DocumentTypeId == id && customers.Any(customer => customer.Id == document.CustomerId), cancellationToken)
-                    || await db.SupplierDocuments.AnyAsync(document => document.DocumentTypeId == id && suppliers.Any(supplier => supplier.Id == document.SupplierId), cancellationToken))
+                    || await db.SupplierDocuments.AnyAsync(document => document.DocumentTypeId == id && suppliers.Any(supplier => supplier.Id == document.SupplierId), cancellationToken)
+                    || await db.UsesDocumentTypeAsync(id, cancellationToken))
                 {
                     return DocumentTypeSupport.InUse;
                 }

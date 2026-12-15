@@ -3,6 +3,8 @@ import { Service } from '@angular/core';
 import { API_PREFIX } from '@erp/core';
 import { RecordsApi } from '@erp/core/records';
 import { map, type Observable } from 'rxjs';
+import type { DocumentTypeChoice, StoredFile } from '../record-parts/record-rows';
+import type { RfqBid, RfqBidDocument, RfqBidDocumentKind, RfqBidInput, RfqPrincipal, RfqPrincipalInput } from './rfq-bid-models';
 import type { RfqEnquiryPlan, SaveEnquiryPlanInput } from './rfq-enquiry-models';
 import type {
   CustomerChoice,
@@ -51,6 +53,54 @@ export class RfqsApi extends RecordsApi<RfqSummary, RfqDetail, RfqInput> {
   /** Where one of the RFQ's saved files is read from: with the person's token, so it is fetched, never linked to. */
   fileUrl(rfqId: number, fileId: number): string {
     return `${this.base}/${rfqId}/files/${fileId}`;
+  }
+
+  // --- the bid: technical details, bidder ICV and principal documents (docs/adr/0059) -------------------------------------------------
+
+  /**
+   * Saves the technical details and the bidder ICV with their documents, in any status of an RFQ that is not deleted. All ten answers are sent (a null one clears it) with the
+   * version they were read at; a change since is refused as stale. The answer is the bid as it then is.
+   */
+  saveBid(id: number, input: RfqBidInput): Observable<RfqBid> {
+    return this.http.put<RfqBid>(`${this.base}/${id}/bid`, input);
+  }
+
+  /** The principal's ICV and documents. Only a person who may see them is answered: anybody else is refused, and the screen never asks. */
+  principal(id: number): Observable<RfqPrincipal> {
+    return this.http.get<RfqPrincipal>(`${this.base}/${id}/principal`);
+  }
+
+  /** Saves the principal's part, with the version it was read at, and answers it as it then is. */
+  savePrincipal(id: number, input: RfqPrincipalInput): Observable<RfqPrincipal> {
+    return this.http.put<RfqPrincipal>(`${this.base}/${id}/principal`, input);
+  }
+
+  /**
+   * Sends a document of the bid ahead of its save, which then names it by the id this answers with: one of the eight entries of the sheet, or (`principal`) a document of the
+   * principal, which is answered without a name of its own: whatever it says here is not shown. A file that no save names is thrown away by the server.
+   */
+  uploadBidFile(kind: RfqBidDocumentKind, file: File): Observable<RfqBidDocument>;
+  uploadBidFile(kind: 'principal', file: File): Observable<StoredFile>;
+  uploadBidFile(kind: RfqBidDocumentKind | 'principal', file: File): Observable<RfqBidDocument | StoredFile> {
+    const form = new FormData();
+    form.append('kind', kind);
+    form.append('file', file);
+    return this.http.post<RfqBidDocument | StoredFile>(`${API_PREFIX}/operations/rfq-bid-files`, form);
+  }
+
+  /** Where one of the bid's saved documents is read from (a download, fetched with the person's token). */
+  bidDocumentUrl(rfqId: number, documentId: number): string {
+    return `${this.base}/${rfqId}/bid-documents/${documentId}/file`;
+  }
+
+  /** Where one of the principal's saved documents is read from. The server names the download, since the name of the file is not kept. */
+  principalDocumentUrl(rfqId: number, documentId: number): string {
+    return `${this.base}/${rfqId}/principal/documents/${documentId}/file`;
+  }
+
+  /** The document types a principal's document can be of, as the customers and suppliers pick theirs. */
+  documentTypes(): Observable<readonly DocumentTypeChoice[]> {
+    return this.http.get<readonly DocumentTypeChoice[]>(`${API_PREFIX}/operations/document-types/options`);
   }
 
   /**

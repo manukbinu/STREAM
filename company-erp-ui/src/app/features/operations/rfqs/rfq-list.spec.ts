@@ -77,7 +77,11 @@ describe('RfqList', () => {
       providers: [
         provideRouter([{ path: 'rfqs', component: RfqList }]),
         exporter.provider,
-        { provide: RfqsApi, useValue: { address: () => '/api/v1/operations/rfqs', list, customers, remove, restore, activate: vi.fn(), deactivate: vi.fn() } },
+        {
+          provide: RfqsApi,
+          // The import window asks whether the AI reader is on as soon as it opens (a double that cannot answer makes it throw after the test has ended).
+          useValue: { address: () => '/api/v1/operations/rfqs', list, customers, remove, restore, activate: vi.fn(), deactivate: vi.fn(), importOptions: () => of({ aiReading: false }) },
+        },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) && !withheld.has(code) } },
         { provide: ConfirmService, useValue: { ask } },
         { provide: RfqNewItems, useValue: { complete: completeItems } },
@@ -281,7 +285,16 @@ describe('RfqList', () => {
       expect(await offeredBy(element, 'RFQ-26-00003')).toEqual(['View', 'Edit', 'Delete']);
     });
 
-    it('offers only View on one that is waiting for approval, approved or sent', async () => {
+    it('offers View and Edit, and no Delete, on one that is waiting for approval, approved or sent: its bid can still be changed', async () => {
+      const { element } = await loaded();
+
+      for (const number of ['RFQ-26-00002', 'RFQ-26-00004', 'RFQ-26-00005']) {
+        expect(await offeredBy(element, number), number).toEqual(['View', 'Edit']);
+      }
+    });
+
+    it('offers only View on a locked one to a person who may not edit RFQs', async () => {
+      allowed = (code) => code !== OPERATIONS_PERMISSIONS.rfq.edit;
       const { element } = await loaded();
 
       for (const number of ['RFQ-26-00002', 'RFQ-26-00004', 'RFQ-26-00005']) {

@@ -8,6 +8,7 @@ import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
 import { chooseOption } from '../../../../testing/financial';
 import { chooseFile } from '../../../../testing/images';
+import { bidApi, rfqBid } from '../../../../testing/rfq';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
 import { RfqForm, sayAboutLines, whyNotChangeable } from './rfq-form';
 import { rfqModal } from './rfq-modal';
@@ -70,6 +71,7 @@ const RFQ: RfqDetail = {
   lines: [lineDetail(1), lineDetail(2)],
   files: [{ id: 9, fileName: 'enquiry.pdf', contentType: 'application/pdf', size: 2048 }],
   import: null,
+  bid: rfqBid(),
   branchId: 5,
   branchName: 'Stream Energy',
   isDeleted: false,
@@ -183,6 +185,7 @@ describe('RfqForm', () => {
             units: () => of([{ id: 2, code: 'PCS', name: 'Pieces' }]),
             productGroups: () => of([]),
             nextItemCode: () => of(null),
+            ...bidApi(),
           },
         },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
@@ -201,6 +204,8 @@ describe('RfqForm', () => {
   const hasText = (text: string) => textOf(dialog()).includes(text);
   const tab = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((each) => textOf(each).startsWith(name)) as HTMLButtonElement;
   const selectedTab = () => textOf(dialog().querySelector('[role="tab"][aria-selected="true"]') as Element);
+  /** The tabs, in order, by their names (a count beside a name is left off). */
+  const tabNames = () => [...dialog().querySelectorAll('[role="tab"]')].map((each) => textOf(each).replace(/\s+\d+$/, ''));
   const toasts = () => TestBed.inject(NotificationService).toasts().map((toast) => toast.message);
   const alerts = () => [...dialog().querySelectorAll('[role="alert"] .message')].map((message) => textOf(message));
   const lineRows = () => [...dialog().querySelectorAll<HTMLElement>('erp-rfq-lines tbody tr')];
@@ -249,12 +254,11 @@ describe('RfqForm', () => {
   });
 
   describe('a new RFQ', () => {
-    it('has three tabs, and says that its number is given when it is saved', async () => {
+    it('has the tabs of the RFQ and of its bid, and says that its number is given when it is saved', async () => {
       await open('create');
 
-      for (const name of ['Details', 'Items', 'Files']) {
-        expect(tab(name)).toBeTruthy();
-      }
+      // The bid (docs/adr/0059) follows the RFQ's own tabs; the Suppliers tab comes last, once the RFQ is approved.
+      expect(tabNames()).toEqual(['Details', 'Items', 'Files', 'Technical details', 'Bidder ICV', 'Principal documents']);
       expect(selectedTab()).toContain('Details');
       expect(hasText('The RFQ number is given when you save.')).toBe(true);
       // Nothing is known about an RFQ that does not exist yet.
@@ -673,8 +677,8 @@ describe('RfqForm', () => {
       await open('view', fixed(status));
 
       expect(hasText(words)).toBe(true);
-      // No Save, and no Edit either.
-      expect(buttons()).toEqual(['Close']);
+      // No Save: what can be changed in it is changed in the window it is opened for editing in, which Edit asks for.
+      expect(buttons()).toEqual(['Edit', 'Close']);
     });
 
     it('shows its fields as plain values, and has no way to add, change or remove a line or a file', async () => {
@@ -710,16 +714,27 @@ describe('RfqForm', () => {
 
       expect(hasText('This RFQ is waiting for approval, so it cannot be changed.')).toBe(true);
       expect(field('Title').value).toBe('Pumps for the plant');
-      expect([...dialog().querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="file"]), textarea')].every((input) => input.disabled)).toBe(true);
+      // Every field of the RFQ itself is switched off (the bid's are not: that is what the window is open for).
+      for (const label of ["Customer's RFQ number", 'RFQ date', 'Title', 'Buyer name', 'Buyer email', 'Currency', 'Incoterm', 'Incoterm place', 'Ship to', 'Remarks']) {
+        expect(field(label).disabled, label).toBe(true);
+      }
       const customer = dialog().querySelector('erp-select button[role="combobox"]') as HTMLButtonElement;
       expect(customer.disabled || customer.getAttribute('aria-disabled') === 'true').toBe(true);
       tab('Items').click();
       await vi.waitFor(() => expect(lineRows()).toHaveLength(2));
       expect(hasText('Add line')).toBe(false);
       expect(dialog().querySelector('erp-rfq-lines button')).toBeNull();
-      // Only a way to close it: no Save to press, and no Cancel that would ask about changes that cannot be made.
-      expect(buttons()).toEqual(['Close']);
+      // Nothing to save for the RFQ itself, and no Cancel that would ask about changes that cannot be made: what there is to save is the bid, with a button of its own.
+      expect(buttons()).toEqual(['Save bid details', 'Close']);
       expect(() => buttonByName(dialog(), 'Save')).toThrow();
+    });
+
+    it('is only closed, with nothing to save, for a person who may not edit RFQs', async () => {
+      allowed = (code) => code !== OPERATIONS_PERMISSIONS.rfq.edit;
+      await open('edit', fixed('submitted'));
+
+      expect(buttons()).toEqual(['Close']);
+      expect(hasText('You can still change')).toBe(false);
     });
 
     it('asks for no customers to choose from, and names its own', async () => {

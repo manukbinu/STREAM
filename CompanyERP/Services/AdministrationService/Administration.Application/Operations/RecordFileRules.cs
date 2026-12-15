@@ -26,12 +26,14 @@ public sealed class RecordFileRules
 {
     private readonly string prefix;
     private readonly bool picturesAllowed;
+    private readonly bool archivesAllowed;
     private readonly IReadOnlySet<string>? documentTypes;
 
-    private RecordFileRules(string prefix, string owners, bool picturesAllowed = true, IReadOnlySet<string>? documentTypes = null)
+    private RecordFileRules(string prefix, string owners, bool picturesAllowed = true, IReadOnlySet<string>? documentTypes = null, bool archivesAllowed = false)
     {
         this.prefix = prefix;
         this.picturesAllowed = picturesAllowed;
+        this.archivesAllowed = archivesAllowed;
         this.documentTypes = documentTypes;
         NotAllowed = Error.Forbidden("auth.permission_denied", $"You may not add files to {owners}.");
     }
@@ -51,6 +53,12 @@ public sealed class RecordFileRules
             "application/vnd.ms-excel",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         });
+
+    /// <summary>
+    /// What a bid is answered with (docs/adr/0059): a PDF, a picture, a Word, Excel or PowerPoint file without macros, or a .zip of such files, judged by their bytes. No other record of Operations takes
+    /// a .zip. They are not the customer's files, which are <see cref="Rfqs"/>.
+    /// </summary>
+    public static RecordFileRules RfqBidDocuments { get; } = new("rfq_bid_file", "the bid of an RFQ", picturesAllowed: false, archivesAllowed: true);
 
     /// <summary>What a customer's list of product groups is sent in: an Excel sheet in either format. Nothing of it is kept; it is read, and what it says is saved.</summary>
     public static RecordFileRules ProductGroupLists { get; } = new(
@@ -117,7 +125,7 @@ public sealed class RecordFileRules
         }
 
         var name = DocumentFileNames.Clean(fileName, picture ? "picture" : "document");
-        var contentType = picture ? PictureTypeOf(content) : DocumentInspector.ContentTypeOf(content, name);
+        var contentType = picture ? PictureTypeOf(content) : DocumentInspector.ContentTypeOf(content, name, archivesAllowed);
         if (!picture && contentType is not null && documentTypes is not null && !documentTypes.Contains(contentType))
         {
             contentType = null;
@@ -130,6 +138,7 @@ public sealed class RecordFileRules
                 picture ? "Choose a PNG, JPG or WebP picture."
                 : documentTypes is not null && documentTypes.Contains("application/pdf") ? "Attach a PDF or an Excel file (.pdf, .xls or .xlsx)."
                 : documentTypes is not null ? "Attach an Excel file (.xls or .xlsx)."
+                : archivesAllowed ? "Attach a PDF, an image, a Word, Excel or PowerPoint file without macros, or a .zip of such files."
                 : "Attach a PDF, an image, or a Word, Excel or PowerPoint file without macros.");
         }
 

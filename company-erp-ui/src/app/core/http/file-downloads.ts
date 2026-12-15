@@ -15,6 +15,9 @@ export interface DownloadedFile {
 /** How long an address made for a file stays valid after it was handed to the browser: a new tab needs it while the file loads. */
 const KEEP_ADDRESS_MS = 60_000;
 
+/** The kinds a tab of the browser shows by itself and safely: a PDF and the pictures the server takes. Anything else is saved, whatever it was named. */
+const SHOWN_IN_A_TAB = /^(application\/pdf|image\/(png|jpeg|webp))$/i;
+
 /**
  * The name a `Content-Disposition` header gives the file: `filename*=UTF-8''RFQ%2012.pdf` (which wins) or `filename="RFQ 12.pdf"`. Nothing when it names none.
  * A name is only a name: the folders a server (or somebody else) might put in front of it are cut off.
@@ -89,10 +92,30 @@ export class FileDownloads implements FileExporter {
    */
   async openInNewTab(url: string, fallbackName: string, params?: DownloadParams): Promise<'opened' | 'saved'> {
     const { blob, fileName } = await this.fetch(url, params);
+    return this.show(blob, fileName ?? fallbackName);
+  }
+
+  /**
+   * Lets the person look at a document: a PDF or a picture is shown in a tab of its own, and any other kind (a Word or Excel file, a .zip) is saved, because a tab can do nothing
+   * with it. What the file is, is what the server said it is (its content type), not what it is called. Says which was done: `opened`, or `saved` (also when the browser does
+   * not let a tab open).
+   */
+  async view(url: string, fallbackName: string): Promise<'opened' | 'saved'> {
+    const { blob, fileName } = await this.fetch(url);
+    const name = fileName ?? fallbackName;
+    if (!SHOWN_IN_A_TAB.test(blob.type)) {
+      this.keep(blob, name);
+      return 'saved';
+    }
+
+    return this.show(blob, name);
+  }
+
+  private show(blob: Blob, name: string): 'opened' | 'saved' {
     const address = URL.createObjectURL(blob);
     const opened = this.document.defaultView?.open(address, '_blank');
     if (!opened) {
-      this.keepAddress(address, fileName ?? fallbackName);
+      this.keepAddress(address, name);
       return 'saved';
     }
 

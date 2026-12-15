@@ -103,7 +103,8 @@ export class RfqList {
   }
 
   /**
-   * What a row offers: View always; Edit and Delete only while it is a draft or has been returned; a deleted one offers Restore. The same array
+   * What a row offers: View always; Edit and Delete only while it is a draft or has been returned, except that Edit is offered for one that is waiting, approved or sent as
+   * well, because its technical details, its bidder ICV and its principal documents can still be changed (docs/adr/0059); a deleted one offers Restore. The same array
    * for the same row, which is what `erp-row-actions` wants. The server refuses what the person may not do, whatever the row shows.
    */
   protected actionsOf(rfq: RfqSummary): readonly RowAction[] {
@@ -119,7 +120,7 @@ export class RfqList {
           { id: 'delete', label: 'Delete', icon: 'trash-2', permission: this.permissions.delete, tone: 'danger' },
         ];
       } else {
-        actions = [view];
+        actions = [view, { id: 'edit', label: 'Edit', icon: 'pencil', permission: this.permissions.edit }];
       }
       this.actions.set(rfq, actions);
     }

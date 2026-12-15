@@ -1,4 +1,7 @@
 import type { EnquiryLinePlan, EnquirySupplierPlan, RfqEnquiryPlan } from '../app/features/operations/rfqs/rfq-enquiry-models';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { EMPTY_BID, EMPTY_PRINCIPAL, type RfqBid, type RfqBidDocument, type RfqPrincipal, type RfqPrincipalDocument } from '../app/features/operations/rfqs/rfq-bid-models';
 import type { RfqDetail, RfqImportDetail, RfqLineDetail } from '../app/features/operations/rfqs/rfq-models';
 
 /** One line of an RFQ as the API sends it: a bolt with an item, a unit and two suppliers (by ID), unless the test says otherwise. */
@@ -32,7 +35,48 @@ export function rfqLineDetail(id: number, overrides: Partial<RfqLineDetail> = {}
   };
 }
 
-/** A draft RFQ with two lines and a file, as the API sends it: version 41, nothing missing, nobody to approve it yet. */
+/** The technical details and the bidder ICV of an RFQ nobody has answered yet, as the API sends them: version 0, nothing attached. */
+export function rfqBid(overrides: Partial<RfqBid> = {}): RfqBid {
+  return { ...EMPTY_BID, ...overrides };
+}
+
+/** A document of the bid: the technical bid details (3.3), a PDF of 3 kB, unless the test says otherwise. */
+export function bidDocument(id: number, overrides: Partial<RfqBidDocument> = {}): RfqBidDocument {
+  return { id, kind: 'technical_bid', fileName: 'tech-bid.pdf', contentType: 'application/pdf', size: 3072, ...overrides };
+}
+
+/** The principal's part of an RFQ nobody has filled in yet, as the API sends it: version 0, nothing attached. */
+export function rfqPrincipal(overrides: Partial<RfqPrincipal> = {}): RfqPrincipal {
+  return { ...EMPTY_PRINCIPAL, ...overrides };
+}
+
+/** A document of the principal: a quotation, a PDF of 240 kB. It has no file name: the server does not say one. */
+export function principalDocument(id: number, overrides: Partial<RfqPrincipalDocument> = {}): RfqPrincipalDocument {
+  return { id, documentTypeId: 4, documentType: 'Principal Quotation', contentType: 'application/pdf', size: 245_760, ...overrides };
+}
+
+/**
+ * What the RFQ API answers about the bid, for a spec of the window: an empty principal part, two document types to choose from, and the addresses of the documents. The calls
+ * that save are mocks that answer nothing: a spec that cares sets them up.
+ */
+export function bidApi() {
+  return {
+    principal: vi.fn(() => of(rfqPrincipal())),
+    documentTypes: vi.fn(() =>
+      of([
+        { id: 4, name: 'Principal Quotation' },
+        { id: 5, name: 'Price Breakdown' },
+      ]),
+    ),
+    saveBid: vi.fn(),
+    savePrincipal: vi.fn(),
+    uploadBidFile: vi.fn(),
+    bidDocumentUrl: (rfqId: number, documentId: number) => `/api/v1/operations/rfqs/${rfqId}/bid-documents/${documentId}/file`,
+    principalDocumentUrl: (rfqId: number, documentId: number) => `/api/v1/operations/rfqs/${rfqId}/principal/documents/${documentId}/file`,
+  };
+}
+
+/** A draft RFQ with two lines and a file, as the API sends it: version 41, nothing missing, nobody to approve it yet, and no answers to the bid sheet. */
 export function rfqDetail(overrides: Partial<RfqDetail> = {}): RfqDetail {
   return {
     id: 7,
@@ -62,6 +106,7 @@ export function rfqDetail(overrides: Partial<RfqDetail> = {}): RfqDetail {
     lines: [rfqLineDetail(1), rfqLineDetail(2)],
     files: [{ id: 9, fileName: 'enquiry.pdf', contentType: 'application/pdf', size: 2048 }],
     import: null,
+    bid: rfqBid(),
     branchId: 5,
     branchName: 'Stream Energy',
     isDeleted: false,

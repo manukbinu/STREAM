@@ -23,6 +23,7 @@ import {
   rfqUpdateWithItems,
   withNewItems,
 } from './rfq-models';
+import { EMPTY_BID } from './rfq-bid-models';
 import type { RfqDetail, RfqImportRemark, RfqLineDetail, RfqLineRow, RfqStatus, SupplierResolution } from './rfq-models';
 
 const DETAIL: RfqLineDetail = {
@@ -405,6 +406,7 @@ describe('the items an import has to make', () => {
       lines: [bare(1), DETAIL, bare(3)],
       files: [{ id: 9, fileName: 'rfq.pdf', contentType: 'application/pdf', size: 100 }],
       import: null,
+      bid: EMPTY_BID,
       branchId: 5,
       branchName: 'Stream Energy',
       isDeleted: false,

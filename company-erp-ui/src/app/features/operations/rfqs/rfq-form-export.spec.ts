@@ -6,7 +6,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { textOf } from '../../../../testing/dom';
 import { chooseFromExportMenu, exporterStub, hasExportMenu, menuEntries, openExportMenu } from '../../../../testing/export';
-import { rfqDetail, submittedRfq } from '../../../../testing/rfq';
+import { bidApi, rfqDetail, submittedRfq } from '../../../../testing/rfq';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
 import { RfqForm } from './rfq-form';
 import type { RfqDetail } from './rfq-models';
@@ -40,6 +40,7 @@ describe('RfqForm: printing and exporting the RFQ', () => {
             units: () => of([]),
             productGroups: () => of([]),
             nextItemCode: () => of(null),
+            ...bidApi(),
           },
         },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => !withheld.has(code) } },
@@ -72,7 +73,7 @@ describe('RfqForm: printing and exporting the RFQ', () => {
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
 
     await open('view', submittedRfq());
-    expect(footerButtons()).toEqual([MENU, 'Close']);
+    expect(footerButtons()).toEqual([MENU, 'Edit', 'Close']);
   });
 
   it('is offered in the window that reads an RFQ that was asked for editing and cannot be changed', async () => {

@@ -65,6 +65,8 @@ public sealed record RfqFileDetail(long Id, string FileName, string ContentType,
 /// <param name="CanApprove">Whether the person asking may approve or return it now: it is waiting, and they hold the role that approves it.</param>
 /// <param name="SubmitProblems">What is still missing before it can be submitted, in words to act on; empty when it is ready or cannot be changed.</param>
 /// <param name="Import">How the RFQ was made from the customer's files, with what the reading had to say about it; null for an RFQ that was typed.</param>
+/// <param name="Bid">What the company answers the customer's bid sheet with (the Technical details and Bidder ICV tabs): kept apart from the RFQ, with a version of its own, and open to change in every status
+/// (docs/adr/0059). The principal's part is never here: it is read by whoever holds the right to it, from its own address.</param>
 public sealed record RfqDetail(
     long Id,
     string Number,
@@ -98,7 +100,8 @@ public sealed record RfqDetail(
     bool IsDeleted,
     DateTimeOffset CreatedAt,
     DateTimeOffset? ModifiedAt,
-    uint Version);
+    uint Version,
+    RfqBidDetail Bid);
 
 /// <summary>
 /// An item to be made for a line that has none, when the RFQ is saved: the ID and name to give it (the ID may be left out, and the next one the company's items follow is given), and the main group or sub group it is listed under and who makes it. Its specification, unit of

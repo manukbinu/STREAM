@@ -4,6 +4,7 @@ import { ITEM_CREATOR, type MadeItem, type NewItemRequest } from '@erp/core';
 import { ConfirmService, NotificationService, PERMISSION_CHECKER } from '@erp/ui';
 import { of, throwError } from 'rxjs';
 import { beforeEach, vi } from 'vitest';
+import { EMPTY_BID } from './rfq-bid-models';
 import { MAKE_ITEMS_PERMISSION } from './rfq-line-dialog';
 import type { RfqDetail, RfqLineDetail } from './rfq-models';
 import { RfqNewItems } from './rfq-new-items';
@@ -60,6 +61,7 @@ const rfqOf = (lines: readonly RfqLineDetail[], overrides: Partial<RfqDetail> = 
   lines,
   files: [],
   import: null,
+  bid: EMPTY_BID,
   branchId: 5,
   branchName: 'Stream Energy',
   isDeleted: false,

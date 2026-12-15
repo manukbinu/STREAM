@@ -347,6 +347,13 @@ public sealed class Rfq : BranchEntity, IHasAuditLabel
         Raise(ActivityNames.Update, description, oldValues, newValues);
     }
 
+    /// <summary>
+    /// Says in the log what changed in the RFQ's bid (its answers and documents, and the principal's part), and changes nothing on the RFQ: not its version, not its revision. The bid has versions of its
+    /// own, so that saving it never makes the window that holds the RFQ, or the plan of its suppliers, out of date. The RFQ must be tracked by the save for the entry to be written.
+    /// </summary>
+    public void RecordBidChange(string description, object? oldValues, object? newValues) =>
+        Raise(ActivityNames.Update, description, oldValues, newValues);
+
     private void Apply(RfqProfile profile)
     {
         if (profile.CustomerId <= 0)
