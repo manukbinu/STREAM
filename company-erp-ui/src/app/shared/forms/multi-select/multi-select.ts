@@ -89,12 +89,14 @@ const isCharacter = (event: KeyboardEvent): boolean => event.key.length === 1 &&
  *
  * Closed, a `field` shows what is chosen as chips in an inset well, each with a button that takes it away ("Remove Administrator"); the ones
  * that do not fit are summed up as "+N more". Open, it is the same list as `erp-select`'s with a check box in front of each option, a search
- * box when there are more than `searchThreshold` options, and, with `showSelectAll`, the buttons "Select all" and "Clear". With
- * `maxSelected` the options that are not chosen cannot be once the limit is reached.
+ * box when there are more than `searchThreshold` options, and the buttons "Select all" and "Clear" (every multi-select has them; `[showSelectAll]="false"` leaves them
+ * out, for a list that must never be chosen whole). "Select all" chooses the options the list shows: all of them, or, with something typed in the search box, the ones it
+ * found; "Clear" takes everything off that can be taken off. With `maxSelected` the options that are not chosen cannot be once the limit is reached, and "Select all" is
+ * not offered when it would pass the limit.
  *
  * It follows the select-only combobox of the WAI-ARIA Authoring Practices with a multi-select listbox: the control keeps the focus; Enter,
  * Space or an arrow opens the list; the arrows, Home, End and Page Up and Down move through it; Space (or Enter) turns the active option on
- * or off and the list stays open; typing jumps to an option; Ctrl+A (with `showSelectAll`) chooses all, or none when all are chosen;
+ * or off and the list stays open; typing jumps to an option; Ctrl+A (with the buttons) chooses all that is shown, or none when the whole list is shown and all of it is chosen;
  * Backspace takes the last chip away (in the search box, only while it is empty); Escape closes the list and the focus returns; Tab closes
  * it and moves on, going through the two buttons first when there are any. The chips' own buttons are for the pointer and for screen
  * readers: they are not stops in the tab order, so that one field is one stop.
@@ -108,8 +110,9 @@ const isCharacter = (event: KeyboardEvent): boolean => event.key.length === 1 &&
  *
  * **Asking the server.** For a list too long to hold (the 5,000 manufacturers of a company) give it `search` and the options come from the server, as the lookup's
  * do: the list is what the server answers for what is typed (opening it asks for `''`, typing asks once the person stops for `debounceMs`, a newer question
- * drops an older one), shown as it came, never filtered or put in another order here; `options`, `searchThreshold` and `showSelectAll` have no effect (there is no "Select
- * all" of a list nobody holds), and the search box is always there. Where the server cannot answer, the list says so and ends in a row "Try again". What is chosen
+ * drops an older one), shown as it came, never filtered or put in another order here; `options` and `searchThreshold` have no effect, and the search box is always there.
+ * Nobody holds the whole list, so "Select all" there is "Select all shown": it chooses the options the server answered for what is typed (at most what the server gives at
+ * once), new choices at the end, and is off while the server is being asked; "Clear" takes off everything chosen, what is not in the list too. Where the server cannot answer, the list says so and ends in a row "Try again". What is chosen
  * stays chosen across searches, as the value keeps it, so the values already held are named by `chosenOptions` (their labels, which the screen has from its
  * record), and the ones the person ticks are remembered as they are ticked: the chips are drawn from those, in the order the value has, which is the order the
  * person chose in. A value that nothing names is shown as the dashed chip with the value itself, so it can be seen and taken away; it never blocks anything.
@@ -134,8 +137,11 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   readonly icon = input<IconName | undefined>(undefined);
   /** The list has a search box when there are more options than this. `0` always has one; a large number never does. */
   readonly searchThreshold = input(8, { transform: (value: unknown) => numberAttribute(value, 8) });
-  /** Adds the buttons "Select all" and "Clear" to the top of the list. */
-  readonly showSelectAll = input(false, { transform: booleanAttribute });
+  /**
+   * The buttons "Select all" and "Clear" at the top of the list, and Ctrl+A. On unless left out, so that every multi-select has them; leave them out (`[showSelectAll]="false"`)
+   * for a list that must never be chosen whole.
+   */
+  readonly showSelectAll = input(true, { transform: booleanAttribute });
   /** The most that can be chosen. Past it the options that are not chosen are switched off, and "Select all" is not offered. */
   readonly maxSelected = input<number | undefined, unknown>(undefined, { transform: toLimit });
   /** The options are on their way: the list says it is busy, and a value that has no option yet is not shown raw. */
@@ -277,18 +283,23 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   protected readonly nav = new ListNavigation(() => this.navRows());
   protected readonly activeId = computed(() => (this.open() && this.nav.activeIndex() >= 0 ? multiOptionId(this.id, this.nav.activeIndex()) : null));
 
-  /** "Select all" and "Clear" are for a list that is held; nobody holds the list of one that asks the server. */
-  protected readonly buttons = computed(() => this.showSelectAll() && !this.serverSearch());
+  /** What "Select all" would turn on: the options the list shows that are not chosen and can be. With a search it is the ones found; asking the server, the ones it answered. */
+  private readonly addable = computed(() => this.rows().filter((row) => !row.selected && !row.disabled));
+  /** The list shows every option there is: it is held, and nothing is typed in its search box. */
+  private readonly whole = computed(() => !this.serverSearch() && this.query().trim() === '');
+  /** Every option that can be changed is chosen. */
+  private readonly everythingChosen = computed(() => this.options().every((option) => option.disabled === true || this.isChosen(option)));
   /** The two buttons at the top of the list, and which of them can be pressed. */
   protected readonly actions = computed<MultiSelectActions | null>(() => {
-    if (!this.buttons()) {
+    if (!this.showSelectAll()) {
       return null;
     }
 
-    const missing = this.options().filter((option) => option.disabled !== true && !this.isChosen(option)).length;
+    const missing = this.addable().length;
     const limit = this.maxSelected();
     return {
-      selectAll: missing > 0 && (limit === undefined || this.count() + missing <= limit),
+      // A list that is waiting for something (the options, the server's answer) is not yet what it will show: nothing is chosen from it until it is.
+      selectAll: !this.busy() && missing > 0 && (limit === undefined || this.count() + missing <= limit),
       clear: this.chips().some((chip) => !chip.locked),
     };
   });
@@ -503,19 +514,42 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
     this.apply((candidate) => (candidate === option ? !chosen : this.isChosen(candidate)));
   }
 
+  /** Chooses every option the list shows that can be chosen, and goes on holding what is chosen already. */
   protected selectAll(): void {
     if (!this.interactive() || this.actions()?.selectAll !== true) {
       return;
     }
-    this.apply((option) => option.disabled !== true || this.isChosen(option));
+
+    const fromButton = this.focusIsOnActions();
+    const add = this.addable().map((row) => row.option);
+    if (this.serverSearch()) {
+      this.chooseFound(add);
+    } else {
+      this.apply((option) => this.isChosen(option) || add.includes(option));
+    }
+    this.keepFocus(fromButton);
   }
 
   protected clear(): void {
-    if (!this.interactive() || this.serverSearch()) {
+    if (!this.interactive()) {
       return;
     }
-    // What cannot be changed stays (an option that is switched off); everything else, what no option has included, goes.
-    this.apply((option) => option.disabled === true && this.isChosen(option), () => false);
+
+    const fromButton = this.focusIsOnActions();
+    if (this.serverSearch()) {
+      // Everything that is chosen, whether or not the list shows it now, except what cannot be changed.
+      const same = this.compareWith();
+      const locked = this.chips().filter((chip) => chip.locked);
+      const current = this.value() ?? [];
+      const kept = current.filter((value) => locked.some((chip) => same(chip.value, value)));
+      if (kept.length !== current.length) {
+        this.commit(kept);
+      }
+    } else {
+      // What cannot be changed stays (an option that is switched off); everything else, what no option has included, goes.
+      this.apply((option) => option.disabled === true && this.isChosen(option), () => false);
+    }
+    this.keepFocus(fromButton);
   }
 
   /** Tab went out of the two buttons: past the last it moves on from the control; before the first it goes back to where it came from. */
@@ -575,7 +609,7 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   private onOpenKeydown(event: KeyboardEvent, from: 'trigger' | 'search'): void {
     // Ctrl+A chooses everything, or nothing when everything is chosen, as the listbox pattern says. In the search box it selects the text.
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
-      if (from === 'trigger' && this.buttons()) {
+      if (from === 'trigger' && this.showSelectAll()) {
         event.preventDefault();
         this.toggleAll();
       }
@@ -785,6 +819,19 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
     this.commit([...current, option.value]);
   }
 
+  /** "Select all shown" of a control that asks the server: the options the list shows go to the end of the value, in the order shown, and are remembered like any that is ticked. */
+  private chooseFound(add: readonly SelectOption<T>[]): void {
+    const same = this.compareWith();
+    const current = this.value() ?? [];
+    const fresh = add.filter((option, index) => !current.some((value) => same(value, option.value)) && add.findIndex((other) => same(other.value, option.value)) === index);
+    if (fresh.length === 0) {
+      return;
+    }
+
+    this.ticked.update((ticked) => [...ticked.filter((each) => !fresh.some((option) => same(option.value, each.value))), ...fresh]);
+    this.commit([...current, ...fresh.map((option) => option.value)]);
+  }
+
   /**
    * Makes the options for which `chosen` is true the chosen ones, and keeps the values that no option has for which `keep` is true. The value
    * is always in the order of the options, those values after them, and it is only told to the form when it is not the list it already was.
@@ -824,13 +871,42 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
     }
   }
 
-  /** Ctrl+A: everything, or nothing when everything that can be is already chosen. */
+  /**
+   * Ctrl+A: everything the list shows, or nothing when the list is whole and everything in it is chosen. A part of the list (a search, the server's answer) is never turned off
+   * again by it, because what it would clear is not all in sight; and a list that cannot be chosen whole (the limit) leaves what is chosen as it is.
+   */
   private toggleAll(): void {
     if (this.actions()?.selectAll) {
       this.selectAll();
-    } else {
+    } else if (this.whole() && this.everythingChosen()) {
       this.clear();
     }
+  }
+
+  /** The focus is on one of the two buttons: it was pressed with the keyboard. (A press with the pointer leaves the focus where it was.) */
+  private focusIsOnActions(): boolean {
+    return this.popover.panelElement?.querySelector('.actions')?.contains(document.activeElement) ?? false;
+  }
+
+  /**
+   * A button that has just done its work may be off now (everything is chosen; nothing is left to clear), and one that is off cannot hold the focus. The focus goes back to
+   * where the keys are, the search box or the control, instead of being lost with the button.
+   */
+  private keepFocus(fromButton: boolean): void {
+    if (!fromButton) {
+      return;
+    }
+
+    afterNextRender(
+      () => {
+        const held = document.activeElement;
+        if (held instanceof HTMLButtonElement && !held.disabled && this.popover.panelElement?.contains(held)) {
+          return;
+        }
+        (this.popover.panelElement?.querySelector<HTMLElement>('input') ?? this.trigger()?.nativeElement)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   // --- layout -----------------------------------------------------------------------------------------------------------------

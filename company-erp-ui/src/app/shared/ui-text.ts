@@ -128,8 +128,10 @@ export interface UiText {
   readonly multiSelectMore: string;
   /** The accessible name of the list of chips. */
   readonly multiSelectChips: string;
-  /** The two buttons at the top of the list of a multi-select (inputs `showSelectAll`), and the name of the group they are in. */
+  /** The two buttons at the top of the list of a multi-select (input `showSelectAll`), and the name of the group they are in. */
   readonly multiSelectSelectAll: string;
+  /** "Select all" in a multi-select that asks the server: nobody holds its whole list, so the button chooses the options that are shown, and says so. */
+  readonly multiSelectSelectShown: string;
   readonly multiSelectClear: string;
   readonly multiSelectActions: string;
   /** What the list says when no more can be chosen: "Choose at most {count}." */
@@ -471,6 +473,7 @@ export const DEFAULT_UI_TEXT: UiText = {
   multiSelectMore: '+{count} more',
   multiSelectChips: 'Selected',
   multiSelectSelectAll: 'Select all',
+  multiSelectSelectShown: 'Select all shown',
   multiSelectClear: 'Clear',
   multiSelectActions: 'Selection',
   multiSelectMax: 'Choose at most {count}.',

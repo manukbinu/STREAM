@@ -183,8 +183,16 @@
       <p class="caption">Value: {{ searchable.value }}</p>
     </div>
     <div class="demo">
-      <erp-multi-select label="Roles, with Select all and Clear" [showSelectAll]="true" [options]="roles" [formControl]="withButtons" hint="Tab goes into the two buttons; Ctrl+A chooses all, or none." />
+      <erp-multi-select label="Roles, with Select all and Clear" [options]="roles" [formControl]="withButtons" hint="Every multi-select has them. Tab goes into the two buttons; Ctrl+A chooses all, or none." />
       <p class="caption">Value: {{ withButtons.value }}</p>
+    </div>
+    <div class="demo">
+      <erp-multi-select label="Roles, without Select all" [showSelectAll]="false" [options]="roles" [formControl]="withoutButtons" hint="For a list that must never be chosen whole: the buttons are left out." />
+      <p class="caption">Value: {{ withoutButtons.value }}</p>
+    </div>
+    <div class="demo">
+      <erp-multi-select label="Branches, searched and then all chosen" [options]="branches" [formControl]="searchedAndAll" hint="Type in the search box, then press Select all: it chooses the ones the search found." />
+      <p class="caption">Value: {{ searchedAndAll.value }}</p>
     </div>
     <div class="demo">
       <erp-multi-select label="Roles, at most three" [maxSelected]="3" [options]="roles" [formControl]="atMostThree" hint="Past the limit the others are switched off." />
@@ -209,7 +217,7 @@
 
   <erp-form-section
     heading="Asking the server"
-    description="For a list too long to hold (the manufacturers of a company): the list is what a pretend server answers for what is typed, as it answers it. What is chosen stays chosen whatever is searched, in the order it was chosen in, and there is no Select all."
+    description="For a list too long to hold (the manufacturers of a company): the list is what a pretend server answers for what is typed, as it answers it. What is chosen stays chosen whatever is searched, in the order it was chosen in. Nobody holds the whole list, so the button says Select all shown: it chooses what the list shows, and Clear takes off everything chosen."
   >
     @for (case of serverMultiStates; track case.label) {
       <erp-multi-select

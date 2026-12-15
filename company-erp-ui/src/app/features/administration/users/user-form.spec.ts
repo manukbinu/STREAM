@@ -6,6 +6,7 @@ import { lastValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
+import { chipsOf, chooseAll, clearAll } from '../../../../testing/multi-select';
 import { permissionCatalog } from '../../../../testing/permissions';
 import { ActivityLogApi } from '../activity-log/activity-log-api';
 import { PermissionsApi } from '../permissions-api';
@@ -321,6 +322,35 @@ describe('UserForm', () => {
       expect(request.version).toBe(41);
       expect(request.roleIds).toEqual([1]);
       expect(request.companies.map((company) => company.companyId)).toEqual([10, 20]);
+    });
+
+    it('chooses every role the person may give with "Select all", never one they may not, and "Clear" leaves a role they cannot take away', async () => {
+      access.mockReturnValue(
+        of({
+          ...ACCESS,
+          roles: [
+            ...ACCESS.roles,
+            { id: 3, code: 'system-administrator', name: 'System Administrator', isSystem: true, isActive: true, assigned: true, assignable: false },
+            { id: 4, code: 'auditor', name: 'Auditor', isSystem: false, isActive: true, assigned: false, assignable: false },
+          ],
+        }),
+      );
+      saveAccess.mockReturnValue(of({ ...ACCESS, version: 42 }));
+      const ref = await open('edit', USER, 'access');
+      await vi.waitFor(() => expect(textOf(dialog())).toContain('Contoso (CON)'));
+
+      await chooseAll(dialog(), 'Roles');
+      expect(chipsOf(dialog(), 'Roles')).toEqual(['Accountant', 'Buyer', 'System Administrator']);
+
+      await clearAll(dialog(), 'Roles');
+      expect(chipsOf(dialog(), 'Roles')).toEqual(['System Administrator']);
+
+      await chooseAll(dialog(), 'Roles');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      const [, request] = saveAccess.mock.calls[0] as [number, { roleIds: number[] }];
+      expect(request.roleIds).toEqual([1, 2, 3]);
     });
 
     it('says what was done and what was not when the access is refused after the profile was saved', async () => {

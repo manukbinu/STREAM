@@ -89,6 +89,20 @@ class InModal {
   readonly control = new FormControl<readonly number[] | null>([]);
 }
 
+/** A multi-select that says nothing about its buttons: what a screen gets without asking for anything. */
+@Component({
+  imports: [MultiSelect, ReactiveFormsModule],
+  template: `
+    <erp-multi-select label="Roles" [options]="options" [formControl]="control" />
+    <erp-multi-select variant="chip" ariaLabel="Status" [options]="options" [formControl]="chip" />
+  `,
+})
+class Unasked {
+  readonly options = ROLES;
+  readonly control = new FormControl<readonly number[] | null>([]);
+  readonly chip = new FormControl<readonly number[] | null>([]);
+}
+
 @Component({
   imports: [MultiSelect, ReactiveFormsModule],
   providers: [ModalSizing],
@@ -147,7 +161,7 @@ const askServer: MultiSelectSearch<number> = (term) =>
       [search]="search()"
       [chosenOptions]="chosen()"
       [formControl]="control"
-      [showSelectAll]="true"
+      [showSelectAll]="showSelectAll()"
       [maxSelected]="maxSelected()"
       [emptyText]="emptyText()"
       [loading]="loading()"
@@ -160,6 +174,8 @@ class SearchHost {
   readonly search = signal<MultiSelectSearch<number>>(askServer);
   readonly control = new FormControl<readonly number[] | null>([]);
   readonly chosen = signal<readonly SelectOption<number>[]>([]);
+  /** What a screen gets without asking: the buttons are on. */
+  readonly showSelectAll = signal(true);
   readonly maxSelected = signal<number | undefined>(undefined);
   readonly emptyText = signal<string | undefined>(undefined);
   readonly loading = signal(false);
@@ -1235,11 +1251,30 @@ describe('MultiSelect', () => {
       return view;
     }
 
-    it('has no buttons unless it is asked for them', async () => {
+    it('has the buttons when nothing is said about them, as a field and as a chip, so that every multi-select has them', async () => {
+      const fixture = TestBed.createComponent(Unasked);
+      fixture.detectChanges();
+      await settle();
+
+      trigger(0).click();
+      await settle();
+      expect(actionButton('Select all')).toBeDefined();
+      expect(actionButton('Clear')).toBeDefined();
+      press(trigger(0), 'Escape');
+      await settle();
+
+      trigger(1).click();
+      await settle();
+      expect(actionButton('Select all')).toBeDefined();
+      expect(actionButton('Clear')).toBeDefined();
+    });
+
+    it('has no buttons when they are left out, and then Ctrl+A is left alone too', async () => {
       await render();
       await open();
 
       expect(document.querySelector('.cdk-overlay-container .actions')).toBeNull();
+      expect(press(trigger(), 'a', { ctrlKey: true }).defaultPrevented).toBe(false);
     });
 
     it('chooses every option that can be changed with "Select all", and goes on holding what cannot', async () => {
@@ -1287,10 +1322,153 @@ describe('MultiSelect', () => {
       expect(control.value).toEqual([]);
     });
 
-    it('leaves Ctrl+A alone when there are no buttons, and in the search box', async () => {
-      await render();
+    it('chooses only what a search found with "Select all", and the rest once the search is emptied', async () => {
+      const { host, control, fixture } = await render();
+      host.options.set(MANY);
+      host.showSelectAll.set(true);
+      fixture.detectChanges();
       await open();
-      expect(press(trigger(), 'a', { ctrlKey: true }).defaultPrevented).toBe(false);
+
+      type(searchBox() as HTMLInputElement, 'Branch 1');
+      await settle();
+      expect(labels()).toEqual(['Branch 10', 'Branch 11', 'Branch 12']);
+
+      actionButton('Select all').click();
+      await settle();
+      expect(control.value).toEqual([10, 11, 12]);
+      expect(actionButton('Select all').disabled).toBe(true);
+
+      type(searchBox() as HTMLInputElement, '');
+      await settle();
+      expect(actionButton('Select all').disabled).toBe(false);
+      actionButton('Select all').click();
+      await settle();
+      expect(control.value).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    });
+
+    it('clears everything that is chosen with "Clear", what a search is hiding too', async () => {
+      const { host, control, fixture } = await render();
+      host.options.set(MANY);
+      host.showSelectAll.set(true);
+      fixture.detectChanges();
+      control.setValue([1, 2, 12]);
+      await open();
+
+      type(searchBox() as HTMLInputElement, 'Branch 12');
+      await settle();
+      actionButton('Clear').click();
+      await settle();
+
+      expect(control.value).toEqual([]);
+    });
+
+    it('does not turn the others off with Ctrl+A when only what a search found is shown, and only chooses what is shown', async () => {
+      const { host, control, fixture } = await render();
+      host.options.set(MANY);
+      host.showSelectAll.set(true);
+      fixture.detectChanges();
+      await open();
+      type(searchBox() as HTMLInputElement, 'Branch 1');
+      await settle();
+
+      const first = press(trigger(), 'a', { ctrlKey: true });
+      await settle();
+      expect(first.defaultPrevented).toBe(true);
+      expect(control.value).toEqual([10, 11, 12]);
+
+      const second = press(trigger(), 'a', { ctrlKey: true });
+      await settle();
+      expect(second.defaultPrevented).toBe(true);
+      expect(control.value).toEqual([10, 11, 12]);
+    });
+
+    it('leaves what is chosen alone with Ctrl+A when the limit keeps "Select all" from being offered', async () => {
+      const { host, control, fixture } = await render();
+      host.showSelectAll.set(true);
+      host.maxSelected.set(3);
+      fixture.detectChanges();
+      control.setValue([1]);
+      await open();
+      expect(actionButton('Select all').disabled).toBe(true);
+
+      press(trigger(), 'a', { ctrlKey: true });
+      await settle();
+
+      expect(control.value).toEqual([1]);
+    });
+
+    it('is off while the options are on their way, and on again when they have come', async () => {
+      const { host, fixture } = await render();
+      host.showSelectAll.set(true);
+      host.loading.set(true);
+      fixture.detectChanges();
+      await open();
+      expect(actionButton('Select all').disabled).toBe(true);
+
+      host.loading.set(false);
+      fixture.detectChanges();
+      await settle();
+      expect(actionButton('Select all').disabled).toBe(false);
+    });
+
+    it('gives the focus back to the control when a button that was pressed with the keyboard switches itself off', async () => {
+      const { control } = await openWithButtons();
+      press(trigger(), 'Tab');
+      expect(document.activeElement).toBe(actionButton('Select all'));
+
+      actionButton('Select all').click();
+      await settle();
+
+      expect(control.value).toEqual([1, 2, 3, 4]);
+      expect(actionButton('Select all').disabled).toBe(true);
+      expect(document.activeElement).toBe(trigger());
+
+      // The same for "Clear", which is off once nothing is left to clear.
+      press(trigger(), 'Tab');
+      expect(document.activeElement).toBe(actionButton('Clear'));
+      actionButton('Clear').click();
+      await settle();
+      expect(control.value).toEqual([]);
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('gives the focus back to the search box when there is one', async () => {
+      const { host, control, fixture } = await render();
+      host.options.set(MANY);
+      host.showSelectAll.set(true);
+      fixture.detectChanges();
+      await open();
+      press(searchBox() as HTMLElement, 'Tab');
+      expect(document.activeElement).toBe(actionButton('Select all'));
+
+      actionButton('Select all').click();
+      await settle();
+
+      expect(control.value).toHaveLength(12);
+      expect(document.activeElement).toBe(searchBox());
+    });
+
+    it('leaves the focus where it is when a button is pressed with the pointer', async () => {
+      await openWithButtons();
+      trigger().focus();
+
+      actionButton('Select all').click();
+      await settle();
+
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('leaves Ctrl+A to the text in the search box', async () => {
+      const { host, fixture } = await render();
+      host.options.set(MANY);
+      host.showSelectAll.set(true);
+      fixture.detectChanges();
+      await open();
+
+      const event = press(searchBox() as HTMLElement, 'a', { ctrlKey: true });
+      await settle();
+
+      expect(event.defaultPrevented).toBe(false);
     });
 
     it('sends Tab through the buttons, then out of the control, and Shift+Tab back to the control', async () => {
@@ -2141,9 +2319,143 @@ describe('MultiSelect', () => {
       });
     });
 
-    describe('what is not offered', () => {
-      it('has no Select all and no Clear, even when it is asked for them, and Ctrl+A chooses nothing', async () => {
-        const { control } = await renderSearch([11], MAKERS);
+    describe('Select all shown, and Clear', () => {
+      it('offers "Select all shown", which says what it does, and "Clear", with nothing to clear yet', async () => {
+        await renderSearch();
+        await openAnswered();
+
+        expect(document.querySelector('.cdk-overlay-container .actions')?.getAttribute('role')).toBe('group');
+        expect(actionButton('Select all shown').disabled).toBe(false);
+        expect(actionButton('Select all')).toBeUndefined();
+        expect(actionButton('Clear').disabled).toBe(true);
+      });
+
+      it('chooses every option that is shown, in the order shown and after what is chosen, and names them in their chips', async () => {
+        const { control } = await renderSearch([13], [MAKERS[2]]);
+        await openAnswered();
+
+        actionButton('Select all shown').click();
+        await settle();
+
+        expect(control.value).toEqual([13, 11, 12]);
+        expect(chipTexts()).toEqual(['Zeta Valves', '29010420 · NORTHWIND CONTROLS CORP.', '29010421 · Acme Fasteners']);
+        expect(checked()).toEqual([true, true, true]);
+        expect(control.dirty).toBe(true);
+        expect(actionButton('Select all shown').disabled).toBe(true);
+        expect(actionButton('Clear').disabled).toBe(false);
+      });
+
+      it('chooses what a search found and keeps what was chosen before, though the list no longer shows it', async () => {
+        const { control } = await renderSearch();
+        await openAnswered();
+        options()[2].click();
+        await settle();
+
+        type(searchField(), 'ca');
+        await pause();
+        calls[1].reply([MAKERS[0], MAKERS[1]]);
+        await settle();
+        actionButton('Select all shown').click();
+        await settle();
+
+        expect(control.value).toEqual([13, 11, 12]);
+        expect(chipTexts()).toEqual(['Zeta Valves', '29010420 · NORTHWIND CONTROLS CORP.', '29010421 · Acme Fasteners']);
+      });
+
+      it('chooses nothing it is not shown, and nothing twice', async () => {
+        const { control } = await renderSearch([12], [MAKERS[1]]);
+        await openAnswered([MAKERS[0], MAKERS[1], MAKERS[0]]);
+
+        actionButton('Select all shown').click();
+        await settle();
+
+        expect(control.value).toEqual([12, 11]);
+      });
+
+      it('is off while the server is being asked, and when it answered with nothing', async () => {
+        await renderSearch();
+        await open();
+        expect(actionButton('Select all shown').disabled).toBe(true);
+
+        calls[0].reply(MAKERS);
+        await settle();
+        expect(actionButton('Select all shown').disabled).toBe(false);
+
+        type(searchField(), 'ca');
+        await pause();
+        expect(status()).toBe(DEFAULT_UI_TEXT.loading);
+        expect(actionButton('Select all shown').disabled).toBe(true);
+
+        calls[1].reply([]);
+        await settle();
+        expect(actionButton('Select all shown').disabled).toBe(true);
+      });
+
+      it('is off when what is shown would pass the limit', async () => {
+        const { host, fixture, control } = await renderSearch();
+        host.maxSelected.set(2);
+        fixture.detectChanges();
+        await openAnswered();
+
+        expect(actionButton('Select all shown').disabled).toBe(true);
+        press(trigger(), 'a', { ctrlKey: true });
+        await settle();
+        expect(control.value).toEqual([]);
+      });
+
+      it('clears everything that is chosen, what the list does not show too, and keeps what cannot be changed', async () => {
+        const { control } = await renderSearch([11, 12, 99], [MAKERS[0], { ...MAKERS[1], disabled: true }]);
+        await openAnswered([MAKERS[2]]);
+
+        actionButton('Clear').click();
+        await settle();
+
+        expect(control.value).toEqual([12]);
+        expect(chipTexts()).toEqual(['29010421 · Acme Fasteners']);
+        expect(actionButton('Clear').disabled).toBe(true);
+      });
+
+      it('has Ctrl+A choose what is shown, and leave everything else alone once all of it is chosen', async () => {
+        const { control } = await renderSearch([99]);
+        await openAnswered();
+
+        const first = press(trigger(), 'a', { ctrlKey: true });
+        await settle();
+        expect(first.defaultPrevented).toBe(true);
+        expect(control.value).toEqual([99, 11, 12, 13]);
+
+        press(trigger(), 'a', { ctrlKey: true });
+        await settle();
+        expect(control.value).toEqual([99, 11, 12, 13]);
+      });
+
+      it('leaves Ctrl+A in the search box to the text', async () => {
+        const { control } = await renderSearch();
+        await openAnswered();
+
+        const event = press(searchBox() as HTMLElement, 'a', { ctrlKey: true });
+        await settle();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(control.value).toEqual([]);
+      });
+
+      it('gives the focus back to the search box when "Select all shown" was pressed with the keyboard', async () => {
+        await renderSearch();
+        await openAnswered();
+        press(searchBox() as HTMLElement, 'Tab');
+        expect(document.activeElement).toBe(actionButton('Select all shown'));
+
+        actionButton('Select all shown').click();
+        await settle();
+
+        expect(document.activeElement).toBe(searchBox());
+      });
+
+      it('is not there when it is left out, and Ctrl+A chooses nothing', async () => {
+        const { host, fixture, control } = await renderSearch([11], MAKERS);
+        host.showSelectAll.set(false);
+        fixture.detectChanges();
         await openAnswered();
 
         expect(document.querySelector('.cdk-overlay-container .actions')).toBeNull();
@@ -2153,7 +2465,9 @@ describe('MultiSelect', () => {
         expect(event.defaultPrevented).toBe(false);
         expect(control.value).toEqual([11]);
       });
+    });
 
+    describe('what is not offered', () => {
       it('stops at the limit: what is not chosen is switched off, and the list says why', async () => {
         const { host, fixture, control } = await renderSearch();
         host.maxSelected.set(1);

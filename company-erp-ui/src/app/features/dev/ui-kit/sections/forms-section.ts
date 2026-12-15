@@ -443,6 +443,8 @@ export class KitFormsSection {
 
   protected readonly searchable = control<readonly number[]>([2, 11]);
   protected readonly withButtons = control<readonly number[]>([1]);
+  protected readonly withoutButtons = control<readonly number[]>([1]);
+  protected readonly searchedAndAll = control<readonly number[]>([]);
   protected readonly atMostThree = control<readonly number[]>([2, 4]);
   protected readonly loadingRoles = control<readonly number[]>([2, 3]);
   protected readonly noRoles = control<readonly number[]>([]);

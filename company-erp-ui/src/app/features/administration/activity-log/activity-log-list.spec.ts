@@ -408,6 +408,21 @@ describe('ActivityLogList', () => {
       await vi.waitFor(() => expect(address()).toBe('/activity-log?activityType=Create&activityType=Delete'));
     });
 
+    it('chooses every kind of activity with "Select all", which the address then says in full, and takes them off again with "Clear"', async () => {
+      const { element, address } = await open();
+      const trigger = [...element.querySelectorAll<HTMLButtonElement>('erp-multi-select button[role="combobox"]')].find((found) => textOf(found).startsWith('All kinds')) as HTMLButtonElement;
+
+      trigger.click();
+      await vi.waitFor(() => expect(document.querySelectorAll('.cdk-overlay-container [role="option"]').length).toBeGreaterThan(0));
+      const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .actions button')].find((found) => textOf(found) === name) as HTMLButtonElement;
+
+      button('Select all').click();
+      await vi.waitFor(() => expect(address()).toBe('/activity-log?activityType=Create&activityType=Update&activityType=Delete&activityType=ChangeActiveBranch'));
+
+      button('Clear').click();
+      await vi.waitFor(() => expect(address()).toBe('/activity-log'));
+    });
+
     it('offers the branches and periods of the company that was chosen, which are not the working context\'s own', async () => {
       const { element } = await open('/activity-log?companyId=2');
 

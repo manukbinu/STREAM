@@ -7,7 +7,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
 import { chooseOption } from '../../../../testing/financial';
-import { chipsOf, chooseMany, multiSelectByLabel, optionsOf } from '../../../../testing/multi-select';
+import { chipsOf, chooseAll, chooseMany, clearAll, multiSelectByLabel, optionsOf } from '../../../../testing/multi-select';
 import { chooseFile, pngFile } from '../../../../testing/images';
 import { SupplierForm } from './supplier-form';
 import { NAME_ITEMS_PERMISSION } from './supplier-items';
@@ -433,6 +433,39 @@ describe('SupplierForm', () => {
         manufacturerIds: [6, 7],
         productGroupIds: [],
       });
+    });
+
+    it('has "Select all" for the groups and "Select all shown" for the manufacturers, which chooses what the list shows after what is held', async () => {
+      update.mockReturnValue(of(SUPPLIER));
+      const ref = await open('edit', SUPPLIER);
+
+      await chooseAll(dialog(), 'Main groups and sub groups it deals in');
+      await chooseAll(dialog(), 'Manufacturers it deals in');
+
+      expect(chipsOf(dialog(), 'Main groups and sub groups it deals in')).toEqual(['12 — Fasteners', '14 — Pipes']);
+      expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['29010420 · Acme Fasteners', '29010421 · Bolt & Co']);
+      // The tab counts what it holds, whatever way it was chosen: two manufacturers, two groups and the one item.
+      expect(textOf(tab('Supplies'))).toBe('Supplies 5');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1]).toMatchObject({ manufacturerIds: [6, 7], productGroupIds: [4, 5] });
+    });
+
+    it('takes everything off with "Clear", the manufacturers the list is not showing too', async () => {
+      update.mockReturnValue(of(SUPPLIER));
+      const ref = await open('edit', SUPPLIER);
+      findManufacturers.mockReturnValue(of([{ value: 9, label: '29010999 · Zeta Valves' }]));
+
+      await clearAll(dialog(), 'Manufacturers it deals in');
+      await clearAll(dialog(), 'Main groups and sub groups it deals in');
+
+      expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual([]);
+      expect(chipsOf(dialog(), 'Main groups and sub groups it deals in')).toEqual([]);
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1]).toMatchObject({ manufacturerIds: [], productGroupIds: [] });
     });
 
     it('sends a manufacturer taken away, and the one that is chosen after it goes last', async () => {

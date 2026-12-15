@@ -23,7 +23,7 @@
 @if (actions(); as buttons) {
   <!-- Pressing a button with the mouse must not take the focus from the control (or the search box); Tab is what goes into them. -->
   <div class="actions" role="group" [attr.aria-label]="text.multiSelectActions" (mousedown)="$event.preventDefault()" (keydown)="onActionsKeydown($event)">
-    <erp-button size="sm" variant="ghost" [disabled]="!buttons.selectAll" (action)="selectedAll.emit()">{{ text.multiSelectSelectAll }}</erp-button>
+    <erp-button size="sm" variant="ghost" [disabled]="!buttons.selectAll" (action)="selectedAll.emit()">{{ shownOnly() ? text.multiSelectSelectShown : text.multiSelectSelectAll }}</erp-button>
     <erp-button size="sm" variant="ghost" [disabled]="!buttons.clear" (action)="cleared.emit()">{{ text.multiSelectClear }}</erp-button>
   </div>
 }

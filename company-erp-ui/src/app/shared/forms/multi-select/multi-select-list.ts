@@ -68,6 +68,8 @@ export class MultiSelectList<T = unknown> {
   readonly retry = input(false);
   /** The two buttons at the top: `null` leaves them out. */
   readonly actions = input<MultiSelectActions | null>(null);
+  /** The list is what the server answered, not everything there is: "Select all" says it chooses what is shown. */
+  readonly shownOnly = input(false);
 
   /** An option was pressed. */
   readonly toggled = output<SelectOption<T>>();
