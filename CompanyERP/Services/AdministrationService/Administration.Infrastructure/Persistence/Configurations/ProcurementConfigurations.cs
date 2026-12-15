@@ -194,21 +194,11 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne<Manufacturer>()
-            .WithMany()
-            .HasForeignKey(item => new { item.ManufacturerId, item.CompanyId })
-            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
-            .IsRequired(false)
-            .OnDelete(DeleteBehavior.Restrict);
-
         // The item ID is unique within the company, so a person never meets two items with one ID.
         builder.HasIndex(item => new { item.CompanyId, item.NormalizedCode })
             .IsUnique()
             .HasDatabaseName("ux_items_company_code")
             .HasFilter("is_deleted = false");
-
-        // What a customer's document is matched against, when it names the manufacturer's number.
-        builder.HasIndex(item => new { item.CompanyId, item.ManufacturerId }).HasDatabaseName("ix_items_company_manufacturer");
     }
 }
 
@@ -274,6 +264,36 @@ internal sealed class ItemSupplierConfiguration : IEntityTypeConfiguration<ItemS
             .HasFilter("is_deleted = false");
 
         builder.HasIndex(link => link.SupplierId).HasDatabaseName("ix_item_suppliers_supplier");
+    }
+}
+
+internal sealed class ItemManufacturerConfiguration : IEntityTypeConfiguration<ItemManufacturer>
+{
+    public void Configure(EntityTypeBuilder<ItemManufacturer> builder)
+    {
+        builder.ToTable("item_manufacturers");
+
+        builder.Property(link => link.ItemId).IsRequired();
+        builder.Property(link => link.ManufacturerId).IsRequired();
+
+        builder.HasOne<Item>()
+            .WithMany()
+            .HasForeignKey(link => new { link.ItemId, link.CompanyId })
+            .HasPrincipalKey(item => new { item.Id, item.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Manufacturer>()
+            .WithMany()
+            .HasForeignKey(link => new { link.ManufacturerId, link.CompanyId })
+            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(link => new { link.ItemId, link.ManufacturerId })
+            .IsUnique()
+            .HasDatabaseName("ux_item_manufacturers_item_manufacturer")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(link => link.ManufacturerId).HasDatabaseName("ix_item_manufacturers_manufacturer");
     }
 }
 

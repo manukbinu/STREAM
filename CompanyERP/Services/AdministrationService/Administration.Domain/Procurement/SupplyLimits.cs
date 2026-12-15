@@ -6,4 +6,6 @@ public static class SupplyLimits
     public const int MaxItemsPerSupplier = 500;
     public const int MaxManufacturersPerSupplier = 500;
     public const int MaxSuppliersPerItem = 200;
+    public const int MaxManufacturersPerItem = 500;
+    public const int MaxProductGroupsPerSupplier = 500;
 }

@@ -46,7 +46,11 @@ describe('the records of Procurement that can be brought back', () => {
       mainGroup: { number: '12', description: 'Fasteners' },
       subGroup: { number: '1210', description: 'Bolts' },
       unit: 'PCS',
-      manufacturer: 'Acme Fasteners',
+      // As the record of an item says them: each with its id and its label.
+      manufacturers: [
+        { id: 6, name: '29010420 · Acme Fasteners' },
+        { id: 7, name: 'Bolt & Co' },
+      ],
       manufacturerPartNumber: 'AF-100',
       customerCodes: [
         { customerCode: 'SED-C001', materialNumber: 'AE-100' },
@@ -68,7 +72,7 @@ describe('the records of Procurement that can be brought back', () => {
       'Main group': '12 — Fasteners',
       'Sub group': '1210 — Bolts',
       'Unit of measure': 'PCS',
-      Manufacturer: 'Acme Fasteners',
+      Manufacturers: '29010420 · Acme Fasteners; Bolt & Co',
       'Manufacturer part number': 'AF-100',
       'Customer part numbers': 'SED-C001: AE-100, SED-C002: NW-7',
       Suppliers: 'SED-S003, SED-S008',
@@ -77,12 +81,19 @@ describe('the records of Procurement that can be brought back', () => {
   });
 
   it('say an item that is only a row of the list without what the list does not carry', () => {
-    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', mainGroup: null, subGroup: null, unit: null, manufacturer: null, manufacturerPartNumber: null, isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
+    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', mainGroup: null, subGroup: null, unit: null, manufacturers: [], manufacturerPartNumber: null, isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
 
     expect(fields['Customer part numbers']).toBeFalsy();
     expect(fields['Suppliers']).toBeFalsy();
+    expect(fields['Manufacturers']).toBeFalsy();
     expect(fields['Main group']).toBeNull();
     expect(fields['Sub group']).toBeNull();
+  });
+
+  it('say the manufacturers of an item that a row of the list names by their labels, one after the other, so that a name with a comma in it stays one', () => {
+    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', mainGroup: null, subGroup: null, unit: null, manufacturers: ['29010420 · Acme Fasteners', '29010421 · ACME, INC.', 'Bolt & Co'], manufacturerPartNumber: null, isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
+
+    expect(fields['Manufacturers']).toBe('29010420 · Acme Fasteners; 29010421 · ACME, INC.; Bolt & Co');
   });
 
   it('say a unit of measure by its code and name, and the other names it goes by', () => {

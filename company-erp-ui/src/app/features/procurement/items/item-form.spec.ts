@@ -1,14 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ManufacturerSearch, type NewItemRequest } from '@erp/core';
-import { ModalService, PERMISSION_CHECKER, type RecordModalData } from '@erp/ui';
-import { Subject, lastValueFrom, of, throwError } from 'rxjs';
+import { ManufacturerSearch, type ManufacturerChoice, type NewItemRequest } from '@erp/core';
+import { ModalService, PERMISSION_CHECKER, type RecordModalData, type SelectOption } from '@erp/ui';
+import { Subject, lastValueFrom, of, throwError, type Observable } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
 import { chooseOption } from '../../../../testing/financial';
 import { chooseFromLookup } from '../../../../testing/lookup';
+import { chipsOf, chooseAll, chooseMany, clearAll, multiSelectByLabel, optionsOf } from '../../../../testing/multi-select';
 import { ItemForm } from './item-form';
 import { itemModal } from './item-modal';
 import type { ItemDetail } from './item-models';
@@ -27,8 +28,8 @@ const ITEM: ItemDetail = {
   subGroup: { id: 8, number: '1210', description: 'Bolts' },
   unitId: 2,
   unit: 'PCS',
-  manufacturerId: 6,
-  manufacturer: '29010420 · Acme Fasteners',
+  manufacturerIds: [6],
+  manufacturers: [{ id: 6, name: '29010420 · Acme Fasteners' }],
   manufacturerPartNumber: 'AF-100',
   isActive: true,
   customerCodes: [{ id: 31, customerId: 11, customerCode: 'SED-C001', customerName: 'Acme Energy LLC', materialNumber: 'AE-100' }],
@@ -88,9 +89,12 @@ describe('ItemForm', () => {
   const nextCode = vi.fn();
   const productGroups = vi.fn();
   const units = vi.fn();
-  /** What `ManufacturerSearch` does for the Manufacturer box: what the server finds for what was typed, the label of the one held, and the plain search that tells whether two go by one name. */
-  const findManufacturers = vi.fn();
-  const manufacturerByIds = vi.fn();
+  /**
+   * What `ManufacturerSearch` does for the Manufacturers box: the options of its list for what was typed, the manufacturers the window started with named by their ids, and the plain
+   * search that tells whether two go by one name.
+   */
+  const findManufacturers = vi.fn<(term: string) => Observable<readonly SelectOption<number>[]>>();
+  const manufacturerByIds = vi.fn<(ids: readonly number[]) => Observable<readonly ManufacturerChoice[]>>();
   const searchManufacturers = vi.fn();
   const customers = vi.fn();
   /** The suppliers a person can name, as the server finds them for what was typed, by ID only. */
@@ -110,13 +114,13 @@ describe('ItemForm', () => {
         { id: 3, code: 'KG', name: 'Kilogram' },
       ]),
     );
-    const MAKERS = [
+    const MAKERS: readonly ManufacturerChoice[] = [
       { id: 6, code: '29010420', name: 'Acme Fasteners', countryCode: 'DE' },
       { id: 7, code: null, name: 'Bolt & Co', countryCode: null },
     ];
-    const optionOf = (maker: (typeof MAKERS)[number]) => ({ value: maker.id, label: maker.code ? `${maker.code} · ${maker.name}` : maker.name });
-    findManufacturers.mockReset().mockImplementation((term: string) => of(MAKERS.filter((maker) => maker.name.toLowerCase().includes(term.toLowerCase())).map(optionOf)));
-    manufacturerByIds.mockReset().mockImplementation((id: number) => of(MAKERS.filter((maker) => maker.id === id).map(optionOf)[0] ?? null));
+    const optionOf = (maker: ManufacturerChoice): SelectOption<number> => ({ value: maker.id, label: maker.code ? `${maker.code} · ${maker.name}` : maker.name });
+    findManufacturers.mockReset().mockImplementation((term) => of(MAKERS.filter((maker) => maker.name.toLowerCase().includes(term.toLowerCase())).map(optionOf)));
+    manufacturerByIds.mockReset().mockImplementation((ids) => of(MAKERS.filter((maker) => ids.includes(maker.id))));
     searchManufacturers.mockReset().mockReturnValue(of([]));
     customers.mockReset().mockReturnValue(
       of([
@@ -152,7 +156,7 @@ describe('ItemForm', () => {
             suppliersOf,
           },
         },
-        { provide: ManufacturerSearch, useValue: { lookupSearch: findManufacturers, lookupResolve: manufacturerByIds, search: searchManufacturers } },
+        { provide: ManufacturerSearch, useValue: { selectSearch: findManufacturers, byIds: manufacturerByIds, search: searchManufacturers } },
         { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
       ],
     });
@@ -283,7 +287,7 @@ describe('ItemForm', () => {
       expect(create).not.toHaveBeenCalled();
     });
 
-    it('sends an item with nothing chosen: no group, unit or manufacturer, and both lists empty', async () => {
+    it('sends an item with nothing chosen: no group or unit, and every list empty', async () => {
       create.mockReturnValue(of(ITEM));
       const ref = await open('create');
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
@@ -300,7 +304,7 @@ describe('ItemForm', () => {
         specification: null,
         productGroupId: null,
         unitId: null,
-        manufacturerId: null,
+        manufacturerIds: [],
         manufacturerPartNumber: null,
         isActive: true,
         customerCodes: [],
@@ -318,7 +322,7 @@ describe('ItemForm', () => {
       await chooseOption(dialog(), 'Main group', 'Pipes');
       await chooseOption(dialog(), 'Sub group', 'Steel pipes');
       await chooseOption(dialog(), 'Unit of measure', 'KG');
-      await chooseFromLookup(dialog(), 'Manufacturer', 'bolt', 'Bolt & Co');
+      await chooseMany(dialog(), 'Manufacturers', 'Bolt & Co');
       typeInto(field('Manufacturer part number'), ' BC-9 ');
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
@@ -327,19 +331,9 @@ describe('ItemForm', () => {
         specification: 'Stainless steel.\nM8 x 40.',
         productGroupId: 10,
         unitId: 3,
-        manufacturerId: 7,
+        manufacturerIds: [7],
         manufacturerPartNumber: 'BC-9',
       });
-    });
-
-    it('asks the server for the manufacturers that go with what is typed, and never for all of them', async () => {
-      await open('create');
-      expect(findManufacturers).not.toHaveBeenCalled();
-
-      await chooseFromLookup(dialog(), 'Manufacturer', 'acme', '29010420 · Acme Fasteners');
-
-      expect(findManufacturers).toHaveBeenCalledWith('acme');
-      await vi.waitFor(() => expect(field('Manufacturer').value).toBe('29010420 · Acme Fasteners'));
     });
 
     const subGroupTrigger = () =>
@@ -421,6 +415,7 @@ describe('ItemForm', () => {
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
 
       typeInto(field('Name'), 'Hex bolt');
+      await chooseMany(dialog(), 'Manufacturers', 'Bolt & Co');
       showTab('Suppliers');
       // A person's typing is on the screen before they can press anything.
       TestBed.tick();
@@ -428,8 +423,10 @@ describe('ItemForm', () => {
 
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I003'));
       expect(field('Name').value).toBe('');
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual([]);
       expect(selectedTab()).toContain('Details');
       expect(create).toHaveBeenCalledTimes(1);
+      expect(create.mock.calls[0][0].manufacturerIds).toEqual([7]);
     });
 
     it('does not say who would be asked about an item that is not saved', async () => {
@@ -501,7 +498,7 @@ describe('ItemForm', () => {
         specification: 'Class: BREATHER\nDehydrating breather, 2.5 kg.',
         productGroupId: null,
         unitId: 3,
-        manufacturerId: 7,
+        manufacturerIds: [7],
         manufacturerPartNumber: 'EC2DA',
         isActive: true,
         customerCodes: [{ customerId: 11, materialNumber: '120013161910' }],
@@ -513,9 +510,54 @@ describe('ItemForm', () => {
       await openStarted(START);
 
       await vi.waitFor(() => expect(textOf(dialog())).toContain('KG'));
-      await vi.waitFor(() => expect(field('Manufacturer').value).toBe('Bolt & Co'));
-      // The file's manufacturer is named by asking the server for its id.
-      expect(manufacturerByIds).toHaveBeenCalledWith(7);
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers')).toEqual(['Bolt & Co']));
+      // The file's manufacturer is named by asking the server for its id, once.
+      expect(manufacturerByIds).toHaveBeenCalledExactlyOnceWith([7]);
+    });
+
+    it('says that the manufacturer is loading while the server is naming it, and not its bare id', async () => {
+      const naming = new Subject<readonly ManufacturerChoice[]>();
+      manufacturerByIds.mockReturnValue(naming);
+      await openStarted(START);
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual([]);
+      expect(textOf(multiSelectByLabel(dialog(), 'Manufacturers'))).toContain('Loading');
+      expect(textOf(multiSelectByLabel(dialog(), 'Manufacturers'))).not.toMatch(/(^|\s)7(\s|$)/);
+
+      naming.next([{ id: 7, code: null, name: 'Bolt & Co', countryCode: null }]);
+      naming.complete();
+
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers')).toEqual(['Bolt & Co']));
+      expect(textOf(multiSelectByLabel(dialog(), 'Manufacturers'))).not.toContain('Loading');
+    });
+
+    it('goes on with the manufacturer of the file, by its id, when the server cannot name it, and saves it', async () => {
+      create.mockReturnValue(of(ITEM));
+      manufacturerByIds.mockReturnValue(refusal(500, { code: 'server.error', detail: 'Failed.' }));
+      const ref = await openStarted(START);
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers')).toEqual(['7']));
+      expect(multiSelectByLabel(dialog(), 'Manufacturers').querySelector('li.chip')?.hasAttribute('data-unknown')).toBe(true);
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0]).toMatchObject({ manufacturerIds: [7] });
+    });
+
+    it('lets the person add manufacturers to the one the file named, which stays first, and take it away', async () => {
+      create.mockReturnValue(of(ITEM));
+      const ref = await openStarted(START);
+      await vi.waitFor(() => expect(chipsOf(dialog(), 'Manufacturers')).toEqual(['Bolt & Co']));
+
+      await chooseMany(dialog(), 'Manufacturers', 'Acme Fasteners');
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual(['Bolt & Co', '29010420 · Acme Fasteners']);
+      dialog().querySelector<HTMLButtonElement>('button[aria-label="Remove Bolt & Co"]')?.click();
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0]).toMatchObject({ manufacturerIds: [6] });
     });
 
     it('lists the customer\'s number for the item on the tab of the customers\' part numbers', async () => {
@@ -552,7 +594,7 @@ describe('ItemForm', () => {
         name: 'Dehydrating breather',
         productGroupId: 5,
         unitId: 3,
-        manufacturerId: 7,
+        manufacturerIds: [7],
       });
     });
 
@@ -569,11 +611,13 @@ describe('ItemForm', () => {
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
 
       expect(textOf(dialog())).toContain('The file names the manufacturer "Nobody Ltd", which none of your manufacturers goes by, so none is chosen.');
-      // It asked the server for the name, to tell none from several.
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual([]);
+      // It asked the server for the name, to tell none from several; nothing is named by its id, because none was found.
       expect(searchManufacturers).toHaveBeenCalledWith('Nobody Ltd');
+      expect(manufacturerByIds).not.toHaveBeenCalled();
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
-      expect(create.mock.calls[0][0]).toMatchObject({ manufacturerId: null });
+      expect(create.mock.calls[0][0]).toMatchObject({ manufacturerIds: [] });
     });
 
     it('says that more than one of the company\'s manufacturers goes by the name when two have exactly that name, and chooses none', async () => {
@@ -590,12 +634,12 @@ describe('ItemForm', () => {
       await vi.waitFor(() => expect(textOf(dialog())).toContain('more than one of your manufacturers goes by this name'));
       expect(textOf(dialog())).toContain('The file names the manufacturer "Nobody Ltd", and more than one of your manufacturers goes by this name, so none is chosen. Choose one, or leave it empty.');
       expect(textOf(dialog())).not.toContain('which none of your manufacturers goes by');
-      expect(field('Manufacturer').value).toBe('');
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual([]);
 
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
-      expect(create.mock.calls[0][0]).toMatchObject({ manufacturerId: null });
+      expect(create.mock.calls[0][0]).toMatchObject({ manufacturerIds: [] });
     });
 
     it('goes on saying that none goes by the name when the server finds one with exactly that name, or only others that contain it', async () => {
@@ -625,11 +669,14 @@ describe('ItemForm', () => {
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
       TestBed.inject(ModalService).closeAll();
       await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+      manufacturerByIds.mockClear();
 
       await openStarted({ ...START, manufacturerId: null, manufacturerName: null });
       await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
 
       expect(searchManufacturers).not.toHaveBeenCalled();
+      // Nor is a manufacturer named by its id when there is none to name.
+      expect(manufacturerByIds).not.toHaveBeenCalled();
     });
 
     it('says nothing of the manufacturer when the file names none', async () => {
@@ -681,9 +728,10 @@ describe('ItemForm', () => {
       for (const text of ['Fasteners', 'PCS']) {
         expect(textOf(dialog())).toContain(text);
       }
-      // The manufacturer is named by the label the server wrote with the item: nothing is asked.
-      expect(field('Manufacturer').value).toBe('29010420 · Acme Fasteners');
+      // The manufacturers are named by the labels the server wrote with the item: nothing is asked.
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual(['29010420 · Acme Fasteners']);
       expect(manufacturerByIds).not.toHaveBeenCalled();
+      expect(findManufacturers).not.toHaveBeenCalled();
       const suppliers = textOf(dialog().querySelector('erp-item-supplier-rows') as Element);
       expect(suppliers).toContain('SED-S003');
       expect(suppliers).toContain('29010420 · Acme Fasteners');
@@ -707,7 +755,7 @@ describe('ItemForm', () => {
         specification: 'Stainless steel, 40 mm.',
         productGroupId: 8,
         unitId: 2,
-        manufacturerId: 6,
+        manufacturerIds: [6],
         manufacturerPartNumber: 'AF-100',
         isActive: true,
         customerCodes: [{ customerId: 11, materialNumber: 'AE-100' }],
@@ -748,9 +796,10 @@ describe('ItemForm', () => {
       const ref = await open('edit', ITEM);
 
       toggle().click();
-      for (const clear of dialog().querySelectorAll<HTMLButtonElement>('erp-select .clear button, erp-lookup .clear button')) {
+      for (const clear of dialog().querySelectorAll<HTMLButtonElement>('erp-select .clear button')) {
         clear.click();
       }
+      await clearAll(dialog(), 'Manufacturers');
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
 
@@ -758,7 +807,7 @@ describe('ItemForm', () => {
         isActive: false,
         productGroupId: null,
         unitId: null,
-        manufacturerId: null,
+        manufacturerIds: [],
       });
     });
 
@@ -771,21 +820,21 @@ describe('ItemForm', () => {
         subGroup: { id: 19, number: '9010', description: 'Retired sub group' },
         unitId: 8,
         unit: 'OLD',
-        manufacturerId: 12,
-        manufacturer: 'Retired Maker',
+        manufacturerIds: [12],
+        manufacturers: [{ id: 12, name: 'Retired Maker' }],
       });
 
       for (const text of ['Retired main group', 'Retired sub group', 'OLD']) {
         expect(textOf(dialog())).toContain(text);
       }
-      expect(field('Manufacturer').value).toBe('Retired Maker');
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual(['Retired Maker']);
       buttonByName(dialog(), 'Save').click();
       await lastValueFrom(ref.closed);
 
       expect(update.mock.calls[0][1]).toMatchObject({
         productGroupId: 19,
         unitId: 8,
-        manufacturerId: 12,
+        manufacturerIds: [12],
       });
     });
 
@@ -1014,6 +1063,246 @@ describe('ItemForm', () => {
     });
   });
 
+  describe('the manufacturers of an item', () => {
+    const ACME = '29010420 · Acme Fasteners';
+    /** The manufacturers of a company that has hundreds, as the server names them: sorted by name, so that the ids, which it hands out in another order, run the other way. */
+    const makers = (count: number) => Array.from({ length: count }, (_, index) => ({ id: 500 - index, name: `${29010001 + index} · Maker ${String(index + 1).padStart(3, '0')}` }));
+    const withMakers = (list: readonly { id: number; name: string }[]): ItemDetail => ({ ...ITEM, manufacturerIds: list.map((maker) => maker.id), manufacturers: list });
+    const box = () => multiSelectByLabel(dialog(), 'Manufacturers');
+    const trigger = () => box().querySelector<HTMLButtonElement>('button[role="combobox"]');
+    const shownOptions = () => [...document.querySelectorAll('.cdk-overlay-container [role="option"]')].map((option) => textOf(option));
+    /** Opens the list, types into its search box, and waits until what the server answered is shown. */
+    async function search(typed: string) {
+      trigger()?.click();
+      await vi.waitFor(() => expect(document.querySelector('input.search-input')).not.toBeNull());
+      typeInto(document.querySelector('input.search-input') as HTMLInputElement, typed);
+    }
+
+    it('is one box, labelled Manufacturers, where the single Manufacturer was: between the unit of measure and the part number', async () => {
+      await open('create');
+
+      expect(textOf(box())).toContain('Open the list and search by ID, name or other name.');
+      expect(textOf(box().previousElementSibling as Element)).toContain('Unit of measure');
+      expect(textOf(box().nextElementSibling as Element)).toContain('Manufacturer part number');
+      expect([...dialog().querySelectorAll('erp-lookup')].some((lookup) => textOf(lookup).startsWith('Manufacturer'))).toBe(false);
+      expect(box().querySelector('[role="combobox"]')?.getAttribute('aria-haspopup')).toBe('listbox');
+    });
+
+    it('names the manufacturers the item has at once, as the server wrote them (ID and name), and asks the server nothing until the list is opened', async () => {
+      await open('edit', ITEM);
+
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual([ACME]);
+      expect(findManufacturers).not.toHaveBeenCalled();
+      expect(manufacturerByIds).not.toHaveBeenCalled();
+    });
+
+    it('offers what the server finds, as a list, when it is opened, and never holds the company\'s manufacturers itself', async () => {
+      await open('edit', ITEM);
+
+      expect(await optionsOf(dialog(), 'Manufacturers')).toEqual([ACME, 'Bolt & Co']);
+      expect(findManufacturers).toHaveBeenCalledExactlyOnceWith('');
+    });
+
+    it('searches the server as the person types, by what is typed, and shows what it answers as it answers it', async () => {
+      await open('create');
+      expect(findManufacturers).not.toHaveBeenCalled();
+
+      await search('acme');
+
+      // The list waits for a pause in the typing before it asks, which takes real time.
+      await vi.waitFor(() => expect(findManufacturers).toHaveBeenCalledWith('acme'), { timeout: 3000 });
+      await vi.waitFor(() => expect(shownOptions()).toEqual([ACME]), { timeout: 3000 });
+    });
+
+    it('sends what was chosen, in the order it was chosen, as the whole list', async () => {
+      create.mockReturnValue(of(ITEM));
+      const ref = await open('create');
+      await vi.waitFor(() => expect(field('Item ID').value).toBe('SED-I002'));
+      typeInto(field('Name'), 'Hex bolt');
+
+      await chooseMany(dialog(), 'Manufacturers', 'Bolt & Co');
+      await chooseMany(dialog(), 'Manufacturers', 'Acme Fasteners');
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual(['Bolt & Co', ACME]);
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0].manufacturerIds).toEqual([7, 6]);
+      // The single manufacturer is not sent any more: the server would not know it.
+      expect('manufacturerId' in create.mock.calls[0][0]).toBe(false);
+    });
+
+    it('shows a hundred and more of them, as the item has them, and saves them all, in the order the server named them', async () => {
+      update.mockReturnValue(of(ITEM));
+      const many = makers(180);
+      const ref = await open('edit', withMakers(many));
+
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual(many.map((maker) => maker.name));
+      typeInto(field('Name'), 'Hex bolt M8 x 40');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1].manufacturerIds).toEqual(many.map((maker) => maker.id));
+      expect(update.mock.calls[0][1]).toMatchObject({ name: 'Hex bolt M8 x 40', version: 41 });
+    });
+
+    it('sends the list as it was loaded when the person changed nothing there, whatever the order of the ids', async () => {
+      update.mockReturnValue(of(ITEM));
+      const ref = await open(
+        'edit',
+        withMakers([
+          { id: 9, name: 'A · Alpha' },
+          { id: 4, name: 'B · Beta' },
+          { id: 6, name: ACME },
+        ]),
+      );
+
+      typeInto(field('Name'), 'Hex bolt M8 x 40');
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1]).toMatchObject({ name: 'Hex bolt M8 x 40', manufacturerIds: [9, 4, 6] });
+    });
+
+    it('sends the item\'s manufacturers, as they are, when it is saved with nothing else changed', async () => {
+      update.mockReturnValue(of(ITEM));
+      const ref = await open('edit', ITEM);
+
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1].manufacturerIds).toEqual([6]);
+    });
+
+    it('sends a manufacturer that is taken away no more, and the one that is chosen after it goes last', async () => {
+      update.mockReturnValue(of(ITEM));
+      const three = makers(3);
+      const ref = await open('edit', withMakers(three));
+
+      dialog().querySelector<HTMLButtonElement>(`button[aria-label="Remove ${three[0].name}"]`)?.click();
+      await chooseMany(dialog(), 'Manufacturers', 'Bolt & Co');
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual([three[1].name, three[2].name, 'Bolt & Co']);
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1].manufacturerIds).toEqual([three[1].id, three[2].id, 7]);
+    });
+
+    it('has "Select all shown", which chooses what the list shows after what is held', async () => {
+      update.mockReturnValue(of(ITEM));
+      const ref = await open('edit', ITEM);
+
+      await chooseAll(dialog(), 'Manufacturers');
+
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual([ACME, 'Bolt & Co']);
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1].manufacturerIds).toEqual([6, 7]);
+    });
+
+    it('takes everything off with "Clear", the manufacturers the list is not showing too, and sends an empty list to take them all away', async () => {
+      update.mockReturnValue(of(ITEM));
+      const ref = await open('edit', withMakers([...makers(2), { id: 6, name: ACME }]));
+      findManufacturers.mockReturnValue(of([{ value: 9, label: '29010999 · Zeta Valves' }]));
+
+      await clearAll(dialog(), 'Manufacturers');
+
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual([]);
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1].manufacturerIds).toEqual([]);
+    });
+
+    it('shows a manufacturer the item has that is switched off, by the label the server wrote, so that it can be seen and taken away', async () => {
+      update.mockReturnValue(of(ITEM));
+      const ref = await open(
+        'edit',
+        withMakers([
+          { id: 6, name: ACME },
+          { id: 99, name: 'Old Maker' },
+        ]),
+      );
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual([ACME, 'Old Maker']);
+      expect(findManufacturers).not.toHaveBeenCalled();
+
+      dialog().querySelector<HTMLButtonElement>('button[aria-label="Remove Old Maker"]')?.click();
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1].manufacturerIds).toEqual([6]);
+    });
+
+    it('does not stop a save because the server cannot be asked: what the item has is kept', async () => {
+      findManufacturers.mockReturnValue(refusal(500, { code: 'server.error', detail: 'Failed.' }));
+      update.mockReturnValue(of(ITEM));
+      const ref = await open('edit', ITEM);
+
+      trigger()?.click();
+      await vi.waitFor(() => expect(textOf(document.querySelector('.cdk-overlay-container') as HTMLElement)).toContain('The search failed.'));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+      buttonByName(dialog(), 'Save').click();
+      await lastValueFrom(ref.closed);
+
+      expect(update.mock.calls[0][1].manufacturerIds).toEqual([6]);
+    });
+
+    it('puts what the server says about them beside their box, takes the person to it, and marks the tab that holds it', async () => {
+      update.mockReturnValue(refusal(400, { code: 'item.manufacturer_unavailable', errors: { manufacturerIds: ['Some of these manufacturers cannot be chosen.'] } }));
+      await open('edit', ITEM);
+      showTab('Customer part numbers');
+
+      buttonByName(dialog(), 'Save').click();
+
+      await vi.waitFor(() => expect(textOf(box())).toContain('Some of these manufacturers cannot be chosen.'));
+      expect(trigger()?.getAttribute('aria-invalid')).toBe('true');
+      await vi.waitFor(() => expect(selectedTab()).toContain('Details'));
+      expect(document.activeElement).toBe(trigger());
+      expect(tab('Details').hasAttribute('data-error')).toBe(true);
+      expect(tab('Customer part numbers').hasAttribute('data-error')).toBe(false);
+      // Only there: it is not said a second time above the form.
+      expect(textOf(dialog()).split('Some of these manufacturers cannot be chosen.')).toHaveLength(2);
+    });
+
+    it('puts it beside their box too when the server says only the code', async () => {
+      update.mockReturnValue(refusal(400, { code: 'item.manufacturer_unavailable', detail: 'Some of these manufacturers cannot be chosen.' }));
+      await open('edit', ITEM);
+
+      buttonByName(dialog(), 'Save').click();
+
+      await vi.waitFor(() => expect(textOf(box())).toContain('Some of these manufacturers cannot be chosen.'));
+      expect(trigger()?.getAttribute('aria-invalid')).toBe('true');
+      expect(textOf(dialog()).split('Some of these manufacturers cannot be chosen.')).toHaveLength(2);
+    });
+
+    it('takes what the server said off the box once the person changes it', async () => {
+      update.mockReturnValueOnce(refusal(400, { code: 'item.manufacturer_unavailable', errors: { manufacturerIds: ['Some of these manufacturers cannot be chosen.'] } }));
+      await open('edit', ITEM);
+      buttonByName(dialog(), 'Save').click();
+      await vi.waitFor(() => expect(textOf(box())).toContain('Some of these manufacturers cannot be chosen.'));
+
+      dialog().querySelector<HTMLButtonElement>(`button[aria-label="Remove ${ACME}"]`)?.click();
+
+      await vi.waitFor(() => expect(textOf(box())).not.toContain('Some of these manufacturers cannot be chosen.'));
+      expect(trigger()?.getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('counts a manufacturer taken away or chosen as a change, so that closing asks first, and what was only loaded as none', async () => {
+      const ref = await open('edit', ITEM);
+      buttonByName(dialog(), 'Cancel').click();
+      await lastValueFrom(ref.closed, { defaultValue: undefined });
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+
+      await open('edit', ITEM);
+      await chooseMany(dialog(), 'Manufacturers', 'Bolt & Co');
+      buttonByName(dialog(), 'Cancel').click();
+
+      await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
+      expect(textOf(document.querySelector('[role="alertdialog"]') as Element)).toContain('Discard changes?');
+    });
+  });
+
   describe('a view', () => {
     it('shows the item and offers nothing to change, and asks for no choices because there is none to make', async () => {
       await open('view', ITEM);
@@ -1030,6 +1319,9 @@ describe('ItemForm', () => {
       ]) {
         expect(textOf(dialog())).toContain(text);
       }
+      // The manufacturers are the chips alone: no list to open, and no button to take one away.
+      expect(chipsOf(dialog(), 'Manufacturers')).toEqual(['29010420 · Acme Fasteners']);
+      expect(multiSelectByLabel(dialog(), 'Manufacturers').querySelector('button')).toBeNull();
       expect(textOf(dialog().querySelector('erp-item-supplier-rows') as Element)).toContain('SED-S003');
       // Only looked at: no box to name a supplier in, and nothing to do to a row.
       expect(textOf(dialog())).not.toContain('Name a supplier for this item');
@@ -1079,6 +1371,37 @@ describe('ItemForm', () => {
     await open('edit', ITEM);
     showTab('Suppliers');
     await vi.waitFor(() => expect(textOf(dialog())).toContain('These are the suppliers named on this item.'));
+
+    await expectNoAxeViolations(dialog());
+  });
+
+  it('has no accessibility violations on the first tab, with a hundred manufacturers in its box, as it is changed and as it is looked at', async () => {
+    const many = Array.from({ length: 100 }, (_, index) => ({ id: 500 - index, name: `${29010001 + index} · Maker ${String(index + 1).padStart(3, '0')}` }));
+    const record = { ...ITEM, manufacturerIds: many.map((maker) => maker.id), manufacturers: many };
+    await open('edit', record);
+
+    await expectNoAxeViolations(dialog());
+    TestBed.inject(ModalService).closeAll();
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+
+    await open('view', record);
+
+    await expectNoAxeViolations(dialog());
+  });
+
+  it('has no accessibility violations while the list of manufacturers is open', async () => {
+    await open('edit', ITEM);
+    multiSelectByLabel(dialog(), 'Manufacturers').querySelector<HTMLButtonElement>('button[role="combobox"]')?.click();
+    await vi.waitFor(() => expect(document.querySelectorAll('.cdk-overlay-container [role="option"]').length).toBe(2));
+
+    await expectNoAxeViolations(dialog());
+    await expectNoAxeViolations(document.querySelector('.cdk-overlay-container') as Element);
+  });
+
+  it('has no accessibility violations while the server is being asked what the manufacturer a file named is called', async () => {
+    manufacturerByIds.mockReturnValue(new Subject<readonly ManufacturerChoice[]>());
+    await openStarted(START);
+    await vi.waitFor(() => expect(textOf(multiSelectByLabel(dialog(), 'Manufacturers'))).toContain('Loading'));
 
     await expectNoAxeViolations(dialog());
   });

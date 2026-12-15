@@ -244,7 +244,7 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
         Specification = line.Specification,
         ProductGroupId = line.NewItem.ProductGroupId,
         UnitId = line.UnitId,
-        ManufacturerId = line.NewItem.ManufacturerId,
+        ManufacturerIds = line.NewItem.ManufacturerId is { } manufacturer ? [manufacturer] : null,
         ManufacturerPartNumber = line.PartNumber,
         IsActive = true,
         CustomerCodes = ProcurementText.Tidy(line.CustomerMaterialNumber) is { } number

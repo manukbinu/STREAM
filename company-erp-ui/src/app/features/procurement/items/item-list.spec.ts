@@ -25,8 +25,7 @@ const item = (id: number, overrides: Partial<ItemSummary> = {}): ItemSummary => 
   subGroup: { id: 8, number: '1210', description: 'Bolts' },
   unitId: 2,
   unit: 'PCS',
-  manufacturerId: 6,
-  manufacturer: 'Acme Fasteners',
+  manufacturers: ['Acme Fasteners'],
   manufacturerPartNumber: `AF-${id}00`,
   isActive: true,
   isDeleted: false,
@@ -63,7 +62,7 @@ describe('ItemList', () => {
               mainGroup: null,
               subGroup: null,
               unit: null,
-              manufacturer: null,
+              manufacturers: [],
               manufacturerPartNumber: null,
             }),
           ]),
@@ -131,7 +130,7 @@ describe('ItemList', () => {
     return page;
   }
 
-  it('lists each item with its ID, name, main group, sub group, unit, manufacturer, part number and status', async () => {
+  it('lists each item with its ID, name, main group, sub group, unit, manufacturers, part number and status', async () => {
     const { element } = await loaded();
 
     expect(headingText(element)).toBe('Items');
@@ -157,7 +156,7 @@ describe('ItemList', () => {
         'Main group',
         'Sub group',
         'Unit',
-        'Manufacturer',
+        'Manufacturers',
         'Manufacturer part no.',
         'Status',
       ]),
@@ -188,6 +187,8 @@ describe('ItemList', () => {
     );
     expect(sortable).not.toContain('Main group');
     expect(sortable).not.toContain('Sub group');
+    // An item has many manufacturers, so there is no one to sort by.
+    expect(sortable).not.toContain('Manufacturers');
   });
 
   it('opens the window to add one, with no branch chosen: items belong to the company', async () => {
@@ -236,6 +237,88 @@ describe('ItemList', () => {
     const { element } = await loaded();
 
     await expectNoAxeViolations(element);
+  });
+
+  describe('the manufacturers of an item', () => {
+    /** The labels the server sends for an item that has `count` manufacturers: "ID · name", sorted. */
+    const labels = (count: number) => Array.from({ length: count }, (_, index) => `${String(29010001 + index)} · Maker ${String(index + 1).padStart(3, '0')}`);
+    /** The cell of the Manufacturers column in the row of item `id`, found by where the column's heading is. */
+    const cellOf = (element: HTMLElement, id: number) => {
+      const column = [...element.querySelectorAll('thead th')].findIndex((heading) => textOf(heading) === 'Manufacturers');
+      const row = [...element.querySelectorAll('tbody tr')].find((candidate) => textOf(candidate).includes(`SED-I00${id}`)) as HTMLElement;
+      return row.children[column] as HTMLElement;
+    };
+    const showing = (rows: ItemSummary[]) => list.mockReturnValue(of(pageOf(rows)));
+    const tips = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container erp-tooltip-panel')];
+
+    it('says the one manufacturer an item has, and nothing of "more"', async () => {
+      const { element } = await loaded();
+
+      expect(textOf(cellOf(element, 1))).toBe('Acme Fasteners');
+      expect(cellOf(element, 1).querySelector('.more')).toBeNull();
+    });
+
+    it('says nothing for an item that has none', async () => {
+      const { element } = await loaded();
+
+      expect(textOf(cellOf(element, 2))).toBe('');
+    });
+
+    it('says the first manufacturer and how many more there are, for the eye "+19" and for a screen reader "and 19 more"', async () => {
+      showing([item(1, { manufacturers: labels(20) })]);
+      const { element } = await loaded();
+
+      const cell = cellOf(element, 1);
+      expect(textOf(cell)).toBe('29010001 · Maker 001 +19 and 19 more');
+      expect(textOf(cell.querySelector('.more [aria-hidden="true"]') as Element)).toBe('+19');
+      expect(textOf(cell.querySelector('.more .visually-hidden') as Element)).toBe('and 19 more');
+    });
+
+    it('never draws every manufacturer of an item that has a hundred and more: the first, "+179", and only the names the tooltip needs', async () => {
+      const many = labels(180);
+      showing([item(1, { manufacturers: many })]);
+      const { element } = await loaded();
+
+      const cell = textOf(cellOf(element, 1));
+      expect(cell).toContain(many[0]);
+      expect(cell).toContain('+179');
+      expect(cell).not.toContain(many[1]);
+      expect(cell).not.toContain(many[179]);
+      expect(cell.length).toBeLessThan(80);
+    });
+
+    it('names the next ten in the tooltip of the count, and says how many it leaves out', async () => {
+      const many = labels(180);
+      showing([item(1, { manufacturers: many })]);
+      const { element } = await loaded();
+
+      const count = cellOf(element, 1).querySelector('.more') as HTMLElement;
+      count.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
+
+      // A tooltip waits for the pointer to rest on its element, which takes real time.
+      await vi.waitFor(() => expect(tips()).toHaveLength(1), { timeout: 3000 });
+      expect(textOf(tips()[0])).toBe(`${many.slice(1, 11).join('; ')}; and 169 more`);
+    });
+
+    it('names them all in the tooltip when there are ten others or fewer, without saying that it leaves any out', async () => {
+      const some = labels(4);
+      showing([item(1, { manufacturers: some })]);
+      const { element } = await loaded();
+
+      const count = cellOf(element, 1).querySelector('.more') as HTMLElement;
+      count.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
+
+      // A tooltip waits for the pointer to rest on its element, which takes real time.
+      await vi.waitFor(() => expect(tips()).toHaveLength(1), { timeout: 3000 });
+      expect(textOf(tips()[0])).toBe(some.slice(1).join('; '));
+    });
+
+    it('has no accessibility violations with a count of more manufacturers, an item that has one, and an item that has none', async () => {
+      showing([item(1, { manufacturers: labels(180) }), item(2, { manufacturers: labels(2) }), item(3, { manufacturers: [] })]);
+      const { element } = await loaded();
+
+      await expectNoAxeViolations(element);
+    });
   });
 
   describe('printing and exporting', () => {

@@ -53,26 +53,26 @@ describe('ItemSuppliers', () => {
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
-    expect(textOf(element)).toContain('No supplier is named on this item, so these are the suppliers that deal in its manufacturer.');
+    expect(textOf(element)).toContain('No supplier is named on this item, so these are the suppliers that deal in one of its manufacturers.');
   });
 
-  it('says that the suppliers of the sub group are asked when neither the item nor its manufacturer has any', async () => {
+  it('says that the suppliers of the sub group are asked when neither the item nor its manufacturers have any', async () => {
     answer({ basis: 'sub_group', suppliers: SUPPLIERS });
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
     expect(textOf(element)).toContain(
-      'No supplier is named on this item or its manufacturer, so these are the suppliers that deal in its sub group.',
+      'No supplier is named on this item or its manufacturers, so these are the suppliers that deal in its sub group.',
     );
   });
 
-  it('says that the suppliers of the main group are asked when nobody is named on the item, its manufacturer or its sub group', async () => {
+  it('says that the suppliers of the main group are asked when nobody is named on the item, its manufacturers or its sub group', async () => {
     answer({ basis: 'main_group', suppliers: SUPPLIERS });
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
     expect(textOf(element)).toContain(
-      'No supplier is named on this item, its manufacturer or its sub group, so these are the suppliers that deal in its main group.',
+      'No supplier is named on this item, its manufacturers or its sub group, so these are the suppliers that deal in its main group.',
     );
   });
 

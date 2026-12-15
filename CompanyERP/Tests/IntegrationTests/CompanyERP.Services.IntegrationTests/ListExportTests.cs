@@ -102,7 +102,7 @@ public sealed class ListExportTests(PlatformFixture platform)
         var world = await SetUpAsync();
         foreach (var (code, name) in new[] { ("ITM-0001", "Valve, relief"), ("ITM-0002", "Gasket, flange"), ("ITM-0003", "Valve, ball"), ("ITM-0004", "Valve, gate") })
         {
-            await CreateAsync(world, Items, new { code, name, unitId = world.Unit, productGroupId = world.Sub, manufacturerId = world.Maker, manufacturerPartNumber = $"PN-{code}" });
+            await CreateAsync(world, Items, new { code, name, unitId = world.Unit, productGroupId = world.Sub, manufacturerIds = new[] { world.Maker }, manufacturerPartNumber = $"PN-{code}" });
         }
 
         var query = "search=valve&sortBy=name&sortDirection=desc";
@@ -115,7 +115,7 @@ public sealed class ListExportTests(PlatformFixture platform)
         response.Content.Headers.ContentDisposition?.FileName?.Trim('"').ShouldStartWith("Items ");
         var (headings, rows) = Table(await LoadAsync("items.xlsx", Xlsx, bytes), "Item ID");
 
-        headings.ShouldBe(["Item ID", "Name", "Main group", "Sub group", "Unit", "Manufacturer", "Part number", "Status"]);
+        headings.ShouldBe(["Item ID", "Name", "Main group", "Sub group", "Unit", "Manufacturers", "Part number", "Status"]);
         rows.Select(row => row[0]).ShouldBe([.. listed.Select(item => item.Text("code")!)], "the same rows in the same order as the list");
         rows[0].ShouldBe(["ITM-0001", "Valve, relief", "12 — Valves", "1220 — Relief valves", "EA", "COMEM", "PN-ITM-0001", "Active"], "what the screen shows: the names, not the ids");
         rows.Select(row => row[1]).ShouldNotContain("Gasket, flange", "the search of the screen is kept");
@@ -180,7 +180,7 @@ public sealed class ListExportTests(PlatformFixture platform)
     {
         var world = await SetUpAsync();
         var customer = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Gulf Gas Operations" });
-        var item = await CreateAsync(world, Items, new { code = "ITM-0001", name = "Breather", unitId = world.Unit, manufacturerId = world.Maker });
+        var item = await CreateAsync(world, Items, new { code = "ITM-0001", name = "Breather", unitId = world.Unit, manufacturerIds = new[] { world.Maker } });
         var supplierCode = AdminNames.Code("SUP");
         await CreateAsync(world, "/api/v1/operations/suppliers", new { code = supplierCode, name = "Secret Trading LLC", activeFrom = "2026-01-01", email = "sales@secret-trading.example", manufacturerIds = new[] { world.Maker } });
 

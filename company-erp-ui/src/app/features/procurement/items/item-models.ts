@@ -18,12 +18,39 @@ export interface ItemSummary {
   readonly unitId: number | null;
   /** The code of the unit of measure. */
   readonly unit: string | null;
-  readonly manufacturerId: number | null;
-  readonly manufacturer: string | null;
+  /**
+   * The manufacturers the item may come from, each as its label ("ID · name", or the name alone when the manufacturer has no ID), sorted by label. An approved vendor list names
+   * many for an item (a hundred and more), so a list never draws them all: see `makersCell`.
+   */
+  readonly manufacturers: readonly string[];
   readonly manufacturerPartNumber: string | null;
   readonly isActive: boolean;
   readonly isDeleted: boolean;
   readonly version: number;
+}
+
+/** How many of an item's other manufacturers the tooltip of the list names: an item may have a hundred and more, and a tooltip that named them all would not fit on the screen. */
+export const MAKERS_IN_A_TOOLTIP = 10;
+
+/** What a row of the list says of the manufacturers of its item: the first, how many more there are, and what a tooltip says of those. */
+export interface MakersCell {
+  /** The label of the first manufacturer; null when the item has none. */
+  readonly first: string | null;
+  /** How many manufacturers there are besides the first. */
+  readonly more: number;
+  /** The next few labels, and how many are left unnamed; empty when there are no others. */
+  readonly others: string;
+}
+
+/**
+ * The manufacturers of an item as one cell of the list says them: the first label, and "+19" when there are nineteen more, never all of them. The tooltip of the "+19" names the next
+ * `MAKERS_IN_A_TOOLTIP` and says how many it leaves out; the whole list is in the item's window.
+ */
+export function makersCell(labels: readonly string[]): MakersCell {
+  const rest = labels.slice(1);
+  const named = rest.slice(0, MAKERS_IN_A_TOOLTIP);
+  const unnamed = rest.length - named.length;
+  return { first: labels[0] ?? null, more: rest.length, others: unnamed > 0 ? `${named.join('; ')}; and ${unnamed} more` : named.join('; ') };
 }
 
 /** The number a customer calls the item by. A row without an id has not been saved yet. */
@@ -49,6 +76,12 @@ export interface ItemSupplierDetail extends ItemSupplier {
   readonly approvals: readonly ApprovalDetail[];
 }
 
+/** A manufacturer the item may come from: its id and its label ("ID · name", or the name alone when it has no ID). */
+export interface ItemManufacturer {
+  readonly id: number;
+  readonly name: string;
+}
+
 /** An item with everything that belongs to it. */
 export interface ItemDetail {
   readonly id: number;
@@ -65,8 +98,10 @@ export interface ItemDetail {
   readonly unitId: number | null;
   /** The code of the unit of measure. */
   readonly unit: string | null;
-  readonly manufacturerId: number | null;
-  readonly manufacturer: string | null;
+  /** The ids of the manufacturers the item may come from, in the order of their names: the whole list, which the form sends back as it is. */
+  readonly manufacturerIds: readonly number[];
+  /** The same manufacturers, each with the label the server wrote for it, whether or not it is still offered, so that the window can name what the item has with nothing asked. */
+  readonly manufacturers: readonly ItemManufacturer[];
   readonly manufacturerPartNumber: string | null;
   readonly isActive: boolean;
   readonly customerCodes: readonly CustomerPartNumber[];
@@ -89,7 +124,7 @@ export interface ItemSupplierInput {
   readonly approvals: readonly ItemApprovalInput[];
 }
 
-/** What the form sends. The customers' part numbers and the suppliers are the whole lists: a row that is left out is removed. */
+/** What the form sends. The customers' part numbers, the manufacturers and the suppliers are the whole lists: a row that is left out is removed. */
 export interface ItemInput {
   readonly code: string;
   readonly productGroupCode: string | null;
@@ -100,7 +135,11 @@ export interface ItemInput {
   /** The sub group the item is listed under, or its main group when the person chose no sub group. */
   readonly productGroupId: number | null;
   readonly unitId: number | null;
-  readonly manufacturerId: number | null;
+  /**
+   * The manufacturers the item may come from: the whole list. The server leaves the item's list as it is when this is left out (null) and takes them all away when it is empty,
+   * so the form always sends the list it holds (as it was loaded, when the person changed nothing there).
+   */
+  readonly manufacturerIds: readonly number[] | null;
   readonly manufacturerPartNumber: string | null;
   readonly isActive: boolean;
   readonly customerCodes: readonly { readonly customerId: number; readonly materialNumber: string }[];

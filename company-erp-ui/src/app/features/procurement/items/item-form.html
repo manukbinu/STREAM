@@ -52,13 +52,14 @@
               clearable
               [readonly]="viewing"
             />
-            <erp-lookup
-              label="Manufacturer"
-              formControlName="manufacturerId"
-              placeholder="Search by ID, name or other name"
+            <erp-multi-select
+              label="Manufacturers"
+              formControlName="manufacturerIds"
+              hint="Open the list and search by ID, name or other name."
+              erpFormSpan="full"
               [search]="findManufacturers"
-              [resolve]="manufacturerName"
-              [readonly]="viewing"
+              [chosenOptions]="heldManufacturers()"
+              [loading]="namingStart()"
             />
             <erp-text-input
               label="Manufacturer part number"

@@ -194,10 +194,19 @@ internal sealed class RfqLineMatcher(IAdministrationDb db)
         }
 
         var parts = asked.Select(index => ProcurementText.Tidy(lines[index].PartNumber)!.ToLowerInvariant()).Distinct().ToList();
+        // An item is one of the manufacturer's when the manufacturer is among its own (an item may have several), and it has the part number.
+        var ofMakers = db.ItemManufacturers.Where(link => makerIds.Contains(link.ManufacturerId)).Select(link => link.ItemId);
         var items = await db.Items.AsNoTracking()
-            .Where(item => item.ManufacturerId != null && makerIds.Contains(item.ManufacturerId.Value) && item.ManufacturerPartNumber != null && parts.Contains(SqlText.Lower(item.ManufacturerPartNumber)))
-            .Select(item => new { item.Id, item.IsActive, item.ManufacturerId, item.ManufacturerPartNumber })
+            .Where(item => ofMakers.Contains(item.Id) && item.ManufacturerPartNumber != null && parts.Contains(SqlText.Lower(item.ManufacturerPartNumber)))
+            .Select(item => new { item.Id, item.IsActive, item.ManufacturerPartNumber })
             .ToListAsync(cancellationToken);
+        var itemIds = items.Select(item => item.Id).ToList();
+        var makersOfItem = (await db.ItemManufacturers.AsNoTracking()
+                .Where(link => itemIds.Contains(link.ItemId) && makerIds.Contains(link.ManufacturerId))
+                .Select(link => new { link.ItemId, link.ManufacturerId })
+                .ToListAsync(cancellationToken))
+            .GroupBy(link => link.ItemId)
+            .ToDictionary(group => group.Key, group => group.Select(link => link.ManufacturerId).ToHashSet());
 
         foreach (var index in asked)
         {
@@ -209,7 +218,7 @@ internal sealed class RfqLineMatcher(IAdministrationDb db)
             }
 
             var hits = items
-                .Where(item => maker.Contains(item.ManufacturerId!.Value) && ProcurementText.Normalize(item.ManufacturerPartNumber) == part)
+                .Where(item => makersOfItem.TryGetValue(item.Id, out var held) && maker.Any(held.Contains) && ProcurementText.Normalize(item.ManufacturerPartNumber) == part)
                 .Select(item => new ItemHit(part, item.Id, item.IsActive))
                 .ToList();
             if (hits.Count > 0)

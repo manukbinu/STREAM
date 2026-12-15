@@ -12,7 +12,6 @@ public sealed record ItemProfile(
     string? Specification = null,
     long? ProductGroupId = null,
     long? UnitId = null,
-    long? ManufacturerId = null,
     string? ManufacturerPartNumber = null,
     string? ProductGroupCode = null,
     string? AdnocMaterialNumber = null);
@@ -20,7 +19,8 @@ public sealed record ItemProfile(
 /// <summary>
 /// A thing the company buys and sells, as it is known in the company: the item ID people say, a name, its specification as a manufacturer would read it, the main group and sub group
 /// it is listed under, how it is counted and who makes it. It belongs to the company, so a customer's RFQ read in any branch finds it. What belongs to it (the material numbers customers call
-/// it by, and the suppliers named for it) are rows of their own that name it; a change to them is written in the log as a change of the item, and moves its version.
+/// it by, the manufacturers it may come from, and the suppliers named for it) are rows of their own that name it; a change to them is written in the log as a change of the item, and moves its
+/// version.
 /// </summary>
 [ActivityScope("Procurement", "Basic")]
 public sealed class Item : ProcurementEntry
@@ -62,8 +62,6 @@ public sealed class Item : ProcurementEntry
     public long? ProductGroupId { get; private set; }
 
     public long? UnitId { get; private set; }
-
-    public long? ManufacturerId { get; private set; }
 
     /// <summary>The number the manufacturer gives the item (EC2DA).</summary>
     public string? ManufacturerPartNumber { get; private set; }
@@ -132,7 +130,6 @@ public sealed class Item : ProcurementEntry
         Specification = specification;
         ProductGroupId = profile.ProductGroupId;
         UnitId = profile.UnitId;
-        ManufacturerId = profile.ManufacturerId;
         ManufacturerPartNumber = partNumber;
     }
 
@@ -194,6 +191,27 @@ public sealed class ItemSupplier : CompanyEntity
     /// (a row that names one is looked for among the rows saved with it, which for tens of thousands of rows is what makes a load slow).
     /// </summary>
     public static ItemSupplier Link(long itemId, long supplierId) => new() { ItemId = itemId, SupplierId = supplierId };
+}
+
+/// <summary>
+/// That an item may come from a manufacturer: one of the manufacturers of the item (an approved vendor list names several for most items). It is the item's own list, apart from what each
+/// supplier is approved for. Changes are logged as changes of the item.
+/// </summary>
+[NotAudited]
+public sealed class ItemManufacturer : CompanyEntity
+{
+    private ItemManufacturer()
+    {
+    }
+
+    public long ItemId { get; private set; }
+
+    public long ManufacturerId { get; private set; }
+
+    public static ItemManufacturer Create(Item item, long manufacturerId) => new() { ItemId = item.Id, CompanyId = item.CompanyId, ManufacturerId = manufacturerId };
+
+    /// <summary>A link made from the two ids alone, for loading many at once (see <see cref="ItemSupplier.Link"/>).</summary>
+    public static ItemManufacturer Link(long itemId, long manufacturerId) => new() { ItemId = itemId, ManufacturerId = manufacturerId };
 }
 
 /// <summary>
@@ -277,4 +295,7 @@ public sealed class SupplierProductGroup : CompanyEntity
 
     public static SupplierProductGroup Create(Supplier supplier, long productGroupId) =>
         new() { SupplierId = supplier.Id, CompanyId = supplier.CompanyId, ProductGroupId = productGroupId };
+
+    /// <summary>A link made from the two ids alone, for loading many at once (see <see cref="ItemSupplier.Link"/>).</summary>
+    public static SupplierProductGroup Link(long supplierId, long productGroupId) => new() { SupplierId = supplierId, ProductGroupId = productGroupId };
 }

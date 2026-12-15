@@ -21,6 +21,8 @@ const reading = (overrides: Partial<SupplierImportResult> = {}): SupplierImportR
   itemSuppliers: { added: 16717, existing: 0 },
   supplierManufacturers: { added: 6160, existing: 0 },
   approvals: { added: 21375, existing: 0 },
+  itemManufacturers: { added: 9432, existing: 0 },
+  supplierGroups: { added: 2051, existing: 0 },
   remarks: [],
   remarksTotal: 0,
   ...overrides,
@@ -34,6 +36,8 @@ const NOTHING_NEW = reading({
   itemSuppliers: { added: 0, existing: 16717 },
   supplierManufacturers: { added: 0, existing: 6160 },
   approvals: { added: 0, existing: 21375 },
+  itemManufacturers: { added: 0, existing: 9432 },
+  supplierGroups: { added: 0, existing: 2051 },
 });
 
 const remark = (row: number, severity: SupplierImportRemark['severity'], message: string, number: string | null = null): SupplierImportRemark => ({
@@ -236,9 +240,23 @@ describe('SupplierImportDialog', () => {
         ['Manufacturers', '5,679', '0'],
         ['Items', '30', '1,142'],
         ['Suppliers named for an item', '16,717', '0'],
+        ['Manufacturers named for an item', '9,432', '0'],
         ['Manufacturers a supplier deals in', '6,160', '0'],
+        ['Groups a supplier deals in', '2,051', '0'],
         ['What a supplier is approved for on an item', '21,375', '0'],
       ]);
+    });
+
+    it('says what it would add of the manufacturers an item may come from and of the groups a supplier deals in, and what is there already, as it says the rest', async () => {
+      checkImport.mockReturnValue(of(reading({ itemManufacturers: { added: 150, existing: 1234 }, supplierGroups: { added: 7, existing: 1500 } })));
+      await open();
+
+      await choose();
+
+      const rows = [...dialog().querySelectorAll('tbody tr')].map((row) => [...row.querySelectorAll('th, td')].map((cell) => textOf(cell)));
+      expect(rows).toContainEqual(['Manufacturers named for an item', '150', '1,234']);
+      expect(rows).toContainEqual(['Groups a supplier deals in', '7', '1,500']);
+      expect(rows).toHaveLength(8);
     });
 
     it('says one row in the singular', async () => {
@@ -309,6 +327,21 @@ describe('SupplierImportDialog', () => {
       await choose();
 
       expect(hasText('Ready to import')).toBe(true);
+      importNow();
+
+      await vi.waitFor(() => expect(doImport).toHaveBeenCalledOnce());
+    });
+
+    it.each([
+      ['the manufacturers an item may come from', { itemManufacturers: { added: 4, existing: 9428 } }],
+      ['the groups a supplier deals in', { supplierGroups: { added: 3, existing: 2048 } }],
+    ])('goes ahead for a list that adds only %s, to what is there already', async (_what, only) => {
+      checkImport.mockReturnValue(of({ ...NOTHING_NEW, ...only }));
+      await open();
+      await choose();
+
+      expect(hasText('Ready to import')).toBe(true);
+      expect(hasText('Nothing to add')).toBe(false);
       importNow();
 
       await vi.waitFor(() => expect(doImport).toHaveBeenCalledOnce());

@@ -170,7 +170,9 @@ public sealed class RfqImportsTests(PlatformFixture platform)
         var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each", aliases = new[] { "Pieces" } });
         var acme = await CreateAsync(world, Manufacturers, new { name = "ACME FITTINGS LTD" });
         var byNumber = await CreateAsync(world, Items, new { code = "ITM-1", name = "Valve", unitId = unit.Id(), customerCodes = new[] { new { customerId = world.Customer, materialNumber = "500000000101" } } });
-        var byMaker = await CreateAsync(world, Items, new { code = "ITM-2", name = "Breather", unitId = unit.Id(), manufacturerId = acme.Id(), manufacturerPartNumber = "af-br" });
+        var other = await CreateAsync(world, Manufacturers, new { name = "OTHER MAKER LTD" });
+        // An item may have several manufacturers: the line names one of them (the second), and that is enough.
+        var byMaker = await CreateAsync(world, Items, new { code = "ITM-2", name = "Breather", unitId = unit.Id(), manufacturerIds = new[] { other.Id(), acme.Id() }, manufacturerPartNumber = "af-br" });
 
         var form = FormPdf(
             Block("00010", "500000000101", "1", "EA", "15.01.2027", "VALVE,RELIEF,AIR,36", "ACME FITTINGS LTD", "AF-36"),

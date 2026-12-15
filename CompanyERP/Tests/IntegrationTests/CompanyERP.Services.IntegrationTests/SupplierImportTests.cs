@@ -159,6 +159,8 @@ public sealed class SupplierImportTests(PlatformFixture platform)
         Count(result, "itemSuppliers").ShouldBe((3, 0));
         Count(result, "supplierManufacturers").ShouldBe((2, 0));
         Count(result, "approvals").ShouldBe((4, 0));
+        Count(result, "itemManufacturers").ShouldBe((3, 0));
+        Count(result, "supplierGroups").ShouldBe((4, 0));
         RemarkCodes(result).ShouldContain("item_added");
         RemarkCodes(result).ShouldContain("vendor_left_out");
 
@@ -181,6 +183,8 @@ public sealed class SupplierImportTests(PlatformFixture platform)
         done.GetProperty("committed").GetBoolean().ShouldBeTrue();
         Count(done, "suppliers").ShouldBe((2, 0));
         Count(done, "approvals").ShouldBe((4, 0));
+        Count(done, "itemManufacturers").ShouldBe((3, 0));
+        Count(done, "supplierGroups").ShouldBe((4, 0));
 
         // The suppliers: the vendor number is the supplier ID, switched on, in the branch the list was loaded in, with the vendor's name as the list gives it.
         var suppliers = await PagedAsync(world, Suppliers);
@@ -198,16 +202,18 @@ public sealed class SupplierImportTests(PlatformFixture platform)
 
         // The items: the one the company had is as it was; the other is made under the sub group its number starts with.
         var items = await PagedAsync(world, Items);
-        CodesOf(items).ShouldBe(["122010", "122020"]);
+        // The item the list adds takes the company's next own ID (after the pattern of the ones it has), and keeps the list's number as its product group ID.
+        CodesOf(items).ShouldBe(["122010", "122011"]);
         (await ReadAsync(world, At(Items, mine.Id()))).Text("name").ShouldBe("Mine");
-        var made = items.Single(row => row.Text("code") == "122020");
+        var made = items.Single(row => row.Text("productGroupCode") == "122020");
+        made.Text("code").ShouldBe("122011");
         made.Text("name").ShouldBe("COOLING PACKAGES & RELATED GEAR");
         made.GetProperty("productGroupId").GetInt64().ShouldBe(sub.Id());
 
         // What the supplier deals in, and what it is named for, and what it is approved for there.
         var supplier = await ReadAsync(world, At(Suppliers, united.Id()));
         supplier.GetProperty("manufacturerIds").EnumerateArray().Select(id => id.GetInt64()).ShouldBe(makers.Select(row => row.Id()), ignoreOrder: true);
-        supplier.GetProperty("items").EnumerateArray().Select(item => item.Text("code")).ShouldBe(["122010", "122020"]);
+        supplier.GetProperty("items").EnumerateArray().Select(item => item.Text("code")).ShouldBe(["122010", "122011"]);
         var onMine = (await ReadAsync(world, At(Items, mine.Id()))).GetProperty("suppliers").EnumerateArray().OrderBy(row => row.Text("code"), StringComparer.Ordinal).ToArray();
         onMine.Select(row => row.Text("code")).ShouldBe(["91000020", "91070167"]);
         var approvedUnited = onMine[0].GetProperty("approvals").EnumerateArray().ToArray();
@@ -217,13 +223,26 @@ public sealed class SupplierImportTests(PlatformFixture platform)
         approvedDunes.GetProperty("manufacturerId").ValueKind.ShouldBe(JsonValueKind.Null, "local manufacture is no manufacturer");
         approvedDunes.Text("remarks").ShouldBe("Ref SQM# WS100000001");
 
+        // Every manufacturer the list names for an item is one of the item's, whichever vendor names it; local manufacture is none.
+        (await ReadAsync(world, At(Items, mine.Id()))).GetProperty("manufacturers").EnumerateArray().Select(maker => maker.Text("name"))
+            .ShouldBe(["29007034 · NORTHWIND CONTROLS CORPORATION", "29010420 · NORTHWIND CONTROLS CORP."]);
+        (await ReadAsync(world, At(Items, made.Id()))).GetProperty("manufacturers").EnumerateArray().Select(maker => maker.Text("name")).ShouldBe(["29010420 · NORTHWIND CONTROLS CORP."]);
+
+        // A supplier deals in the sub group and the main group the numbers of its items start with, whether or not it makes anything.
+        supplier.GetProperty("productGroupIds").EnumerateArray().Select(id => id.GetInt64()).ShouldBe([main.Id(), sub.Id()], ignoreOrder: true);
+        (await ReadAsync(world, At(Suppliers, suppliers.Single(row => row.Text("code") == "91070167").Id()))).GetProperty("productGroupIds").EnumerateArray()
+            .Select(id => id.GetInt64()).ShouldBe([main.Id(), sub.Id()], ignoreOrder: true);
+
         // The vendors left out are remembered for the next time, and loading the same list again adds nothing.
         (await ReadAsync(world, $"{Import}/left-out")).GetProperty("vendors").EnumerateArray().Select(vendor => vendor.GetString()).ShouldBe(["91010452"]);
         var again = await LoadAsync(world, Sample(), commit: true, leaveOut: "91010452");
-        foreach (var kind in new[] { "suppliers", "manufacturers", "items", "itemSuppliers", "supplierManufacturers", "approvals" })
+        foreach (var kind in new[] { "suppliers", "manufacturers", "items", "itemSuppliers", "supplierManufacturers", "approvals", "itemManufacturers", "supplierGroups" })
         {
             Count(again, kind).Added.ShouldBe(0, kind);
         }
+
+        Count(again, "itemManufacturers").Existing.ShouldBe(3);
+        Count(again, "supplierGroups").Existing.ShouldBe(4);
 
         Count(again, "suppliers").Existing.ShouldBe(2);
         (await PagedAsync(world, Suppliers)).Count.ShouldBe(2);
@@ -397,6 +416,38 @@ public sealed class SupplierImportTests(PlatformFixture platform)
     // ---- the log ------------------------------------------------------------------------------------------------------------------------
 
     [Fact]
+    public async Task A_list_loaded_again_once_the_groups_exist_adds_them_to_the_suppliers_and_the_log_of_each_says_only_that()
+    {
+        var world = await SetUpAsync();
+        await LoadAsync(world, Sample(), commit: true, leaveOut: "91010452");
+
+        // The company has its groups now; the suppliers and the items are there already.
+        var main = await CreateAsync(world, Groups, new { level = "main", number = "12", description = "Air conditioning" });
+        await CreateAsync(world, Groups, new { level = "sub", number = "1220", description = "A/C", parentId = main.Id() });
+
+        var seen = await ActivityWatch.DuringAsync(platform, async () =>
+        {
+            var again = await LoadAsync(world, Sample(), commit: true, leaveOut: "91010452");
+            Count(again, "supplierGroups").ShouldBe((4, 0));
+            Count(again, "itemManufacturers").ShouldBe((0, 3));
+            Count(again, "suppliers").ShouldBe((0, 2));
+        });
+
+        // Each supplier says that it gained groups, by their numbers, and nothing else; no item gained anything.
+        var entries = seen.Where(entry => entry.Entity == "Supplier").ToList();
+        entries.Select(entry => entry.Description).ShouldBe(
+            ["Added the groups of Supplier 'Falcon Technical Services Company' from a vendor list", "Added the groups of Supplier 'Dunes Manufacturing' from a vendor list"],
+            ignoreOrder: true);
+        foreach (var entry in entries)
+        {
+            entry.New!.Value.EnumerateObject().Select(property => property.Name).ShouldBe(["groups"], "it gained groups and nothing else");
+            entry.New!.Value.GetProperty("groups").EnumerateArray().Select(group => group.GetString()).ShouldBe(["12", "1220"]);
+        }
+
+        seen.Count(entry => entry.Entity == "Item").ShouldBe(0);
+    }
+
+    [Fact]
     public async Task What_loading_a_list_makes_is_in_the_log_one_entry_each_and_an_items_entry_names_suppliers_and_manufacturers_by_their_IDs_only()
     {
         var world = await SetUpAsync();
@@ -411,12 +462,13 @@ public sealed class SupplierImportTests(PlatformFixture platform)
 
         // The item the company had gained suppliers, and says so once; the one the load made says what it was made with, as an item made on its own form does.
         var itemEntries = seen.Where(entry => entry.Entity == "Item" && entry.Type == "Update").ToList();
-        itemEntries.Select(entry => entry.Description).Order(StringComparer.Ordinal).ToList().ShouldBe(["Added the suppliers of Item 'COOLING PACKAGES & RELATED GEAR'", "Updated the suppliers of Item 'Mine'"]);
+        itemEntries.Select(entry => entry.Description).Order(StringComparer.Ordinal).ToList().ShouldBe(["Added the suppliers and manufacturers of Item 'COOLING PACKAGES & RELATED GEAR'", "Updated the suppliers and manufacturers of Item 'Mine'"]);
         var text = itemEntries.Single(entry => entry.Description.StartsWith("Updated", StringComparison.Ordinal)).Old!.Value.GetRawText()
             + itemEntries.Single(entry => entry.Description.StartsWith("Updated", StringComparison.Ordinal)).New!.Value.GetRawText();
         text.ShouldContain("91000020");
         text.ShouldContain("91000020: 29010420");
         text.ShouldContain("91070167: local");
+        text.ShouldContain("29007034", Case.Sensitive, "the manufacturers the item gained are named by their IDs");
         text.ShouldNotContain("Dunes", Case.Insensitive);
         text.ShouldNotContain("Falcon Technical", Case.Insensitive);
     }

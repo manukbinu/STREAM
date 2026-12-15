@@ -14,14 +14,22 @@ public sealed record ExistingVendorSupplier(long Id, string Key, string Normaliz
 /// <summary>A manufacturer the company holds (not deleted). <paramref name="Key"/> is null when it has no ID. The names are in the form <see cref="ProcurementText.Normalize"/> gives.</summary>
 public sealed record ExistingVendorManufacturer(long Id, string? Key, string NormalizedName, IReadOnlyList<string> NormalizedAliases, bool IsActive);
 
-/// <summary>A main group or a sub group the company holds (not deleted), which an item that the list adds is placed under.</summary>
-public sealed record ExistingVendorGroup(long Id, string Key, ProductGroupLevel Level);
+/// <summary>
+/// A main group or a sub group the company holds (not deleted), which an item that the list adds is placed under, and which a supplier is linked to. <paramref name="ParentId"/> is the main
+/// group a sub group sits under (none for a main group); when it is not given the main group is found by the sub group's number.
+/// </summary>
+public sealed record ExistingVendorGroup(long Id, string Key, ProductGroupLevel Level, long? ParentId = null);
 
-/// <summary>What is linked already, by the ids of the records. An approval whose manufacturer is null is one for local manufacture.</summary>
+/// <summary>
+/// What is linked already, by the ids of the records. An approval whose manufacturer is null is one for local manufacture. <paramref name="ItemManufacturers"/> are the manufacturers an item is
+/// of, and <paramref name="SupplierGroups"/> the main groups and sub groups a supplier deals in; left out they are taken to be none.
+/// </summary>
 public sealed record ExistingVendorLinks(
     IReadOnlySet<(long ItemId, long SupplierId)> ItemSuppliers,
     IReadOnlySet<(long SupplierId, long ManufacturerId)> SupplierManufacturers,
-    IReadOnlySet<(long ItemId, long SupplierId, long? ManufacturerId)> Approvals);
+    IReadOnlySet<(long ItemId, long SupplierId, long? ManufacturerId)> Approvals,
+    IReadOnlySet<(long ItemId, long ManufacturerId)>? ItemManufacturers = null,
+    IReadOnlySet<(long SupplierId, long GroupId)>? SupplierGroups = null);
 
 /// <summary>Everything the plan needs to know of the company: what it holds already (live records only, every key in key form), the countries of its list, and the vendors the person left out.</summary>
 public sealed record VendorListContext(
@@ -57,6 +65,12 @@ public sealed record PlannedSupplierManufacturer(VendorRef Supplier, VendorRef M
 /// <summary>What a supplier is approved for on an item: a manufacturer, or local manufacture (<paramref name="Manufacturer"/> is null), with the remark the file makes.</summary>
 public sealed record PlannedApproval(VendorRef Item, VendorRef Supplier, VendorRef? Manufacturer, string? Remarks, int Row);
 
+/// <summary>A manufacturer of an item that it did not have: the list names it for the item, whichever vendor it names it with.</summary>
+public sealed record PlannedItemManufacturer(VendorRef Item, VendorRef Manufacturer);
+
+/// <summary>A main group or a sub group a supplier deals in that it did not: the group an item the supplier is named for belongs to, by the item's number, and the main group over a sub group.</summary>
+public sealed record PlannedSupplierGroup(VendorRef Supplier, long GroupId, string GroupKey);
+
 /// <summary>
 /// What loading a list would do: what is added (each list in the order the file first gives it), every remark (most urgent first), and the counts the person is told. Every row of the file
 /// is exactly one of loaded, left out (its vendor is among those the person left out) or refused (the reading's, or the plan's).
@@ -68,6 +82,8 @@ public sealed record ApprovedVendorImportPlan(
     IReadOnlyList<PlannedItemSupplier> NewItemSuppliers,
     IReadOnlyList<PlannedSupplierManufacturer> NewSupplierManufacturers,
     IReadOnlyList<PlannedApproval> NewApprovals,
+    IReadOnlyList<PlannedItemManufacturer> NewItemManufacturers,
+    IReadOnlyList<PlannedSupplierGroup> NewSupplierGroups,
     IReadOnlyList<VendorListRemark> Remarks,
     int RowsRead,
     int RowsLeftOut,
@@ -77,7 +93,9 @@ public sealed record ApprovedVendorImportPlan(
     int ItemsExisting,
     int ItemSuppliersExisting,
     int SupplierManufacturersExisting,
-    int ApprovalsExisting)
+    int ApprovalsExisting,
+    int ItemManufacturersExisting,
+    int SupplierGroupsExisting)
 {
     /// <summary>The rows that are neither left out nor refused: the ones whose approvals are loaded (or are there already).</summary>
     public int RowsLoaded => RowsRead - RowsLeftOut - RowsRefused;
@@ -88,6 +106,11 @@ public sealed record ApprovedVendorImportPlan(
 /// numbers (the vendor number is the supplier's ID, the manufacturer's number its ID, the product group number the item's ID): one the company has is used as it is, one it has not is added.
 /// The import only adds: nothing the company has is changed, deleted or switched on or off, so a name completed by hand survives the next list; a difference is a remark. A row whose record is
 /// switched off, or which the person may not see, is left out with a remark, and so is a row that would take a supplier or an item past what its window holds. Pure and in file order.
+/// <para>
+/// Besides the suppliers an item is named for, the manufacturers a supplier deals in and what it is approved for, a row that is loaded adds to the item the manufacturer it names (the item's list
+/// of manufacturers: every manufacturer the list names for it, whichever vendor names it) and to the supplier the main group and the sub group the item's number starts with (what the
+/// supplier deals in). Both only add, and are skipped with a remark when the item or the supplier is at what its window holds.
+/// </para>
 /// </summary>
 public static class ApprovedVendorListImporter
 {
@@ -149,6 +172,14 @@ public static class ApprovedVendorListImporter
 
         public int LimitFirstRow { get; set; }
 
+        /// <summary>How many manufacturers it has: those it has and those the plan adds.</summary>
+        public int Manufacturers { get; set; }
+
+        /// <summary>How many manufacturers the item could not be given because it is at its limit.</summary>
+        public int ManufacturerLimitLinks { get; set; }
+
+        public int ManufacturerLimitFirstRow { get; set; }
+
         public bool Inactive => Existing is { IsActive: false };
 
         public VendorRef Ref => new(Key, Existing?.Id);
@@ -181,6 +212,14 @@ public static class ApprovedVendorListImporter
         public int ManufacturerLimitRows { get; set; }
 
         public int LimitFirstRow { get; set; }
+
+        /// <summary>How many main groups and sub groups it deals in: those it does and those the plan adds.</summary>
+        public int Groups { get; set; }
+
+        /// <summary>How many groups the supplier could not be given because it is at its limit.</summary>
+        public int GroupLimitLinks { get; set; }
+
+        public int GroupLimitFirstRow { get; set; }
 
         public bool Unreachable => Existing is { Reachable: false };
 
@@ -271,9 +310,12 @@ public static class ApprovedVendorListImporter
         private readonly Dictionary<string, List<ExistingVendorManufacturer>> _manufacturersByName = new(StringComparer.Ordinal);
         private readonly HashSet<string> _namesWithoutId = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _supplierKeyByName = new(StringComparer.Ordinal);
+        private readonly Dictionary<long, ExistingVendorGroup> _groupById = [];
         private readonly Dictionary<long, int> _itemsOfSupplier = [];
         private readonly Dictionary<long, int> _suppliersOfItem = [];
         private readonly Dictionary<long, int> _manufacturersOfSupplier = [];
+        private readonly Dictionary<long, int> _manufacturersOfItem = [];
+        private readonly Dictionary<long, int> _groupsOfSupplier = [];
 
         private readonly Dictionary<string, ItemState> _itemByKey = new(StringComparer.Ordinal);
         private readonly Dictionary<string, SupplierState> _supplierByKey = new(StringComparer.Ordinal);
@@ -290,6 +332,8 @@ public static class ApprovedVendorListImporter
 
         private readonly HashSet<(ItemState, SupplierState)> _itemSupplierLinks = [];
         private readonly HashSet<(SupplierState, ManufacturerState)> _supplierManufacturerLinks = [];
+        private readonly HashSet<(ItemState, ManufacturerState)> _itemManufacturerLinks = [];
+        private readonly HashSet<(SupplierState, long)> _supplierGroupLinks = [];
         private readonly Dictionary<(ItemState, SupplierState, ManufacturerState?, ApprovalKind), LoadedRow> _loadedRows = [];
 
         private readonly List<PlannedVendorItem> _newItems = [];
@@ -299,6 +343,8 @@ public static class ApprovedVendorListImporter
         private readonly List<PlannedItemSupplier> _newItemSuppliers = [];
         private readonly List<PlannedSupplierManufacturer> _newSupplierManufacturers = [];
         private readonly List<PlannedApproval> _newApprovals = [];
+        private readonly List<PlannedItemManufacturer> _newItemManufacturers = [];
+        private readonly List<PlannedSupplierGroup> _newSupplierGroups = [];
         private readonly List<VendorListRemark> _remarks = [];
 
         private CountryNames.NameIndex? _countries;
@@ -310,6 +356,8 @@ public static class ApprovedVendorListImporter
         private int _itemSuppliersExisting;
         private int _supplierManufacturersExisting;
         private int _approvalsExisting;
+        private int _itemManufacturersExisting;
+        private int _supplierGroupsExisting;
 
         public Planner(VendorListReading reading, VendorListContext context)
         {
@@ -358,6 +406,7 @@ public static class ApprovedVendorListImporter
                 if (group.Level != ProductGroupLevel.Product)
                 {
                     _groups.TryAdd(group.Key, group);
+                    _groupById.TryAdd(group.Id, group);
                 }
             }
 
@@ -370,6 +419,16 @@ public static class ApprovedVendorListImporter
             foreach (var (supplierId, _) in context.Links.SupplierManufacturers)
             {
                 _manufacturersOfSupplier[supplierId] = _manufacturersOfSupplier.GetValueOrDefault(supplierId) + 1;
+            }
+
+            foreach (var (itemId, _) in context.Links.ItemManufacturers ?? new HashSet<(long, long)>())
+            {
+                _manufacturersOfItem[itemId] = _manufacturersOfItem.GetValueOrDefault(itemId) + 1;
+            }
+
+            foreach (var (supplierId, _) in context.Links.SupplierGroups ?? new HashSet<(long, long)>())
+            {
+                _groupsOfSupplier[supplierId] = _groupsOfSupplier.GetValueOrDefault(supplierId) + 1;
             }
         }
 
@@ -415,6 +474,8 @@ public static class ApprovedVendorListImporter
                 _newItemSuppliers,
                 _newSupplierManufacturers,
                 _newApprovals,
+                _newItemManufacturers,
+                _newSupplierGroups,
                 remarks,
                 _reading.RowsRead,
                 _leftOutRows,
@@ -424,7 +485,9 @@ public static class ApprovedVendorListImporter
                 _itemsExisting,
                 _itemSuppliersExisting,
                 _supplierManufacturersExisting,
-                _approvalsExisting);
+                _approvalsExisting,
+                _itemManufacturersExisting,
+                _supplierGroupsExisting);
         }
 
         // ---- Finding what a row names ----
@@ -471,7 +534,7 @@ public static class ApprovedVendorListImporter
             {
                 _existingItems.TryGetValue(row.ItemNumber, out var existing);
                 var suppliers = existing is null ? 0 : _suppliersOfItem.GetValueOrDefault(existing.Id);
-                state = new ItemState(row.ItemNumber, existing, row.Row, suppliers);
+                state = new ItemState(row.ItemNumber, existing, row.Row, suppliers) { Manufacturers = existing is null ? 0 : _manufacturersOfItem.GetValueOrDefault(existing.Id) };
                 _itemByKey[row.ItemNumber] = state;
                 _itemOrder.Add(state);
             }
@@ -499,7 +562,7 @@ public static class ApprovedVendorListImporter
                 _existingSuppliers.TryGetValue(row.VendorNumber, out var existing);
                 var items = existing is null ? 0 : _itemsOfSupplier.GetValueOrDefault(existing.Id);
                 var manufacturers = existing is null ? 0 : _manufacturersOfSupplier.GetValueOrDefault(existing.Id);
-                state = new SupplierState(row.VendorNumber, existing, row.Row, row.VendorName, items, manufacturers);
+                state = new SupplierState(row.VendorNumber, existing, row.Row, row.VendorName, items, manufacturers) { Groups = existing is null ? 0 : _groupsOfSupplier.GetValueOrDefault(existing.Id) };
                 _supplierByKey[row.VendorNumber] = state;
                 _supplierOrder.Add(state);
             }
@@ -708,6 +771,14 @@ public static class ApprovedVendorListImporter
                 }
             }
 
+            // The manufacturer the row names is one of the item's (whoever names it), and the supplier deals in the groups the item's number starts with.
+            if (manufacturer is not null)
+            {
+                PlanItemManufacturer(item, manufacturer, row.Row);
+            }
+
+            PlanSupplierGroups(item, supplier, row.Row);
+
             if (candidate.Kind == ApprovalKind.None)
             {
                 _remarks.Add(new VendorListRemark(
@@ -735,6 +806,99 @@ public static class ApprovedVendorListImporter
             if (supplier.LimitFirstRow == 0)
             {
                 supplier.LimitFirstRow = row;
+            }
+        }
+
+        /// <summary>
+        /// The manufacturer a loaded row names is one of the item's manufacturers, whichever vendor the row is about. Each manufacturer is decided once for an item: planned, there already, or left out when
+        /// the item is at what its window holds.
+        /// </summary>
+        private void PlanItemManufacturer(ItemState item, ManufacturerState manufacturer, int row)
+        {
+            if (!_itemManufacturerLinks.Add((item, manufacturer)))
+            {
+                return;
+            }
+
+            if (item.Existing is { } existingItem && manufacturer.Existing is { } existingManufacturer && (_context.Links.ItemManufacturers?.Contains((existingItem.Id, existingManufacturer.Id)) ?? false))
+            {
+                _itemManufacturersExisting++;
+                return;
+            }
+
+            if (item.Manufacturers >= SupplyLimits.MaxManufacturersPerItem)
+            {
+                if (item.ManufacturerLimitLinks++ == 0)
+                {
+                    item.ManufacturerLimitFirstRow = row;
+                }
+
+                return;
+            }
+
+            _newItemManufacturers.Add(new PlannedItemManufacturer(item.Ref, manufacturer.Ref));
+            item.Manufacturers++;
+        }
+
+        /// <summary>
+        /// The groups an item's number starts with (the longest leading part of it that is a main group or a sub group, and, for a sub group, the main group over it) are groups the supplier named for the
+        /// item deals in. Each group is decided once for a supplier: planned, there already, or left out when the supplier is at what its window holds.
+        /// </summary>
+        private void PlanSupplierGroups(ItemState item, SupplierState supplier, int row)
+        {
+            foreach (var group in GroupsOf(item))
+            {
+                if (!_supplierGroupLinks.Add((supplier, group.Id)))
+                {
+                    continue;
+                }
+
+                if (supplier.Existing is { } existingSupplier && (_context.Links.SupplierGroups?.Contains((existingSupplier.Id, group.Id)) ?? false))
+                {
+                    _supplierGroupsExisting++;
+                    continue;
+                }
+
+                if (supplier.Groups >= SupplyLimits.MaxProductGroupsPerSupplier)
+                {
+                    if (supplier.GroupLimitLinks++ == 0)
+                    {
+                        supplier.GroupLimitFirstRow = row;
+                    }
+
+                    continue;
+                }
+
+                _newSupplierGroups.Add(new PlannedSupplierGroup(supplier.Ref, group.Id, group.Key));
+                supplier.Groups++;
+            }
+        }
+
+        /// <summary>The group an item's number starts with, and for a sub group the main group over it. Nothing when no group's number is the start of the item's.</summary>
+        private IEnumerable<ExistingVendorGroup> GroupsOf(ItemState item)
+        {
+            var key = ProductGroupNumbers.LongestLeadingGroup(item.Key, _groups.ContainsKey);
+            if (key is null)
+            {
+                yield break;
+            }
+
+            var group = _groups[key];
+            yield return group;
+
+            if (group.Level != ProductGroupLevel.Sub)
+            {
+                yield break;
+            }
+
+            // The main group over a sub group: the one its record says, or else the longest leading part of its number that is a main group.
+            if (group.ParentId is { } parent && _groupById.TryGetValue(parent, out var over))
+            {
+                yield return over;
+            }
+            else if (ProductGroupNumbers.LongestLeadingGroup(group.Key, number => _groups.TryGetValue(number, out var candidate) && candidate.Level == ProductGroupLevel.Main) is { } mainKey)
+            {
+                yield return _groups[mainKey];
             }
         }
 
@@ -856,6 +1020,16 @@ public static class ApprovedVendorListImporter
                         ReadSeverity.Warning,
                         $"Row {item.LimitFirstRow}: item {item.Key} is at its limit of {SupplyLimits.MaxSuppliersPerItem} suppliers (rows left out for that: {item.LimitRows}).");
                 }
+
+                if (item.ManufacturerLimitLinks > 0)
+                {
+                    Remark(
+                        item.ManufacturerLimitFirstRow,
+                        item.Key,
+                        "item_manufacturer_limit",
+                        ReadSeverity.Warning,
+                        $"Row {item.ManufacturerLimitFirstRow}: item {item.Key} is at its limit of {SupplyLimits.MaxManufacturersPerItem} manufacturers ({Plural(item.ManufacturerLimitLinks, "manufacturer")} left out).");
+                }
             }
 
             for (var index = 0; index < _newItems.Count; index++)
@@ -949,6 +1123,16 @@ public static class ApprovedVendorListImporter
                         "supplier_limit",
                         ReadSeverity.Warning,
                         $"Row {supplier.LimitFirstRow}: supplier {supplier.Key} is at its limit of {string.Join(" and of ", limits)}.");
+                }
+
+                if (supplier.GroupLimitLinks > 0)
+                {
+                    Remark(
+                        supplier.GroupLimitFirstRow,
+                        supplier.Key,
+                        "supplier_group_limit",
+                        ReadSeverity.Warning,
+                        $"Row {supplier.GroupLimitFirstRow}: supplier {supplier.Key} is at its limit of {SupplyLimits.MaxProductGroupsPerSupplier} main groups and sub groups ({Plural(supplier.GroupLimitLinks, "group")} left out).");
                 }
 
                 if (!supplier.Loaded)

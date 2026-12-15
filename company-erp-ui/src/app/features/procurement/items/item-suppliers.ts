@@ -9,11 +9,11 @@ import { ItemsApi } from './items-api';
 const BASIS_SENTENCES: Readonly<Record<SupplyBasis | 'none', string>> = {
   item: 'These are the suppliers named on this item.',
   manufacturer:
-    'No supplier is named on this item, so these are the suppliers that deal in its manufacturer.',
+    'No supplier is named on this item, so these are the suppliers that deal in one of its manufacturers.',
   sub_group:
-    'No supplier is named on this item or its manufacturer, so these are the suppliers that deal in its sub group.',
+    'No supplier is named on this item or its manufacturers, so these are the suppliers that deal in its sub group.',
   main_group:
-    'No supplier is named on this item, its manufacturer or its sub group, so these are the suppliers that deal in its main group.',
+    'No supplier is named on this item, its manufacturers or its sub group, so these are the suppliers that deal in its main group.',
   none: 'No supplier is found for this item yet. Name a supplier here, or link suppliers to the manufacturer or to a main group or sub group on the Supplier window.',
 };
 

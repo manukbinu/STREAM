@@ -80,8 +80,17 @@
       <erp-column id="unit" header="Unit" hideBelow="md">
         <ng-template erpCell let-row>{{ row.unit }}</ng-template>
       </erp-column>
-      <erp-column id="manufacturer" header="Manufacturer" hideBelow="lg">
-        <ng-template erpCell let-row>{{ row.manufacturer }}</ng-template>
+      <erp-column id="manufacturers" header="Manufacturers" hideBelow="lg">
+        <ng-template erpCell let-row>
+          <!-- An item may have a hundred and more: the cell says the first, and how many more there are. Its tooltip names the next few; the whole list is in the item's window. -->
+          @let makers = makersOf(row.manufacturers);
+          @if (makers.first !== null) {
+            {{ makers.first }}
+            @if (makers.more > 0) {
+              &ngsp;<span class="more" [erpTooltip]="makers.others"><span aria-hidden="true">+{{ makers.more }}</span><span class="visually-hidden"> and {{ makers.more }} more</span></span>
+            }
+          }
+        </ng-template>
       </erp-column>
       <erp-column id="manufacturerPartNumber" header="Manufacturer part no." sortable hideBelow="xl">
         <ng-template erpCell let-row>{{ row.manufacturerPartNumber }}</ng-template>

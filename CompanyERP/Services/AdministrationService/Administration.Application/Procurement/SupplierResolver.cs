@@ -22,14 +22,19 @@ internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
 
         var items = await db.Items.AsNoTracking()
             .Where(item => wanted.Contains(item.Id))
-            .Select(item => new { item.Id, item.ManufacturerId, item.ProductGroupId })
+            .Select(item => new { item.Id, item.ProductGroupId })
             .ToListAsync(cancellationToken);
         var named = await db.ItemSuppliers.AsNoTracking()
             .Where(link => wanted.Contains(link.ItemId))
             .Select(link => new { link.ItemId, link.SupplierId })
             .ToListAsync(cancellationToken);
 
-        var manufacturerIds = items.Select(item => item.ManufacturerId).OfType<long>().Distinct().ToList();
+        // The manufacturers of each item: an item that has several is asked of the suppliers that deal in any of them.
+        var itemMakers = await db.ItemManufacturers.AsNoTracking()
+            .Where(link => wanted.Contains(link.ItemId))
+            .Select(link => new { link.ItemId, link.ManufacturerId })
+            .ToListAsync(cancellationToken);
+        var manufacturerIds = itemMakers.Select(link => link.ManufacturerId).Distinct().ToList();
         var viaManufacturer = await db.SupplierManufacturers.AsNoTracking()
             .Where(link => manufacturerIds.Contains(link.ManufacturerId))
             .Select(link => new { link.ManufacturerId, link.SupplierId })
@@ -68,9 +73,10 @@ internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
         foreach (var item in items)
         {
             var own = named.Where(link => link.ItemId == item.Id).Select(link => link.SupplierId).Where(usable.ContainsKey);
-            var manufacturers = item.ManufacturerId is { } manufacturerId
-                ? viaManufacturer.Where(link => link.ManufacturerId == manufacturerId).Select(link => link.SupplierId).Where(usable.ContainsKey)
-                : Enumerable.Empty<long>();
+            var itemMakerIds = itemMakers.Where(link => link.ItemId == item.Id).Select(link => link.ManufacturerId).ToHashSet();
+            var manufacturers = itemMakerIds.Count == 0
+                ? Enumerable.Empty<long>()
+                : viaManufacturer.Where(link => itemMakerIds.Contains(link.ManufacturerId)).Select(link => link.SupplierId).Where(usable.ContainsKey).Distinct();
 
             // An item listed under a sub group is asked of that group's suppliers and then of its main group's; one listed under a main group, of the latter only.
             var groupId = item.ProductGroupId;

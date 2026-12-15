@@ -166,7 +166,7 @@ internal sealed class ItemsExportSource(IHandler<ListItemsQuery, PagedResult<Ite
     public string Title => "Items";
 
     public IReadOnlyList<TableColumn> Columns { get; } =
-        [new("Item ID", 1.2), new("Name", 3), new("Main group", 1.6), new("Sub group", 1.6), new("Unit", 0.8), new("Manufacturer", 1.8), new("Part number", 1.6), new("Status", 1)];
+        [new("Item ID", 1.2), new("Name", 3), new("Main group", 1.6), new("Sub group", 1.6), new("Unit", 0.8), new("Manufacturers", 1.8), new("Part number", 1.6), new("Status", 1)];
 
     /// <summary>A group as the screen words it: its number, a dash, its description.</summary>
     private static string? GroupText(ProductGroupReference? group) => group is null ? null : $"{group.Number} — {group.Description}";
@@ -184,7 +184,7 @@ internal sealed class ItemsExportSource(IHandler<ListItemsQuery, PagedResult<Ite
                     GroupText(item.MainGroup),
                     GroupText(item.SubGroup),
                     item.Unit,
-                    item.Manufacturer,
+                    string.Join("; ", item.Manufacturers),
                     item.ManufacturerPartNumber,
                     ExportText.Status(item.IsActive, item.IsDeleted)))]);
     }

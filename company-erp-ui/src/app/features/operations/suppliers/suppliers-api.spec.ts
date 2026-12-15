@@ -18,6 +18,8 @@ const RESULT: SupplierImportResult = {
   itemSuppliers: { added: 16717, existing: 0 },
   supplierManufacturers: { added: 6160, existing: 0 },
   approvals: { added: 21375, existing: 0 },
+  itemManufacturers: { added: 9432, existing: 0 },
+  supplierGroups: { added: 2051, existing: 0 },
   remarks: [],
   remarksTotal: 0,
 };

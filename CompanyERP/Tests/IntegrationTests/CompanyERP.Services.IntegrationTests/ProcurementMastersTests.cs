@@ -333,7 +333,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
             specification = "FILTER MEDIA :SILICA GEL\nMATERIAL :ALUMINIUM ALLOY",
             productGroupId = sub.Id(),
             unitId = unit.Id(),
-            manufacturerId = manufacturer.Id(),
+            manufacturerIds = new[] { manufacturer.Id() },
             manufacturerPartNumber = "EC2DA",
             customerCodes = new[] { new { customerId = customer.Id(), materialNumber = "120013162014" } },
             supplierIds = new[] { supplier.Id() },
@@ -345,7 +345,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         item.GetProperty("subGroup").StringProperty("number").ShouldBe("1220");
         item.GetProperty("subGroup").StringProperty("description").ShouldBe("Breathers");
         item.StringProperty("unit").ShouldBe("EA");
-        item.StringProperty("manufacturer").ShouldBe("COMEM");
+        item.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.StringProperty("name")).ShouldBe(["COMEM"]);
         item.StringProperty("specification").ShouldBe("FILTER MEDIA :SILICA GEL\nMATERIAL :ALUMINIUM ALLOY");
         var number = item.GetProperty("customerCodes").EnumerateArray().Single();
         number.StringProperty("customerCode").ShouldBe(customer.StringProperty("code"));
@@ -377,6 +377,74 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     }
 
     [Fact]
+    public async Task An_item_has_several_manufacturers_which_a_save_changes_empties_and_leaves_alone_when_it_leaves_them_out_and_the_list_names_them_all()
+    {
+        var world = await SetUpAsync();
+        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
+        var third = await CreateAsync(world, Manufacturers, new { name = "Zeta Seals" });
+
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturerIds = new[] { second.Id(), first.Id(), second.Id() } });
+        item.GetProperty("manufacturerIds").EnumerateArray().Select(id => id.GetInt64()).ShouldBe([first.Id(), second.Id()], "each once, in the order of their names");
+        item.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.StringProperty("name")).ShouldBe(["COMEM", "Expo Valves"]);
+
+        // The list shows every one of them, and it can be asked for the items of one of them.
+        var row = await RowAsync(world, Items, item.Id());
+        row.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.GetString()).ShouldBe(["COMEM", "Expo Valves"]);
+        (await IdsAsync(world, $"{Items}?manufacturerId={second.Id()}")).ShouldBe([item.Id()]);
+        (await IdsAsync(world, $"{Items}?manufacturerId={third.Id()}")).ShouldBeEmpty();
+
+        // A save that leaves the list out leaves it as it is; a list is the whole list, and an empty one takes them all away.
+        var kept = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather, renamed", version = item.Version() });
+        kept.GetProperty("manufacturers").GetArrayLength().ShouldBe(2);
+        var changed = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather, renamed", manufacturerIds = new[] { first.Id(), third.Id() }, version = kept.Version() });
+        changed.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.StringProperty("name")).ShouldBe(["COMEM", "Zeta Seals"]);
+        var emptied = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather, renamed", manufacturerIds = Array.Empty<long>(), version = changed.Version() });
+        emptied.GetProperty("manufacturers").GetArrayLength().ShouldBe(0);
+        (await RowAsync(world, Items, item.Id())).GetProperty("manufacturers").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_manufacturer_that_is_switched_off_or_unknown_cannot_be_added_to_an_item_but_one_it_has_may_stay_and_one_an_item_has_cannot_be_deleted()
+    {
+        var world = await SetUpAsync();
+        var live = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var off = await CreateAsync(world, Manufacturers, new { name = "Idle Ltd" });
+        await PostAsync(world, $"{At(Manufacturers, off.Id())}/deactivate");
+
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerIds = new[] { off.Id() } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerIds = new[] { 123_456_789L } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
+
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerIds = new[] { live.Id() } });
+        await DeleteRefusedAsync(world, Manufacturers, live.Id(), "manufacturer.in_use");
+
+        // Switched off since, the manufacturer is still the item's, named, and the item can be saved with it.
+        await PostAsync(world, $"{At(Manufacturers, live.Id())}/deactivate");
+        var saved = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", manufacturerIds = new[] { live.Id() }, version = item.Version() });
+        saved.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.StringProperty("name")).ShouldBe(["COMEM"]);
+
+        // Taken off the item, it can be deleted.
+        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", manufacturerIds = Array.Empty<long>(), version = saved.Version() });
+        await DeleteAsync(world, Manufacturers, live.Id());
+    }
+
+    [Fact]
+    public async Task An_item_that_names_no_suppliers_is_asked_of_the_suppliers_that_deal_in_any_of_its_manufacturers()
+    {
+        var world = await SetUpAsync();
+        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
+        var viaFirst = await SupplierAsync(world, "First Supplier", links: new { manufacturerIds = new[] { first.Id() } });
+        var viaSecond = await SupplierAsync(world, "Second Supplier", links: new { manufacturerIds = new[] { second.Id() } });
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturerIds = new[] { first.Id(), second.Id() } });
+
+        var asked = await ReadAsync(world, $"{At(Items, item.Id())}/suppliers");
+
+        asked.Text("basis").ShouldBe("manufacturer");
+        asked.GetProperty("suppliers").EnumerateArray().Select(supplier => supplier.Text("code")).ShouldBe([viaFirst.StringProperty("code"), viaSecond.StringProperty("code")], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task An_item_is_found_in_the_list_by_its_id_name_part_number_or_a_customers_number_and_shows_what_it_is_made_of()
     {
         var world = await SetUpAsync();
@@ -389,7 +457,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
             code = "ITM-00020",
             name = "Silica gel breather",
             productGroupId = sub.Id(),
-            manufacturerId = manufacturer.Id(),
+            manufacturerIds = new[] { manufacturer.Id() },
             manufacturerPartNumber = "EC5DA",
             customerCodes = new[] { new { customerId = customer.Id(), materialNumber = "120013162015" } },
         });
@@ -405,7 +473,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var row = await RowAsync(world, Items, item.Id());
         row.GetProperty("mainGroup").StringProperty("description").ShouldBe("Air conditioning");
         row.GetProperty("subGroup").StringProperty("description").ShouldBe("Breathers");
-        row.StringProperty("manufacturer").ShouldBe("COMEM");
+        row.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.GetString()).ShouldBe(["COMEM"]);
         row.StringProperty("manufacturerPartNumber").ShouldBe("EC5DA");
         (await IdsAsync(world, $"{Items}?manufacturerId={manufacturer.Id()}")).ShouldBe([item.Id()]);
 
@@ -480,7 +548,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", productGroupId = product }, HttpStatusCode.BadRequest, "item.product_group_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", productGroupId = 123_456_789L }, HttpStatusCode.BadRequest, "item.product_group_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = 123_456_789L }, HttpStatusCode.BadRequest, "item.unit_unavailable");
-        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerId = 123_456_789L }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerIds = new[] { 123_456_789L } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", customerCodes = new[] { new { customerId = 123_456_789L, materialNumber = "1" } } }, HttpStatusCode.BadRequest, "item.customer_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", supplierIds = new[] { 123_456_789L } }, HttpStatusCode.BadRequest, "item.supplier_unavailable");
 
@@ -508,7 +576,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var unit = await CreateAsync(world, Units, new { code = UnitCode(), name = "Each" }, withBranch: false);
         var group = await MainGroupAsync(world, withBranch: false);
         var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" }, withBranch: false);
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = unit.Id(), productGroupId = group.Id(), manufacturerId = manufacturer.Id() }, withBranch: false);
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = unit.Id(), productGroupId = group.Id(), manufacturerIds = new[] { manufacturer.Id() } }, withBranch: false);
         using (var read = await world.Person.GetAsync(At(Items, item.Id()), world.Company))
         {
             read.StatusCode.ShouldBe(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(Ct));
@@ -690,7 +758,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var viaManufacturer = await SupplierAsync(world, "Manufacturer Supplier", new { manufacturerIds = new[] { manufacturer.Id() } });
         var viaSub = await SupplierAsync(world, "Sub Group Supplier", new { productGroupIds = new[] { sub.Id() } });
         var viaMain = await SupplierAsync(world, "Main Group Supplier", new { productGroupIds = new[] { main.Id() } });
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturerId = manufacturer.Id() });
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturerIds = new[] { manufacturer.Id() } });
         var suppliersUrl = $"{At(Items, item.Id())}/suppliers";
 
         async Task AskedAsync(string? basis, params string?[] codes)
@@ -703,7 +771,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         await AskedAsync("manufacturer", viaManufacturer.StringProperty("code"));
 
         // Naming a supplier on the item narrows the enquiry to it.
-        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturerId = manufacturer.Id(), supplierIds = new[] { named.Id() }, version = item.Version() });
+        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturerIds = new[] { manufacturer.Id() }, supplierIds = new[] { named.Id() }, version = item.Version() });
         await AskedAsync("item", named.StringProperty("code"));
 
         // A supplier that is switched off is not asked, and the next level is.
@@ -735,7 +803,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var supplier = await SupplierAsync(world, "Secret Trading LLC", new { manufacturerIds = new[] { manufacturer.Id() } }, email: "sales@secret-trading.example");
         var switchedOff = await SupplierAsync(world, "Dormant Trading LLC");
         await DeactivateSupplierAsync(world, switchedOff.Id());
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturerId = manufacturer.Id(), supplierIds = new[] { supplier.Id() } });
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturerIds = new[] { manufacturer.Id() }, supplierIds = new[] { supplier.Id() } });
 
         // A person who may see items and nothing of suppliers.
         var buyer = await AdminPerson.CreateAsync(platform, PermissionCodes.Procurement.Basic.Items.Item.View, PermissionCodes.Procurement.Basic.Items.Item.Create, PermissionCodes.Procurement.Basic.Items.Item.Edit);
@@ -778,7 +846,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         using var current = await buyer.GetAsync(At(Items, item.Id()), world.Company, world.Branch);
         var version = (await current.ReadJsonAsync()).Version();
         var other = await SupplierAsync(world, "Another Trading LLC");
-        using var saved = await buyer.PutAsync(At(Items, item.Id()), new { code = "ITM-1", name = "Breather", manufacturerId = manufacturer.Id(), supplierIds = new[] { supplier.Id(), other.Id() }, version }, world.Company, world.Branch);
+        using var saved = await buyer.PutAsync(At(Items, item.Id()), new { code = "ITM-1", name = "Breather", manufacturerIds = new[] { manufacturer.Id() }, supplierIds = new[] { supplier.Id(), other.Id() }, version }, world.Company, world.Branch);
         saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
     }
 

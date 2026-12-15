@@ -169,6 +169,10 @@ public sealed class ProcurementDomainTests
         (itemLink.ItemId, itemLink.SupplierId, itemLink.CompanyId).ShouldBe((3L, 4L, 0L));
         var supplierLink = SupplierManufacturer.Link(4, 5);
         (supplierLink.SupplierId, supplierLink.ManufacturerId, supplierLink.CompanyId).ShouldBe((4L, 5L, 0L));
+        var itemMaker = ItemManufacturer.Link(3, 5);
+        (itemMaker.ItemId, itemMaker.ManufacturerId, itemMaker.CompanyId).ShouldBe((3L, 5L, 0L));
+        var supplierGroup = SupplierProductGroup.Link(4, 12);
+        (supplierGroup.SupplierId, supplierGroup.ProductGroupId, supplierGroup.CompanyId).ShouldBe((4L, 12L, 0L));
     }
 
     [Fact]
@@ -189,7 +193,7 @@ public sealed class ProcurementDomainTests
     // ---- item ------------------------------------------------------------------------------------------------------------------
 
     private static ItemProfile Profile(string code = "ITM-0001", string name = "Breather, OLTC, silica gel") =>
-        new(code, name, "  FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY ", ProductGroupId: 7, UnitId: 3, ManufacturerId: 5, ManufacturerPartNumber: " EC2DA ");
+        new(code, name, "  FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY ", ProductGroupId: 7, UnitId: 3, ManufacturerPartNumber: " EC2DA ");
 
     [Fact]
     public void An_item_keeps_what_is_typed_tidied_and_its_id_is_looked_up_in_capitals()
@@ -202,20 +206,18 @@ public sealed class ProcurementDomainTests
         item.Specification.ShouldBe("FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY", "the specification keeps its own lines");
         item.ProductGroupId.ShouldBe(7);
         item.UnitId.ShouldBe(3);
-        item.ManufacturerId.ShouldBe(5);
         item.ManufacturerPartNumber.ShouldBe("EC2DA");
         item.IsActive.ShouldBeTrue();
         item.AuditLabel.ShouldBe("Breather, OLTC, silica gel");
     }
 
     [Fact]
-    public void An_item_needs_neither_product_group_unit_nor_manufacturer()
+    public void An_item_needs_neither_product_group_nor_unit()
     {
         var item = Item.Create(new ItemProfile("ITM-0002", "Gasket"));
 
         item.ProductGroupId.ShouldBeNull();
         item.UnitId.ShouldBeNull();
-        item.ManufacturerId.ShouldBeNull();
         item.Specification.ShouldBeNull();
         item.ManufacturerPartNumber.ShouldBeNull();
     }
@@ -264,7 +266,7 @@ public sealed class ProcurementDomainTests
         }
 
         // What belongs to a master is logged through it, never row by row.
-        foreach (var child in new[] { typeof(UnitAlias), typeof(ManufacturerAlias), typeof(ItemCustomerCode), typeof(ItemSupplier), typeof(ItemSupplierApproval), typeof(SupplierManufacturer), typeof(SupplierProductGroup) })
+        foreach (var child in new[] { typeof(UnitAlias), typeof(ManufacturerAlias), typeof(ItemCustomerCode), typeof(ItemSupplier), typeof(ItemSupplierApproval), typeof(ItemManufacturer), typeof(SupplierManufacturer), typeof(SupplierProductGroup) })
         {
             child.IsDefined(typeof(NotAuditedAttribute), inherit: false).ShouldBeTrue(child.Name);
         }

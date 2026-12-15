@@ -379,7 +379,8 @@ interface DeletedItem extends DeletedRow {
   readonly mainGroup: { readonly number: string; readonly description: string } | null;
   readonly subGroup: { readonly number: string; readonly description: string } | null;
   readonly unit: string | null;
-  readonly manufacturer: string | null;
+  /** The manufacturers the item may come from: a row of the list says each by its label, and the record says each with its id and its label. */
+  readonly manufacturers?: readonly (string | { readonly name: string })[];
   readonly manufacturerPartNumber: string | null;
   readonly customerCodes?: readonly { readonly customerCode: string; readonly materialNumber: string }[];
   readonly suppliers?: readonly { readonly code: string }[];
@@ -410,7 +411,8 @@ const PROCUREMENT_TYPES: readonly DeletedType[] = [
       ['Main group', groupWords(item.mainGroup)],
       ['Sub group', groupWords(item.subGroup)],
       ['Unit of measure', item.unit],
-      ['Manufacturer', item.manufacturer],
+      // The labels are "ID · name" and a name may hold a comma, so they are told apart by a semicolon, as the list's own export does.
+      ['Manufacturers', item.manufacturers?.map((maker) => (typeof maker === 'string' ? maker : maker.name)).join('; ')],
       ['Manufacturer part number', item.manufacturerPartNumber],
       ['Customer part numbers', item.customerCodes?.map((row) => `${row.customerCode}: ${row.materialNumber}`).join(', ')],
       ['Suppliers', item.suppliers?.map((supplier) => supplier.code).join(', ')],

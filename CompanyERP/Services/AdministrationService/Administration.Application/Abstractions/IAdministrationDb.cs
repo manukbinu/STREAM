@@ -149,6 +149,9 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>What each supplier named for an item is approved for there: a manufacturer's goods, or its own make.</summary>
     DbSet<ItemSupplierApproval> ItemSupplierApprovals { get; }
 
+    /// <summary>The manufacturers each item is approved from (a list of its own, apart from its single manufacturer).</summary>
+    DbSet<ItemManufacturer> ItemManufacturers { get; }
+
     /// <summary>
     /// The RFQs of the working company that the selected branch made, or with no branch selected the ones of the branches the person may use: the platform's own branch filter, with no
     /// reach beyond it. To see the RFQs of every branch (to know whether an item is used, say) use <see cref="AcrossBranches{T}"/>.

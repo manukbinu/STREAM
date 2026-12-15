@@ -135,6 +135,8 @@ describe('SupplierList', () => {
       itemSuppliers: { added: 5, existing: 0 },
       supplierManufacturers: { added: 4, existing: 0 },
       approvals: { added: 6, existing: 0 },
+      itemManufacturers: { added: 7, existing: 0 },
+      supplierGroups: { added: 2, existing: 0 },
       remarks: [],
       remarksTotal: 0,
       ...overrides,

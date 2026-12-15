@@ -1,0 +1,18 @@
+// What the list says of an item's manufacturers: the first, and how many more there are. The tooltip on the count names the next few.
+.more {
+  color: var(--erp-color-text-muted);
+  white-space: nowrap;
+}
+
+// The count is drawn for the eye ("+19") and said for a screen reader ("and 19 more").
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

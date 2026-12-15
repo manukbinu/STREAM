@@ -127,10 +127,10 @@ public sealed class RfqEnquiriesTests(PlatformFixture platform) : IAsyncLifetime
         var one = await CreateAsync(world, Suppliers, new { code = AdminNames.Code("SUP"), name = SecretName, activeFrom = "2026-01-01", email = SecretMail, manufacturerIds = new[] { comem.Id() } });
         var two = await CreateAsync(world, Suppliers, new { code = AdminNames.Code("SUP"), name = HiddenName, activeFrom = "2026-01-01", manufacturerIds = new[] { expo.Id() }, contacts = new[] { new { name = "Buyer Person", email = HiddenContactMail } } });
         var noMail = await CreateAsync(world, Suppliers, new { code = AdminNames.Code("SUP"), name = "Silent Partners", activeFrom = "2026-01-01", manufacturerIds = new[] { third.Id() } });
-        var itemOne = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Breather", unitId = unit.Id(), manufacturerId = comem.Id() });
-        var itemTwo = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Relief valve", unitId = unit.Id(), manufacturerId = expo.Id() });
+        var itemOne = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Breather", unitId = unit.Id(), manufacturerIds = new[] { comem.Id() } });
+        var itemTwo = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Relief valve", unitId = unit.Id(), manufacturerIds = new[] { expo.Id() } });
         var itemNobody = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Gasket", unitId = unit.Id() });
-        var itemNoMail = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Bolt", unitId = unit.Id(), manufacturerId = third.Id() });
+        var itemNoMail = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Bolt", unitId = unit.Id(), manufacturerIds = new[] { third.Id() } });
 
         world = world with
         {

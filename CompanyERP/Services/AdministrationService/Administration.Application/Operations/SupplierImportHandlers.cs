@@ -48,6 +48,8 @@ public sealed record ApprovedVendorImportResult(
     ImportCount ItemSuppliers,
     ImportCount SupplierManufacturers,
     ImportCount Approvals,
+    ImportCount ItemManufacturers,
+    ImportCount SupplierGroups,
     IReadOnlyList<ApprovedVendorImportRemark> Remarks,
     int RemarksTotal);
 
@@ -142,7 +144,8 @@ internal sealed class ImportApprovedVendorListHandler(
         Dictionary<long, string> ManufacturerLogIds,
         Dictionary<long, string> ItemCodes,
         Dictionary<(long Item, long Supplier), long> LinkIds,
-        Dictionary<long, List<(long? Manufacturer, long Item, long Supplier)>> ApprovalsOfLink);
+        Dictionary<long, List<(long? Manufacturer, long Item, long Supplier)>> ApprovalsOfLink,
+        Dictionary<long, List<string>> ApprovedManufacturersOfItem);
 
     public async Task<Result<ApprovedVendorImportResult>> HandleAsync(ImportApprovedVendorListCommand command, CancellationToken cancellationToken)
     {
@@ -201,6 +204,8 @@ internal sealed class ImportApprovedVendorListHandler(
             new ImportCount(plan.NewItemSuppliers.Count, plan.ItemSuppliersExisting),
             new ImportCount(plan.NewSupplierManufacturers.Count, plan.SupplierManufacturersExisting),
             new ImportCount(plan.NewApprovals.Count, plan.ApprovalsExisting),
+            new ImportCount(plan.NewItemManufacturers.Count, plan.ItemManufacturersExisting),
+            new ImportCount(plan.NewSupplierGroups.Count, plan.SupplierGroupsExisting),
             [.. plan.Remarks.Take(MaxRemarks).Select(remark => new ApprovedVendorImportRemark(remark.Row, remark.Number, remark.Code, SeverityWord(remark.Severity), remark.Message))],
             plan.Remarks.Count);
 
@@ -224,13 +229,17 @@ internal sealed class ImportApprovedVendorListHandler(
             return SupplierImportErrors.MayNot($"adds {plan.NewItems.Count:N0} items, and you may not add items");
         }
 
-        var namesSuppliersOnExistingItems = plan.NewItemSuppliers.Any(link => link.Item.ExistingId is not null) || plan.NewApprovals.Any(approval => approval.Item.ExistingId is not null);
+        var namesSuppliersOnExistingItems = plan.NewItemSuppliers.Any(link => link.Item.ExistingId is not null)
+            || plan.NewApprovals.Any(approval => approval.Item.ExistingId is not null)
+            || plan.NewItemManufacturers.Any(link => link.Item.ExistingId is not null);
         if (namesSuppliersOnExistingItems && !caller.Allows(PermissionCodes.Procurement.Basic.Items.Item.Edit))
         {
-            return SupplierImportErrors.MayNot("names suppliers on items that the company has already, and you may not change items");
+            return SupplierImportErrors.MayNot("adds suppliers or manufacturers to items that the company has already, and you may not change items");
         }
 
-        var addsToExistingSuppliers = plan.NewItemSuppliers.Any(link => link.Supplier.ExistingId is not null) || plan.NewSupplierManufacturers.Any(link => link.Supplier.ExistingId is not null);
+        var addsToExistingSuppliers = plan.NewItemSuppliers.Any(link => link.Supplier.ExistingId is not null)
+            || plan.NewSupplierManufacturers.Any(link => link.Supplier.ExistingId is not null)
+            || plan.NewSupplierGroups.Any(link => link.Supplier.ExistingId is not null);
         return addsToExistingSuppliers && !caller.Allows(PermissionCodes.Operations.Basic.Suppliers.Supplier.Edit)
             ? SupplierImportErrors.MayNot("adds to suppliers that the company has already, and you may not change suppliers")
             : null;
@@ -250,7 +259,7 @@ internal sealed class ImportApprovedVendorListHandler(
             .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(alias => alias.NormalizedAlias)]);
         var groups = await db.ProductGroups.AsNoTracking()
             .Where(group => group.Level != ProductGroupLevel.Product)
-            .Select(group => new { group.Id, group.NormalizedNumber, group.Level })
+            .Select(group => new { group.Id, group.NormalizedNumber, group.Level, group.ParentId })
             .ToListAsync(cancellationToken);
         var countries = await db.Countries.AsNoTracking().Select(country => new CountryName(country.Code, country.Name)).ToListAsync(cancellationToken);
 
@@ -268,6 +277,14 @@ internal sealed class ImportApprovedVendorListHandler(
         var approvals = (await db.ItemSupplierApprovals.AsNoTracking().Select(approval => new { approval.ItemSupplierId, approval.ManufacturerId }).ToListAsync(cancellationToken))
             .Where(approval => linkOf.ContainsKey(approval.ItemSupplierId))
             .ToList();
+        var itemMakers = (await db.ItemManufacturers.AsNoTracking().Select(link => new { link.ItemId, link.ManufacturerId }).ToListAsync(cancellationToken))
+            .Where(link => liveItems.Contains(link.ItemId))
+            .Select(link => (link.ItemId, link.ManufacturerId))
+            .ToHashSet();
+        var supplierGroups = (await db.SupplierProductGroups.AsNoTracking().Select(link => new { link.SupplierId, link.ProductGroupId }).ToListAsync(cancellationToken))
+            .Where(link => liveSuppliers.Contains(link.SupplierId))
+            .Select(link => (link.SupplierId, link.ProductGroupId))
+            .ToHashSet();
 
         var approvalsOfLink = approvals
             .GroupBy(approval => approval.ItemSupplierId)
@@ -282,13 +299,17 @@ internal sealed class ImportApprovedVendorListHandler(
                 maker.NormalizedName,
                 aliases.GetValueOrDefault(maker.Id, []),
                 maker.IsActive))],
-            [.. groups.Select(group => new ExistingVendorGroup(group.Id, VendorListNumbers.Key(group.NormalizedNumber), group.Level))],
+            [.. groups.Select(group => new ExistingVendorGroup(group.Id, VendorListNumbers.Key(group.NormalizedNumber), group.Level, group.ParentId))],
             countries,
             new ExistingVendorLinks(
                 links.Select(link => (link.ItemId, link.SupplierId)).ToHashSet(),
                 supplierMakers,
-                approvals.Select(approval => (linkOf[approval.ItemSupplierId].ItemId, linkOf[approval.ItemSupplierId].SupplierId, approval.ManufacturerId)).ToHashSet()),
+                approvals.Select(approval => (linkOf[approval.ItemSupplierId].ItemId, linkOf[approval.ItemSupplierId].SupplierId, approval.ManufacturerId)).ToHashSet(),
+                itemMakers,
+                supplierGroups),
             leftOut.ToHashSet(StringComparer.Ordinal));
+
+        var makerLogIds = makers.ToDictionary(maker => maker.Id, maker => maker.Code ?? maker.Name);
 
         return new Snapshot(
             context,
@@ -296,10 +317,11 @@ internal sealed class ImportApprovedVendorListHandler(
             suppliers.ToDictionary(supplier => VendorListNumbers.Key(supplier.NormalizedCode), supplier => supplier.Id, StringComparer.Ordinal),
             makers.Where(maker => maker.NormalizedCode is not null).ToDictionary(maker => VendorListNumbers.Key(maker.NormalizedCode!), maker => maker.Id, StringComparer.Ordinal),
             suppliers.ToDictionary(supplier => supplier.Id, supplier => supplier.Code),
-            makers.ToDictionary(maker => maker.Id, maker => maker.Code ?? maker.Name),
+            makerLogIds,
             items.ToDictionary(item => item.Id, item => item.Code),
             links.ToDictionary(link => (link.ItemId, link.SupplierId), link => link.Id),
-            approvalsOfLink);
+            approvalsOfLink,
+            itemMakers.GroupBy(link => link.ItemId).ToDictionary(group => group.Key, group => group.Select(link => makerLogIds.GetValueOrDefault(link.ManufacturerId, "?")).ToList()));
     }
 
     /// <summary>
@@ -358,12 +380,16 @@ internal sealed class ImportApprovedVendorListHandler(
             long MakerOf(VendorRef reference) => reference.ExistingId ?? makerIds[reference.Key];
 
             // 2. The links. A supplier the company has already, in a list shared by the branches, may belong to another branch.
-            if (plan.NewItemSuppliers.Any(link => link.Supplier.ExistingId is not null) || plan.NewSupplierManufacturers.Any(link => link.Supplier.ExistingId is not null))
+            if (plan.NewItemSuppliers.Any(link => link.Supplier.ExistingId is not null)
+                || plan.NewSupplierManufacturers.Any(link => link.Supplier.ExistingId is not null)
+                || plan.NewSupplierGroups.Any(link => link.Supplier.ExistingId is not null))
             {
                 await reach.PrepareWriteAsync<Supplier>(cancellationToken);
             }
 
             await db.SupplierManufacturers.AddRangeAsync(plan.NewSupplierManufacturers.Select(link => SupplierManufacturer.Link(SupplierOf(link.Supplier), MakerOf(link.Manufacturer))), cancellationToken);
+            await db.ItemManufacturers.AddRangeAsync(plan.NewItemManufacturers.Select(link => ItemManufacturer.Link(ItemOf(link.Item), MakerOf(link.Manufacturer))), cancellationToken);
+            await db.SupplierProductGroups.AddRangeAsync(plan.NewSupplierGroups.Select(link => SupplierProductGroup.Link(SupplierOf(link.Supplier), link.GroupId)), cancellationToken);
             var newLinks = plan.NewItemSuppliers.Select(link => ItemSupplier.Link(ItemOf(link.Item), SupplierOf(link.Supplier))).ToList();
             await db.ItemSuppliers.AddRangeAsync(newLinks, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
@@ -395,7 +421,8 @@ internal sealed class ImportApprovedVendorListHandler(
     }
 
     /// <summary>
-    /// Says in the log of each item that gained suppliers or approvals which ones, by the suppliers' IDs only and the manufacturers' IDs (an item's log never names a supplier by its name).
+    /// Says in the log of each item that gained suppliers, approvals or manufacturers which ones, by the suppliers' IDs only and the manufacturers' IDs (an item's log never names a supplier
+    /// by its name).
     /// </summary>
     private async Task RecordItemsAsync(ApprovedVendorImportPlan plan, Snapshot held, Dictionary<string, long> itemIds, CancellationToken cancellationToken)
     {
@@ -405,7 +432,8 @@ internal sealed class ImportApprovedVendorListHandler(
 
         var addedSuppliers = plan.NewItemSuppliers.GroupBy(link => ItemOf(link.Item)).ToDictionary(group => group.Key, group => group.Select(link => SupplierCode(link.Supplier)).ToList());
         var addedApprovals = plan.NewApprovals.GroupBy(approval => ItemOf(approval.Item)).ToDictionary(group => group.Key, group => group.Select(approval => $"{SupplierCode(approval.Supplier)}: {MakerCode(approval.Manufacturer)}").ToList());
-        var touched = addedSuppliers.Keys.Concat(addedApprovals.Keys).Distinct().ToList();
+        var addedMakers = plan.NewItemManufacturers.GroupBy(link => ItemOf(link.Item)).ToDictionary(group => group.Key, group => group.Select(link => MakerCode(link.Manufacturer)).ToList());
+        var touched = addedSuppliers.Keys.Concat(addedApprovals.Keys).Concat(addedMakers.Keys).Distinct().ToList();
         if (touched.Count == 0)
         {
             return;
@@ -421,22 +449,37 @@ internal sealed class ImportApprovedVendorListHandler(
             var ids = chunk.ToList();
             foreach (var item in await db.Items.Where(candidate => ids.Contains(candidate.Id)).ToListAsync(cancellationToken))
             {
-                var suppliersBefore = heldSuppliersOfItem.GetValueOrDefault(item.Id, []).Order(StringComparer.Ordinal).ToList();
-                var approvalsBefore = heldApprovalsOfItem.GetValueOrDefault(item.Id, []).Order(StringComparer.Ordinal).ToList();
-                var suppliersAfter = suppliersBefore.Concat(addedSuppliers.GetValueOrDefault(item.Id, [])).Order(StringComparer.Ordinal).ToList();
-                var approvalsAfter = approvalsBefore.Concat(addedApprovals.GetValueOrDefault(item.Id, [])).Order(StringComparer.Ordinal).ToList();
                 var fresh = madeNow.Contains(item.Id);
-                item.RecordRelatedChange(
-                    fresh ? $"Added the suppliers of Item '{item.Name}'" : $"Updated the suppliers of Item '{item.Name}'",
-                    fresh ? null : new Dictionary<string, object?> { ["suppliers"] = suppliersBefore, ["supplier approvals"] = approvalsBefore },
-                    new Dictionary<string, object?> { ["suppliers"] = suppliersAfter, ["supplier approvals"] = approvalsAfter });
+                var before = new Dictionary<string, object?>();
+                var after = new Dictionary<string, object?>();
+                var parts = new List<string>();
+                if (addedSuppliers.ContainsKey(item.Id) || addedApprovals.ContainsKey(item.Id))
+                {
+                    var suppliersBefore = heldSuppliersOfItem.GetValueOrDefault(item.Id, []).Order(StringComparer.Ordinal).ToList();
+                    var approvalsBefore = heldApprovalsOfItem.GetValueOrDefault(item.Id, []).Order(StringComparer.Ordinal).ToList();
+                    before["suppliers"] = suppliersBefore;
+                    before["supplier approvals"] = approvalsBefore;
+                    after["suppliers"] = suppliersBefore.Concat(addedSuppliers.GetValueOrDefault(item.Id, [])).Order(StringComparer.Ordinal).ToList();
+                    after["supplier approvals"] = approvalsBefore.Concat(addedApprovals.GetValueOrDefault(item.Id, [])).Order(StringComparer.Ordinal).ToList();
+                    parts.Add("suppliers");
+                }
+
+                if (addedMakers.TryGetValue(item.Id, out var makersAdded))
+                {
+                    var makersBefore = held.ApprovedManufacturersOfItem.GetValueOrDefault(item.Id, []).Order(StringComparer.Ordinal).ToList();
+                    before["manufacturers"] = makersBefore;
+                    after["manufacturers"] = makersBefore.Concat(makersAdded).Order(StringComparer.Ordinal).ToList();
+                    parts.Add("manufacturers");
+                }
+
+                item.RecordRelatedChange($"{(fresh ? "Added" : "Updated")} the {string.Join(" and ", parts)} of Item '{item.Name}'", fresh ? null : before, after);
             }
         }
     }
 
     /// <summary>
-    /// A supplier the company had already that gained items or manufacturers says so in its own log and moves its version, so that a window of it that was open before the list was loaded is
-    /// out of date, and its save does not take away what the list added.
+    /// A supplier the company had already that gained items, manufacturers or groups says so in its own log and moves its version, so that a window of it that was open before the list was loaded
+    /// is out of date, and its save does not take away what the list added.
     /// </summary>
     private async Task RecordSuppliersAsync(ApprovedVendorImportPlan plan, Snapshot held, CancellationToken cancellationToken)
     {
@@ -445,7 +488,8 @@ internal sealed class ImportApprovedVendorListHandler(
 
         var items = plan.NewItemSuppliers.Where(link => link.Supplier.ExistingId is not null).GroupBy(link => link.Supplier.ExistingId!.Value).ToDictionary(group => group.Key, group => group.Select(link => ItemCode(link.Item)).ToList());
         var makers = plan.NewSupplierManufacturers.Where(link => link.Supplier.ExistingId is not null).GroupBy(link => link.Supplier.ExistingId!.Value).ToDictionary(group => group.Key, group => group.Select(link => MakerCode(link.Manufacturer)).ToList());
-        var touched = items.Keys.Concat(makers.Keys).Distinct().ToList();
+        var groups = plan.NewSupplierGroups.Where(link => link.Supplier.ExistingId is not null).GroupBy(link => link.Supplier.ExistingId!.Value).ToDictionary(group => group.Key, group => group.Select(link => link.GroupKey).ToList());
+        var touched = items.Keys.Concat(makers.Keys).Concat(groups.Keys).Distinct().ToList();
         if (touched.Count == 0)
         {
             return;
@@ -456,14 +500,29 @@ internal sealed class ImportApprovedVendorListHandler(
             var ids = chunk.ToList();
             foreach (var supplier in await db.AcrossBranches<Supplier>().Where(candidate => ids.Contains(candidate.Id)).ToListAsync(cancellationToken))
             {
-                supplier.RecordRelatedChange(
-                    $"Added the items and manufacturers of Supplier '{supplier.Name}' from a vendor list",
-                    null,
-                    new Dictionary<string, object?>
-                    {
-                        ["items"] = items.GetValueOrDefault(supplier.Id, []).Order(StringComparer.Ordinal).ToList(),
-                        ["manufacturers"] = makers.GetValueOrDefault(supplier.Id, []).Order(StringComparer.Ordinal).ToList(),
-                    });
+                // What the supplier gained, and only that: its items, its manufacturers, the groups it deals in (by their numbers).
+                var gained = new Dictionary<string, object?>();
+                var parts = new List<string>();
+                if (items.TryGetValue(supplier.Id, out var itemsAdded))
+                {
+                    gained["items"] = itemsAdded.Order(StringComparer.Ordinal).ToList();
+                    parts.Add("items");
+                }
+
+                if (makers.TryGetValue(supplier.Id, out var makersAdded))
+                {
+                    gained["manufacturers"] = makersAdded.Order(StringComparer.Ordinal).ToList();
+                    parts.Add("manufacturers");
+                }
+
+                if (groups.TryGetValue(supplier.Id, out var groupsAdded))
+                {
+                    gained["groups"] = groupsAdded.Order(StringComparer.Ordinal).ToList();
+                    parts.Add("groups");
+                }
+
+                var said = parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " and " + parts[^1];
+                supplier.RecordRelatedChange($"Added the {said} of Supplier '{supplier.Name}' from a vendor list", null, gained);
             }
         }
     }

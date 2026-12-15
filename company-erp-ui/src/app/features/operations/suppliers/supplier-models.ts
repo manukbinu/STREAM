@@ -195,6 +195,10 @@ export interface SupplierImportResult {
   readonly supplierManufacturers: ImportCount;
   /** What a supplier is approved for on an item. */
   readonly approvals: ImportCount;
+  /** Which manufacturers an item may come from. */
+  readonly itemManufacturers: ImportCount;
+  /** Which main groups and sub groups a supplier deals in. */
+  readonly supplierGroups: ImportCount;
   /** The first of the remarks, as many as the server sends. */
   readonly remarks: readonly SupplierImportRemark[];
   /** All the remarks there are, which is more than `remarks` holds when the server sent only the first of them. */

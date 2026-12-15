@@ -17,6 +17,7 @@ import {
   RowActions,
   Select,
   StatusBadge,
+  Tooltip,
   injectListQuery,
   injectRecordRouting,
   type SelectOption,
@@ -26,14 +27,15 @@ import { PROCUREMENT_PERMISSIONS } from '../permissions';
 import { groupLabel } from '../product-groups/product-group-models';
 import { companyScope } from '../record-parts/company-scope';
 import { itemModal } from './item-modal';
-import type { ItemSummary } from './item-models';
+import { makersCell, type ItemSummary } from './item-models';
 import { ItemsApi } from './items-api';
 
 /** Items: the ones of the working company. They belong to the company, so no branch has to be chosen to add one. */
 @Component({
   selector: 'erp-item-list',
-  imports: [AddButton, Button, DataCell, DataColumn, DataTable, EmptyState, ExportMenu, FilterBar, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge],
+  imports: [AddButton, Button, DataCell, DataColumn, DataTable, EmptyState, ExportMenu, FilterBar, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge, Tooltip],
   templateUrl: './item-list.html',
+  styleUrl: './item-list.scss',
 })
 export class ItemList {
   protected readonly context = inject(WorkingContextStore);
@@ -80,6 +82,7 @@ export class ItemList {
   ]);
 
   protected readonly groupText = groupLabel;
+  protected readonly makersOf = makersCell;
   protected readonly statusOptions: readonly SelectOption<string>[] = STATUS_FILTER_OPTIONS;
   protected readonly status = recordStatus;
   protected readonly rowKey = (row: ItemSummary): number => row.id;

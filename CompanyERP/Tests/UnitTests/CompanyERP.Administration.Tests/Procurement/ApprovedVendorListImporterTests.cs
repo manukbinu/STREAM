@@ -51,7 +51,7 @@ public sealed class ApprovedVendorListImporterTests
     private static ExistingVendorManufacturer Maker(long id, string? key, string name = "NORTHWIND FLOW", bool active = true, params string[] aliases) =>
         new(id, key, name.ToUpperInvariant(), [.. aliases.Select(alias => alias.ToUpperInvariant())], active);
 
-    private static ExistingVendorGroup Group(long id, string key, ProductGroupLevel level) => new(id, key, level);
+    private static ExistingVendorGroup Group(long id, string key, ProductGroupLevel level, long? parentId = null) => new(id, key, level, parentId);
 
     /// <summary>What the company holds, built up by a test and turned into the context the plan reads.</summary>
     private sealed class Company
@@ -81,9 +81,14 @@ public sealed class ApprovedVendorListImporterTests
 
         public HashSet<(long ItemId, long SupplierId, long? ManufacturerId)> Approvals { get; } = [];
 
+        public HashSet<(long ItemId, long ManufacturerId)> ItemManufacturers { get; } = [];
+
+        public HashSet<(long SupplierId, long GroupId)> SupplierGroups { get; } = [];
+
         public HashSet<string> LeftOut { get; } = [];
 
-        public VendorListContext Build() => new(Items, Suppliers, Manufacturers, Groups, Countries, new ExistingVendorLinks(ItemSuppliers, SupplierManufacturers, Approvals), LeftOut);
+        public VendorListContext Build() =>
+            new(Items, Suppliers, Manufacturers, Groups, Countries, new ExistingVendorLinks(ItemSuppliers, SupplierManufacturers, Approvals, ItemManufacturers, SupplierGroups), LeftOut);
     }
 
     /// <summary>The company as it is once the plan is loaded: every record the plan adds has an id and every link it plans is there. What a handler does with a plan, in memory.</summary>
@@ -99,6 +104,8 @@ public sealed class ApprovedVendorListImporterTests
         after.ItemSuppliers.UnionWith(before.ItemSuppliers);
         after.SupplierManufacturers.UnionWith(before.SupplierManufacturers);
         after.Approvals.UnionWith(before.Approvals);
+        after.ItemManufacturers.UnionWith(before.ItemManufacturers);
+        after.SupplierGroups.UnionWith(before.SupplierGroups);
         after.LeftOut.UnionWith(before.LeftOut);
 
         long next = 100_000;
@@ -141,6 +148,16 @@ public sealed class ApprovedVendorListImporterTests
         foreach (var approval in plan.NewApprovals)
         {
             after.Approvals.Add((ItemId(approval.Item), SupplierId(approval.Supplier), approval.Manufacturer is { } maker ? ManufacturerId(maker) : null));
+        }
+
+        foreach (var link in plan.NewItemManufacturers)
+        {
+            after.ItemManufacturers.Add((ItemId(link.Item), ManufacturerId(link.Manufacturer)));
+        }
+
+        foreach (var link in plan.NewSupplierGroups)
+        {
+            after.SupplierGroups.Add((SupplierId(link.Supplier), link.GroupId));
         }
 
         return after;
@@ -1436,5 +1453,184 @@ public sealed class ApprovedVendorListImporterTests
         reading.Remarks.ShouldBe(remarks);
         (context.Items.Count, context.Suppliers.Count, context.Manufacturers.Count, context.LeftOut.Count).ShouldBe((1, 1, 0, 1));
         (context.Links.ItemSuppliers.Count, context.Links.SupplierManufacturers.Count, context.Links.Approvals.Count).ShouldBe((0, 0, 0));
+    }
+
+    // ---- The manufacturers an item is approved from, and the groups a supplier deals in ----
+
+    /// <summary>A company with one main group, two sub groups under it, and another main group.</summary>
+    private static Company WithGroups() => new()
+    {
+        Groups =
+        {
+            Group(11, "16", ProductGroupLevel.Main),
+            Group(12, "1605", ProductGroupLevel.Sub, 11),
+            Group(13, "1606", ProductGroupLevel.Sub, 11),
+            Group(14, "17", ProductGroupLevel.Main),
+        },
+    };
+
+    [Fact]
+    public void An_item_is_approved_from_every_manufacturer_the_list_names_for_it_whichever_vendor_names_it_each_once_in_the_order_the_file_gives_them()
+    {
+        var plan = Plan(
+            WithGroups(),
+            Line(item: "160508", vendor: "91000020", manufacturer: "29010420", manufacturerName: "NORTHWIND FLOW"),
+            Line(item: "160508", vendor: "91000021", vendorName: "BETA PUMPS", manufacturer: "29010421", manufacturerName: "SOUTHWIND PUMPS"),
+            Line(item: "160508", vendor: "91000022", vendorName: "GAMMA SEALS", manufacturer: "29010420", manufacturerName: "NORTHWIND FLOW"),
+            Line(item: "160509", vendor: "91000020", manufacturer: "29010421", manufacturerName: "SOUTHWIND PUMPS"));
+
+        plan.NewItemManufacturers.Select(link => (Ref(link.Item), Ref(link.Manufacturer))).ShouldBe([("160508", "29010420"), ("160508", "29010421"), ("160509", "29010421")]);
+        plan.ItemManufacturersExisting.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Local_manufacture_and_a_row_with_no_manufacturer_approve_the_item_from_none_but_the_supplier_still_deals_in_the_groups_of_the_item()
+    {
+        var plan = Plan(WithGroups(), LocalLine(item: "160508", vendor: "91000020"), NoManufacturerLine(item: "160509", vendor: "91000021"));
+
+        plan.NewItemManufacturers.ShouldBeEmpty();
+        plan.NewSupplierGroups.Select(link => (Ref(link.Supplier), link.GroupKey)).ShouldBe([("91000020", "1605"), ("91000020", "16"), ("91000021", "1605"), ("91000021", "16")]);
+    }
+
+    [Fact]
+    public void A_manufacturer_the_item_is_approved_from_already_is_counted_and_not_added_again()
+    {
+        var company = WithGroups();
+        company.Items.Add(Item(1, "160508"));
+        company.Manufacturers.Add(Maker(5, "29010420"));
+        company.ItemManufacturers.Add((1, 5));
+
+        var plan = Plan(
+            company,
+            Line(item: "160508", manufacturer: "29010420"),
+            Line(item: "160508", vendor: "91000021", vendorName: "BETA PUMPS", manufacturer: "29010421", manufacturerName: "SOUTHWIND PUMPS"));
+
+        plan.NewItemManufacturers.Select(link => (Ref(link.Item), Ref(link.Manufacturer))).ShouldBe([("160508#1", "29010421")]);
+        plan.ItemManufacturersExisting.ShouldBe(1);
+    }
+
+    [Fact]
+    public void A_supplier_deals_in_the_sub_group_and_the_main_group_the_numbers_of_its_items_start_with_each_once()
+    {
+        var plan = Plan(
+            WithGroups(),
+            Line(item: "160508", vendor: "91000020"),
+            Line(item: "160601", vendor: "91000020", manufacturer: "29010421", manufacturerName: "SOUTHWIND PUMPS"),
+            Line(item: "160509", vendor: "91000020"));
+
+        plan.NewSupplierGroups.Select(link => (Ref(link.Supplier), link.GroupId, link.GroupKey)).ShouldBe([("91000020", 12L, "1605"), ("91000020", 11L, "16"), ("91000020", 13L, "1606")]);
+        plan.SupplierGroupsExisting.ShouldBe(0);
+    }
+
+    [Fact]
+    public void An_item_that_starts_with_a_main_group_only_gives_its_supplier_that_main_group()
+    {
+        var plan = Plan(WithGroups(), Line(item: "170001", vendor: "91000020"));
+
+        plan.NewSupplierGroups.Select(link => (link.GroupId, link.GroupKey)).ShouldBe([(14L, "17")]);
+    }
+
+    [Fact]
+    public void A_sub_group_whose_record_names_no_parent_finds_its_main_group_by_its_number()
+    {
+        var company = new Company { Groups = { Group(11, "16", ProductGroupLevel.Main), Group(12, "1605", ProductGroupLevel.Sub) } };
+
+        var plan = Plan(company, Line(item: "160508"));
+
+        plan.NewSupplierGroups.Select(link => (link.GroupId, link.GroupKey)).ShouldBe([(12L, "1605"), (11L, "16")]);
+    }
+
+    [Fact]
+    public void An_item_no_group_number_starts_with_gives_its_supplier_no_group_but_is_still_approved_from_its_manufacturer()
+    {
+        var plan = Plan(WithGroups(), Line(item: "990001"));
+
+        plan.NewSupplierGroups.ShouldBeEmpty();
+        plan.NewItemManufacturers.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public void A_group_the_supplier_deals_in_already_is_counted_and_not_added_again()
+    {
+        var company = WithGroups();
+        company.Suppliers.Add(Supplier(3, "91000020"));
+        company.SupplierGroups.Add((3, 12));
+
+        var plan = Plan(company, Line(item: "160508", vendor: "91000020"));
+
+        plan.NewSupplierGroups.Select(link => (Ref(link.Supplier), link.GroupKey)).ShouldBe([("91000020#3", "16")]);
+        plan.SupplierGroupsExisting.ShouldBe(1);
+    }
+
+    [Fact]
+    public void A_row_that_is_left_out_or_refused_adds_neither_a_manufacturer_to_the_item_nor_a_group_to_the_supplier()
+    {
+        var company = WithGroups();
+        company.LeftOut.Add("91010452");
+        company.Items.Add(Item(1, "160508", active: false));
+
+        var plan = Plan(company, Line(item: "160508", vendor: "91000020"), Line(item: "160509", vendor: "91010452"));
+
+        plan.NewItemManufacturers.ShouldBeEmpty();
+        plan.NewSupplierGroups.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void An_item_at_its_limit_of_approved_manufacturers_is_given_no_more_and_says_so_once()
+    {
+        var company = WithGroups();
+        company.Items.Add(Item(1, "160508"));
+        company.Manufacturers.Add(Maker(5, "29010420"));
+        for (var made = 0; made < SupplyLimits.MaxManufacturersPerItem; made++)
+        {
+            company.ItemManufacturers.Add((1, 1_000 + made));
+        }
+
+        var plan = Plan(
+            company,
+            Line(item: "160508", manufacturer: "29010420"),
+            Line(item: "160508", vendor: "91000021", vendorName: "BETA PUMPS", manufacturer: "29010420"));
+
+        plan.NewItemManufacturers.ShouldBeEmpty();
+        Remarks(plan, "item_manufacturer_limit").ShouldHaveSingleItem().Severity.ShouldBe(ReadSeverity.Warning);
+        plan.RowsLoaded.ShouldBe(2);
+    }
+
+    [Fact]
+    public void A_supplier_at_its_limit_of_groups_is_given_no_more_and_says_so_once()
+    {
+        var company = WithGroups();
+        company.Suppliers.Add(Supplier(3, "91000020"));
+        for (var made = 0; made < SupplyLimits.MaxProductGroupsPerSupplier; made++)
+        {
+            company.SupplierGroups.Add((3, 5_000 + made));
+        }
+
+        var plan = Plan(company, Line(item: "160508", vendor: "91000020"), Line(item: "160601", vendor: "91000020"));
+
+        plan.NewSupplierGroups.ShouldBeEmpty();
+        Remarks(plan, "supplier_group_limit").ShouldHaveSingleItem().Severity.ShouldBe(ReadSeverity.Warning);
+        plan.RowsLoaded.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Loading_the_same_list_again_adds_no_manufacturer_to_an_item_and_no_group_to_a_supplier()
+    {
+        var before = WithGroups();
+        string[][] rows =
+        [
+            Line(item: "160508", vendor: "91000020"),
+            Line(item: "160601", vendor: "91000021", vendorName: "BETA PUMPS", manufacturer: "29010421", manufacturerName: "SOUTHWIND PUMPS"),
+        ];
+
+        var first = Plan(before, rows);
+        first.NewItemManufacturers.Count.ShouldBe(2);
+        first.NewSupplierGroups.Count.ShouldBe(4);
+
+        var second = Plan(Apply(before, first), rows);
+
+        second.NewItemManufacturers.ShouldBeEmpty();
+        second.NewSupplierGroups.ShouldBeEmpty();
+        (second.ItemManufacturersExisting, second.SupplierGroupsExisting).ShouldBe((2, 4));
     }
 }

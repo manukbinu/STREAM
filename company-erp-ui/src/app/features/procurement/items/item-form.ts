@@ -1,14 +1,14 @@
 import { Component, DestroyRef, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ManufacturerSearch, type NewItemRequest } from '@erp/core';
+import { ManufacturerSearch, manufacturerSelectOption, type NewItemRequest } from '@erp/core';
 import { requiredText, saveRecord, textOrNull, trimmed } from '@erp/core/records';
 import {
   Alert,
   FormGrid,
   FormModal,
   FormSpan,
-  Lookup,
+  MultiSelect,
   PERMISSION_CHECKER,
   Select,
   Switch,
@@ -19,7 +19,6 @@ import {
   Textarea,
   injectRecordModal,
   type FormSaveResult,
-  type LookupResolve,
   type SelectOption,
 } from '@erp/ui';
 import { catchError, of, type Observable } from 'rxjs';
@@ -46,7 +45,7 @@ const DETAIL_FIELDS = [
   'mainGroupId',
   'subGroupId',
   'unitId',
-  'manufacturerId',
+  'manufacturerIds',
   'manufacturerPartNumber',
 ] as const;
 const SUPPLIER_FIELDS = ['suppliers'] as const;
@@ -102,18 +101,21 @@ function besideTheSuppliers<T>(result: FormSaveResult<T>): FormSaveResult<T> {
 const sameIds = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 /**
- * An item: its ID, name, specification, main group and sub group, unit of measure, manufacturer and part number on the first of three tabs, then the numbers
+ * An item: its ID, name, specification, main group and sub group, unit of measure, manufacturers (any number of them) and part number on the first of three tabs, then the numbers
  * its customers call it by, then the suppliers named for it. A supplier is shown by its ID and never by its name.
+ *
+ * The manufacturers are one box that asks the server as the person types, as the Supplier window's "Manufacturers it deals in" does. An item may have a hundred and more (an approved vendor
+ * list names many), and what is sent is the whole list: as it was loaded when the person changed nothing there.
  *
  * The groups are two dropdowns, as the product groups are listed: the main group, then the sub groups of that main group. What is saved is the one group the item is listed under,
  * the sub group, or the main group when the person chose no sub group (the third level of the product groups is the list of the items, so it is never offered).
  *
  * Another screen can open it for an item a customer's file named (`createItem`, docs/adr/0053): it then starts with what the file said (the name, the
- * specification, the unit, the manufacturer and its part number, the customer's number for it), and the rest is for the person to fill in.
+ * specification, the unit, the manufacturer, which is the one the file names, and its part number, the customer's number for it), and the rest is for the person to fill in.
  */
 @Component({
   selector: 'erp-item-form',
-  imports: [ReactiveFormsModule, Alert, CustomerNumbers, FormGrid, FormModal, FormSpan, ItemSupplierRows, ItemSuppliers, Lookup, Select, Switch, Tab, TabContent, Tabs, TextInput, Textarea],
+  imports: [ReactiveFormsModule, Alert, CustomerNumbers, FormGrid, FormModal, FormSpan, ItemSupplierRows, ItemSuppliers, MultiSelect, Select, Switch, Tab, TabContent, Tabs, TextInput, Textarea],
   templateUrl: './item-form.html',
   styleUrl: './item-form.scss',
 })
@@ -160,7 +162,8 @@ export class ItemForm {
     mainGroupId: new FormControl<number | null>(null),
     subGroupId: new FormControl<number | null>(null),
     unitId: new FormControl<number | null>(null),
-    manufacturerId: new FormControl<number | null>(null),
+    /** The manufacturers the item may come from, by id, in the order they were loaded or chosen in. */
+    manufacturerIds: new FormControl<readonly number[]>([], { nonNullable: true }),
     manufacturerPartNumber: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
     isActive: new FormControl(true, { nonNullable: true }),
     customerCodes: new FormControl<readonly CustomerPartNumber[]>([], { nonNullable: true }),
@@ -236,16 +239,20 @@ export class ItemForm {
       this.record?.unit,
     ),
   );
-  /** A company has thousands of manufacturers, so the Manufacturer box asks the server as the person types (by ID, name or other name). */
-  protected readonly findManufacturers = this.manufacturers.lookupSearch;
+  /** A company has thousands of manufacturers, so the Manufacturers box asks the server as the person types (by ID, name or other name): the options of its list are whatever the server answers. */
+  protected readonly findManufacturers = this.manufacturers.selectSearch;
+  /** The manufacturer a customer's file started the window with, named as the server calls it once the server has been asked for its id. */
+  private readonly startedWith = signal<readonly SelectOption<number>[]>([]);
+  /** The server has been asked what the manufacturer the window started with is called, and has not answered: the box says it is loading rather than show a bare number. */
+  protected readonly namingStart = signal(false);
   /**
-   * What the manufacturer the form holds is called: the item's own is named by the label the server wrote with it, with nothing asked (a view asks for nothing); any other, such as the
-   * one a customer's file started the window with, is asked of the server by its id.
+   * What the manufacturers the form holds are called: the item's own are named by the labels the server wrote with it ("ID · name"), with nothing asked (a view asks for nothing); the
+   * one a customer's file started the window with is asked of the server by its id.
    */
-  protected readonly manufacturerName: LookupResolve<number> = (id) =>
-    this.record !== null && this.record.manufacturerId === id && this.record.manufacturer !== null
-      ? of({ value: id, label: this.record.manufacturer })
-      : this.manufacturers.lookupResolve(id);
+  protected readonly heldManufacturers = computed<readonly SelectOption<number>[]>(() => [
+    ...(this.record?.manufacturers ?? []).map((manufacturer) => ({ value: manufacturer.id, label: manufacturer.name })),
+    ...this.startedWith(),
+  ]);
   /**
    * Said above the form when the file names a manufacturer that the server could not match to one of the company's, so that the empty box is no surprise. It is either that none
    * goes by the name, or that more than one does (two manufacturers that have an ID may share a name), which the server never guesses at: the server is asked for the name to tell which.
@@ -272,7 +279,7 @@ export class ItemForm {
         mainGroupId: record.mainGroup?.id ?? null,
         subGroupId: record.subGroup?.id ?? null,
         unitId: record.unitId,
-        manufacturerId: record.manufacturerId,
+        manufacturerIds: record.manufacturerIds,
         manufacturerPartNumber: record.manufacturerPartNumber ?? '',
         isActive: record.isActive,
         customerCodes: record.customerCodes,
@@ -316,16 +323,38 @@ export class ItemForm {
       });
   }
 
-  /** Starts the form with what the customer's file said of the item. It is the person's to complete, so nothing in it counts as typed yet. */
+  /**
+   * Starts the form with what the customer's file said of the item. It is the person's to complete, so nothing in it counts as typed yet. A file names one manufacturer: the box starts
+   * with it when one of the company's was found for it, and empty when none was (the note above the form says so).
+   */
   private startWith(start: NewItemRequest): void {
     this.form.patchValue({
       name: start.name,
       specification: start.specification ?? '',
       unitId: start.unitId,
-      manufacturerId: start.manufacturerId,
+      manufacturerIds: start.manufacturerId === null ? [] : [start.manufacturerId],
       manufacturerPartNumber: start.manufacturerPartNumber ?? '',
       customerCodes: start.customerNumber === null ? [] : [{ id: null, ...start.customerNumber }],
     });
+
+    if (start.manufacturerId !== null) {
+      this.nameStartedManufacturer(start.manufacturerId);
+    }
+  }
+
+  /** Asks the server what the manufacturer the file started the window with is called. Where it cannot say, the box shows its id, which can still be seen and taken away. */
+  private nameStartedManufacturer(id: number): void {
+    this.namingStart.set(true);
+    this.manufacturers
+      .byIds([id])
+      .pipe(
+        catchError(() => of([])),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((found) => {
+        this.startedWith.set(found.map(manufacturerSelectOption));
+        this.namingStart.set(false);
+      });
   }
 
   protected setCustomerCodes(codes: readonly CustomerPartNumber[]): void {
@@ -376,7 +405,8 @@ export class ItemForm {
   }
 
   protected readonly save = async (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<ItemDetail>> => {
-    // Both lists are always sent: left out, the server keeps the ones it has, and an empty one takes them all away. So is what each supplier is approved for.
+    // The lists are always sent whole (the customers' part numbers, the manufacturers, the suppliers and what each is approved for): left out, the server keeps the ones it has, and an empty one
+    // takes them all away. The manufacturers go as they were loaded when the person changed nothing there.
     const input: ItemInput = {
       code: value.code.trim(),
       productGroupCode: textOrNull(value.productGroupCode),
@@ -385,7 +415,7 @@ export class ItemForm {
       specification: textOrNull(value.specification),
       productGroupId: value.subGroupId ?? value.mainGroupId,
       unitId: value.unitId,
-      manufacturerId: value.manufacturerId,
+      manufacturerIds: value.manufacturerIds,
       manufacturerPartNumber: textOrNull(value.manufacturerPartNumber),
       isActive: value.isActive,
       customerCodes: value.customerCodes.map(({ customerId, materialNumber }) => ({ customerId, materialNumber })),
@@ -402,6 +432,7 @@ export class ItemForm {
         : this.api.update(record.id, { ...input, version: record.version }),
       {
         'item.code_taken': 'code',
+        'item.manufacturer_unavailable': 'manufacturerIds',
         'item.approval_manufacturer_not_dealt': 'suppliers',
       },
     );

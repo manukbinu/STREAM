@@ -421,7 +421,7 @@ internal sealed class DeleteManufacturerHandler(IAdministrationDb db) : IHandler
             if (!manufacturer.IsDeleted)
             {
                 var id = manufacturer.Id;
-                if (await db.Items.AnyAsync(item => item.ManufacturerId == id, cancellationToken)
+                if (await db.ItemManufacturers.AnyAsync(link => link.ManufacturerId == id, cancellationToken)
                     || await db.SupplierManufacturers.AnyAsync(link => link.ManufacturerId == id, cancellationToken)
                     || await db.ItemSupplierApprovals.AnyAsync(approval => approval.ManufacturerId == id, cancellationToken))
                 {

@@ -7,6 +7,7 @@ import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf } from '../../../../testing/dom';
+import { chipsOf } from '../../../../testing/multi-select';
 import { createItem } from './item-creator';
 import { itemModal } from './item-modal';
 import type { ItemDetail } from './item-models';
@@ -24,8 +25,8 @@ const SAVED: ItemDetail = {
   subGroup: null,
   unitId: 3,
   unit: 'KG',
-  manufacturerId: 7,
-  manufacturer: 'Bolt & Co',
+  manufacturerIds: [7],
+  manufacturers: [{ id: 7, name: 'Bolt & Co' }],
   manufacturerPartNumber: 'EC2DA',
   isActive: true,
   customerCodes: [{ id: 5, customerId: 11, customerCode: 'SED-C001', customerName: 'Acme Energy LLC', materialNumber: '120013161910' }],
@@ -52,10 +53,13 @@ const request = (overrides: Partial<NewItemRequest> = {}): NewItemRequest => ({
 describe('createItem', () => {
   const create = vi.fn();
   const nextCode = vi.fn();
+  /** What the server says the manufacturer the request names is called, which the window asks for by its id. */
+  const byIds = vi.fn();
 
   beforeEach(() => {
     create.mockReset().mockReturnValue(of(SAVED));
     nextCode.mockReset().mockReturnValue(of('ITM-00007'));
+    byIds.mockReset().mockReturnValue(of([{ id: 7, code: null, name: 'Bolt & Co', countryCode: null }]));
     TestBed.configureTestingModule({
       providers: [
         {
@@ -75,7 +79,7 @@ describe('createItem', () => {
         },
         {
           provide: ManufacturerSearch,
-          useValue: { lookupSearch: () => of([]), lookupResolve: () => of({ value: 7, label: 'Bolt & Co' }), search: () => of([]) },
+          useValue: { selectSearch: () => of([]), byIds, search: () => of([]) },
         },
         { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
       ],
@@ -110,6 +114,34 @@ describe('createItem', () => {
     expect(fieldByLabel(window, 'Name').value).toBe('Gauge, level');
     expect(fieldByLabel(window, 'Manufacturer part number').value).toBe('LG-1');
     await vi.waitFor(() => expect(fieldByLabel(window, 'Item ID').value).toBe('ITM-00007'));
+  });
+
+  it('starts the Manufacturers box with the one the request names, called as the server calls it, and saves it as the item\'s manufacturers', async () => {
+    const made = createItem(TestBed.inject(Injector), request());
+    const window = await opened();
+    await vi.waitFor(() => expect(fieldByLabel(window, 'Item ID').value).toBe('ITM-00007'));
+
+    expect(chipsOf(window, 'Manufacturers')).toEqual(['Bolt & Co']);
+    expect(byIds).toHaveBeenCalledExactlyOnceWith([7]);
+    expect(textOf(window)).not.toContain('The file names the manufacturer');
+    buttonByName(window, 'Save').click();
+    await made;
+
+    expect(create.mock.calls[0][0]).toMatchObject({ manufacturerIds: [7], manufacturerPartNumber: 'EC2DA' });
+  });
+
+  it('starts the Manufacturers box empty, and says why, when none of the company\'s manufacturers goes by the name the request gives', async () => {
+    const made = createItem(TestBed.inject(Injector), request({ manufacturerId: null, manufacturerName: 'Nobody Ltd' }));
+    const window = await opened();
+    await vi.waitFor(() => expect(fieldByLabel(window, 'Item ID').value).toBe('ITM-00007'));
+
+    expect(chipsOf(window, 'Manufacturers')).toEqual([]);
+    expect(textOf(window)).toContain('The file names the manufacturer "Nobody Ltd", which none of your manufacturers goes by, so none is chosen.');
+    expect(byIds).not.toHaveBeenCalled();
+    buttonByName(window, 'Save').click();
+    await made;
+
+    expect(create.mock.calls[0][0]).toMatchObject({ manufacturerIds: [] });
   });
 
   it('has no Save and New: whoever asked opens the next window', async () => {

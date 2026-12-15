@@ -49,6 +49,10 @@ internal abstract class ItemInputValidator<TCommand> : AbstractValidator<TComman
                 .WithMessage($"The part number can have at most {ItemCustomerCode.MaxMaterialNumber} characters.");
         });
 
+        RuleFor(item => item.ManufacturerIds)
+            .Must(manufacturers => manufacturers is null || manufacturers.Count <= SupplyLimits.MaxManufacturersPerItem)
+            .WithMessage($"An item can have at most {SupplyLimits.MaxManufacturersPerItem} manufacturers.");
+
         RuleFor(item => item.SupplierIds)
             .Must(suppliers => suppliers is null || suppliers.Count <= SupplyLimits.MaxSuppliersPerItem)
             .WithMessage($"An item can have at most {SupplyLimits.MaxSuppliersPerItem} suppliers.");

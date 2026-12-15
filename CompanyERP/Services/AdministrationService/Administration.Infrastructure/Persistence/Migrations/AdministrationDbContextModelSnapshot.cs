@@ -4337,10 +4337,6 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_deleted");
 
-                    b.Property<long?>("ManufacturerId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("manufacturer_id");
-
                     b.Property<string>("ManufacturerPartNumber")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -4403,16 +4399,10 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_items_company_id");
 
-                    b.HasIndex("CompanyId", "ManufacturerId")
-                        .HasDatabaseName("ix_items_company_manufacturer");
-
                     b.HasIndex("CompanyId", "NormalizedCode")
                         .IsUnique()
                         .HasDatabaseName("ux_items_company_code")
                         .HasFilter("is_deleted = false");
-
-                    b.HasIndex("ManufacturerId", "CompanyId")
-                        .HasDatabaseName("ix_items_manufacturer_id_company_id");
 
                     b.HasIndex("ProductGroupId", "CompanyId")
                         .HasDatabaseName("ix_items_product_group_id_company_id");
@@ -4513,6 +4503,86 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasFilter("is_deleted = false");
 
                     b.ToTable("item_customer_codes", "administration");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ItemManufacturer", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<long>("ItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("item_id");
+
+                    b.Property<long>("ManufacturerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("manufacturer_id");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_item_manufacturers");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_item_manufacturers_company_id");
+
+                    b.HasIndex("ManufacturerId")
+                        .HasDatabaseName("ix_item_manufacturers_manufacturer");
+
+                    b.HasIndex("ItemId", "CompanyId")
+                        .HasDatabaseName("ix_item_manufacturers_item_id_company_id");
+
+                    b.HasIndex("ItemId", "ManufacturerId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_item_manufacturers_item_manufacturer")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("ManufacturerId", "CompanyId")
+                        .HasDatabaseName("ix_item_manufacturers_manufacturer_id_company_id");
+
+                    b.ToTable("item_manufacturers", "administration");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ItemSupplier", b =>
@@ -6043,13 +6113,6 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.Item", b =>
                 {
-                    b.HasOne("CompanyERP.Administration.Domain.Procurement.Manufacturer", null)
-                        .WithMany()
-                        .HasForeignKey("ManufacturerId", "CompanyId")
-                        .HasPrincipalKey("Id", "CompanyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_items_manufacturers_manufacturer_id_company_id");
-
                     b.HasOne("CompanyERP.Administration.Domain.Procurement.ProductGroup", null)
                         .WithMany()
                         .HasForeignKey("ProductGroupId", "CompanyId")
@@ -6082,6 +6145,25 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_item_customer_codes_items_item_id_company_id");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ItemManufacturer", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Procurement.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_manufacturers_items_item_id_company_id");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Procurement.Manufacturer", null)
+                        .WithMany()
+                        .HasForeignKey("ManufacturerId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_manufacturers_manufacturers_manufacturer_id_company_id");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ItemSupplier", b =>

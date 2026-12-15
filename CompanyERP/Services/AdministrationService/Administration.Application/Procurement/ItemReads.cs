@@ -19,7 +19,6 @@ internal sealed record ItemRow(
     string Name,
     long? ProductGroupId,
     long? UnitId,
-    long? ManufacturerId,
     string? ManufacturerPartNumber,
     bool IsActive,
     bool IsDeleted,
@@ -51,7 +50,9 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
 
         if (query.ManufacturerId is { } manufacturer)
         {
-            rows = rows.Where(row => row.ManufacturerId == manufacturer);
+            // The items that name the manufacturer among their own. The links are read apart from the items: a link of a deleted item stays, and a deleted item is not what is listed.
+            var itemsOfManufacturer = db.ItemManufacturers.Where(link => link.ManufacturerId == manufacturer).Select(link => link.ItemId);
+            rows = rows.Where(row => itemsOfManufacturer.Contains(row.Id));
         }
 
         if (ListSupport.SearchTerm(query.Page.Search) is { } term)
@@ -87,7 +88,6 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
                 row.Name,
                 row.ProductGroupId,
                 row.UnitId,
-                row.ManufacturerId,
                 row.ManufacturerPartNumber,
                 row.IsActive,
                 row.IsDeleted,
@@ -97,7 +97,17 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
 
         var groups = await db.GroupsOfAsync(page.Items.Select(item => item.ProductGroupId), cancellationToken);
         var units = await db.UnitCodesAsync(page.Items.Select(item => item.UnitId), cancellationToken);
-        var manufacturers = await db.ManufacturerLabelsAsync(page.Items.Select(item => item.ManufacturerId), cancellationToken);
+        var pageIds = page.Items.Select(item => item.Id).ToList();
+        var makerLinks = await db.ItemManufacturers.AsNoTracking()
+            .Where(link => pageIds.Contains(link.ItemId))
+            .Select(link => new { link.ItemId, link.ManufacturerId })
+            .ToListAsync(cancellationToken);
+        var makerLabels = await db.ManufacturerLabelsAsync(makerLinks.Select(link => (long?)link.ManufacturerId), cancellationToken);
+        var makersOf = makerLinks
+            .GroupBy(link => link.ItemId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)[.. group.Select(link => makerLabels.GetValueOrDefault(link.ManufacturerId, string.Empty)).Order(StringComparer.OrdinalIgnoreCase)]);
         var items = page.Items
             .Select(item => new ItemSummary(
                 item.Id,
@@ -110,8 +120,7 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
                 ItemReads.GroupOf(groups, item.ProductGroupId).SubGroup,
                 item.UnitId,
                 item.UnitId is { } unitId ? units.GetValueOrDefault(unitId) : null,
-                item.ManufacturerId,
-                item.ManufacturerId is { } manufacturerId ? manufacturers.GetValueOrDefault(manufacturerId) : null,
+                makersOf.GetValueOrDefault(item.Id, []),
                 item.ManufacturerPartNumber,
                 item.IsActive,
                 item.IsDeleted,
@@ -254,9 +263,18 @@ internal static class ItemReads
             })
             .ToList();
 
+        // The manufacturers of the item, named whether or not they are still offered (a manufacturer that an item has is switched off rather than deleted), by label.
+        // The links and the names are read apart: "including deleted" applies to a whole query, so joining them would bring back the links that were taken away.
+        var manufacturerIds = await db.ItemManufacturers.AsNoTracking().Where(link => link.ItemId == id).Select(link => link.ManufacturerId).ToListAsync(cancellationToken);
+        var manufacturerLabels = await db.ManufacturerLabelsAsync(manufacturerIds.Select(manufacturerId => (long?)manufacturerId), cancellationToken);
+        var manufacturers = manufacturerIds
+            .Select(manufacturerId => new ItemManufacturerDetail(manufacturerId, manufacturerLabels.GetValueOrDefault(manufacturerId, string.Empty)))
+            .OrderBy(manufacturer => manufacturer.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(manufacturer => manufacturer.Id)
+            .ToList();
+
         var groups = await db.GroupsOfAsync([item.ProductGroupId], cancellationToken);
         var units = await db.UnitCodesAsync([item.UnitId], cancellationToken);
-        var manufacturers = await db.ManufacturerLabelsAsync([item.ManufacturerId], cancellationToken);
 
         return new ItemDetail(
             item.Id,
@@ -270,8 +288,8 @@ internal static class ItemReads
             GroupOf(groups, item.ProductGroupId).SubGroup,
             item.UnitId,
             item.UnitId is { } unitId ? units.GetValueOrDefault(unitId) : null,
-            item.ManufacturerId,
-            item.ManufacturerId is { } manufacturerId ? manufacturers.GetValueOrDefault(manufacturerId) : null,
+            [.. manufacturers.Select(manufacturer => manufacturer.Id)],
+            manufacturers,
             item.ManufacturerPartNumber,
             item.IsActive,
             codes,

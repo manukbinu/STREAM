@@ -18,8 +18,7 @@ public sealed record ItemSummary(
     ProductGroupReference? SubGroup,
     long? UnitId,
     string? Unit,
-    long? ManufacturerId,
-    string? Manufacturer,
+    IReadOnlyList<string> Manufacturers,
     string? ManufacturerPartNumber,
     bool IsActive,
     bool IsDeleted,
@@ -39,6 +38,9 @@ public sealed record ItemApprovalDetail(long? ManufacturerId, string? Manufactur
 
 /// <summary>A supplier named for the item, by its ID and nothing else, with what it is approved for on the item.</summary>
 public sealed record ItemNamedSupplierDetail(long Id, string Code, IReadOnlyList<ItemApprovalDetail> Approvals);
+
+/// <summary>A manufacturer the item may come from, by its label ("29010420 · NORTHWIND CONTROLS CORP.") whether or not it is still offered, so that the window can name what the item has.</summary>
+public sealed record ItemManufacturerDetail(long Id, string Name);
 
 /// <summary>
 /// The suppliers an enquiry for an item goes to, and where they were found: <c>item</c> (the item names them), <c>manufacturer</c> (the item names none, so the ones that deal
@@ -60,8 +62,8 @@ public sealed record ItemDetail(
     ProductGroupReference? SubGroup,
     long? UnitId,
     string? Unit,
-    long? ManufacturerId,
-    string? Manufacturer,
+    IReadOnlyList<long> ManufacturerIds,
+    IReadOnlyList<ItemManufacturerDetail> Manufacturers,
     string? ManufacturerPartNumber,
     bool IsActive,
     IReadOnlyList<ItemCustomerCodeDetail> CustomerCodes,
@@ -99,7 +101,7 @@ public sealed record ItemSupplierInput
 }
 
 /// <summary>
-/// What the form of an item sends. The customers' numbers and the suppliers are the whole lists: a row that is left out is removed. A list that is left out altogether (null) is
+/// What the form of an item sends. The customers' numbers, the manufacturers and the suppliers are the whole lists: a row that is left out is removed. A list that is left out altogether (null) is
 /// left as it is, so a client that does not know a list cannot wipe it; an empty list takes everything away.
 /// </summary>
 public record ItemInput
@@ -121,7 +123,10 @@ public record ItemInput
 
     public long? UnitId { get; init; }
 
-    public long? ManufacturerId { get; init; }
+    /// <summary>
+    /// The manufacturers the item may come from: the whole list, left as it is when it is left out (null); an empty list takes them all away. An approved vendor list names several for most items.
+    /// </summary>
+    public IReadOnlyList<long>? ManufacturerIds { get; init; }
 
     public string? ManufacturerPartNumber { get; init; }
 
@@ -201,7 +206,6 @@ internal static class ItemErrors
         input.Specification,
         input.ProductGroupId,
         input.UnitId,
-        input.ManufacturerId,
         input.ManufacturerPartNumber,
         input.ProductGroupCode,
         input.AdnocMaterialNumber);

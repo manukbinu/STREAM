@@ -30,14 +30,25 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             return ProcurementErrors.OnField("item.unit_unavailable", "unitId", "This unit of measure cannot be chosen.");
         }
 
-        if (input.ManufacturerId is { } manufacturer && manufacturer != current?.ManufacturerId
-            && !await db.Manufacturers.AnyAsync(candidate => candidate.Id == manufacturer && candidate.IsActive, cancellationToken))
+        var currentId = current?.Id ?? 0;
+        return await CustomerCodeRefusalAsync(input.CustomerCodes, currentId, cancellationToken)
+            ?? await SupplierRefusalAsync(NamedSuppliers(input), currentId, cancellationToken)
+            ?? await ManufacturerRefusalAsync(input.ManufacturerIds, currentId, cancellationToken);
+    }
+
+    /// <summary>A manufacturer that is new on the item's list must exist and be switched on; one the item has already may stay, even if it has since been switched off.</summary>
+    private async Task<Error?> ManufacturerRefusalAsync(IReadOnlyList<long>? manufacturers, long currentId, CancellationToken cancellationToken)
+    {
+        if (manufacturers is null)
         {
-            return ProcurementErrors.OnField("item.manufacturer_unavailable", "manufacturerId", "This manufacturer cannot be chosen.");
+            return null;
         }
 
-        var currentId = current?.Id ?? 0;
-        return await CustomerCodeRefusalAsync(input.CustomerCodes, currentId, cancellationToken) ?? await SupplierRefusalAsync(NamedSuppliers(input), currentId, cancellationToken);
+        var held = await db.ItemManufacturers.Where(link => link.ItemId == currentId).Select(link => link.ManufacturerId).ToListAsync(cancellationToken);
+        var added = manufacturers.Distinct().Where(manufacturer => !held.Contains(manufacturer)).ToList();
+        return added.Count > 0 && await db.Manufacturers.CountAsync(candidate => added.Contains(candidate.Id) && candidate.IsActive, cancellationToken) != added.Count
+            ? ProcurementErrors.OnField("item.manufacturer_unavailable", "manufacturerIds", "Some of these manufacturers cannot be chosen.")
+            : null;
     }
 
     /// <summary>
@@ -236,7 +247,38 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             await ApplySuppliersAsync(item, suppliers, change, cancellationToken);
         }
 
+        if (input.ManufacturerIds is { } manufacturers)
+        {
+            await ApplyManufacturersAsync(item, [.. manufacturers.Distinct()], change, cancellationToken);
+        }
+
         return change;
+    }
+
+    /// <summary>Makes the manufacturers of the item what the form says. The log names them by their IDs (or by name when they have none).</summary>
+    private async Task ApplyManufacturersAsync(Item item, List<long> wanted, RelatedChange change, CancellationToken cancellationToken)
+    {
+        var id = item.Id;
+        var held = await db.ItemManufacturers.Where(link => link.ItemId == id).ToListAsync(cancellationToken);
+        var removed = held.Where(link => !wanted.Contains(link.ManufacturerId)).ToList();
+        var added = wanted.Where(manufacturer => held.All(link => link.ManufacturerId != manufacturer)).ToList();
+        if (removed.Count == 0 && added.Count == 0)
+        {
+            return;
+        }
+
+        db.ItemManufacturers.RemoveRange(removed);
+        foreach (var manufacturer in added)
+        {
+            db.ItemManufacturers.Add(ItemManufacturer.Create(item, manufacturer));
+        }
+
+        var codes = await ManufacturerIdsOfAsync(held.Select(link => (long?)link.ManufacturerId).Concat(added.Select(manufacturer => (long?)manufacturer)), cancellationToken);
+        string Code(long manufacturer) => codes.GetValueOrDefault(manufacturer, "?");
+        change.Add(
+            "manufacturers",
+            held.Select(link => Code(link.ManufacturerId)).Order(StringComparer.Ordinal).ToList(),
+            held.Where(link => !removed.Contains(link)).Select(link => link.ManufacturerId).Concat(added).Select(Code).Order(StringComparer.Ordinal).ToList());
     }
 
     private async Task ApplyCustomerCodesAsync(Item item, IReadOnlyList<ItemCustomerCodeInput> codes, RelatedChange change, CancellationToken cancellationToken)
