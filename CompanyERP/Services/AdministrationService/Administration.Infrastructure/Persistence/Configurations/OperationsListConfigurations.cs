@@ -75,6 +75,33 @@ internal sealed class DocumentTypeConfiguration : IEntityTypeConfiguration<Docum
     }
 }
 
+internal sealed class RfqTypeConfiguration : IEntityTypeConfiguration<RfqType>
+{
+    public void Configure(EntityTypeBuilder<RfqType> builder)
+    {
+        builder.ToTable("rfq_types");
+
+        builder.Property(type => type.Code).HasMaxLength(RfqType.MaxCode).IsRequired();
+        builder.Property(type => type.NormalizedCode).HasMaxLength(RfqType.MaxCode).IsRequired();
+        builder.Property(type => type.Name).HasMaxLength(RfqType.MaxName).IsRequired();
+        builder.Property(type => type.NormalizedName).HasMaxLength(RfqType.MaxName).IsRequired();
+        builder.Property(type => type.Description).HasMaxLength(RfqType.MaxDescription);
+        builder.Property(type => type.IsActive).IsRequired();
+
+        builder.HasAlternateKey(type => new { type.Id, type.CompanyId });
+
+        builder.HasIndex(type => new { type.CompanyId, type.NormalizedCode })
+            .IsUnique()
+            .HasDatabaseName("ux_rfq_types_company_code")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(type => new { type.CompanyId, type.NormalizedName })
+            .IsUnique()
+            .HasDatabaseName("ux_rfq_types_company_name")
+            .HasFilter("is_deleted = false");
+    }
+}
+
 internal sealed class OperationsSettingsConfiguration : IEntityTypeConfiguration<OperationsSettings>
 {
     public void Configure(EntityTypeBuilder<OperationsSettings> builder)

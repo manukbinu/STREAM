@@ -54,6 +54,7 @@
 
           <erp-form-grid>
             <erp-select label="Customer" formControlName="customerId" required searchable [options]="customerOptions()" [readonly]="viewing" />
+            <erp-select label="RFQ type" formControlName="rfqTypeId" clearable [options]="rfqTypeOptions()" [readonly]="viewing" />
             <erp-text-input label="Customer's RFQ number" formControlName="customerRfqNumber" maxlength="50" autocomplete="off" />
             <erp-date-picker label="RFQ date" formControlName="rfqDate" />
             <erp-text-input label="Title" formControlName="title" maxlength="200" autocomplete="off" />

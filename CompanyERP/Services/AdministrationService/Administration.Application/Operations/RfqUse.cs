@@ -23,6 +23,10 @@ internal static class RfqUse
         return db.RfqBidDocuments.AnyAsync(document => document.DocumentTypeId == documentTypeId && rfqs.Any(rfq => rfq.Id == document.RfqId), cancellationToken);
     }
 
+    /// <summary>Whether an RFQ of the company, in any branch, is of this type.</summary>
+    public static Task<bool> UsesRfqTypeAsync(this IAdministrationDb db, long rfqTypeId, CancellationToken cancellationToken) =>
+        db.AcrossBranches<Rfq>().AnyAsync(rfq => rfq.RfqTypeId == rfqTypeId, cancellationToken);
+
     public static Task<bool> UsesItemAsync(this IAdministrationDb db, long itemId, CancellationToken cancellationToken)
     {
         var rfqs = db.AcrossBranches<Rfq>();

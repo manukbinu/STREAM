@@ -100,6 +100,7 @@ public sealed class NavigationTests(PlatformFixture platform)
             "    operations.basic.payment-schedules [menu] icon=calendar-clock route=/operations/payment-schedules",
             "    operations.basic.terms-and-conditions [menu] icon=scroll-text route=/operations/terms-and-conditions",
             "    operations.basic.document-types [menu] icon=file-text route=/operations/document-types",
+            "    operations.basic.rfq-types [menu] icon=tags route=/operations/rfq-types",
             "  operations.activity [section] icon=clock route=-",
             "    operations.activity.rfqs [menu] icon=file-question route=/operations/rfqs",
             "  operations.report [section] icon=table route=-",
@@ -310,7 +311,7 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         Collect(body.GetProperty("modules"));
 
-        items.Count.ShouldBe(59, "the dashboard, 6 modules, 20 sections (Administration's Report, Operations' Report, Procurement's Activity, Report and Settings, and all those of HR and Finance have no menus yet and show as to be defined), 30 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
+        items.Count.ShouldBe(60, "the dashboard, 6 modules, 20 sections (Administration's Report, Operations' Report, Procurement's Activity, Report and Settings, and all those of HR and Finance have no menus yet and show as to be defined), 31 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
         items.ShouldAllBe(item => item.PropertyNames().SequenceEqual(new[] { "code", "name", "kind", "icon", "route", "items" }));
         items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "page", "section"]);
         items.Where(item => item.StringProperty("kind") == "page").Select(item => item.StringProperty("route")).ShouldBe(["/administration/financial-years", "/administration/financial-periods"], "a menu with several pages shows them as its children");

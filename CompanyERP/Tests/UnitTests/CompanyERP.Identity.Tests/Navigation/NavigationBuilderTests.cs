@@ -567,6 +567,7 @@ public sealed class NavigationBuilderTests
             "    operations.basic.payment-schedules [menu] icon=calendar-clock route=/operations/payment-schedules",
             "    operations.basic.terms-and-conditions [menu] icon=scroll-text route=/operations/terms-and-conditions",
             "    operations.basic.document-types [menu] icon=file-text route=/operations/document-types",
+            "    operations.basic.rfq-types [menu] icon=tags route=/operations/rfq-types",
             "  operations.activity [section] icon=clock route=-",
             "    operations.activity.rfqs [menu] icon=file-question route=/operations/rfqs",
             "  operations.report [section] icon=table route=-",

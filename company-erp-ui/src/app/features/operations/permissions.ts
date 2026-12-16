@@ -26,6 +26,7 @@ export const OPERATIONS_PERMISSIONS = {
   paymentSchedule: records('operations.basic.payment-schedules.payment-schedule'),
   terms: records('operations.basic.terms-and-conditions.terms-and-conditions'),
   documentType: records('operations.basic.document-types.document-type'),
+  rfqType: records('operations.basic.rfq-types.rfq-type'),
   branchSettings: {
     view: 'operations.settings.branch-settings.branch-settings.view',
     edit: 'operations.settings.branch-settings.branch-settings.edit',

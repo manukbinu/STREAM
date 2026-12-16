@@ -122,6 +122,12 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
             }
         }
 
+        if (input.RfqTypeId is { } typeId && typeId != current?.RfqTypeId
+            && !await db.RfqTypes.AnyAsync(candidate => candidate.Id == typeId && candidate.IsActive, cancellationToken))
+        {
+            return RfqErrorsOf.OnField("rfq.type_unavailable", "rfqTypeId", "This RFQ type cannot be chosen.");
+        }
+
         if (input.Lines is { } lines && await LineRefusalAsync(lines, customerId, current, cancellationToken) is { } line)
         {
             return line;

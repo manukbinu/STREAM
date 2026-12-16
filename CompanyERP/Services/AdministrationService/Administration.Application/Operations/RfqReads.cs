@@ -305,6 +305,10 @@ internal static class RfqReads
             rfq.CreatedAt,
             rfq.ModifiedAt,
             version,
-            await RfqBidReads.BidAsync(db, id, rfq.IsDeleted, cancellationToken));
+            await RfqBidReads.BidAsync(db, id, rfq.IsDeleted, cancellationToken),
+            rfq.RfqTypeId,
+            rfq.RfqTypeId is { } typeId
+                ? await db.RfqTypesIncludingDeleted().AsNoTracking().Where(type => type.Id == typeId).Select(type => type.Code + " · " + type.Name).FirstOrDefaultAsync(cancellationToken)
+                : null);
     }
 }

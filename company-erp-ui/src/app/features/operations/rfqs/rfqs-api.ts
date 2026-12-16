@@ -8,6 +8,7 @@ import type { AdditionalDocumentKind, RfqBid, RfqBidDocument, RfqBidDocumentKind
 import type { RfqEnquiryPlan, SaveEnquiryPlanInput } from './rfq-enquiry-models';
 import type {
   CustomerChoice,
+  RfqTypeChoice,
   ImportOptions,
   ImportRfqInput,
   ItemChoice,
@@ -151,6 +152,11 @@ export class RfqsApi extends RecordsApi<RfqSummary, RfqDetail, RfqInput> {
   /** The customers an RFQ can be made for: the active ones the person may see. */
   customers(): Observable<readonly CustomerChoice[]> {
     return this.http.get<readonly CustomerChoice[]>(`${API_PREFIX}/operations/customers/options`);
+  }
+
+  /** The RFQ types an RFQ can be of: the company's active ones. */
+  rfqTypes(): Observable<readonly RfqTypeChoice[]> {
+    return this.http.get<readonly RfqTypeChoice[]>(`${API_PREFIX}/operations/rfq-types/options`);
   }
 
   units(): Observable<readonly UnitChoice[]> {

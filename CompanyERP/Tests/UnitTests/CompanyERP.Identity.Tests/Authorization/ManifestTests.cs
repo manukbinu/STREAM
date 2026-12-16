@@ -102,7 +102,7 @@ public sealed class ManifestTests
         var nodes = Manifest("operations").Nodes();
 
         nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
-        nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type"]);
+        nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type", "RFQ Type"]);
         nodes.Where(node => node.ParentCode == "operations.activity").Select(node => node.Name).ShouldBe(["RFQ"]);
         nodes.Where(node => node.ParentCode == "operations.settings").Select(node => node.Name).ShouldBe(["Branch-wise Settings", "RFQ Settings", "Mail Configuration"]);
         nodes.ShouldNotContain(node => node.ParentCode == "operations.report");
@@ -248,6 +248,7 @@ public sealed class ManifestTests
         ["operations.basic.payment-schedules"] = "calendar-clock",
         ["operations.basic.terms-and-conditions"] = "scroll-text",
         ["operations.basic.document-types"] = "file-text",
+        ["operations.basic.rfq-types"] = "tags",
         ["operations.activity.rfqs"] = "file-question",
         ["operations.settings.branch-settings"] = "sliders-horizontal",
         ["operations.settings.rfq-settings"] = "sliders-horizontal",
@@ -307,6 +308,7 @@ public sealed class ManifestTests
         ["operations.basic.payment-schedules.payment-schedule"] = "/operations/payment-schedules",
         ["operations.basic.terms-and-conditions.terms-and-conditions"] = "/operations/terms-and-conditions",
         ["operations.basic.document-types.document-type"] = "/operations/document-types",
+        ["operations.basic.rfq-types.rfq-type"] = "/operations/rfq-types",
         ["operations.activity.rfqs.rfq"] = "/operations/rfqs",
         ["operations.settings.branch-settings.branch-settings"] = "/operations/branch-settings",
         ["operations.settings.rfq-settings.rfq-settings"] = "/operations/rfq-settings",

@@ -53,6 +53,7 @@ describe('RfqForm: adding the missing items', () => {
             get,
             upload: vi.fn(),
             customers: () => of([{ id: 11, code: 'SED-C001', name: 'Acme Energy LLC' }]),
+            rfqTypes: () => of([{ id: 5, code: 'RFQ', name: 'Request for Quotation' }]),
             findItems: () => of([]),
             suppliersOfItem: () => of({ basis: null, suppliers: [] }),
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,

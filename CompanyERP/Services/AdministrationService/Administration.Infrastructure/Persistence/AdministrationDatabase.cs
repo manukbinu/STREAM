@@ -34,6 +34,7 @@ public static partial class AdministrationDatabase
             await SeedCountriesAsync(services, logger, cancellationToken);
             await SeedEmiratesAsync(services, logger, cancellationToken);
             await SeedFirstFinancialYearsAsync(services, logger, cancellationToken: cancellationToken);
+            await SeedRfqTypesAsync(services, logger, cancellationToken);
         }
     }
 
@@ -218,6 +219,40 @@ public static partial class AdministrationDatabase
 
         return lacking.Count;
     }
+
+    /// <summary>
+    /// Gives every company that has never had an RFQ type (deleted ones count) the four it starts with: EOI, RFQ, LTPA and FWA. A company that has any, or deleted them all, keeps
+    /// what it has, so the seed is safe to run again and never brings back what somebody removed.
+    /// </summary>
+    /// <returns>How many companies were given the types.</returns>
+    public static async Task<int> SeedRfqTypesAsync(IServiceProvider services, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.Migrator);
+        var db = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+
+        var withTypes = db.RfqTypes.IgnoreQueryFilters([ErpFilters.Company, ErpFilters.SoftDelete]).Select(type => type.CompanyId).Distinct();
+        var lacking = await db.Companies.Where(company => !withTypes.Contains(company.Id)).OrderBy(company => company.Id).Select(company => company.Id).ToListAsync(cancellationToken);
+
+        foreach (var companyId in lacking)
+        {
+            foreach (var (code, name, description) in RfqType.Defaults)
+            {
+                db.RfqTypes.Add(RfqType.CreateForCompany(companyId, code, name, description));
+            }
+        }
+
+        if (lacking.Count > 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            LogRfqTypesGiven(logger, lacking.Count);
+        }
+
+        return lacking.Count;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Gave {Count} companies the four RFQ types they start with.")]
+    private static partial void LogRfqTypesGiven(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Gave {Count} companies the current financial year and period they did not have.")]
     private static partial void LogFirstYearsGiven(ILogger logger, int count);

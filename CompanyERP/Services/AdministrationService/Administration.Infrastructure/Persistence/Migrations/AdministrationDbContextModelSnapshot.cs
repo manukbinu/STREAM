@@ -2058,6 +2058,10 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("rfq_date");
 
+                    b.Property<long?>("RfqTypeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rfq_type_id");
+
                     b.Property<string>("ShipTo")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -2115,6 +2119,9 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CustomerId", "CompanyId")
                         .HasDatabaseName("ix_rfqs_customer_id_company_id");
+
+                    b.HasIndex("RfqTypeId", "CompanyId")
+                        .HasDatabaseName("ix_rfqs_rfq_type_id_company_id");
 
                     b.ToTable("rfqs", "administration", t =>
                         {
@@ -3273,6 +3280,110 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasFilter("is_deleted = false");
 
                     b.ToTable("rfq_settings", "administration");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqType", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("normalized_code");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rfq_types");
+
+                    b.HasAlternateKey("Id", "CompanyId")
+                        .HasName("ak_rfq_types_id_company_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_rfq_types_company_id");
+
+                    b.HasIndex("CompanyId", "NormalizedCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_rfq_types_company_code")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("CompanyId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ux_rfq_types_company_name")
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("rfq_types", "administration");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.Supplier", b =>
@@ -5883,6 +5994,13 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_rfqs_customers_customer_id_company_id");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.RfqType", null)
+                        .WithMany()
+                        .HasForeignKey("RfqTypeId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_rfqs_rfq_types_rfq_type_id_company_id");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqBid", b =>

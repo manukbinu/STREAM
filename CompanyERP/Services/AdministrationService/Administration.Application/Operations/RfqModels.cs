@@ -101,7 +101,9 @@ public sealed record RfqDetail(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ModifiedAt,
     uint Version,
-    RfqBidDetail Bid);
+    RfqBidDetail Bid,
+    long? RfqTypeId = null,
+    string? RfqTypeName = null);
 
 /// <summary>
 /// An item to be made for a line that has none, when the RFQ is saved: the ID and name to give it (the ID may be left out, and the next one the company's items follow is given), and the main group or sub group it is listed under and who makes it. Its specification, unit of
@@ -175,6 +177,9 @@ public record RfqInput
     public DateOnly? RfqDate { get; init; }
 
     public string? Title { get; init; }
+
+    /// <summary>The RFQ type, from <c>GET /operations/rfq-types/options</c>; left out, the RFQ has none.</summary>
+    public long? RfqTypeId { get; init; }
 
     public string? BuyerName { get; init; }
 
@@ -253,7 +258,8 @@ internal static class RfqErrorsOf
         input.Incoterm,
         input.IncotermPlace,
         input.ShipTo,
-        input.Remarks);
+        input.Remarks,
+        input.RfqTypeId);
 }
 
 public sealed record SubmitRfqInput

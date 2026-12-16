@@ -158,6 +158,12 @@ public interface IAdministrationDb : IUnitOfWork
     /// </summary>
     DbSet<Rfq> Rfqs { get; }
 
+    /// <summary>The RFQ types of the working company (a company list, not a branch's), not deleted.</summary>
+    DbSet<RfqType> RfqTypes { get; }
+
+    /// <summary>Every RFQ type of the working company, deleted ones included.</summary>
+    IQueryable<RfqType> RfqTypesIncludingDeleted();
+
     /// <summary>Every RFQ the person's branches made, deleted ones included. Only the soft-delete filter is lifted: the branch and the company stay as they are.</summary>
     IQueryable<Rfq> RfqsIncludingDeleted();
 

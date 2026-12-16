@@ -39,7 +39,8 @@ public sealed record RfqProfile(
     string? Incoterm = null,
     string? IncotermPlace = null,
     string? ShipTo = null,
-    string? Remarks = null);
+    string? Remarks = null,
+    long? RfqTypeId = null);
 
 /// <summary>
 /// A request for quotation that a customer sent the company, and what the company makes of it: the items asked for (its lines), the customer's own documents (its files) and,
@@ -87,6 +88,9 @@ public sealed class Rfq : BranchEntity, IHasAuditLabel
     public DateOnly? RfqDate { get; private set; }
 
     public string? Title { get; private set; }
+
+    /// <summary>The kind of RFQ it is, from the company's list of RFQ types; none for one that was never given a type.</summary>
+    public long? RfqTypeId { get; private set; }
 
     /// <summary>The person at the customer who sent it.</summary>
     public string? BuyerName { get; private set; }
@@ -371,6 +375,7 @@ public sealed class Rfq : BranchEntity, IHasAuditLabel
         CustomerRfqNumber = OrgText.Clean(profile.CustomerRfqNumber);
         RfqDate = profile.RfqDate;
         Title = OrgText.Clean(profile.Title);
+        RfqTypeId = profile.RfqTypeId is > 0 ? profile.RfqTypeId : null;
         BuyerName = OrgText.Clean(profile.BuyerName);
         BuyerEmail = OrgText.Clean(profile.BuyerEmail);
         Currency = currency;

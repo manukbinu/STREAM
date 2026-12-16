@@ -174,6 +174,7 @@ describe('RfqForm', () => {
             update,
             upload,
             customers,
+            rfqTypes: () => of([{ id: 5, code: 'RFQ', name: 'Request for Quotation' }, { id: 6, code: 'EOI', name: 'Expression of Interest' }]),
             findItems,
             suppliersOfItem,
             submit,
@@ -316,6 +317,18 @@ describe('RfqForm', () => {
       expect(create).not.toHaveBeenCalled();
     });
 
+    it('offers the RFQ types as "code — name" and sends the one chosen', async () => {
+      create.mockReturnValue(of({ ...RFQ, id: 8, number: 'RFQ-26-00002' }));
+      const ref = await open('create');
+      await chooseOption(dialog(), 'Customer', 'SED-C002');
+      await chooseOption(dialog(), 'RFQ type', 'EOI — Expression of Interest');
+
+      save();
+      await lastValueFrom(ref.closed);
+
+      expect(create.mock.calls[0][0]).toMatchObject({ customerId: 12, rfqTypeId: 6 });
+    });
+
     it('sends what was typed, with what is blank left out, and both lists even though they are empty', async () => {
       create.mockReturnValue(of({ ...RFQ, id: 8, number: 'RFQ-26-00002' }));
       const ref = await open('create');
@@ -333,6 +346,7 @@ describe('RfqForm', () => {
       expect(create).toHaveBeenCalledOnce();
       expect(create.mock.calls[0][0]).toEqual({
         customerId: 12,
+        rfqTypeId: null,
         customerRfqNumber: '6000158173',
         rfqDate: '2026-12-02',
         title: 'Valves',

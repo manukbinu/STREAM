@@ -42,6 +42,7 @@ describe('RfqForm: the Suppliers tab', () => {
             sendEnquiry,
             enquirySheetUrl: (rfqId: number, enquiryId: number) => `/api/v1/operations/rfqs/${rfqId}/enquiries/${enquiryId}/sheet`,
             customers: () => of([{ id: 11, code: 'SED-C001', name: 'Acme Energy LLC' }]),
+            rfqTypes: () => of([{ id: 5, code: 'RFQ', name: 'Request for Quotation' }]),
             findItems: () => of([]),
             suppliersOfItem: () => of({ basis: null, suppliers: [] }),
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,

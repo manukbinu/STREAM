@@ -296,6 +296,23 @@ public static class PermissionCodes
                     public const string Print = Page + ".print";
                 }
             }
+
+            public static class RfqTypes
+            {
+                public const string Menu = "operations.basic.rfq-types";
+
+                public static class RfqType
+                {
+                    public const string Page = "operations.basic.rfq-types.rfq-type";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
         }
 
         public static class Activity
@@ -538,7 +555,9 @@ public static class PermissionManifests
             Node.Menu("terms-and-conditions", "Terms and Conditions",
                 Node.Page("terms-and-conditions", "Terms and Conditions", PermissionActions.Records).Route("/operations/terms-and-conditions")).Icon("scroll-text"),
             Node.Menu("document-types", "Document Type",
-                Node.Page("document-type", "Document Type", PermissionActions.Records).Route("/operations/document-types")).Icon("file-text")).Icon("layers"),
+                Node.Page("document-type", "Document Type", PermissionActions.Records).Route("/operations/document-types")).Icon("file-text"),
+            Node.Menu("rfq-types", "RFQ Type",
+                Node.Page("rfq-type", "RFQ Type", PermissionActions.Records).Route("/operations/rfq-types")).Icon("tags")).Icon("layers"),
         Node.Section("activity", "Activity",
             Node.Menu("rfqs", "RFQ",
                 Node.Page("rfq", "RFQ", PermissionActions.Sendable).Route("/operations/rfqs"),

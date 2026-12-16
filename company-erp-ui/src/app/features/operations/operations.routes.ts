@@ -47,6 +47,12 @@ export const OPERATIONS_ROUTES: Routes = [
     loadComponent: () => import('./document-types/document-type-list').then((module) => module.DocumentTypeList),
   },
   {
+    path: 'rfq-types',
+    title: 'RFQ types',
+    canActivate: [permissionGuard(permissions.rfqType.view)],
+    loadComponent: () => import('./rfq-types/rfq-type-list').then((module) => module.RfqTypeList),
+  },
+  {
     path: 'branch-settings',
     title: 'Branch-wise settings',
     canActivate: [permissionGuard(permissions.branchSettings.view)],

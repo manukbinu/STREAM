@@ -73,6 +73,12 @@ internal sealed class RfqConfiguration : IEntityTypeConfiguration<Rfq>
             .HasPrincipalKey(customer => new { customer.Id, customer.CompanyId })
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<RfqType>()
+            .WithMany()
+            .HasForeignKey(rfq => new { rfq.RfqTypeId, rfq.CompanyId })
+            .HasPrincipalKey(type => new { type.Id, type.CompanyId })
+            .OnDelete(DeleteBehavior.Restrict);
+
         // The number is the company's own, so it is unique in the company whichever branch made the RFQ.
         builder.HasIndex(rfq => new { rfq.CompanyId, rfq.Number })
             .IsUnique()

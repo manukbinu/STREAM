@@ -78,11 +78,11 @@ import { RfqNewItems, type NewItemsOutcome } from './rfq-new-items';
 import { RfqPrincipalDocuments, type PrincipalStatus } from './rfq-principal-documents';
 import { RfqSuppliers, type RfqIdentity } from './rfq-suppliers';
 import { RfqTechnicalDetails } from './rfq-technical-details';
-import { canChange, lineInputOf, lineRowOf, rfqStatus, type CustomerChoice, type RfqDetail, type RfqFile, type RfqInput, type RfqLineRow } from './rfq-models';
+import { canChange, lineInputOf, lineRowOf, rfqStatus, type CustomerChoice, type RfqTypeChoice, type RfqDetail, type RfqFile, type RfqInput, type RfqLineRow } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
 
 /** The fields of the first tab, for marking it when one of them is wrong. */
-const DETAIL_FIELDS = ['customerId', 'customerRfqNumber', 'rfqDate', 'title', 'buyerName', 'buyerEmail', 'currency', 'incoterm', 'incotermPlace', 'shipTo', 'remarks'] as const;
+const DETAIL_FIELDS = ['customerId', 'rfqTypeId', 'customerRfqNumber', 'rfqDate', 'title', 'buyerName', 'buyerEmail', 'currency', 'incoterm', 'incotermPlace', 'shipTo', 'remarks'] as const;
 
 /** The fields of the tabs of the bid, for marking a tab when one of them is wrong. */
 const TECHNICAL_FIELDS = ['biddingAs', 'hasTechnicalDeviation', 'bidValidityDays', 'specialInstructions'] as const;
@@ -301,6 +301,7 @@ export class RfqForm {
 
   protected readonly form = new FormGroup({
     customerId: new FormControl<number | null>(null, { validators: [Validators.required] }),
+    rfqTypeId: new FormControl<number | null>(null),
     customerRfqNumber: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(50)] }),
     rfqDate: new FormControl<string | null>(null),
     title: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(200)] }),
@@ -346,6 +347,7 @@ export class RfqForm {
   /** The controls that are the RFQ itself (its details, lines and files): what the window of an RFQ that cannot be changed switches off, and what a save of the RFQ looks at. */
   private readonly ownControls: readonly AbstractControl[] = [
     this.form.controls.customerId,
+    this.form.controls.rfqTypeId,
     this.form.controls.customerRfqNumber,
     this.form.controls.rfqDate,
     this.form.controls.title,
@@ -478,6 +480,20 @@ export class RfqForm {
       : of<readonly DocumentTypeChoice[]>([]),
     { initialValue: [] },
   );
+  /** The RFQ types an RFQ can be given, asked for only where the RFQ can be changed. */
+  private readonly rfqTypes = toSignal(this.editable() ? this.api.rfqTypes().pipe(catchError(() => of<readonly RfqTypeChoice[]>([]))) : of<readonly RfqTypeChoice[]>([]), {
+    initialValue: [],
+  });
+
+  /** The types on offer as "code — name", and the one the RFQ already has even if it is no longer offered. */
+  protected readonly rfqTypeOptions = computed<readonly SelectOption<number>[]>(() => {
+    const options = this.rfqTypes().map((type) => ({ value: type.id, label: `${type.code} — ${type.name}` }));
+    const held = this.record();
+    return held?.rfqTypeId != null && !options.some((option) => option.value === held.rfqTypeId)
+      ? [...options, { value: held.rfqTypeId, label: held.rfqTypeName ?? 'RFQ type' }]
+      : options;
+  });
+
   /** The customers on offer as "ID — name", and the one the RFQ already has even if it is no longer offered. */
   protected readonly customerOptions = computed<readonly SelectOption<number>[]>(() => {
     const options = this.customers().map((customer) => ({ value: customer.id, label: `${customer.code} — ${customer.name}` }));
@@ -574,6 +590,7 @@ export class RfqForm {
 
     this.form.reset({
       customerId: rfq.customerId,
+      rfqTypeId: rfq.rfqTypeId ?? null,
       customerRfqNumber: rfq.customerRfqNumber ?? '',
       rfqDate: rfq.rfqDate,
       title: rfq.title ?? '',
@@ -733,6 +750,7 @@ export class RfqForm {
   private inputOf(value: ReturnType<typeof this.form.getRawValue>): RfqInput {
     return {
       customerId: value.customerId as number,
+      rfqTypeId: value.rfqTypeId,
       customerRfqNumber: textOrNull(value.customerRfqNumber),
       rfqDate: value.rfqDate,
       title: textOrNull(value.title),

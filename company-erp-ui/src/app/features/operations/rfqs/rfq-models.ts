@@ -149,6 +149,9 @@ export interface RfqDetail {
   /** `yyyy-MM-dd`. */
   readonly rfqDate: string | null;
   readonly title: string | null;
+  /** The kind of RFQ it is (an RFQ type of the company), or null; `rfqTypeName` is "code · name". */
+  readonly rfqTypeId?: number | null;
+  readonly rfqTypeName?: string | null;
   readonly buyerName: string | null;
   readonly buyerEmail: string | null;
   readonly currency: string | null;
@@ -342,6 +345,7 @@ export function rfqUpdateWithItems(rfq: RfqDetail, made: ReadonlyMap<number, Mad
     customerRfqNumber: rfq.customerRfqNumber,
     rfqDate: rfq.rfqDate,
     title: rfq.title,
+    rfqTypeId: rfq.rfqTypeId ?? null,
     buyerName: rfq.buyerName,
     buyerEmail: rfq.buyerEmail,
     currency: rfq.currency,
@@ -462,6 +466,8 @@ export interface RfqInput {
   readonly customerRfqNumber: string | null;
   readonly rfqDate: string | null;
   readonly title: string | null;
+  /** The RFQ type, from the company's active ones; null for none. */
+  readonly rfqTypeId?: number | null;
   readonly buyerName: string | null;
   readonly buyerEmail: string | null;
   readonly currency: string | null;
@@ -484,6 +490,13 @@ export interface ItemChoice {
 
 /** A customer, a unit of measure, a group of the product groups and a manufacturer as the forms offer them. */
 export interface CustomerChoice {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+}
+
+/** An RFQ type as a dropdown needs it. */
+export interface RfqTypeChoice {
   readonly id: number;
   readonly code: string;
   readonly name: string;

@@ -112,6 +112,10 @@ public sealed class AdministrationDbContext(
 
     public DbSet<SupplierProductGroup> SupplierProductGroups => Set<SupplierProductGroup>();
 
+    public DbSet<RfqType> RfqTypes => Set<RfqType>();
+
+    public IQueryable<RfqType> RfqTypesIncludingDeleted() => RfqTypes.IncludeDeleted();
+
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
 
     public IQueryable<UnitOfMeasure> UnitsOfMeasureIncludingDeleted() => UnitsOfMeasure.IncludeDeleted();
