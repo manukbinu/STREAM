@@ -19,7 +19,6 @@ internal sealed record ItemRow(
     string Name,
     long? ProductGroupId,
     long? UnitId,
-    string? ManufacturerPartNumber,
     bool IsActive,
     bool IsDeleted,
     uint Version);
@@ -59,12 +58,13 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
         {
             var pattern = ListSupport.ContainsPattern(term);
             var codes = db.ItemCustomerCodes.Where(code => !code.IsDeleted);
+            var withNumber = ItemNumberSearch.ItemsWithNumber(db.ItemManufacturers, pattern);
             rows = rows.Where(row =>
                 EF.Functions.Like(SqlText.Lower(row.Code), pattern, ListSupport.LikeEscape)
                 || (row.ProductGroupCode != null && EF.Functions.Like(SqlText.Lower(row.ProductGroupCode), pattern, ListSupport.LikeEscape))
                 || (row.AdnocMaterialNumber != null && EF.Functions.Like(SqlText.Lower(row.AdnocMaterialNumber), pattern, ListSupport.LikeEscape))
                 || EF.Functions.Like(SqlText.Lower(row.Name), pattern, ListSupport.LikeEscape)
-                || (row.ManufacturerPartNumber != null && EF.Functions.Like(SqlText.Lower(row.ManufacturerPartNumber), pattern, ListSupport.LikeEscape))
+                || withNumber.Contains(row.Id)
                 || codes.Any(code => code.ItemId == row.Id && EF.Functions.Like(SqlText.Lower(code.MaterialNumber), pattern, ListSupport.LikeEscape)));
         }
 
@@ -74,7 +74,6 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
             "productgroupcode" => rows.OrderedBy(row => row.ProductGroupCode ?? string.Empty, descending),
             "adnocmaterialnumber" => rows.OrderedBy(row => row.AdnocMaterialNumber ?? string.Empty, descending),
             "name" => rows.OrderedBy(row => SqlText.Lower(row.Name), descending),
-            "manufacturerpartnumber" => rows.OrderedBy(row => row.ManufacturerPartNumber ?? string.Empty, descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
             _ => rows.OrderedBy(row => row.NormalizedCode, descending),
         };
@@ -88,7 +87,6 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
                 row.Name,
                 row.ProductGroupId,
                 row.UnitId,
-                row.ManufacturerPartNumber,
                 row.IsActive,
                 row.IsDeleted,
                 EF.Property<uint>(row, OperationsReads.VersionColumn))),
@@ -100,7 +98,7 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
         var pageIds = page.Items.Select(item => item.Id).ToList();
         var makerLinks = await db.ItemManufacturers.AsNoTracking()
             .Where(link => pageIds.Contains(link.ItemId))
-            .Select(link => new { link.ItemId, link.ManufacturerId })
+            .Select(link => new { link.ItemId, link.ManufacturerId, link.PartNumber })
             .ToListAsync(cancellationToken);
         var makerLabels = await db.ManufacturerLabelsAsync(makerLinks.Select(link => (long?)link.ManufacturerId), cancellationToken);
         var makersOf = makerLinks
@@ -108,6 +106,10 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
             .ToDictionary(
                 group => group.Key,
                 group => (IReadOnlyList<string>)[.. group.Select(link => makerLabels.GetValueOrDefault(link.ManufacturerId, string.Empty)).Order(StringComparer.OrdinalIgnoreCase)]);
+        var partNumbersOf = makerLinks
+            .Where(link => link.PartNumber is not null)
+            .GroupBy(link => link.ItemId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(link => link.PartNumber!).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)]);
         var items = page.Items
             .Select(item => new ItemSummary(
                 item.Id,
@@ -121,7 +123,7 @@ internal sealed class ListItemsHandler(IAdministrationDb db) : IHandler<ListItem
                 item.UnitId,
                 item.UnitId is { } unitId ? units.GetValueOrDefault(unitId) : null,
                 makersOf.GetValueOrDefault(item.Id, []),
-                item.ManufacturerPartNumber,
+                partNumbersOf.GetValueOrDefault(item.Id, []),
                 item.IsActive,
                 item.IsDeleted,
                 item.Version))
@@ -265,10 +267,22 @@ internal static class ItemReads
 
         // The manufacturers of the item, named whether or not they are still offered (a manufacturer that an item has is switched off rather than deleted), by label.
         // The links and the names are read apart: "including deleted" applies to a whole query, so joining them would bring back the links that were taken away.
-        var manufacturerIds = await db.ItemManufacturers.AsNoTracking().Where(link => link.ItemId == id).Select(link => link.ManufacturerId).ToListAsync(cancellationToken);
-        var manufacturerLabels = await db.ManufacturerLabelsAsync(manufacturerIds.Select(manufacturerId => (long?)manufacturerId), cancellationToken);
-        var manufacturers = manufacturerIds
-            .Select(manufacturerId => new ItemManufacturerDetail(manufacturerId, manufacturerLabels.GetValueOrDefault(manufacturerId, string.Empty)))
+        var manufacturerLinks = await db.ItemManufacturers.AsNoTracking()
+            .Where(link => link.ItemId == id)
+            .Select(link => new { link.ManufacturerId, link.PartNumber, link.ModelNumber, link.SerialNumber, link.DrawingNumber, link.PositionNumber, link.TagNumber, link.AssemblyNumber })
+            .ToListAsync(cancellationToken);
+        var manufacturerLabels = await db.ManufacturerLabelsAsync(manufacturerLinks.Select(link => (long?)link.ManufacturerId), cancellationToken);
+        var manufacturers = manufacturerLinks
+            .Select(link => new ItemManufacturerDetail(
+                link.ManufacturerId,
+                manufacturerLabels.GetValueOrDefault(link.ManufacturerId, string.Empty),
+                link.PartNumber,
+                link.ModelNumber,
+                link.SerialNumber,
+                link.DrawingNumber,
+                link.PositionNumber,
+                link.TagNumber,
+                link.AssemblyNumber))
             .OrderBy(manufacturer => manufacturer.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(manufacturer => manufacturer.Id)
             .ToList();
@@ -288,9 +302,7 @@ internal static class ItemReads
             GroupOf(groups, item.ProductGroupId).SubGroup,
             item.UnitId,
             item.UnitId is { } unitId ? units.GetValueOrDefault(unitId) : null,
-            [.. manufacturers.Select(manufacturer => manufacturer.Id)],
             manufacturers,
-            item.ManufacturerPartNumber,
             item.IsActive,
             codes,
             suppliers,

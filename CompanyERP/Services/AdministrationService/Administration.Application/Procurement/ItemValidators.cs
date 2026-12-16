@@ -33,10 +33,6 @@ internal abstract class ItemInputValidator<TCommand> : AbstractValidator<TComman
             .Must(value => (OrgText.Clean(value)?.Length ?? 0) <= Item.MaxSpecification)
             .WithMessage($"The specification can have at most {Item.MaxSpecification} characters.");
 
-        RuleFor(item => item.ManufacturerPartNumber)
-            .Must(value => (ProcurementText.Tidy(value)?.Length ?? 0) <= Item.MaxPartNumber)
-            .WithMessage($"The manufacturer part number can have at most {Item.MaxPartNumber} characters.");
-
         RuleFor(item => item.CustomerCodes)
             .Must(codes => codes is null || codes.Count <= MaxCustomerCodes)
             .WithMessage($"An item can have at most {MaxCustomerCodes} customer part numbers.");
@@ -49,9 +45,20 @@ internal abstract class ItemInputValidator<TCommand> : AbstractValidator<TComman
                 .WithMessage($"The part number can have at most {ItemCustomerCode.MaxMaterialNumber} characters.");
         });
 
-        RuleFor(item => item.ManufacturerIds)
+        RuleFor(item => item.Manufacturers)
             .Must(manufacturers => manufacturers is null || manufacturers.Count <= SupplyLimits.MaxManufacturersPerItem)
             .WithMessage($"An item can have at most {SupplyLimits.MaxManufacturersPerItem} manufacturers.");
+        RuleForEach(item => item.Manufacturers).ChildRules(manufacturer =>
+        {
+            manufacturer.RuleFor(row => row.ManufacturerId).NotNull().WithMessage("Choose the manufacturer.");
+            NumberRule(manufacturer, row => row.PartNumber, "part number");
+            NumberRule(manufacturer, row => row.ModelNumber, "model number");
+            NumberRule(manufacturer, row => row.SerialNumber, "serial number");
+            NumberRule(manufacturer, row => row.DrawingNumber, "drawing number");
+            NumberRule(manufacturer, row => row.PositionNumber, "position number");
+            NumberRule(manufacturer, row => row.TagNumber, "tag number");
+            NumberRule(manufacturer, row => row.AssemblyNumber, "assembly number");
+        });
 
         RuleFor(item => item.SupplierIds)
             .Must(suppliers => suppliers is null || suppliers.Count <= SupplyLimits.MaxSuppliersPerItem)
@@ -72,6 +79,12 @@ internal abstract class ItemInputValidator<TCommand> : AbstractValidator<TComman
                     .WithMessage($"The remarks can have at most {ItemSupplierApproval.MaxRemarks} characters."));
         });
     }
+
+    /// <summary>One of the numbers of a manufacturer line: at most <see cref="ItemNumbers.Max"/> characters once tidied.</summary>
+    private static void NumberRule(InlineValidator<ItemManufacturerInput> validator, System.Linq.Expressions.Expression<Func<ItemManufacturerInput, string?>> number, string name) =>
+        validator.RuleFor(number)
+            .Must(value => (ProcurementText.Tidy(value)?.Length ?? 0) <= ItemNumbers.Max)
+            .WithMessage($"The {name} can have at most {ItemNumbers.Max} characters.");
 }
 
 internal sealed class CreateItemCommandValidator : ItemInputValidator<CreateItemCommand>;

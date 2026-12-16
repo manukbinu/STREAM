@@ -52,21 +52,6 @@
               clearable
               [readonly]="viewing"
             />
-            <erp-multi-select
-              label="Manufacturers"
-              formControlName="manufacturerIds"
-              hint="Open the list and search by ID, name or other name."
-              erpFormSpan="full"
-              [search]="findManufacturers"
-              [chosenOptions]="heldManufacturers()"
-              [loading]="namingStart()"
-            />
-            <erp-text-input
-              label="Manufacturer part number"
-              formControlName="manufacturerPartNumber"
-              maxlength="100"
-              autocomplete="off"
-            />
             <erp-switch
               label="Status"
               onText="Active"
@@ -75,6 +60,12 @@
             />
           </erp-form-grid>
         </ng-container>
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="manufacturers" label="Manufacturer part numbers" icon="factory" [badge]="lineCount() || undefined" [error]="manufacturersInvalid()">
+      <ng-template erpTabContent>
+        <erp-manufacturer-numbers [lines]="form.controls.manufacturers" [known]="record?.manufacturers ?? []" [editable]="!viewing" />
       </ng-template>
     </erp-tab>
 

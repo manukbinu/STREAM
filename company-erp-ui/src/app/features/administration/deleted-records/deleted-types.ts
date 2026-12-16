@@ -372,6 +372,20 @@ const PRODUCT_GROUP_TYPES: Readonly<Record<DeletedProductGroup['level'], string>
 /** A group another group sat under, as a person reads it: its number and what it is called. */
 const groupWords = (group: { readonly number: string; readonly description: string } | null): string | null => (group === null ? null : `${group.number} — ${group.description}`);
 
+/** The numbers a manufacturer gives an item, as the record of the item says them. (This screen may not import the Procurement feature, so it states what it shows.) */
+const MANUFACTURER_NUMBERS = [
+  ['partNumber', 'Part number'],
+  ['modelNumber', 'Model number'],
+  ['serialNumber', 'Serial number'],
+  ['drawingNumber', 'Drawing number'],
+  ['positionNumber', 'Position number'],
+  ['tagNumber', 'Tag number'],
+  ['assemblyNumber', 'Assembly number'],
+] as const;
+
+/** A manufacturer of a deleted item as its record says it: the label, and each number it gives the item (none when it gives none of that kind). */
+type DeletedItemManufacturer = { readonly name: string } & Readonly<Partial<Record<(typeof MANUFACTURER_NUMBERS)[number][0], string | null>>>;
+
 interface DeletedItem extends DeletedRow {
   readonly code: string;
   readonly name: string;
@@ -379,15 +393,33 @@ interface DeletedItem extends DeletedRow {
   readonly mainGroup: { readonly number: string; readonly description: string } | null;
   readonly subGroup: { readonly number: string; readonly description: string } | null;
   readonly unit: string | null;
-  /** The manufacturers the item may come from: a row of the list says each by its label, and the record says each with its id and its label. */
-  readonly manufacturers?: readonly (string | { readonly name: string })[];
-  readonly manufacturerPartNumber: string | null;
+  /** The manufacturers the item may come from: a row of the list says each by its label, and the record says each with its id, its label and the numbers it gives the item. */
+  readonly manufacturers?: readonly (string | DeletedItemManufacturer)[];
+  /** The part numbers a row of the list says, each once and none empty: the record says each with its manufacturer, with the other numbers it gives the item. */
+  readonly partNumbers?: readonly string[];
   readonly customerCodes?: readonly { readonly customerCode: string; readonly materialNumber: string }[];
   readonly suppliers?: readonly { readonly code: string }[];
   readonly isActive: boolean;
   readonly createdAt: string;
   readonly modifiedAt: string | null;
 }
+
+/**
+ * What the numbers the manufacturers of a deleted item give it say. The record says each manufacturer with the numbers it gives ("29010420 · Acme Fasteners: Part number AF-100, Model
+ * number M-7"), which is what a number is for; a row of the list has the part numbers alone. The manufacturers are told apart by a semicolon, as they are in the list of them: a label
+ * and a number may hold a comma.
+ */
+const manufacturerNumberWords = (item: DeletedItem): string | undefined => {
+  const given = (item.manufacturers ?? []).flatMap((maker) => {
+    if (typeof maker === 'string') {
+      return [];
+    }
+
+    const numbers = MANUFACTURER_NUMBERS.flatMap(([key, label]) => (maker[key] ? [`${label} ${maker[key]}`] : []));
+    return numbers.length > 0 ? [`${maker.name}: ${numbers.join(', ')}`] : [];
+  });
+  return given.length > 0 ? given.join('; ') : item.partNumbers?.join('; ');
+};
 
 /** For the lists of records that have a name and nothing like a code or a branch to put beside it: whether they were in use when they were deleted. */
 const wasActive = { first: 'Name', second: 'Was active', secondOf: (row: { readonly isActive: boolean }) => yesNo(row.isActive) };
@@ -413,7 +445,7 @@ const PROCUREMENT_TYPES: readonly DeletedType[] = [
       ['Unit of measure', item.unit],
       // The labels are "ID · name" and a name may hold a comma, so they are told apart by a semicolon, as the list's own export does.
       ['Manufacturers', item.manufacturers?.map((maker) => (typeof maker === 'string' ? maker : maker.name)).join('; ')],
-      ['Manufacturer part number', item.manufacturerPartNumber],
+      ['Manufacturer part numbers', manufacturerNumberWords(item)],
       ['Customer part numbers', item.customerCodes?.map((row) => `${row.customerCode}: ${row.materialNumber}`).join(', ')],
       ['Suppliers', item.suppliers?.map((supplier) => supplier.code).join(', ')],
       ['Was active', yesNo(item.isActive)],

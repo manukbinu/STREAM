@@ -2,16 +2,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ManufacturerSearch, type NewItemRequest } from '@erp/core';
-import { ModalService, PERMISSION_CHECKER } from '@erp/ui';
-import { of, throwError } from 'rxjs';
+import { ModalService, PERMISSION_CHECKER, type LookupOption } from '@erp/ui';
+import { of, throwError, type Observable } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf } from '../../../../testing/dom';
-import { chipsOf } from '../../../../testing/multi-select';
+import { manufacturerOfLine, numberOfLine, readLines } from '../../../../testing/item-lines';
 import { createItem } from './item-creator';
 import { itemModal } from './item-modal';
-import type { ItemDetail } from './item-models';
+import { MANUFACTURER_NUMBERS, type ItemDetail, type ManufacturerNumberValues } from './item-models';
 import { ItemsApi } from './items-api';
+
+/** The numbers of a manufacturer of an item as the server says them: the ones given, and none for the others. */
+const sentNumbers = (given: Partial<ManufacturerNumberValues>): ManufacturerNumberValues => Object.fromEntries(MANUFACTURER_NUMBERS.map(({ key }) => [key, given[key] ?? null])) as ManufacturerNumberValues;
 
 const SAVED: ItemDetail = {
   id: 41,
@@ -25,9 +28,7 @@ const SAVED: ItemDetail = {
   subGroup: null,
   unitId: 3,
   unit: 'KG',
-  manufacturerIds: [7],
-  manufacturers: [{ id: 7, name: 'Bolt & Co' }],
-  manufacturerPartNumber: 'EC2DA',
+  manufacturers: [{ id: 7, name: 'Bolt & Co', ...sentNumbers({ partNumber: 'EC2DA' }) }],
   isActive: true,
   customerCodes: [{ id: 5, customerId: 11, customerCode: 'SED-C001', customerName: 'Acme Energy LLC', materialNumber: '120013161910' }],
   suppliers: [],
@@ -54,12 +55,12 @@ describe('createItem', () => {
   const create = vi.fn();
   const nextCode = vi.fn();
   /** What the server says the manufacturer the request names is called, which the window asks for by its id. */
-  const byIds = vi.fn();
+  const lookupResolve = vi.fn<(id: number) => Observable<LookupOption<number> | null>>();
 
   beforeEach(() => {
     create.mockReset().mockReturnValue(of(SAVED));
     nextCode.mockReset().mockReturnValue(of('ITM-00007'));
-    byIds.mockReset().mockReturnValue(of([{ id: 7, code: null, name: 'Bolt & Co', countryCode: null }]));
+    lookupResolve.mockReset().mockReturnValue(of({ value: 7, label: 'Bolt & Co' }));
     TestBed.configureTestingModule({
       providers: [
         {
@@ -79,7 +80,7 @@ describe('createItem', () => {
         },
         {
           provide: ManufacturerSearch,
-          useValue: { selectSearch: () => of([]), byIds, search: () => of([]) },
+          useValue: { lookupSearch: () => of([]), lookupResolve, search: () => of([]) },
         },
         { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
       ],
@@ -89,6 +90,7 @@ describe('createItem', () => {
   afterEach(() => TestBed.inject(ModalService).closeAll());
 
   const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
+  const tabNamed = (window: HTMLElement, name: string) => [...window.querySelectorAll<HTMLElement>('[role="tab"]')].find((each) => textOf(each).startsWith(name)) as HTMLElement;
   const opened = async () => {
     await vi.waitFor(() => expect(dialog()?.querySelector('form') ?? null).not.toBeNull());
     return dialog();
@@ -101,7 +103,7 @@ describe('createItem', () => {
 
     expect(textOf(window.querySelector('h2') as Element)).toContain('Add item 2 of 5');
     expect(textOf(window)).toContain("For line 3 of the customer's RFQ 6000158172. Fill in what is missing, then save.");
-    for (const tab of ['Details', 'Customer part numbers', 'Suppliers']) {
+    for (const tab of ['Details', 'Manufacturer part numbers', 'Customer part numbers', 'Suppliers']) {
       expect(textOf(window)).toContain(tab);
     }
   });
@@ -112,36 +114,45 @@ describe('createItem', () => {
     const window = await opened();
 
     expect(fieldByLabel(window, 'Name').value).toBe('Gauge, level');
-    expect(fieldByLabel(window, 'Manufacturer part number').value).toBe('LG-1');
+    // The part number is not a field of the first tab any more: it is the first number of the one line the table of manufacturers starts with.
+    expect(() => fieldByLabel(window, 'Manufacturer part number')).toThrow();
+    expect(numberOfLine(window, 'Part number', 1).value).toBe('LG-1');
     await vi.waitFor(() => expect(fieldByLabel(window, 'Item ID').value).toBe('ITM-00007'));
   });
 
-  it('starts the Manufacturers box with the one the request names, called as the server calls it, and saves it as the item\'s manufacturers', async () => {
+  it('starts the table of manufacturers with one line: the manufacturer the request names, called as the server calls it, and the part number the request gives', async () => {
     const made = createItem(TestBed.inject(Injector), request());
     const window = await opened();
     await vi.waitFor(() => expect(fieldByLabel(window, 'Item ID').value).toBe('ITM-00007'));
 
-    expect(chipsOf(window, 'Manufacturers')).toEqual(['Bolt & Co']);
-    expect(byIds).toHaveBeenCalledExactlyOnceWith([7]);
+    await vi.waitFor(() => expect(manufacturerOfLine(window, 1).value).toBe('Bolt & Co'));
+    expect(readLines(window)).toEqual([{ number: '1', manufacturer: 'Bolt & Co', numbers: ['EC2DA', '', '', '', '', '', ''] }]);
+    expect(lookupResolve).toHaveBeenCalledExactlyOnceWith(7);
     expect(textOf(window)).not.toContain('The file names the manufacturer');
+    expect(textOf(tabNamed(window, 'Manufacturer part numbers'))).toBe('Manufacturer part numbers 1');
     buttonByName(window, 'Save').click();
     await made;
 
-    expect(create.mock.calls[0][0]).toMatchObject({ manufacturerIds: [7], manufacturerPartNumber: 'EC2DA' });
+    // The other six numbers are the person's to fill in: the file said nothing of them.
+    expect(create.mock.calls[0][0]).toMatchObject({ manufacturers: [{ manufacturerId: 7, ...sentNumbers({ partNumber: 'EC2DA' }) }] });
+    expect('manufacturerIds' in create.mock.calls[0][0]).toBe(false);
+    expect('manufacturerPartNumber' in create.mock.calls[0][0]).toBe(false);
   });
 
-  it('starts the Manufacturers box empty, and says why, when none of the company\'s manufacturers goes by the name the request gives', async () => {
+  it('starts the table of manufacturers with no line, and says why, when none of the company\'s manufacturers goes by the name the request gives, and does not keep the part number it gives', async () => {
     const made = createItem(TestBed.inject(Injector), request({ manufacturerId: null, manufacturerName: 'Nobody Ltd' }));
     const window = await opened();
     await vi.waitFor(() => expect(fieldByLabel(window, 'Item ID').value).toBe('ITM-00007'));
 
-    expect(chipsOf(window, 'Manufacturers')).toEqual([]);
+    expect(readLines(window)).toEqual([]);
     expect(textOf(window)).toContain('The file names the manufacturer "Nobody Ltd", which none of your manufacturers goes by, so none is chosen.');
-    expect(byIds).not.toHaveBeenCalled();
+    // A number with no manufacturer to say whose it is is not kept, and nothing more is said of it.
+    expect(textOf(window)).not.toContain('EC2DA');
+    expect(lookupResolve).not.toHaveBeenCalled();
     buttonByName(window, 'Save').click();
     await made;
 
-    expect(create.mock.calls[0][0]).toMatchObject({ manufacturerIds: [] });
+    expect(create.mock.calls[0][0]).toMatchObject({ manufacturers: [] });
   });
 
   it('has no Save and New: whoever asked opens the next window', async () => {

@@ -173,7 +173,6 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(item => item.AdnocMaterialNumber).HasMaxLength(Item.MaxAdnocMaterialNumber);
         builder.Property(item => item.Name).HasMaxLength(Item.MaxName).IsRequired();
         builder.Property(item => item.Specification).HasMaxLength(Item.MaxSpecification);
-        builder.Property(item => item.ManufacturerPartNumber).HasMaxLength(Item.MaxPartNumber);
         builder.Property(item => item.IsActive).IsRequired();
         builder.Property(item => item.Revision).IsRequired();
 
@@ -275,6 +274,13 @@ internal sealed class ItemManufacturerConfiguration : IEntityTypeConfiguration<I
 
         builder.Property(link => link.ItemId).IsRequired();
         builder.Property(link => link.ManufacturerId).IsRequired();
+        builder.Property(link => link.PartNumber).HasMaxLength(ItemManufacturer.MaxNumber);
+        builder.Property(link => link.ModelNumber).HasMaxLength(ItemManufacturer.MaxNumber);
+        builder.Property(link => link.SerialNumber).HasMaxLength(ItemManufacturer.MaxNumber);
+        builder.Property(link => link.DrawingNumber).HasMaxLength(ItemManufacturer.MaxNumber);
+        builder.Property(link => link.PositionNumber).HasMaxLength(ItemManufacturer.MaxNumber);
+        builder.Property(link => link.TagNumber).HasMaxLength(ItemManufacturer.MaxNumber);
+        builder.Property(link => link.AssemblyNumber).HasMaxLength(ItemManufacturer.MaxNumber);
 
         builder.HasOne<Item>()
             .WithMany()

@@ -46,12 +46,11 @@ describe('the records of Procurement that can be brought back', () => {
       mainGroup: { number: '12', description: 'Fasteners' },
       subGroup: { number: '1210', description: 'Bolts' },
       unit: 'PCS',
-      // As the record of an item says them: each with its id and its label.
+      // As the record of an item says them: each with its id, its label and the numbers it gives the item.
       manufacturers: [
-        { id: 6, name: '29010420 · Acme Fasteners' },
-        { id: 7, name: 'Bolt & Co' },
+        { id: 6, name: '29010420 · Acme Fasteners', partNumber: 'AF-100', modelNumber: 'M-7', serialNumber: null, drawingNumber: null, positionNumber: null, tagNumber: null, assemblyNumber: null },
+        { id: 7, name: 'Bolt & Co', partNumber: null, modelNumber: null, serialNumber: null, drawingNumber: null, positionNumber: null, tagNumber: null, assemblyNumber: null },
       ],
-      manufacturerPartNumber: 'AF-100',
       customerCodes: [
         { customerCode: 'SED-C001', materialNumber: 'AE-100' },
         { customerCode: 'SED-C002', materialNumber: 'NW-7' },
@@ -73,7 +72,8 @@ describe('the records of Procurement that can be brought back', () => {
       'Sub group': '1210 — Bolts',
       'Unit of measure': 'PCS',
       Manufacturers: '29010420 · Acme Fasteners; Bolt & Co',
-      'Manufacturer part number': 'AF-100',
+      // Each manufacturer with the numbers it gives the item: one that gives none is not named again.
+      'Manufacturer part numbers': '29010420 · Acme Fasteners: Part number AF-100, Model number M-7',
       'Customer part numbers': 'SED-C001: AE-100, SED-C002: NW-7',
       Suppliers: 'SED-S003, SED-S008',
       'Was active': 'No',
@@ -81,19 +81,35 @@ describe('the records of Procurement that can be brought back', () => {
   });
 
   it('say an item that is only a row of the list without what the list does not carry', () => {
-    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', mainGroup: null, subGroup: null, unit: null, manufacturers: [], manufacturerPartNumber: null, isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
+    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', mainGroup: null, subGroup: null, unit: null, manufacturers: [], partNumbers: [], isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
 
     expect(fields['Customer part numbers']).toBeFalsy();
     expect(fields['Suppliers']).toBeFalsy();
     expect(fields['Manufacturers']).toBeFalsy();
+    expect(fields['Manufacturer part numbers']).toBeFalsy();
     expect(fields['Main group']).toBeNull();
     expect(fields['Sub group']).toBeNull();
   });
 
   it('say the manufacturers of an item that a row of the list names by their labels, one after the other, so that a name with a comma in it stays one', () => {
-    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', mainGroup: null, subGroup: null, unit: null, manufacturers: ['29010420 · Acme Fasteners', '29010421 · ACME, INC.', 'Bolt & Co'], manufacturerPartNumber: null, isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
+    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', mainGroup: null, subGroup: null, unit: null, manufacturers: ['29010420 · Acme Fasteners', '29010421 · ACME, INC.', 'Bolt & Co'], partNumbers: [], isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
 
     expect(fields['Manufacturers']).toBe('29010420 · Acme Fasteners; 29010421 · ACME, INC.; Bolt & Co');
+  });
+
+  it('say the part numbers of an item that a row of the list names, each once, and not which manufacturer gives which: the list does not carry that', () => {
+    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', mainGroup: null, subGroup: null, unit: null, manufacturers: ['29010420 · Acme Fasteners', 'Bolt & Co'], partNumbers: ['AF-100', 'BC-9'], isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
+
+    expect(fields['Manufacturer part numbers']).toBe('AF-100; BC-9');
+  });
+
+  it('say each of the seven numbers a manufacturer gives an item, in words, by the manufacturer that gives it, and none that it does not give', () => {
+    const maker = { id: 6, name: '29010420 · Acme, Inc.', partNumber: 'P-1', modelNumber: 'M-2', serialNumber: 'S-3', drawingNumber: 'D-4', positionNumber: 'N-5', tagNumber: 'T-6', assemblyNumber: 'A-7' };
+    const fields = fieldsOf('items', { code: 'SED-I001', name: 'Hex bolt M8', mainGroup: null, subGroup: null, unit: null, manufacturers: [maker, { ...maker, id: 7, name: 'Bolt & Co', partNumber: null, modelNumber: '', serialNumber: null, drawingNumber: null, positionNumber: null, tagNumber: 'T-9', assemblyNumber: null }], isActive: true, createdAt: '2026-12-01T09:00:00Z', modifiedAt: null });
+
+    expect(fields['Manufacturer part numbers']).toBe(
+      '29010420 · Acme, Inc.: Part number P-1, Model number M-2, Serial number S-3, Drawing number D-4, Position number N-5, Tag number T-6, Assembly number A-7; Bolt & Co: Tag number T-9',
+    );
   });
 
   it('say a unit of measure by its code and name, and the other names it goes by', () => {

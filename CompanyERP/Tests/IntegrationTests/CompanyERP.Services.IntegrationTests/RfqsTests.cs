@@ -426,7 +426,7 @@ public sealed class RfqsTests(PlatformFixture platform)
         var item = await ReadAsync(world, At(Items, line.GetProperty("itemId").GetInt64()));
         item.Text("specification").ShouldBe("Class: BREATHER");
         item.Text("unit").ShouldBe("EA");
-        item.Text("manufacturerPartNumber").ShouldBe("EC2DA");
+        Rows(item, "manufacturers").Select(maker => maker.Text("partNumber")).ShouldBe(["EC2DA"], "the line's part number is the number the manufacturer it names gives the item");
         item.GetProperty("subGroup").Text("description").ShouldBe("Breathers");
         item.GetProperty("mainGroup").Text("description").ShouldBe("Air conditioning");
         Rows(item, "manufacturers").Select(maker => maker.Text("name")).ShouldBe(["COMEM"]);
@@ -545,7 +545,6 @@ public sealed class RfqsTests(PlatformFixture platform)
             code = "ITM-00001",
             name = "Breather",
             unitId = world.Unit,
-            manufacturerPartNumber = "EC2DA",
             customerCodes = new[] { new { customerId = world.Customer, materialNumber = "120013161910" } },
         });
 
@@ -694,8 +693,8 @@ public sealed class RfqsTests(PlatformFixture platform)
             ["manufacturerIds"] = new[] { manufacturer.Id() },
         });
         var named = await CreateAsync(world, Suppliers, new Dictionary<string, object?> { ["code"] = "SED-S002", ["name"] = "Hidden Supplies FZE", ["activeFrom"] = Since, ["phone"] = "04 555 0100" });
-        var byManufacturer = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturerIds = new[] { manufacturer.Id() } });
-        var byItself = await CreateAsync(world, Items, new { code = "ITM-2", name = "Gasket", manufacturerIds = new[] { manufacturer.Id() }, supplierIds = new[] { named.Id() } });
+        var byManufacturer = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturers = new[] { new { manufacturerId = manufacturer.Id() } } });
+        var byItself = await CreateAsync(world, Items, new { code = "ITM-2", name = "Gasket", manufacturers = new[] { new { manufacturerId = manufacturer.Id() } }, supplierIds = new[] { named.Id() } });
         var nobody = await CreateAsync(world, Items, new { code = "ITM-3", name = "Bolt" });
 
         var rfq = await CreateRfqAsync(world, Body(world, ("lines", new object[]

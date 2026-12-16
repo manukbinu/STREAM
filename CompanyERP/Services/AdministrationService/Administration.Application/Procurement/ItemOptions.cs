@@ -23,13 +23,14 @@ internal sealed class ListItemOptionsHandler(IAdministrationDb db) : IHandler<Li
 
         if (ListSupport.SearchTerm(query.Search) is { } term)
         {
-            // What a person types is found in the item's ID, name and part number, and in the numbers customers call it by, as the list of items finds it.
+            // What a person types is found in the item's ID, name and the numbers its manufacturers know it by, and in the numbers customers call it by, as the list of items finds it.
             var pattern = ListSupport.ContainsPattern(term);
             var codes = db.ItemCustomerCodes.Where(code => !code.IsDeleted);
+            var withNumber = ItemNumberSearch.ItemsWithNumber(db.ItemManufacturers, pattern);
             rows = rows.Where(item =>
                 EF.Functions.Like(SqlText.Lower(item.Code), pattern, ListSupport.LikeEscape)
                 || EF.Functions.Like(SqlText.Lower(item.Name), pattern, ListSupport.LikeEscape)
-                || (item.ManufacturerPartNumber != null && EF.Functions.Like(SqlText.Lower(item.ManufacturerPartNumber), pattern, ListSupport.LikeEscape))
+                || withNumber.Contains(item.Id)
                 || codes.Any(code => code.ItemId == item.Id && EF.Functions.Like(SqlText.Lower(code.MaterialNumber), pattern, ListSupport.LikeEscape)));
         }
 

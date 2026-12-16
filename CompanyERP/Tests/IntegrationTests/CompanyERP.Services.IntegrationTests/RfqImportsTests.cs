@@ -172,7 +172,7 @@ public sealed class RfqImportsTests(PlatformFixture platform)
         var byNumber = await CreateAsync(world, Items, new { code = "ITM-1", name = "Valve", unitId = unit.Id(), customerCodes = new[] { new { customerId = world.Customer, materialNumber = "500000000101" } } });
         var other = await CreateAsync(world, Manufacturers, new { name = "OTHER MAKER LTD" });
         // An item may have several manufacturers: the line names one of them (the second), and that is enough.
-        var byMaker = await CreateAsync(world, Items, new { code = "ITM-2", name = "Breather", unitId = unit.Id(), manufacturerIds = new[] { other.Id(), acme.Id() }, manufacturerPartNumber = "af-br" });
+        var byMaker = await CreateAsync(world, Items, new { code = "ITM-2", name = "Breather", unitId = unit.Id(), manufacturers = new[] { new { manufacturerId = other.Id(), partNumber = "OTHER-1" }, new { manufacturerId = acme.Id(), partNumber = "af-br" } } });
 
         var form = FormPdf(
             Block("00010", "500000000101", "1", "EA", "15.01.2027", "VALVE,RELIEF,AIR,36", "ACME FITTINGS LTD", "AF-36"),
@@ -230,6 +230,28 @@ public sealed class RfqImportsTests(PlatformFixture platform)
         Warning(import, "rfq_read.title_from_name").Text("severity").ShouldBe("check");
         Rows(await ReadAsync(world, At(Items, byMaker.Id())), "customerCodes").Select(code => code.Text("materialNumber")).ShouldBe(["500000000103"]);
         Rows(await ReadAsync(world, At(Items, byNumber.Id())), "customerCodes").Select(code => code.Text("materialNumber")).ShouldBe(["500000000101"]);
+    }
+
+    [Fact]
+    public async Task A_part_number_is_the_one_its_manufacturer_gives_the_item_so_a_line_is_not_matched_by_the_number_of_another_manufacturer_of_the_item()
+    {
+        var world = await SetUpAsync();
+        await CreateAsync(world, Units, new { code = "EA", name = "Each" });
+        var acme = await CreateAsync(world, Manufacturers, new { name = "ACME FITTINGS LTD" });
+        var other = await CreateAsync(world, Manufacturers, new { name = "OTHER MAKER LTD" });
+        await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturers = new[] { new { manufacturerId = acme.Id(), partNumber = "AF-1" }, new { manufacturerId = other.Id(), partNumber = "OM-9" } } });
+        await CreateAsync(world, Items, new { code = "ITM-2", name = "Valve", manufacturers = new[] { new { manufacturerId = acme.Id(), partNumber = "BF-2" } } });
+
+        var form = FormPdf(
+            Block("00010", "500000000101", "1", "EA", "15.01.2027", "BREATHER", "ACME FITTINGS LTD", "AF-1"),
+            Block("00020", "500000000102", "1", "EA", "15.01.2027", "BREATHER", "ACME FITTINGS LTD", "OM-9"),
+            Block("00030", "500000000103", "1", "EA", "15.01.2027", "VALVE", "OTHER MAKER LTD", "BF-2"),
+            Block("00040", "500000000104", "1", "EA", "15.01.2027", "VALVE", "ACME FITTINGS LTD", "bf-2"));
+
+        var import = await ImportAsync(world, await UploadAsync(world, "RFQ 5000123456.pdf", form));
+
+        var rfq = await ReadAsync(world, At(Rfqs, import.GetProperty("rfqId").GetInt64()));
+        Rows(rfq, "lines").Select(line => line.Text("itemCode")).ShouldBe(["ITM-1", null, null, "ITM-2"], "the number is read with the manufacturer it belongs to, and case does not matter");
     }
 
     [Fact]

@@ -193,7 +193,7 @@ public sealed class ProcurementDomainTests
     // ---- item ------------------------------------------------------------------------------------------------------------------
 
     private static ItemProfile Profile(string code = "ITM-0001", string name = "Breather, OLTC, silica gel") =>
-        new(code, name, "  FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY ", ProductGroupId: 7, UnitId: 3, ManufacturerPartNumber: " EC2DA ");
+        new(code, name, "  FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY ", ProductGroupId: 7, UnitId: 3);
 
     [Fact]
     public void An_item_keeps_what_is_typed_tidied_and_its_id_is_looked_up_in_capitals()
@@ -206,7 +206,6 @@ public sealed class ProcurementDomainTests
         item.Specification.ShouldBe("FILTER MEDIA: SILICA GEL\nMATERIAL: ALUMINIUM ALLOY", "the specification keeps its own lines");
         item.ProductGroupId.ShouldBe(7);
         item.UnitId.ShouldBe(3);
-        item.ManufacturerPartNumber.ShouldBe("EC2DA");
         item.IsActive.ShouldBeTrue();
         item.AuditLabel.ShouldBe("Breather, OLTC, silica gel");
     }
@@ -219,7 +218,6 @@ public sealed class ProcurementDomainTests
         item.ProductGroupId.ShouldBeNull();
         item.UnitId.ShouldBeNull();
         item.Specification.ShouldBeNull();
-        item.ManufacturerPartNumber.ShouldBeNull();
     }
 
     [Theory]
@@ -234,8 +232,70 @@ public sealed class ProcurementDomainTests
     {
         Should.Throw<DomainException>(() => Item.Create(new ItemProfile("ITM-1", new string('x', Item.MaxName + 1)))).Code.ShouldBe("item.invalid_name");
         Should.Throw<DomainException>(() => Item.Create(new ItemProfile("ITM-1", "Gasket", Specification: new string('x', Item.MaxSpecification + 1)))).Code.ShouldBe("item.invalid_specification");
-        Should.Throw<DomainException>(() => Item.Create(new ItemProfile("ITM-1", "Gasket", ManufacturerPartNumber: new string('x', Item.MaxPartNumber + 1)))).Code.ShouldBe("item.invalid_part_number");
+        var item = Item.Create(new ItemProfile("ITM-1", "Gasket"));
+        Should.Throw<DomainException>(() => ItemManufacturer.Create(item, 5, new ItemNumbers(PartNumber: new string('x', ItemNumbers.Max + 1)))).Code.ShouldBe("item.invalid_manufacturer_number");
+        ItemManufacturer.Create(item, 5, new ItemNumbers(PartNumber: new string('x', ItemNumbers.Max))).PartNumber!.Length.ShouldBe(ItemNumbers.Max);
         Item.Create(new ItemProfile("ITM-1", new string('x', Item.MaxName), Specification: new string('x', Item.MaxSpecification))).Specification!.Length.ShouldBe(Item.MaxSpecification);
+    }
+
+    [Fact]
+    public void A_manufacturer_of_an_item_has_numbers_of_its_own_that_are_tidied_and_may_be_empty_or_changed()
+    {
+        var item = Item.Create(Profile());
+
+        var made = ItemManufacturer.Create(item, 5, new ItemNumbers(" EC2DA ", "M  1", "S-9", "D-3", "P-2", "T-101A", " A-7 "));
+        made.Numbers.ShouldBe(new ItemNumbers("EC2DA", "M 1", "S-9", "D-3", "P-2", "T-101A", "A-7"), "each tidied, none confused with another");
+        made.PartNumber.ShouldBe("EC2DA");
+        made.AssemblyNumber.ShouldBe("A-7");
+        ItemManufacturer.Create(item, 6).Numbers.IsEmpty.ShouldBeTrue();
+        ItemManufacturer.Create(item, 6, new ItemNumbers("   ", " ", null, "", "\t", null, " ")).Numbers.ShouldBe(ItemNumbers.None, "a blank number is none");
+        ItemManufacturer.Link(3, 5).Numbers.IsEmpty.ShouldBeTrue("a link made from ids alone has none");
+
+        made.SetNumbers(new ItemNumbers("EC5DA", TagNumber: "T-2"));
+        made.Numbers.ShouldBe(new ItemNumbers("EC5DA", TagNumber: "T-2"), "the numbers are set together: those not given are cleared");
+        made.SetNumbers(ItemNumbers.None);
+        made.Numbers.IsEmpty.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("part")]
+    [InlineData("model")]
+    [InlineData("serial")]
+    [InlineData("drawing")]
+    [InlineData("position")]
+    [InlineData("tag")]
+    [InlineData("assembly")]
+    public void Each_number_of_a_manufacturer_has_the_same_limit(string which)
+    {
+        var item = Item.Create(Profile());
+        ItemNumbers With(string value) => which switch
+        {
+            "part" => new ItemNumbers(PartNumber: value),
+            "model" => new ItemNumbers(ModelNumber: value),
+            "serial" => new ItemNumbers(SerialNumber: value),
+            "drawing" => new ItemNumbers(DrawingNumber: value),
+            "position" => new ItemNumbers(PositionNumber: value),
+            "tag" => new ItemNumbers(TagNumber: value),
+            _ => new ItemNumbers(AssemblyNumber: value),
+        };
+
+        ItemManufacturer.Create(item, 5, With(new string('x', ItemNumbers.Max))).Numbers.Describe().Length.ShouldBe(which.Length + 1 + ItemNumbers.Max);
+        Should.Throw<DomainException>(() => ItemManufacturer.Create(item, 5, With(new string('x', ItemNumbers.Max + 1)))).Code.ShouldBe("item.invalid_manufacturer_number");
+
+        var made = ItemManufacturer.Create(item, 5);
+        Should.Throw<DomainException>(() => made.SetNumbers(With(new string('x', ItemNumbers.Max + 1)))).Code.ShouldBe("item.invalid_manufacturer_number");
+        made.Numbers.IsEmpty.ShouldBeTrue("a refused change changes nothing");
+    }
+
+    [Fact]
+    public void The_numbers_of_a_manufacturer_are_worded_for_the_log_by_what_they_are_and_only_those_that_are_given()
+    {
+        new ItemNumbers("EC2DA", "M-1", "S-1", "D-1", "P-1", "T-1", "A-1").Describe().ShouldBe("part EC2DA; model M-1; serial S-1; drawing D-1; position P-1; tag T-1; assembly A-1");
+        new ItemNumbers(PartNumber: "EC2DA").Describe().ShouldBe("part EC2DA");
+        new ItemNumbers(null, "M-1", TagNumber: "T-1").Describe().ShouldBe("model M-1; tag T-1");
+        ItemNumbers.None.Describe().ShouldBeEmpty();
+        new ItemNumbers(" ", "").IsEmpty.ShouldBeTrue();
+        new ItemNumbers(SerialNumber: "S").IsEmpty.ShouldBeFalse();
     }
 
     [Fact]

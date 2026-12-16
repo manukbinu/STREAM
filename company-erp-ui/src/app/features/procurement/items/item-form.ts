@@ -1,14 +1,13 @@
-import { Component, DestroyRef, Signal, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Signal, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ManufacturerSearch, manufacturerSelectOption, type NewItemRequest } from '@erp/core';
+import { ManufacturerSearch, type NewItemRequest } from '@erp/core';
 import { requiredText, saveRecord, textOrNull, trimmed } from '@erp/core/records';
 import {
   Alert,
   FormGrid,
   FormModal,
   FormSpan,
-  MultiSelect,
   PERMISSION_CHECKER,
   Select,
   Switch,
@@ -31,6 +30,8 @@ import { ITEM_START } from './item-start';
 import { ItemSupplierRows } from './item-supplier-rows';
 import { ItemSuppliers } from './item-suppliers';
 import { ItemsApi } from './items-api';
+import { ManufacturerNumbers } from './manufacturer-numbers';
+import { lineValue, linesOfManufacturers, manufacturerLinesFrom, placeManufacturerErrors, sentLines, type ManufacturerLines } from './manufacturer-lines';
 
 /** Letters, digits, hyphens and underscores: what an item ID may be, as the server judges it. */
 const ITEM_ID = /^[A-Za-z0-9_-]+$/;
@@ -45,13 +46,11 @@ const DETAIL_FIELDS = [
   'mainGroupId',
   'subGroupId',
   'unitId',
-  'manufacturerIds',
-  'manufacturerPartNumber',
 ] as const;
 const SUPPLIER_FIELDS = ['suppliers'] as const;
 
-/** The parts of the form that are tables: what the server says about one of them is said above the form. (The suppliers' table says it itself, above the table.) */
-const TABLES = ['customerCodes'] as const;
+/** The parts of the form that are tables: what the server says about one of them as a whole is said above the form. (The suppliers' table says it itself, above the table.) */
+const TABLES = ['customerCodes', 'manufacturers'] as const;
 
 /** What a dropdown offers, and the one the item already has even if it is no longer offered. */
 function withHeld(offered: readonly SelectOption<number>[], id: number | null | undefined, label: string | null | undefined): readonly SelectOption<number>[] {
@@ -101,21 +100,22 @@ function besideTheSuppliers<T>(result: FormSaveResult<T>): FormSaveResult<T> {
 const sameIds = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 /**
- * An item: its ID, name, specification, main group and sub group, unit of measure, manufacturers (any number of them) and part number on the first of three tabs, then the numbers
- * its customers call it by, then the suppliers named for it. A supplier is shown by its ID and never by its name.
+ * An item: its ID, name, specification, main group and sub group and unit of measure on the first of four tabs, then its manufacturers with the numbers each gives it, then the
+ * numbers its customers call it by, then the suppliers named for it. A supplier is shown by its ID and never by its name.
  *
- * The manufacturers are one box that asks the server as the person types, as the Supplier window's "Manufacturers it deals in" does. An item may have a hundred and more (an approved vendor
- * list names many), and what is sent is the whole list: as it was loaded when the person changed nothing there.
+ * The manufacturers are a table of lines, a manufacturer and the numbers it gives the item on each (part, model, serial and four more), and the table is the twin of the customers'
+ * (`erp-manufacturer-numbers`). Every cell is a control of the form's own `manufacturers` array, so a line is checked, marked and focused like any field. An item may have a hundred and more manufacturers (an approved vendor list names many),
+ * and what is sent is the whole list: as it was loaded when the person changed nothing there, and without the lines that were added and left empty.
  *
  * The groups are two dropdowns, as the product groups are listed: the main group, then the sub groups of that main group. What is saved is the one group the item is listed under,
  * the sub group, or the main group when the person chose no sub group (the third level of the product groups is the list of the items, so it is never offered).
  *
  * Another screen can open it for an item a customer's file named (`createItem`, docs/adr/0053): it then starts with what the file said (the name, the
- * specification, the unit, the manufacturer, which is the one the file names, and its part number, the customer's number for it), and the rest is for the person to fill in.
+ * specification, the unit, and one line of manufacturers: the one the file names, with its part number, the customer's number for it), and the rest is for the person to fill in.
  */
 @Component({
   selector: 'erp-item-form',
-  imports: [ReactiveFormsModule, Alert, CustomerNumbers, FormGrid, FormModal, FormSpan, ItemSupplierRows, ItemSuppliers, MultiSelect, Select, Switch, Tab, TabContent, Tabs, TextInput, Textarea],
+  imports: [ReactiveFormsModule, Alert, CustomerNumbers, FormGrid, FormModal, FormSpan, ItemSupplierRows, ItemSuppliers, ManufacturerNumbers, Select, Switch, Tab, TabContent, Tabs, TextInput, Textarea],
   templateUrl: './item-form.html',
   styleUrl: './item-form.scss',
 })
@@ -123,7 +123,7 @@ export class ItemForm {
   private readonly api = inject(ItemsApi);
   private readonly permissions = inject(PERMISSION_CHECKER);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly manufacturers = inject(ManufacturerSearch);
+  private readonly manufacturerSearch = inject(ManufacturerSearch);
   /** What a customer's file said of the item, when another screen opened this window for one; otherwise null. */
   private readonly start = inject(ITEM_START, { optional: true });
   protected readonly context = injectRecordModal<ItemDetail, ItemDetail>();
@@ -162,9 +162,8 @@ export class ItemForm {
     mainGroupId: new FormControl<number | null>(null),
     subGroupId: new FormControl<number | null>(null),
     unitId: new FormControl<number | null>(null),
-    /** The manufacturers the item may come from, by id, in the order they were loaded or chosen in. */
-    manufacturerIds: new FormControl<readonly number[]>([], { nonNullable: true }),
-    manufacturerPartNumber: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
+    /** The manufacturers the item may come from, a line each with its part number, in the order they were loaded or added in. */
+    manufacturers: this.startingLines(),
     isActive: new FormControl(true, { nonNullable: true }),
     customerCodes: new FormControl<readonly CustomerPartNumber[]>([], { nonNullable: true }),
     /** The suppliers named for the item, by ID, each with what it is approved for there. */
@@ -175,6 +174,7 @@ export class ItemForm {
   private readonly codesChanged = toSignal(this.form.controls.customerCodes.valueChanges);
   private readonly suppliersChanged = toSignal(this.form.controls.suppliers.valueChanges);
   private readonly formEvents = toSignal(this.form.events);
+  private readonly linesChanged = toSignal(this.form.controls.manufacturers.valueChanges);
 
   /** The main group chosen, which decides what the sub group offers. */
   protected readonly mainGroupId = computed(
@@ -195,8 +195,19 @@ export class ItemForm {
     return control.touched && typeof said === 'string' ? said : null;
   });
 
+  /** How many lines the Manufacturer part numbers tab has, which it says beside its name. */
+  protected readonly lineCount = computed(() => {
+    this.linesChanged();
+    return this.form.controls.manufacturers.length;
+  });
+
   protected readonly detailsInvalid = computed(() => this.anyWrong(DETAIL_FIELDS));
   protected readonly suppliersInvalid = computed(() => this.anyWrong(SUPPLIER_FIELDS));
+  /** The server refused the manufacturers as a whole (one that cannot be chosen, one named twice): no cell is wrong, and the tab says so until the lines are changed. */
+  private readonly manufacturersRefused = signal(false);
+  private readonly manufacturersTable = viewChild(ManufacturerNumbers);
+  /** A cell of the manufacturers' table is saying what is wrong with it (it does once the person has been there or has asked to save), or the server refused them as a whole: the tab says so. */
+  protected readonly manufacturersInvalid = computed(() => this.manufacturersRefused() || (this.manufacturersTable()?.marked() ?? false));
 
   private readonly groups = this.offered(() => this.api.productGroups());
   private readonly units = this.offered(() => this.api.units());
@@ -239,22 +250,8 @@ export class ItemForm {
       this.record?.unit,
     ),
   );
-  /** A company has thousands of manufacturers, so the Manufacturers box asks the server as the person types (by ID, name or other name): the options of its list are whatever the server answers. */
-  protected readonly findManufacturers = this.manufacturers.selectSearch;
-  /** The manufacturer a customer's file started the window with, named as the server calls it once the server has been asked for its id. */
-  private readonly startedWith = signal<readonly SelectOption<number>[]>([]);
-  /** The server has been asked what the manufacturer the window started with is called, and has not answered: the box says it is loading rather than show a bare number. */
-  protected readonly namingStart = signal(false);
   /**
-   * What the manufacturers the form holds are called: the item's own are named by the labels the server wrote with it ("ID · name"), with nothing asked (a view asks for nothing); the
-   * one a customer's file started the window with is asked of the server by its id.
-   */
-  protected readonly heldManufacturers = computed<readonly SelectOption<number>[]>(() => [
-    ...(this.record?.manufacturers ?? []).map((manufacturer) => ({ value: manufacturer.id, label: manufacturer.name })),
-    ...this.startedWith(),
-  ]);
-  /**
-   * Said above the form when the file names a manufacturer that the server could not match to one of the company's, so that the empty box is no surprise. It is either that none
+   * Said above the form when the file names a manufacturer that the server could not match to one of the company's, so that a table with no line is no surprise. It is either that none
    * goes by the name, or that more than one does (two manufacturers that have an ID may share a name), which the server never guesses at: the server is asked for the name to tell which.
    */
   protected readonly manufacturerNote = signal<string | null>(
@@ -279,8 +276,6 @@ export class ItemForm {
         mainGroupId: record.mainGroup?.id ?? null,
         subGroupId: record.subGroup?.id ?? null,
         unitId: record.unitId,
-        manufacturerIds: record.manufacturerIds,
-        manufacturerPartNumber: record.manufacturerPartNumber ?? '',
         isActive: record.isActive,
         customerCodes: record.customerCodes,
         suppliers: record.suppliers,
@@ -293,6 +288,9 @@ export class ItemForm {
     }
 
     this.tellWhetherSeveralGoByTheName();
+
+    // What the server said of the manufacturers as a whole is about the lines as they were: once they change it is old.
+    this.form.controls.manufacturers.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.manufacturersRefused.set(false));
 
     // A sub group belongs to one main group, so choosing another main group leaves the sub group empty. (After the form is filled in: filling it in is not a choice.)
     this.form.controls.mainGroupId.valueChanges
@@ -307,7 +305,7 @@ export class ItemForm {
       return;
     }
 
-    this.manufacturers
+    this.manufacturerSearch
       .search(named)
       .pipe(
         // The server cannot be asked: what is said stays what it was.
@@ -323,38 +321,26 @@ export class ItemForm {
       });
   }
 
-  /**
-   * Starts the form with what the customer's file said of the item. It is the person's to complete, so nothing in it counts as typed yet. A file names one manufacturer: the box starts
-   * with it when one of the company's was found for it, and empty when none was (the note above the form says so).
-   */
+  /** The lines the table starts with: the item's own, or the one the customer's file named, or none. (The lines of a form that is filled in are not a change the person made.) */
+  private startingLines(): ManufacturerLines {
+    if (this.record !== null) {
+      return linesOfManufacturers(this.record.manufacturers);
+    }
+
+    // A file names one manufacturer, with the part number it gives the item (the other numbers are for the person to fill in). Where none of the company's was found for it the
+    // file's number is not kept: it would be a number without a manufacturer to say whose it is, and the note above the form says what the file named.
+    const start = this.start;
+    return manufacturerLinesFrom(start !== null && start.manufacturerId !== null ? [lineValue(start.manufacturerId, { partNumber: start.manufacturerPartNumber })] : []);
+  }
+
+  /** Starts the form with what the customer's file said of the item. It is the person's to complete, so nothing in it counts as typed yet. */
   private startWith(start: NewItemRequest): void {
     this.form.patchValue({
       name: start.name,
       specification: start.specification ?? '',
       unitId: start.unitId,
-      manufacturerIds: start.manufacturerId === null ? [] : [start.manufacturerId],
-      manufacturerPartNumber: start.manufacturerPartNumber ?? '',
       customerCodes: start.customerNumber === null ? [] : [{ id: null, ...start.customerNumber }],
     });
-
-    if (start.manufacturerId !== null) {
-      this.nameStartedManufacturer(start.manufacturerId);
-    }
-  }
-
-  /** Asks the server what the manufacturer the file started the window with is called. Where it cannot say, the box shows its id, which can still be seen and taken away. */
-  private nameStartedManufacturer(id: number): void {
-    this.namingStart.set(true);
-    this.manufacturers
-      .byIds([id])
-      .pipe(
-        catchError(() => of([])),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((found) => {
-        this.startedWith.set(found.map(manufacturerSelectOption));
-        this.namingStart.set(false);
-      });
   }
 
   protected setCustomerCodes(codes: readonly CustomerPartNumber[]): void {
@@ -367,11 +353,13 @@ export class ItemForm {
     this.form.controls.suppliers.markAsDirty();
   }
 
-  /** The item is saved: who is asked about it is read again, and after Save and New the form starts over on its first tab with the next ID. */
+  /** The item is saved: who is asked about it is read again, and after Save and New the form starts over on its first tab with the next ID and no manufacturer. */
   protected onSaved(): void {
     this.reloads.update((count) => count + 1);
     if (this.context.mode === 'create') {
       this.tab.set('details');
+      // Resetting the form empties the controls of its lines and leaves the lines: the table starts over with none.
+      this.form.controls.manufacturers.clear();
       // The form is reset just after this: the number goes in once it has been.
       queueMicrotask(() => this.proposeCode());
     }
@@ -406,7 +394,9 @@ export class ItemForm {
 
   protected readonly save = async (value: ReturnType<typeof this.form.getRawValue>): Promise<FormSaveResult<ItemDetail>> => {
     // The lists are always sent whole (the customers' part numbers, the manufacturers, the suppliers and what each is approved for): left out, the server keeps the ones it has, and an empty one
-    // takes them all away. The manufacturers go as they were loaded when the person changed nothing there.
+    // takes them all away. The manufacturers go as they were loaded when the person changed nothing there, less the lines that were added and left empty.
+    this.manufacturersRefused.set(false);
+    const lines = sentLines(value.manufacturers);
     const input: ItemInput = {
       code: value.code.trim(),
       productGroupCode: textOrNull(value.productGroupCode),
@@ -415,8 +405,7 @@ export class ItemForm {
       specification: textOrNull(value.specification),
       productGroupId: value.subGroupId ?? value.mainGroupId,
       unitId: value.unitId,
-      manufacturerIds: value.manufacturerIds,
-      manufacturerPartNumber: textOrNull(value.manufacturerPartNumber),
+      manufacturers: lines.inputs,
       isActive: value.isActive,
       customerCodes: value.customerCodes.map(({ customerId, materialNumber }) => ({ customerId, materialNumber })),
       suppliers: value.suppliers.map((supplier) => ({
@@ -432,12 +421,19 @@ export class ItemForm {
         : this.api.update(record.id, { ...input, version: record.version }),
       {
         'item.code_taken': 'code',
-        'item.manufacturer_unavailable': 'manufacturerIds',
+        'item.manufacturer_unavailable': 'manufacturers',
+        'item.manufacturer_duplicate': 'manufacturers',
         'item.approval_manufacturer_not_dealt': 'suppliers',
       },
     );
-    const said = sayAboveTheForm(besideTheGroup(besideTheSuppliers(result), value.subGroupId === null ? 'mainGroupId' : 'subGroupId'), TABLES);
-    if (!said.ok && said.fieldErrors?.['suppliers'] !== undefined) {
+    // What the server says of a line goes beside its cell (the lines it was sent are not the rows of the table, which has the empty ones too); of the lines as a whole, above the form.
+    const placed = placeManufacturerErrors(result, lines.positions);
+    const said = sayAboveTheForm(besideTheGroup(besideTheSuppliers(placed), value.subGroupId === null ? 'mainGroupId' : 'subGroupId'), TABLES);
+    if (!placed.ok && placed.fieldErrors?.['manufacturers'] !== undefined) {
+      // The words are above the form, whichever tab is shown, and the lines they are about are on a tab of their own: the person is taken there. (A cell the server marks is reached by the focus.)
+      this.manufacturersRefused.set(true);
+      this.tab.set('manufacturers');
+    } else if (!said.ok && said.fieldErrors?.['suppliers'] !== undefined) {
       // Their table is on the tab that is not shown: the person is taken there.
       this.tab.set('suppliers');
     }

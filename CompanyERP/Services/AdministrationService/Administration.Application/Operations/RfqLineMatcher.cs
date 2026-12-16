@@ -194,19 +194,19 @@ internal sealed class RfqLineMatcher(IAdministrationDb db)
         }
 
         var parts = asked.Select(index => ProcurementText.Tidy(lines[index].PartNumber)!.ToLowerInvariant()).Distinct().ToList();
-        // An item is one of the manufacturer's when the manufacturer is among its own (an item may have several), and it has the part number.
-        var ofMakers = db.ItemManufacturers.Where(link => makerIds.Contains(link.ManufacturerId)).Select(link => link.ItemId);
-        var items = await db.Items.AsNoTracking()
-            .Where(item => ofMakers.Contains(item.Id) && item.ManufacturerPartNumber != null && parts.Contains(SqlText.Lower(item.ManufacturerPartNumber)))
-            .Select(item => new { item.Id, item.IsActive, item.ManufacturerPartNumber })
-            .ToListAsync(cancellationToken);
-        var itemIds = items.Select(item => item.Id).ToList();
-        var makersOfItem = (await db.ItemManufacturers.AsNoTracking()
-                .Where(link => itemIds.Contains(link.ItemId) && makerIds.Contains(link.ManufacturerId))
-                .Select(link => new { link.ItemId, link.ManufacturerId })
+        // An item is one of the manufacturer's when the manufacturer is among its own (an item may have several) and gives it the part number: the number is the manufacturer's own for the item.
+        var links = (await db.ItemManufacturers.AsNoTracking()
+                .Where(link => makerIds.Contains(link.ManufacturerId) && link.PartNumber != null && parts.Contains(SqlText.Lower(link.PartNumber)))
+                .Select(link => new { link.ItemId, link.ManufacturerId, link.PartNumber })
                 .ToListAsync(cancellationToken))
-            .GroupBy(link => link.ItemId)
-            .ToDictionary(group => group.Key, group => group.Select(link => link.ManufacturerId).ToHashSet());
+            .Select(link => (link.ItemId, link.ManufacturerId, Part: ProcurementText.Normalize(link.PartNumber)))
+            .ToList();
+        var itemIds = links.Select(link => link.ItemId).Distinct().ToList();
+        var items = (await db.Items.AsNoTracking()
+                .Where(item => itemIds.Contains(item.Id))
+                .Select(item => new { item.Id, item.IsActive })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(item => item.Id, item => item.IsActive);
 
         foreach (var index in asked)
         {
@@ -217,9 +217,11 @@ internal sealed class RfqLineMatcher(IAdministrationDb db)
                 continue;
             }
 
-            var hits = items
-                .Where(item => makersOfItem.TryGetValue(item.Id, out var held) && maker.Any(held.Contains) && ProcurementText.Normalize(item.ManufacturerPartNumber) == part)
-                .Select(item => new ItemHit(part, item.Id, item.IsActive))
+            var hits = links
+                .Where(link => maker.Contains(link.ManufacturerId) && link.Part == part && items.ContainsKey(link.ItemId))
+                .Select(link => link.ItemId)
+                .Distinct()
+                .Select(itemId => new ItemHit(part, itemId, items[itemId]))
                 .ToList();
             if (hits.Count > 0)
             {

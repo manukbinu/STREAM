@@ -33,21 +33,29 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
         var currentId = current?.Id ?? 0;
         return await CustomerCodeRefusalAsync(input.CustomerCodes, currentId, cancellationToken)
             ?? await SupplierRefusalAsync(NamedSuppliers(input), currentId, cancellationToken)
-            ?? await ManufacturerRefusalAsync(input.ManufacturerIds, currentId, cancellationToken);
+            ?? await ManufacturerRefusalAsync(input.Manufacturers, currentId, cancellationToken);
     }
 
-    /// <summary>A manufacturer that is new on the item's list must exist and be switched on; one the item has already may stay, even if it has since been switched off.</summary>
-    private async Task<Error?> ManufacturerRefusalAsync(IReadOnlyList<long>? manufacturers, long currentId, CancellationToken cancellationToken)
+    /// <summary>
+    /// A manufacturer is listed once. One that is new on the item's list must exist and be switched on; one the item has already may stay, even if it has since been switched off.
+    /// </summary>
+    private async Task<Error?> ManufacturerRefusalAsync(IReadOnlyList<ItemManufacturerInput>? manufacturers, long currentId, CancellationToken cancellationToken)
     {
         if (manufacturers is null)
         {
             return null;
         }
 
+        var wanted = manufacturers.Select(row => row.ManufacturerId!.Value).ToList();
+        if (wanted.Distinct().Count() != wanted.Count)
+        {
+            return ProcurementErrors.OnField("item.manufacturer_duplicate", "manufacturers", "A manufacturer is listed twice.");
+        }
+
         var held = await db.ItemManufacturers.Where(link => link.ItemId == currentId).Select(link => link.ManufacturerId).ToListAsync(cancellationToken);
-        var added = manufacturers.Distinct().Where(manufacturer => !held.Contains(manufacturer)).ToList();
+        var added = wanted.Where(manufacturer => !held.Contains(manufacturer)).ToList();
         return added.Count > 0 && await db.Manufacturers.CountAsync(candidate => added.Contains(candidate.Id) && candidate.IsActive, cancellationToken) != added.Count
-            ? ProcurementErrors.OnField("item.manufacturer_unavailable", "manufacturerIds", "Some of these manufacturers cannot be chosen.")
+            ? ProcurementErrors.OnField("item.manufacturer_unavailable", "manufacturers", "Some of these manufacturers cannot be chosen.")
             : null;
     }
 
@@ -247,38 +255,49 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             await ApplySuppliersAsync(item, suppliers, change, cancellationToken);
         }
 
-        if (input.ManufacturerIds is { } manufacturers)
+        if (input.Manufacturers is { } manufacturers)
         {
-            await ApplyManufacturersAsync(item, [.. manufacturers.Distinct()], change, cancellationToken);
+            await ApplyManufacturersAsync(item, manufacturers, change, cancellationToken);
         }
 
         return change;
     }
 
-    /// <summary>Makes the manufacturers of the item what the form says. The log names them by their IDs (or by name when they have none).</summary>
-    private async Task ApplyManufacturersAsync(Item item, List<long> wanted, RelatedChange change, CancellationToken cancellationToken)
+    /// <summary>
+    /// Makes the manufacturers of the item, and the numbers each knows it by, what the form says. The log names them by their IDs (or by name when they have none), each followed by its
+    /// numbers when it has any, so that a change of a number is in it too.
+    /// </summary>
+    private async Task ApplyManufacturersAsync(Item item, IReadOnlyList<ItemManufacturerInput> input, RelatedChange change, CancellationToken cancellationToken)
     {
         var id = item.Id;
+        var wanted = input.Select(row => (Manufacturer: row.ManufacturerId!.Value, Numbers: row.ToNumbers().Tidied())).ToList();
+        var numbersWanted = wanted.ToDictionary(row => row.Manufacturer, row => row.Numbers);
         var held = await db.ItemManufacturers.Where(link => link.ItemId == id).ToListAsync(cancellationToken);
-        var removed = held.Where(link => !wanted.Contains(link.ManufacturerId)).ToList();
-        var added = wanted.Where(manufacturer => held.All(link => link.ManufacturerId != manufacturer)).ToList();
-        if (removed.Count == 0 && added.Count == 0)
+        var heldIds = held.Select(link => link.ManufacturerId).ToHashSet();
+        var removed = held.Where(link => !numbersWanted.ContainsKey(link.ManufacturerId)).ToList();
+        var added = wanted.Where(row => !heldIds.Contains(row.Manufacturer)).ToList();
+        var renumbered = held.Where(link => numbersWanted.TryGetValue(link.ManufacturerId, out var numbers) && link.Numbers != numbers).ToList();
+        if (removed.Count == 0 && added.Count == 0 && renumbered.Count == 0)
         {
             return;
         }
 
+        var before = held.Select(link => (link.ManufacturerId, link.Numbers)).ToList();
         db.ItemManufacturers.RemoveRange(removed);
-        foreach (var manufacturer in added)
+        foreach (var link in renumbered)
         {
-            db.ItemManufacturers.Add(ItemManufacturer.Create(item, manufacturer));
+            link.SetNumbers(numbersWanted[link.ManufacturerId]);
         }
 
-        var codes = await ManufacturerIdsOfAsync(held.Select(link => (long?)link.ManufacturerId).Concat(added.Select(manufacturer => (long?)manufacturer)), cancellationToken);
-        string Code(long manufacturer) => codes.GetValueOrDefault(manufacturer, "?");
-        change.Add(
-            "manufacturers",
-            held.Select(link => Code(link.ManufacturerId)).Order(StringComparer.Ordinal).ToList(),
-            held.Where(link => !removed.Contains(link)).Select(link => link.ManufacturerId).Concat(added).Select(Code).Order(StringComparer.Ordinal).ToList());
+        foreach (var row in added)
+        {
+            db.ItemManufacturers.Add(ItemManufacturer.Create(item, row.Manufacturer, row.Numbers));
+        }
+
+        var codes = await ManufacturerIdsOfAsync(before.Select(link => (long?)link.ManufacturerId).Concat(added.Select(row => (long?)row.Manufacturer)), cancellationToken);
+        string Describe(long manufacturer, ItemNumbers numbers) => codes.GetValueOrDefault(manufacturer, "?") + (numbers.IsEmpty ? string.Empty : $": {numbers.Describe()}");
+        var after = wanted.Select(row => Describe(row.Manufacturer, row.Numbers)).Order(StringComparer.Ordinal).ToList();
+        change.Add("manufacturers", before.Select(link => Describe(link.ManufacturerId, link.Numbers)).Order(StringComparer.Ordinal).ToList(), after);
     }
 
     private async Task ApplyCustomerCodesAsync(Item item, IReadOnlyList<ItemCustomerCodeInput> codes, RelatedChange change, CancellationToken cancellationToken)

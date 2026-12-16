@@ -23,7 +23,11 @@ export interface ItemSummary {
    * many for an item (a hundred and more), so a list never draws them all: see `makersCell`.
    */
   readonly manufacturers: readonly string[];
-  readonly manufacturerPartNumber: string | null;
+  /**
+   * The manufacturer part numbers the item has, each once and none empty (every manufacturer gives the item a number of its own, so an item has as many as it has manufacturers with one). The
+   * list does not draw them, nor the other numbers a manufacturer gives the item: they are what a search finds the item by, and a deleted item says its part numbers.
+   */
+  readonly partNumbers: readonly string[];
   readonly isActive: boolean;
   readonly isDeleted: boolean;
   readonly version: number;
@@ -76,11 +80,38 @@ export interface ItemSupplierDetail extends ItemSupplier {
   readonly approvals: readonly ApprovalDetail[];
 }
 
-/** A manufacturer the item may come from: its id and its label ("ID · name", or the name alone when it has no ID). */
-export interface ItemManufacturer {
+/**
+ * The numbers a manufacturer gives an item, each a cell of its line in the Manufacturer part numbers table. They are defined here, once: the table draws a column for each, in this
+ * order and with these words, a line is empty when none of them has anything in it, and the form sends each by its key (which is what the server calls it, and what it names a field
+ * of a line by). Each is text of at most `max` characters, and the server takes a blank for none. Adding one, or calling one something else, is a line of this list, and of the server.
+ */
+export const MANUFACTURER_NUMBERS = [
+  { key: 'partNumber', label: 'Part number', max: 100 },
+  { key: 'modelNumber', label: 'Model number', max: 100 },
+  { key: 'serialNumber', label: 'Serial number', max: 100 },
+  { key: 'drawingNumber', label: 'Drawing number', max: 100 },
+  { key: 'positionNumber', label: 'Position number', max: 100 },
+  { key: 'tagNumber', label: 'Tag number', max: 100 },
+  { key: 'assemblyNumber', label: 'Assembly number', max: 100 },
+] as const satisfies readonly { readonly key: string; readonly label: string; readonly max: number }[];
+
+/** What a number of a manufacturer is called in what is sent and received. */
+export type ManufacturerNumberKey = (typeof MANUFACTURER_NUMBERS)[number]['key'];
+
+/** The seven numbers of one line, each held as `T`: text or none as the server says them, text alone in the form, which holds nothing as the empty text. */
+export type ManufacturerNumberValues<T = string | null> = Readonly<Record<ManufacturerNumberKey, T>>;
+
+/**
+ * A manufacturer the item may come from, with the numbers it gives the item: its id, its label ("ID · name", or the name alone when it has no ID) and each of its numbers, which are its
+ * own (null when the item has none of that kind for it). An item has one line for each of its manufacturers.
+ */
+export interface ItemManufacturer extends ManufacturerNumberValues {
   readonly id: number;
   readonly name: string;
 }
+
+/** The most manufacturers an item has: the server refuses more, so the window does not offer another line past it. */
+export const MAX_MANUFACTURERS_PER_ITEM = 500;
 
 /** An item with everything that belongs to it. */
 export interface ItemDetail {
@@ -98,11 +129,11 @@ export interface ItemDetail {
   readonly unitId: number | null;
   /** The code of the unit of measure. */
   readonly unit: string | null;
-  /** The ids of the manufacturers the item may come from, in the order of their names: the whole list, which the form sends back as it is. */
-  readonly manufacturerIds: readonly number[];
-  /** The same manufacturers, each with the label the server wrote for it, whether or not it is still offered, so that the window can name what the item has with nothing asked. */
+  /**
+   * The manufacturers the item may come from, one line each, in the order of their labels: each with its id, the label the server wrote for it (whether or not it is still offered, so that
+   * the window can name what the item has with nothing asked) and the part number it gives the item. The whole list, which the form sends back as it is.
+   */
   readonly manufacturers: readonly ItemManufacturer[];
-  readonly manufacturerPartNumber: string | null;
   readonly isActive: boolean;
   readonly customerCodes: readonly CustomerPartNumber[];
   readonly suppliers: readonly ItemSupplierDetail[];
@@ -124,6 +155,11 @@ export interface ItemSupplierInput {
   readonly approvals: readonly ItemApprovalInput[];
 }
 
+/** What the form sends for one line of the manufacturers: the manufacturer, and each number it gives the item (none when the person typed none of that kind). */
+export interface ItemManufacturerInput extends ManufacturerNumberValues {
+  readonly manufacturerId: number | null;
+}
+
 /** What the form sends. The customers' part numbers, the manufacturers and the suppliers are the whole lists: a row that is left out is removed. */
 export interface ItemInput {
   readonly code: string;
@@ -136,11 +172,10 @@ export interface ItemInput {
   readonly productGroupId: number | null;
   readonly unitId: number | null;
   /**
-   * The manufacturers the item may come from: the whole list. The server leaves the item's list as it is when this is left out (null) and takes them all away when it is empty,
-   * so the form always sends the list it holds (as it was loaded, when the person changed nothing there).
+   * The manufacturers the item may come from, each with its numbers: the whole list, one line for each manufacturer. The server leaves the item's lines as they are when this is
+   * left out (null) and takes them all away when it is empty, so the form always sends the list it holds (as it was loaded, when the person changed nothing there).
    */
-  readonly manufacturerIds: readonly number[] | null;
-  readonly manufacturerPartNumber: string | null;
+  readonly manufacturers: readonly ItemManufacturerInput[] | null;
   readonly isActive: boolean;
   readonly customerCodes: readonly { readonly customerId: number; readonly materialNumber: string }[];
   /** The suppliers named for the item, each with what it is approved for: the whole list, always sent. (The plain list of ids, `supplierIds`, is not sent any more: `suppliers` would win over it.) */

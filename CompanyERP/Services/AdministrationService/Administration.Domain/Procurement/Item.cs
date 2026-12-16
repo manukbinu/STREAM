@@ -12,7 +12,6 @@ public sealed record ItemProfile(
     string? Specification = null,
     long? ProductGroupId = null,
     long? UnitId = null,
-    string? ManufacturerPartNumber = null,
     string? ProductGroupCode = null,
     string? AdnocMaterialNumber = null);
 
@@ -27,7 +26,6 @@ public sealed class Item : ProcurementEntry
 {
     public const int MaxName = 200;
     public const int MaxSpecification = 4000;
-    public const int MaxPartNumber = 100;
     public const int MaxProductGroupCode = 30;
     public const int MaxAdnocMaterialNumber = 100;
 
@@ -63,9 +61,6 @@ public sealed class Item : ProcurementEntry
 
     public long? UnitId { get; private set; }
 
-    /// <summary>The number the manufacturer gives the item (EC2DA).</summary>
-    public string? ManufacturerPartNumber { get; private set; }
-
     /// <summary>Goes up when only the customers' material numbers or the suppliers change, so that the row's version moves with them.</summary>
     [OperationalData]
     public int Revision { get; private set; }
@@ -88,7 +83,6 @@ public sealed class Item : ProcurementEntry
         var code = OrgText.CleanRequired(profile.Code);
         var name = ProcurementText.TidyRequired(profile.Name);
         var specification = OrgText.Clean(profile.Specification);
-        var partNumber = ProcurementText.Tidy(profile.ManufacturerPartNumber);
         var groupCode = ProcurementText.Tidy(profile.ProductGroupCode);
         var adnocNumber = ProcurementText.Tidy(profile.AdnocMaterialNumber);
 
@@ -117,11 +111,6 @@ public sealed class Item : ProcurementEntry
             throw new DomainException("item.invalid_adnoc_material_number", $"The ADNOC material number can have at most {MaxAdnocMaterialNumber} characters.");
         }
 
-        if (partNumber is { Length: > MaxPartNumber })
-        {
-            throw new DomainException("item.invalid_part_number", $"The manufacturer part number can have at most {MaxPartNumber} characters.");
-        }
-
         Code = code;
         NormalizedCode = OrgText.NormalizeCode(code);
         ProductGroupCode = groupCode;
@@ -130,7 +119,6 @@ public sealed class Item : ProcurementEntry
         Specification = specification;
         ProductGroupId = profile.ProductGroupId;
         UnitId = profile.UnitId;
-        ManufacturerPartNumber = partNumber;
     }
 
     /// <summary>Says in the log what changed among the rows that belong to the item, and moves its version.</summary>
@@ -194,12 +182,15 @@ public sealed class ItemSupplier : CompanyEntity
 }
 
 /// <summary>
-/// That an item may come from a manufacturer: one of the manufacturers of the item (an approved vendor list names several for most items). It is the item's own list, apart from what each
-/// supplier is approved for. Changes are logged as changes of the item.
+/// That an item may come from a manufacturer: one of the manufacturers of the item (an approved vendor list names several for most items), with the numbers that manufacturer knows the item
+/// by (<see cref="ItemNumbers"/>: its part number, and the model, serial, drawing, position, tag and assembly numbers). It is the item's own list, apart from what each supplier is approved
+/// for. Changes are logged as changes of the item.
 /// </summary>
 [NotAudited]
 public sealed class ItemManufacturer : CompanyEntity
 {
+    public const int MaxNumber = ItemNumbers.Max;
+
     private ItemManufacturer()
     {
     }
@@ -208,10 +199,47 @@ public sealed class ItemManufacturer : CompanyEntity
 
     public long ManufacturerId { get; private set; }
 
-    public static ItemManufacturer Create(Item item, long manufacturerId) => new() { ItemId = item.Id, CompanyId = item.CompanyId, ManufacturerId = manufacturerId };
+    /// <summary>The number this manufacturer gives the item (EC2DA). Each manufacturer of an item has its own. It may be empty, as each of the numbers below.</summary>
+    public string? PartNumber { get; private set; }
 
-    /// <summary>A link made from the two ids alone, for loading many at once (see <see cref="ItemSupplier.Link"/>).</summary>
+    public string? ModelNumber { get; private set; }
+
+    public string? SerialNumber { get; private set; }
+
+    public string? DrawingNumber { get; private set; }
+
+    public string? PositionNumber { get; private set; }
+
+    public string? TagNumber { get; private set; }
+
+    public string? AssemblyNumber { get; private set; }
+
+    /// <summary>All of its numbers together.</summary>
+    public ItemNumbers Numbers => new(PartNumber, ModelNumber, SerialNumber, DrawingNumber, PositionNumber, TagNumber, AssemblyNumber);
+
+    /// <exception cref="DomainException">A number is too long. The validators judge it first.</exception>
+    public static ItemManufacturer Create(Item item, long manufacturerId, ItemNumbers? numbers = null)
+    {
+        var link = new ItemManufacturer { ItemId = item.Id, CompanyId = item.CompanyId, ManufacturerId = manufacturerId };
+        link.SetNumbers(numbers ?? ItemNumbers.None);
+        return link;
+    }
+
+    /// <summary>A link made from the two ids alone, for loading many at once (see <see cref="ItemSupplier.Link"/>). It has no numbers.</summary>
     public static ItemManufacturer Link(long itemId, long manufacturerId) => new() { ItemId = itemId, ManufacturerId = manufacturerId };
+
+    /// <exception cref="DomainException">A number is too long.</exception>
+    public void SetNumbers(ItemNumbers numbers)
+    {
+        var clean = numbers.Checked();
+        PartNumber = clean.PartNumber;
+        ModelNumber = clean.ModelNumber;
+        SerialNumber = clean.SerialNumber;
+        DrawingNumber = clean.DrawingNumber;
+        PositionNumber = clean.PositionNumber;
+        TagNumber = clean.TagNumber;
+        AssemblyNumber = clean.AssemblyNumber;
+    }
 }
 
 /// <summary>

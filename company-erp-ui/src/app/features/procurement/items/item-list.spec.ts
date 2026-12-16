@@ -26,7 +26,7 @@ const item = (id: number, overrides: Partial<ItemSummary> = {}): ItemSummary => 
   unitId: 2,
   unit: 'PCS',
   manufacturers: ['Acme Fasteners'],
-  manufacturerPartNumber: `AF-${id}00`,
+  partNumbers: [`AF-${id}00`],
   isActive: true,
   isDeleted: false,
   version: 1,
@@ -63,7 +63,7 @@ describe('ItemList', () => {
               subGroup: null,
               unit: null,
               manufacturers: [],
-              manufacturerPartNumber: null,
+              partNumbers: [],
             }),
           ]),
         ),
@@ -130,7 +130,7 @@ describe('ItemList', () => {
     return page;
   }
 
-  it('lists each item with its ID, name, main group, sub group, unit, manufacturers, part number and status', async () => {
+  it('lists each item with its ID, name, main group, sub group, unit, manufacturers and status', async () => {
     const { element } = await loaded();
 
     expect(headingText(element)).toBe('Items');
@@ -141,7 +141,6 @@ describe('ItemList', () => {
       '1210 — Bolts',
       'PCS',
       'Acme Fasteners',
-      'AF-100',
       'Active',
       'Inactive',
     ]) {
@@ -157,10 +156,19 @@ describe('ItemList', () => {
         'Sub group',
         'Unit',
         'Manufacturers',
-        'Manufacturer part no.',
         'Status',
       ]),
     );
+  });
+
+  it('has no column of manufacturer part numbers: an item has one for each of its manufacturers, and they are in its window, on the tab of their own', async () => {
+    const { element } = await loaded();
+
+    const headings = [...element.querySelectorAll('thead th')].map((heading) => textOf(heading));
+    expect(headings.some((heading) => /part no|part number/i.test(heading))).toBe(false);
+    // What the row says of them is what the search finds the item by, and it is not drawn.
+    expect(textOf(element)).not.toContain('AF-100');
+    expect(textOf(element)).not.toContain('AF-200');
   });
 
   it('asks for the first page by ID, of every item that is not deleted', async () => {
@@ -170,21 +178,26 @@ describe('ItemList', () => {
   });
 
   it('asks the server to search and to filter by status, as the address says', async () => {
-    const { element } = await open('/items?q=bolt&status=inactive&sort=manufacturerPartNumber:desc&page=2&pageSize=50');
+    const { element } = await open('/items?q=bolt&status=inactive&sort=name:desc&page=2&pageSize=50');
     await vi.waitFor(() => expect(textOf(element)).toContain('Item 1'));
 
-    expect(list.mock.calls[0][0]).toEqual({ page: 2, pageSize: 50, sortBy: 'manufacturerPartNumber', sortDirection: 'desc', search: 'bolt', status: 'inactive' });
+    expect(list.mock.calls[0][0]).toEqual({ page: 2, pageSize: 50, sortBy: 'name', sortDirection: 'desc', search: 'bolt', status: 'inactive' });
   });
 
-  it('can be sorted by ID, name, manufacturer part number and status', async () => {
+  it('does not sort by the manufacturer part number any more: an address that asks for it is sorted by ID, as one that asks for anything else it cannot do', async () => {
+    const { element } = await open('/items?sort=manufacturerPartNumber:desc');
+    await vi.waitFor(() => expect(textOf(element)).toContain('Item 1'));
+
+    expect(list.mock.calls[0][0]).toMatchObject({ sortBy: 'code', sortDirection: 'asc' });
+  });
+
+  it('can be sorted by ID, name and status', async () => {
     const { element } = await loaded();
 
     const sortable = [...element.querySelectorAll('th')]
       .filter((heading) => heading.hasAttribute('aria-sort') || heading.querySelector('button'))
       .map((heading) => heading.textContent?.trim());
-    expect(sortable).toEqual(
-      expect.arrayContaining(['Item ID', 'Name', 'Manufacturer part no.', 'Status']),
-    );
+    expect(sortable).toEqual(expect.arrayContaining(['Item ID', 'Name', 'Status']));
     expect(sortable).not.toContain('Main group');
     expect(sortable).not.toContain('Sub group');
     // An item has many manufacturers, so there is no one to sort by.

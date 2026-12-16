@@ -19,7 +19,7 @@ public sealed record ItemSummary(
     long? UnitId,
     string? Unit,
     IReadOnlyList<string> Manufacturers,
-    string? ManufacturerPartNumber,
+    IReadOnlyList<string> PartNumbers,
     bool IsActive,
     bool IsDeleted,
     uint Version);
@@ -39,8 +39,20 @@ public sealed record ItemApprovalDetail(long? ManufacturerId, string? Manufactur
 /// <summary>A supplier named for the item, by its ID and nothing else, with what it is approved for on the item.</summary>
 public sealed record ItemNamedSupplierDetail(long Id, string Code, IReadOnlyList<ItemApprovalDetail> Approvals);
 
-/// <summary>A manufacturer the item may come from, by its label ("29010420 · NORTHWIND CONTROLS CORP.") whether or not it is still offered, so that the window can name what the item has.</summary>
-public sealed record ItemManufacturerDetail(long Id, string Name);
+/// <summary>
+/// A manufacturer the item may come from, by its label ("29010420 · NORTHWIND CONTROLS CORP.") whether or not it is still offered, so that the window can name what the item has, with the
+/// numbers that manufacturer knows the item by (each may be empty). <c>Id</c> is the manufacturer's.
+/// </summary>
+public sealed record ItemManufacturerDetail(
+    long Id,
+    string Name,
+    string? PartNumber,
+    string? ModelNumber,
+    string? SerialNumber,
+    string? DrawingNumber,
+    string? PositionNumber,
+    string? TagNumber,
+    string? AssemblyNumber);
 
 /// <summary>
 /// The suppliers an enquiry for an item goes to, and where they were found: <c>item</c> (the item names them), <c>manufacturer</c> (the item names none, so the ones that deal
@@ -62,9 +74,7 @@ public sealed record ItemDetail(
     ProductGroupReference? SubGroup,
     long? UnitId,
     string? Unit,
-    IReadOnlyList<long> ManufacturerIds,
     IReadOnlyList<ItemManufacturerDetail> Manufacturers,
-    string? ManufacturerPartNumber,
     bool IsActive,
     IReadOnlyList<ItemCustomerCodeDetail> CustomerCodes,
     IReadOnlyList<ItemNamedSupplierDetail> Suppliers,
@@ -82,6 +92,28 @@ public sealed record ItemCustomerCodeInput
     public long? CustomerId { get; init; }
 
     public string? MaterialNumber { get; init; }
+}
+
+/// <summary>A manufacturer of the item, and the numbers that manufacturer knows it by (each empty when there is none).</summary>
+public sealed record ItemManufacturerInput
+{
+    public long? ManufacturerId { get; init; }
+
+    public string? PartNumber { get; init; }
+
+    public string? ModelNumber { get; init; }
+
+    public string? SerialNumber { get; init; }
+
+    public string? DrawingNumber { get; init; }
+
+    public string? PositionNumber { get; init; }
+
+    public string? TagNumber { get; init; }
+
+    public string? AssemblyNumber { get; init; }
+
+    internal ItemNumbers ToNumbers() => new(PartNumber, ModelNumber, SerialNumber, DrawingNumber, PositionNumber, TagNumber, AssemblyNumber);
 }
 
 /// <summary>One of the things a supplier is approved for on an item: a manufacturer, or, with none (null), local manufacture.</summary>
@@ -124,11 +156,10 @@ public record ItemInput
     public long? UnitId { get; init; }
 
     /// <summary>
-    /// The manufacturers the item may come from: the whole list, left as it is when it is left out (null); an empty list takes them all away. An approved vendor list names several for most items.
+    /// The manufacturers the item may come from, each with the numbers it knows the item by: the whole list, left as it is when it is left out (null); an empty list takes them all away. An
+    /// approved vendor list names several for most items. A manufacturer is listed once.
     /// </summary>
-    public IReadOnlyList<long>? ManufacturerIds { get; init; }
-
-    public string? ManufacturerPartNumber { get; init; }
+    public IReadOnlyList<ItemManufacturerInput>? Manufacturers { get; init; }
 
     public bool IsActive { get; init; } = true;
 
@@ -206,7 +237,6 @@ internal static class ItemErrors
         input.Specification,
         input.ProductGroupId,
         input.UnitId,
-        input.ManufacturerPartNumber,
         input.ProductGroupCode,
         input.AdnocMaterialNumber);
 }

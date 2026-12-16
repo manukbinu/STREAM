@@ -244,8 +244,8 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
         Specification = line.Specification,
         ProductGroupId = line.NewItem.ProductGroupId,
         UnitId = line.UnitId,
-        ManufacturerIds = line.NewItem.ManufacturerId is { } manufacturer ? [manufacturer] : null,
-        ManufacturerPartNumber = line.PartNumber,
+        // The manufacturer the line names, with the number it gives the item (the line's part number). A part number with no manufacturer to go with has nowhere to be kept on the item.
+        Manufacturers = line.NewItem.ManufacturerId is { } manufacturer ? [new ItemManufacturerInput { ManufacturerId = manufacturer, PartNumber = line.PartNumber }] : null,
         IsActive = true,
         CustomerCodes = ProcurementText.Tidy(line.CustomerMaterialNumber) is { } number
             ? [new ItemCustomerCodeInput { CustomerId = customerId, MaterialNumber = number }]

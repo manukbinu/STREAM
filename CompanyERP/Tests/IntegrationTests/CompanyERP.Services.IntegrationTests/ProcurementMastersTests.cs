@@ -333,8 +333,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
             specification = "FILTER MEDIA :SILICA GEL\nMATERIAL :ALUMINIUM ALLOY",
             productGroupId = sub.Id(),
             unitId = unit.Id(),
-            manufacturerIds = new[] { manufacturer.Id() },
-            manufacturerPartNumber = "EC2DA",
+            manufacturers = new[] { new { manufacturerId = manufacturer.Id(), partNumber = "EC2DA" } },
             customerCodes = new[] { new { customerId = customer.Id(), materialNumber = "120013162014" } },
             supplierIds = new[] { supplier.Id() },
         });
@@ -345,7 +344,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         item.GetProperty("subGroup").StringProperty("number").ShouldBe("1220");
         item.GetProperty("subGroup").StringProperty("description").ShouldBe("Breathers");
         item.StringProperty("unit").ShouldBe("EA");
-        item.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.StringProperty("name")).ShouldBe(["COMEM"]);
+        item.GetProperty("manufacturers").EnumerateArray().Select(maker => (maker.StringProperty("name"), maker.StringProperty("partNumber"))).ShouldBe([("COMEM", "EC2DA")]);
         item.StringProperty("specification").ShouldBe("FILTER MEDIA :SILICA GEL\nMATERIAL :ALUMINIUM ALLOY");
         var number = item.GetProperty("customerCodes").EnumerateArray().Single();
         number.StringProperty("customerCode").ShouldBe(customer.StringProperty("code"));
@@ -376,32 +375,224 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         (await ReadAsync(world, At(Items, item.Id()))).GetProperty("customerCodes").GetArrayLength().ShouldBe(0);
     }
 
+    private static readonly string[] ManufacturerNumberFields = ["partNumber", "modelNumber", "serialNumber", "drawingNumber", "positionNumber", "tagNumber", "assemblyNumber"];
+
+    private static List<(string? Name, string? PartNumber)> Makers(JsonElement item) =>
+        [.. item.GetProperty("manufacturers").EnumerateArray().Select(maker => (maker.StringProperty("name"), maker.StringProperty("partNumber")))];
+
+    /// <summary>The seven numbers of a manufacturer line, in the order of <see cref="ManufacturerNumberFields"/> (null where there is none).</summary>
+    private static List<string?> NumbersOf(JsonElement maker) => [.. ManufacturerNumberFields.Select(field => maker.StringProperty(field))];
+
     [Fact]
-    public async Task An_item_has_several_manufacturers_which_a_save_changes_empties_and_leaves_alone_when_it_leaves_them_out_and_the_list_names_them_all()
+    public async Task An_item_has_several_manufacturers_each_with_the_part_number_it_gives_the_item_which_a_save_changes_empties_and_leaves_alone_when_it_leaves_them_out()
     {
         var world = await SetUpAsync();
         var first = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
         var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
         var third = await CreateAsync(world, Manufacturers, new { name = "Zeta Seals" });
 
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturerIds = new[] { second.Id(), first.Id(), second.Id() } });
-        item.GetProperty("manufacturerIds").EnumerateArray().Select(id => id.GetInt64()).ShouldBe([first.Id(), second.Id()], "each once, in the order of their names");
-        item.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.StringProperty("name")).ShouldBe(["COMEM", "Expo Valves"]);
+        // Each manufacturer has a number of its own for the item (or none), and is listed once, in the order of their names.
+        var item = await CreateAsync(world, Items, new
+        {
+            code = "ITM-1",
+            name = "Breather",
+            manufacturers = new object[] { new { manufacturerId = second.Id(), partNumber = " EX-77 " }, new { manufacturerId = first.Id(), partNumber = "EC2DA" } },
+        });
+        Makers(item).ShouldBe([("COMEM", "EC2DA"), ("Expo Valves", "EX-77")], "each with its own number, tidied, in the order of the names");
+        item.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.Id()).ShouldBe([first.Id(), second.Id()]);
+        item.TryGetProperty("manufacturerIds", out _).ShouldBeFalse("the lines are the one list");
+        item.TryGetProperty("manufacturerPartNumber", out _).ShouldBeFalse("the item has no number of its own any more");
 
-        // The list shows every one of them, and it can be asked for the items of one of them.
+        // The list shows every one of them and their numbers; it can be asked for the items of one of them; what a person types is found in any of the numbers.
         var row = await RowAsync(world, Items, item.Id());
         row.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.GetString()).ShouldBe(["COMEM", "Expo Valves"]);
+        row.GetProperty("partNumbers").EnumerateArray().Select(number => number.GetString()).ShouldBe(["EC2DA", "EX-77"]);
+        row.TryGetProperty("manufacturerPartNumber", out _).ShouldBeFalse();
         (await IdsAsync(world, $"{Items}?manufacturerId={second.Id()}")).ShouldBe([item.Id()]);
         (await IdsAsync(world, $"{Items}?manufacturerId={third.Id()}")).ShouldBeEmpty();
+        (await IdsAsync(world, $"{Items}?search=ex-77")).ShouldBe([item.Id()]);
+        (await IdsAsync(world, $"{Items}?search=ec2da")).ShouldBe([item.Id()]);
+        (await IdsAsync(world, $"{Items}?search=no-such-number")).ShouldBeEmpty();
+        (await IdsAsync(world, $"{Items}/options?search=ex-77")).ShouldBe([item.Id()]);
+        (await IdsAsync(world, $"{Items}/options?search=no-such-number")).ShouldBeEmpty();
 
-        // A save that leaves the list out leaves it as it is; a list is the whole list, and an empty one takes them all away.
+        // A save that leaves the list out leaves it as it is.
         var kept = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather, renamed", version = item.Version() });
-        kept.GetProperty("manufacturers").GetArrayLength().ShouldBe(2);
-        var changed = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather, renamed", manufacturerIds = new[] { first.Id(), third.Id() }, version = kept.Version() });
-        changed.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.StringProperty("name")).ShouldBe(["COMEM", "Zeta Seals"]);
-        var emptied = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather, renamed", manufacturerIds = Array.Empty<long>(), version = changed.Version() });
+        Makers(kept).ShouldBe([("COMEM", "EC2DA"), ("Expo Valves", "EX-77")]);
+
+        // A list is the whole list: one number changes, one manufacturer is taken off, one is added with no number. A blank number is none.
+        var changed = await SaveAsync(world, Items, item.Id(), new
+        {
+            code = "ITM-1",
+            name = "Breather, renamed",
+            manufacturers = new object[] { new { manufacturerId = first.Id(), partNumber = "EC5DA" }, new { manufacturerId = third.Id(), partNumber = "   " } },
+            version = kept.Version(),
+        });
+        Makers(changed).ShouldBe([("COMEM", "EC5DA"), ("Zeta Seals", null)]);
+        (await IdsAsync(world, $"{Items}?search=ex-77")).ShouldBeEmpty("the manufacturer that was taken off took its number with it");
+        (await IdsAsync(world, $"{Items}?search=ec5da")).ShouldBe([item.Id()]);
+
+        // A number can be given to the manufacturer that has none, and taken away again.
+        var numbered = await SaveAsync(world, Items, item.Id(), new
+        {
+            code = "ITM-1",
+            name = "Breather, renamed",
+            manufacturers = new object[] { new { manufacturerId = first.Id(), partNumber = (string?)null }, new { manufacturerId = third.Id(), partNumber = "ZS-1" } },
+            version = changed.Version(),
+        });
+        Makers(numbered).ShouldBe([("COMEM", null), ("Zeta Seals", "ZS-1")]);
+
+        // An empty list takes them all away.
+        var emptied = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather, renamed", manufacturers = Array.Empty<object>(), version = numbered.Version() });
         emptied.GetProperty("manufacturers").GetArrayLength().ShouldBe(0);
-        (await RowAsync(world, Items, item.Id())).GetProperty("manufacturers").GetArrayLength().ShouldBe(0);
+        var after = await RowAsync(world, Items, item.Id());
+        after.GetProperty("manufacturers").GetArrayLength().ShouldBe(0);
+        after.GetProperty("partNumbers").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Each_manufacturer_of_an_item_has_seven_numbers_of_its_own_which_are_tidied_read_back_found_by_search_and_changed_one_at_a_time()
+    {
+        var world = await SetUpAsync();
+        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
+
+        var item = await CreateAsync(world, Items, new
+        {
+            code = "ITM-1",
+            name = "Breather",
+            manufacturers = new object[]
+            {
+                new { manufacturerId = first.Id(), partNumber = "EC2DA", modelNumber = "MOD-1", serialNumber = "SER-1", drawingNumber = "DWG-1", positionNumber = "POS-1", tagNumber = "TAG-1", assemblyNumber = "ASM-1" },
+                new { manufacturerId = second.Id(), partNumber = "EX-77", modelNumber = " MOD  2 ", serialNumber = (string?)null, drawingNumber = "DWG-2", positionNumber = "  ", tagNumber = "TAG-2", assemblyNumber = (string?)null },
+            },
+        });
+        var lines = item.GetProperty("manufacturers").EnumerateArray().ToList();
+        NumbersOf(lines[0]).ShouldBe(["EC2DA", "MOD-1", "SER-1", "DWG-1", "POS-1", "TAG-1", "ASM-1"]);
+        NumbersOf(lines[1]).ShouldBe(["EX-77", "MOD 2", null, "DWG-2", null, "TAG-2", null], "tidied, a blank is none, and each belongs to its own manufacturer");
+
+        // What a person types is found in any of the numbers, in the list and in the picker; the list shows only the part numbers.
+        foreach (var number in new[] { "EC2DA", "mod-1", "ser-1", "dwg-1", "pos-1", "tag-1", "asm-1", "mod 2", "dwg-2", "tag-2" })
+        {
+            (await IdsAsync(world, $"{Items}?search={Uri.EscapeDataString(number)}")).ShouldBe([item.Id()], $"the list finds it by {number}");
+            (await IdsAsync(world, $"{Items}/options?search={Uri.EscapeDataString(number)}")).ShouldBe([item.Id()], $"the picker finds it by {number}");
+        }
+
+        (await IdsAsync(world, $"{Items}?search=ser-2")).ShouldBeEmpty("the second manufacturer has no serial number");
+        (await RowAsync(world, Items, item.Id())).GetProperty("partNumbers").EnumerateArray().Select(number => number.GetString()).ShouldBe(["EC2DA", "EX-77"]);
+
+        // One number of one line changes; the others, and the other line, are as they were.
+        var changed = await SaveAsync(world, Items, item.Id(), new
+        {
+            code = "ITM-1",
+            name = "Breather",
+            manufacturers = new object[]
+            {
+                new { manufacturerId = first.Id(), partNumber = "EC2DA", modelNumber = "MOD-1", serialNumber = "SER-1B", drawingNumber = "DWG-1", positionNumber = "POS-1", tagNumber = "TAG-1", assemblyNumber = "ASM-1" },
+                new { manufacturerId = second.Id(), partNumber = "EX-77", modelNumber = "MOD 2", serialNumber = (string?)null, drawingNumber = "DWG-2", positionNumber = (string?)null, tagNumber = "TAG-2", assemblyNumber = (string?)null },
+            },
+            version = item.Version(),
+        });
+        changed.Version().ShouldNotBe(item.Version(), "a change of one number is a change of the item");
+        var after = changed.GetProperty("manufacturers").EnumerateArray().ToList();
+        NumbersOf(after[0]).ShouldBe(["EC2DA", "MOD-1", "SER-1B", "DWG-1", "POS-1", "TAG-1", "ASM-1"]);
+        NumbersOf(after[1]).ShouldBe(["EX-77", "MOD 2", null, "DWG-2", null, "TAG-2", null]);
+
+        // Saving the same lines again is no change.
+        var same = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", version = changed.Version() });
+        same.Version().ShouldBe(changed.Version());
+
+        // A line that is sent with no numbers has none: the numbers are the line's, and a save is the whole line.
+        var cleared = await SaveAsync(world, Items, item.Id(), new
+        {
+            code = "ITM-1",
+            name = "Breather",
+            manufacturers = new object[] { new { manufacturerId = first.Id() }, new { manufacturerId = second.Id(), tagNumber = "TAG-2" } },
+            version = same.Version(),
+        });
+        var emptied = cleared.GetProperty("manufacturers").EnumerateArray().ToList();
+        NumbersOf(emptied[0]).ShouldBe([null, null, null, null, null, null, null]);
+        NumbersOf(emptied[1]).ShouldBe([null, null, null, null, null, "TAG-2", null]);
+        (await IdsAsync(world, $"{Items}?search=dwg-1")).ShouldBeEmpty("the numbers that were taken away are no longer found");
+        (await IdsAsync(world, $"{Items}?search=tag-2")).ShouldBe([item.Id()]);
+
+        // A manufacturer taken off the item takes its numbers with it.
+        var onlySecond = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", manufacturers = new[] { new { manufacturerId = second.Id(), tagNumber = "TAG-3" } }, version = cleared.Version() });
+        onlySecond.GetProperty("manufacturers").EnumerateArray().Select(NumbersOf).ShouldBe([new List<string?> { null, null, null, null, null, "TAG-3", null }]);
+        (await IdsAsync(world, $"{Items}?search=tag-2")).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_manufacturer_is_listed_once_on_an_item_a_line_needs_a_manufacturer_and_each_number_has_a_limit()
+    {
+        var world = await SetUpAsync();
+        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
+
+        var twice = new object[] { new { manufacturerId = first.Id(), partNumber = "A" }, new { manufacturerId = second.Id() }, new { manufacturerId = first.Id(), partNumber = "B" } };
+        using var duplicated = await world.Person.PostAsync(Items, new { code = "ITM-1", name = "Item", manufacturers = twice }, world.Company, world.Branch);
+        (await duplicated.ProblemAsync(HttpStatusCode.BadRequest, "item.manufacturer_duplicate")).FieldsOf().ShouldBe(["manufacturers"]);
+
+        using var nobody = await world.Person.PostAsync(Items, new { code = "ITM-1", name = "Item", manufacturers = new object[] { new { partNumber = "EC2DA" } } }, world.Company, world.Branch);
+        (await nobody.ProblemAsync(HttpStatusCode.BadRequest, "validation_failed")).FieldsOf().ShouldBe(["manufacturers[0].manufacturerId"]);
+
+        foreach (var field in ManufacturerNumberFields)
+        {
+            var line = new Dictionary<string, object?> { ["manufacturerId"] = first.Id(), [field] = new string('x', 101) };
+            using var tooLong = await world.Person.PostAsync(Items, new { code = "ITM-1", name = "Item", manufacturers = new object[] { line } }, world.Company, world.Branch);
+            (await tooLong.ProblemAsync(HttpStatusCode.BadRequest, "validation_failed")).FieldsOf().ShouldBe([$"manufacturers[0].{field}"], $"a {field} of 101 characters is refused");
+        }
+
+        // The longest number is taken, as it is.
+        var longest = new string('x', 100);
+        var item = await CreateAsync(world, Items, new
+        {
+            code = "ITM-1",
+            name = "Item",
+            manufacturers = new object[] { new { manufacturerId = first.Id(), partNumber = longest, modelNumber = longest, serialNumber = longest, drawingNumber = longest, positionNumber = longest, tagNumber = longest, assemblyNumber = longest } },
+        });
+        Makers(item).ShouldBe([("COMEM", longest)]);
+        NumbersOf(item.GetProperty("manufacturers").EnumerateArray().Single()).ShouldBe([longest, longest, longest, longest, longest, longest, longest]);
+
+        // A save that lists a manufacturer twice is refused too, and leaves the item as it was.
+        using var again = await world.Person.PutAsync(At(Items, item.Id()), new { code = "ITM-1", name = "Item", manufacturers = twice, version = item.Version() }, world.Company, world.Branch);
+        await again.ProblemAsync(HttpStatusCode.BadRequest, "item.manufacturer_duplicate");
+        Makers(await ReadAsync(world, At(Items, item.Id()))).ShouldBe([("COMEM", longest)]);
+    }
+
+    [Fact]
+    public async Task A_change_of_an_items_manufacturers_or_of_any_of_their_numbers_is_logged_under_the_item_by_the_IDs_of_the_manufacturers()
+    {
+        var world = await SetUpAsync();
+        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM", code = AdminNames.Code("MFR") });
+        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves", code = AdminNames.Code("MFR") });
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturers = new object[] { new { manufacturerId = first.Id(), partNumber = "EC2DA" } } });
+
+        var seen = await ActivityWatch.DuringAsync(platform, async () =>
+        {
+            // Only a number changes.
+            var renumbered = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", manufacturers = new object[] { new { manufacturerId = first.Id(), partNumber = "EC5DA" } }, version = item.Version() });
+            // Another of its numbers is given.
+            var modelled = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", manufacturers = new object[] { new { manufacturerId = first.Id(), partNumber = "EC5DA", modelNumber = "M-1" } }, version = renumbered.Version() });
+            // One more manufacturer.
+            await SaveAsync(world, Items, item.Id(), new
+            {
+                code = "ITM-1",
+                name = "Breather",
+                manufacturers = new object[] { new { manufacturerId = first.Id(), partNumber = "EC5DA", modelNumber = "M-1" }, new { manufacturerId = second.Id(), partNumber = "EX-1", tagNumber = "T-9" } },
+                version = modelled.Version(),
+            });
+        });
+
+        var entries = seen.Where(entry => entry.Entity == "Item" && entry.Type == "Update").ToList();
+        entries.Count.ShouldBe(3, "one entry for each change");
+        var text = string.Concat(entries.Select(entry => entry.Old!.Value.GetRawText() + entry.New!.Value.GetRawText()));
+        text.ShouldContain(first.StringProperty("code")! + ": part EC2DA");
+        text.ShouldContain(first.StringProperty("code")! + ": part EC5DA");
+        text.ShouldContain(first.StringProperty("code")! + ": part EC5DA; model M-1");
+        text.ShouldContain(second.StringProperty("code")! + ": part EX-1; tag T-9");
+        text.ShouldNotContain("COMEM", Case.Insensitive, "a manufacturer is named by its ID");
+        text.ShouldNotContain("Expo", Case.Insensitive);
     }
 
     [Fact]
@@ -412,19 +603,19 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var off = await CreateAsync(world, Manufacturers, new { name = "Idle Ltd" });
         await PostAsync(world, $"{At(Manufacturers, off.Id())}/deactivate");
 
-        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerIds = new[] { off.Id() } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
-        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerIds = new[] { 123_456_789L } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturers = new[] { new { manufacturerId = off.Id() } } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturers = new[] { new { manufacturerId = 123_456_789L } } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
 
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerIds = new[] { live.Id() } });
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturers = new[] { new { manufacturerId = live.Id(), partNumber = "EC2DA" } } });
         await DeleteRefusedAsync(world, Manufacturers, live.Id(), "manufacturer.in_use");
 
-        // Switched off since, the manufacturer is still the item's, named, and the item can be saved with it.
+        // Switched off since, the manufacturer is still the item's, named, and the item can be saved with it (and its number changed).
         await PostAsync(world, $"{At(Manufacturers, live.Id())}/deactivate");
-        var saved = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", manufacturerIds = new[] { live.Id() }, version = item.Version() });
-        saved.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.StringProperty("name")).ShouldBe(["COMEM"]);
+        var saved = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", manufacturers = new[] { new { manufacturerId = live.Id(), partNumber = "EC5DA" } }, version = item.Version() });
+        Makers(saved).ShouldBe([("COMEM", "EC5DA")]);
 
         // Taken off the item, it can be deleted.
-        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", manufacturerIds = Array.Empty<long>(), version = saved.Version() });
+        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", manufacturers = Array.Empty<object>(), version = saved.Version() });
         await DeleteAsync(world, Manufacturers, live.Id());
     }
 
@@ -436,7 +627,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
         var viaFirst = await SupplierAsync(world, "First Supplier", links: new { manufacturerIds = new[] { first.Id() } });
         var viaSecond = await SupplierAsync(world, "Second Supplier", links: new { manufacturerIds = new[] { second.Id() } });
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturerIds = new[] { first.Id(), second.Id() } });
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturers = new[] { new { manufacturerId = first.Id() }, new { manufacturerId = second.Id() } } });
 
         var asked = await ReadAsync(world, $"{At(Items, item.Id())}/suppliers");
 
@@ -457,8 +648,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
             code = "ITM-00020",
             name = "Silica gel breather",
             productGroupId = sub.Id(),
-            manufacturerIds = new[] { manufacturer.Id() },
-            manufacturerPartNumber = "EC5DA",
+            manufacturers = new[] { new { manufacturerId = manufacturer.Id(), partNumber = "EC5DA" } },
             customerCodes = new[] { new { customerId = customer.Id(), materialNumber = "120013162015" } },
         });
         var other = await CreateAsync(world, Items, new { code = "ITM-00021", name = "Thermometer" });
@@ -474,7 +664,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         row.GetProperty("mainGroup").StringProperty("description").ShouldBe("Air conditioning");
         row.GetProperty("subGroup").StringProperty("description").ShouldBe("Breathers");
         row.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.GetString()).ShouldBe(["COMEM"]);
-        row.StringProperty("manufacturerPartNumber").ShouldBe("EC5DA");
+        row.GetProperty("partNumbers").EnumerateArray().Select(number => number.GetString()).ShouldBe(["EC5DA"]);
         (await IdsAsync(world, $"{Items}?manufacturerId={manufacturer.Id()}")).ShouldBe([item.Id()]);
 
         // By group: a sub group holds its own items, a main group holds those of every sub group under it, and another group holds none of them.
@@ -548,7 +738,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", productGroupId = product }, HttpStatusCode.BadRequest, "item.product_group_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", productGroupId = 123_456_789L }, HttpStatusCode.BadRequest, "item.product_group_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = 123_456_789L }, HttpStatusCode.BadRequest, "item.unit_unavailable");
-        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturerIds = new[] { 123_456_789L } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
+        await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturers = new[] { new { manufacturerId = 123_456_789L } } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", customerCodes = new[] { new { customerId = 123_456_789L, materialNumber = "1" } } }, HttpStatusCode.BadRequest, "item.customer_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", supplierIds = new[] { 123_456_789L } }, HttpStatusCode.BadRequest, "item.supplier_unavailable");
 
@@ -576,7 +766,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var unit = await CreateAsync(world, Units, new { code = UnitCode(), name = "Each" }, withBranch: false);
         var group = await MainGroupAsync(world, withBranch: false);
         var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" }, withBranch: false);
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = unit.Id(), productGroupId = group.Id(), manufacturerIds = new[] { manufacturer.Id() } }, withBranch: false);
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = unit.Id(), productGroupId = group.Id(), manufacturers = new[] { new { manufacturerId = manufacturer.Id() } } }, withBranch: false);
         using (var read = await world.Person.GetAsync(At(Items, item.Id()), world.Company))
         {
             read.StatusCode.ShouldBe(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(Ct));
@@ -758,7 +948,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var viaManufacturer = await SupplierAsync(world, "Manufacturer Supplier", new { manufacturerIds = new[] { manufacturer.Id() } });
         var viaSub = await SupplierAsync(world, "Sub Group Supplier", new { productGroupIds = new[] { sub.Id() } });
         var viaMain = await SupplierAsync(world, "Main Group Supplier", new { productGroupIds = new[] { main.Id() } });
-        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturerIds = new[] { manufacturer.Id() } });
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturers = new[] { new { manufacturerId = manufacturer.Id() } } });
         var suppliersUrl = $"{At(Items, item.Id())}/suppliers";
 
         async Task AskedAsync(string? basis, params string?[] codes)
