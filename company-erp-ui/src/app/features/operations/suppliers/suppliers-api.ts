@@ -9,6 +9,13 @@ import type { ItemChoice, LeftOutVendors, SupplierDetail, SupplierDuplicate, Sup
 /** How many items one search shows: the person types more to narrow it. */
 const ITEMS_AT_A_TIME = 50;
 
+/** A supplier category as a dropdown needs it. */
+export interface CategoryChoice {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+}
+
 export interface ScheduleChoice {
   readonly id: number;
   readonly name: string;
@@ -64,6 +71,11 @@ export class SuppliersApi extends RecordsApi<SupplierSummary, SupplierDetail, Su
 
   documentTypes(): Observable<readonly DocumentTypeChoice[]> {
     return this.http.get<readonly DocumentTypeChoice[]>(`${API_PREFIX}/operations/document-types/options`);
+  }
+
+  /** The supplier categories a supplier can be of: the company's active ones. */
+  supplierCategories(): Observable<readonly CategoryChoice[]> {
+    return this.http.get<readonly CategoryChoice[]>(`${API_PREFIX}/operations/supplier-categories/options`);
   }
 
   paymentSchedules(): Observable<readonly ScheduleChoice[]> {

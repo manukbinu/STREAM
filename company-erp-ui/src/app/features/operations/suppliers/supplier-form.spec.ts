@@ -120,6 +120,7 @@ describe('SupplierForm', () => {
             pictureUrl: () => '/picture',
             documentFileUrl: () => '/file',
             paymentSchedules: () => of([{ id: 3, name: '30 Days' }]),
+            supplierCategories: () => of([{ id: 5, code: 'STOCKIST', name: 'Stockist' }]),
             terms: () => of([{ id: 8, title: 'Supply terms', body: 'Deliver to our yard.' }]),
             productGroups,
             findItems,
@@ -273,6 +274,7 @@ describe('SupplierForm', () => {
       countryCode: 'AE',
       emirateCode: 'AUH',
       paymentScheduleId: 3,
+      supplierCategoryId: null,
       location: 'Mussafah',
       poBox: '1234',
       mobile: null,
@@ -538,8 +540,7 @@ describe('SupplierForm', () => {
 
     describe('the items it is named for', () => {
       const items = () => dialog().querySelector('erp-supplier-items') as HTMLElement;
-      const lookup = () => items().querySelector('erp-lookup input') as HTMLInputElement | null;
-      const options = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="option"]')];
+      const lookup = () => items().querySelector('erp-multi-select');
 
       it('says what the list is, and shows the items the supplier is named for by their ID and name', async () => {
         await open('edit', SUPPLIER);
@@ -574,12 +575,8 @@ describe('SupplierForm', () => {
         update.mockReturnValue(of(SUPPLIER));
         const ref = await open('edit', SUPPLIER);
 
-        typeInto(lookup() as HTMLInputElement, 'bolt');
-        await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
-        expect(findItems).toHaveBeenCalledWith('bolt');
-        options()
-          .find((option) => textOf(option).includes('ITM-00033'))
-          ?.click();
+        await chooseMany(items(), 'Name this supplier for items', 'ITM-00033');
+        expect(findItems).toHaveBeenCalledWith('');
         await vi.waitFor(() => expect(textOf(items())).toContain('Hex bolt M10'));
         expect(textOf(tab('Supplies'))).toBe('Supplies 4');
 

@@ -9,10 +9,12 @@ import {
   DataColumn,
   DataTable,
   EmptyState,
+  ExportMenu,
   FilterBar,
   ImportButton,
   ListPage,
   ModalService,
+  NEWEST_FIRST,
   NotificationService,
   Paginator,
   RecordLink,
@@ -36,7 +38,7 @@ import { SuppliersApi } from './suppliers-api';
  */
 @Component({
   selector: 'erp-supplier-list',
-  imports: [AddButton, Button, DataCell, DataColumn, DataTable, EmptyState, FilterBar, ImportButton, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge],
+  imports: [AddButton, Button, DataCell, DataColumn, DataTable, EmptyState, ExportMenu, FilterBar, ImportButton, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge],
   templateUrl: './supplier-list.html',
 })
 export class SupplierList {
@@ -49,12 +51,15 @@ export class SupplierList {
   protected readonly permissions = OPERATIONS_PERMISSIONS.supplier;
   protected readonly emptyText = injectEmptyText(this.permissions.create);
 
+  /** What a print or an export of the list is asked of. */
+  protected readonly address = this.api.address();
+
   protected readonly hasCompany = computed(() => this.context.selection().companyId !== null);
   protected readonly hasBranch = computed(() => this.context.selection().branchId !== null);
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'code', direction: 'asc' },
-    sortKeys: ['code', 'name', 'countryCode', 'taxNumber', 'isActive'],
+    defaultSort: NEWEST_FIRST,
+    sortKeys: ['code', 'name', 'countryCode', 'taxNumber', 'isActive', 'createdAt'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES }, countryCode: { default: '' } },
   });
   protected readonly list = injectRecordList<SupplierSummary>({

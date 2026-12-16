@@ -49,6 +49,8 @@ internal sealed class ListCustomersHandler(IAdministrationDb db, BranchReach rea
             "countrycode" => rows.OrderedBy(row => row.CountryCode ?? string.Empty, descending),
             "taxnumber" => rows.OrderedBy(row => row.TaxNumber ?? string.Empty, descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            "createdat" => rows.OrderedByMoment(row => row.CreatedAt, row => row.NormalizedCode, descending),
+            "deletedat" => rows.OrderedByMoment(row => row.DeletedAt, row => row.NormalizedCode, descending),
             _ => rows.OrderedBy(row => row.NormalizedCode, descending),
         };
 

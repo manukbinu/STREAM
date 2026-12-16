@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
-import { buttonByName, textOf, typeInto } from '../../../../testing/dom';
+import { buttonByName, textOf } from '../../../../testing/dom';
+import { chooseAll, chooseMany, chipsOf, optionsOf } from '../../../../testing/multi-select';
 import { SupplierItems } from './supplier-items';
 import type { ItemChoice, SupplierItem } from './supplier-models';
 import { SuppliersApi } from './suppliers-api';
@@ -19,7 +20,7 @@ const NAMED: SupplierItem = {
 };
 const SWITCHED_OFF: SupplierItem = { id: 32, code: 'ITM-00032', name: 'Old gasket', isActive: false, approvals: [] };
 
-// What a search finds: the item the supplier is already named for is among it, and has to be left out.
+// What a search finds: the item the supplier is already named for is among it, shown as chosen.
 const FOUND: readonly ItemChoice[] = [
   { id: 31, code: 'ITM-00031', name: 'Hex bolt M8' },
   { id: 33, code: 'ITM-00033', name: 'Hex bolt M10' },
@@ -44,18 +45,8 @@ describe('SupplierItems', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement, changed };
   }
 
-  const lookup = (element: HTMLElement) => element.querySelector('erp-lookup input') as HTMLInputElement | null;
-  const options = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="option"]')];
-
-  async function pick(element: HTMLElement, typed: string, option: string) {
-    typeInto(lookup(element) as HTMLInputElement, typed);
-    await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
-    const found = options().find((candidate) => textOf(candidate).includes(option));
-    if (found === undefined) {
-      throw new Error(`No option "${option}". Options: ${options().map((candidate) => textOf(candidate)).join(' | ')}`);
-    }
-    found.click();
-  }
+  const LABEL = 'Name this supplier for items';
+  const picker = (element: HTMLElement) => element.querySelector('erp-multi-select');
 
   it('says what it means to be named for no item', () => {
     const { element } = render();
@@ -98,7 +89,7 @@ describe('SupplierItems', () => {
 
     it('only shows it: there is nothing here to change it with, in either case', () => {
       const { element } = render([NAMED], true);
-      const inputs = [...element.querySelectorAll('input')].filter((input) => !input.closest('erp-lookup'));
+      const inputs = [...element.querySelectorAll('input')].filter((input) => !input.closest('erp-multi-select'));
       expect(inputs).toHaveLength(0);
 
       const { element: looked } = render([NAMED], false);
@@ -106,27 +97,36 @@ describe('SupplierItems', () => {
     });
   });
 
-  it('adds the item that is picked in the search, leaves out the ones it is already named for, and empties the box for the next', async () => {
+  it('offers what the search finds, shows the items already named as chosen, and adds the one that is picked', async () => {
     const { element, changed } = render([NAMED]);
 
-    typeInto(lookup(element) as HTMLInputElement, 'bolt');
-    await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
-    expect(findItems).toHaveBeenCalledWith('bolt');
-    expect(options().map((option) => textOf(option))).toEqual(['ITM-00033 — Hex bolt M10', 'ITM-00034 — Hex nut M10']);
+    expect(chipsOf(element, LABEL)).toEqual(['ITM-00031 — Hex bolt M8']);
+    expect(await optionsOf(element, LABEL)).toEqual(['ITM-00031 — Hex bolt M8', 'ITM-00033 — Hex bolt M10', 'ITM-00034 — Hex nut M10']);
+    expect(findItems).toHaveBeenCalledWith('');
 
-    options()[0].click();
+    await chooseMany(element, LABEL, 'ITM-00033');
 
-    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith([NAMED, { id: 33, code: 'ITM-00033', name: 'Hex bolt M10', isActive: true, approvals: [] }]));
-    await vi.waitFor(() => expect((lookup(element) as HTMLInputElement).value).toBe(''));
-    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenLastCalledWith([NAMED, { id: 33, code: 'ITM-00033', name: 'Hex bolt M10', isActive: true, approvals: [] }]);
+  });
+
+  it('adds several items at once with Select all, keeping what the supplier is approved for on the ones it had', async () => {
+    const { element, changed } = render([NAMED]);
+
+    await chooseAll(element, LABEL);
+
+    expect(changed).toHaveBeenLastCalledWith([
+      NAMED,
+      { id: 33, code: 'ITM-00033', name: 'Hex bolt M10', isActive: true, approvals: [] },
+      { id: 34, code: 'ITM-00034', name: 'Hex nut M10', isActive: true, approvals: [] },
+    ]);
   });
 
   it('adds an item to a supplier that is named for none', async () => {
     const { element, changed } = render();
 
-    await pick(element, 'nut', 'Hex nut M10');
+    await chooseMany(element, LABEL, 'ITM-00034');
 
-    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith([{ id: 34, code: 'ITM-00034', name: 'Hex nut M10', isActive: true, approvals: [] }]));
+    expect(changed).toHaveBeenLastCalledWith([{ id: 34, code: 'ITM-00034', name: 'Hex nut M10', isActive: true, approvals: [] }]);
   });
 
   it('takes an item away with its action and keeps the others', () => {
@@ -141,7 +141,7 @@ describe('SupplierItems', () => {
     const { element } = render([NAMED], false);
 
     expect(textOf(element)).toContain('ITM-00031');
-    expect(lookup(element)).toBeNull();
+    expect(picker(element)).toBeNull();
     expect(() => buttonByName(element, 'Remove, ITM-00031')).toThrow();
   });
 

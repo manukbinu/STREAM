@@ -24,6 +24,7 @@
       <erp-text-input label="Supplier name" formControlName="name" required maxlength="200" />
       <erp-switch label="Status" onText="Active" offText="Inactive" formControlName="isActive" />
       <erp-date-picker label="Active from" formControlName="activeFrom" required />
+      <erp-select label="Supplier category" formControlName="supplierCategoryId" [options]="categoryOptions()" clearable [readonly]="viewing" />
       @if (inactive()) {
         <erp-textarea label="Reason" formControlName="inactiveReason" required [rows]="2" [maxlength]="500" hint="Why this supplier is not active." erpFormSpan="full" />
       }

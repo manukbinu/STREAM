@@ -93,6 +93,27 @@ public sealed class DeletedThemesTests(PlatformFixture platform)
     }
 
     [Fact]
+    public async Task The_deleted_themes_can_be_read_with_the_one_deleted_last_first()
+    {
+        var person = await SettingsKit.EveryoneAsync(platform);
+        var token = $"Gone {Guid.NewGuid():N}"[..13];
+        var bravo = await CreateAsync(person, $"{token} Bravo");
+        var alpha = await CreateAsync(person, $"{token} Alpha");
+        var charlie = await CreateAsync(person, $"{token} Charlie");
+        foreach (var theme in new[] { bravo, charlie, alpha })
+        {
+            await DeleteAsync(person, theme.Id());
+        }
+
+        async Task<long[]> IdsAsync(string order) =>
+            [.. (await OkAsync(await person.GetAsync($"{Url}/deleted?search={Uri.EscapeDataString(token)}&{order}"))).GetProperty("items").EnumerateArray().Select(theme => theme.Id())];
+
+        (await IdsAsync("sortBy=deletedAt&sortDirection=desc")).ShouldBe([alpha.Id(), charlie.Id(), bravo.Id()]);
+        (await IdsAsync("sortBy=deletedAt&sortDirection=asc")).ShouldBe([bravo.Id(), charlie.Id(), alpha.Id()]);
+        (await IdsAsync(string.Empty)).ShouldBe([alpha.Id(), bravo.Id(), charlie.Id()], "without a sort, by name, as it was");
+    }
+
+    [Fact]
     public async Task Restoring_is_one_entry_in_the_activity_log_that_names_the_theme()
     {
         var person = await SettingsKit.EveryoneAsync(platform);

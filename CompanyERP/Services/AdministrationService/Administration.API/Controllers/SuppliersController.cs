@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using CompanyERP.Administration.Application.Exports;
 using CompanyERP.Administration.Application.Operations;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Common.Web.Controllers;
@@ -32,7 +33,8 @@ public sealed class SuppliersController(
     IHandler<DeleteSupplierCommand, Unit> delete,
     IHandler<RestoreSupplierCommand, SupplierDetail> restore,
     IHandler<GetSupplierPictureQuery, RecordFileContent> picture,
-    IHandler<GetSupplierDocumentFileQuery, RecordFileContent> documentFile) : ErpControllerBase
+    IHandler<GetSupplierDocumentFileQuery, RecordFileContent> documentFile,
+    IHandler<ExportListQuery, RecordFileContent> export) : ErpControllerBase
 {
     [HttpGet]
     [HasPermission(PermissionCodes.Operations.Basic.Suppliers.Supplier.View)]
@@ -48,6 +50,18 @@ public sealed class SuppliersController(
     [Authorize]
     public async Task<IActionResult> IdOptions([FromQuery] string? search, [FromQuery] string? ids, [FromQuery] int? take, CancellationToken cancellationToken) =>
         FromResult(await idOptions.HandleAsync(new ListSupplierIdOptionsQuery(search, IdLists.Parse(ids), take), cancellationToken));
+
+    /// <summary>Every row of the list as it is filtered and sorted, as an Excel file or a PDF (<c>format=xlsx|pdf</c>), always as a download. A list with too many rows is refused, never cut short.</summary>
+    [HttpGet("export")]
+    [HasPermission(PermissionCodes.Operations.Basic.Suppliers.Supplier.Export)]
+    public async Task<IActionResult> Export([FromQuery] ListRequest request, [FromQuery] string? countryCode, [FromQuery] string? format, CancellationToken cancellationToken) =>
+        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Suppliers, new ListExportFilters(request.ToPage(), request.Status, null, null, null, CountryCode: countryCode), format, Inline: false), cancellationToken), content => this.GeneratedDocument(content, inline: false));
+
+    /// <summary>The same rows as a PDF shown in the browser, to be printed from there.</summary>
+    [HttpGet("print")]
+    [HasPermission(PermissionCodes.Operations.Basic.Suppliers.Supplier.Print)]
+    public async Task<IActionResult> Print([FromQuery] ListRequest request, [FromQuery] string? countryCode, CancellationToken cancellationToken) =>
+        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Suppliers, new ListExportFilters(request.ToPage(), request.Status, null, null, null, CountryCode: countryCode), "pdf", Inline: true), cancellationToken), content => this.GeneratedDocument(content, inline: true));
 
     /// <summary>The ID to propose for a new supplier.</summary>
     [HttpGet("next-code")]

@@ -137,6 +137,8 @@ internal sealed class ListDocumentTypesHandler(IAdministrationDb db, BranchReach
         var ordered = ListSupport.SortKey(query.Page.SortBy) switch
         {
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            "createdat" => rows.OrderedByMoment(row => row.CreatedAt, row => SqlText.Lower(row.Name), descending),
+            "deletedat" => rows.OrderedByMoment(row => row.DeletedAt, row => SqlText.Lower(row.Name), descending),
             _ => rows.OrderedBy(row => SqlText.Lower(row.Name), descending),
         };
 

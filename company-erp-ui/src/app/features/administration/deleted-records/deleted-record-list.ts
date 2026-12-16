@@ -8,6 +8,7 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
+  LAST_DELETED_FIRST,
   ListPage,
   PERMISSION_CHECKER,
   Paginator,
@@ -43,6 +44,8 @@ export class DeletedRecordList {
   protected readonly types = deletedTypesFor((code) => this.checker.can(code));
 
   protected readonly query = injectListQuery({
+    defaultSort: LAST_DELETED_FIRST,
+    sortKeys: ['deletedAt'],
     filters: { type: { default: this.types[0]?.key ?? '', values: this.types.map((type) => type.key) } },
   });
 

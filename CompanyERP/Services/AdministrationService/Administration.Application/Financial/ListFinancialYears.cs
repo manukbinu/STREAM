@@ -73,6 +73,7 @@ internal sealed class ListFinancialYearsHandler(IAdministrationDb db, IOrgContex
             "isactive" => years.OrderedBy(year => year.IsActive, descending),
             "periodcount" => years.OrderedBy(year => db.FinancialPeriods.Count(period => period.FinancialYearId == year.Id), descending),
             "createdat" => years.OrderedBy(year => year.CreatedAt, descending),
+            "deletedat" => years.OrderedBy(year => year.DeletedAt, descending),
             _ => years.OrderedBy(year => year.StartDate, descending),
         };
     }

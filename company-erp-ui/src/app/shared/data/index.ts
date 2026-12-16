@@ -26,7 +26,7 @@ export {
   type ListQueryConfig,
   type ListQueryFilter,
 } from './list-query';
-export { formatSort, nextSort, parseSort, sameSort, type SortDirection, type SortState } from './sort';
+export { LAST_DELETED_FIRST, NEWEST_FIRST, formatSort, nextSort, parseSort, sameSort, type SortDirection, type SortState } from './sort';
 
 // Stage 7: the state of a list that has no pages (a cursor, not a page number), and moments in time (the other half of `forms/date-picker/dates.ts`).
 export { KEYSET_PAGE_SIZES, KeysetQuery, injectKeysetQuery, type KeysetCursor, type KeysetParams, type KeysetQueryConfig, type KeysetQueryFilter, type KeysetQueryList } from './keyset-query';

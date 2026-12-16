@@ -81,7 +81,10 @@ internal sealed class ListFinancialPeriodsHandler(IAdministrationDb db, IOrgCont
             "yearcode" => periods.OrderedBy(
                 period => db.FinancialYears.Where(year => year.Id == period.FinancialYearId).Select(year => year.NormalizedCode).FirstOrDefault() ?? string.Empty,
                 descending),
-            "createdat" => periods.OrderedBy(period => period.CreatedAt, descending),
+
+            // A year's periods are made with it, in one save, so they share their moment: they stay in the calendar's order, and the newest year's come first.
+            "createdat" => periods.OrderedByMoment(period => period.CreatedAt, period => period.StartDate, descending),
+            "deletedat" => periods.OrderedByMoment(period => period.DeletedAt, period => period.StartDate, descending),
             _ => periods.OrderedBy(period => period.StartDate, descending),
         };
     }

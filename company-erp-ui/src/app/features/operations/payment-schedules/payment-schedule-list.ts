@@ -10,6 +10,7 @@ import {
   EmptyState,
   FilterBar,
   ListPage,
+  NEWEST_FIRST,
   Paginator,
   RecordLink,
   RowActions,
@@ -39,8 +40,8 @@ export class PaymentScheduleList {
   protected readonly hasBranch = computed(() => this.context.selection().branchId !== null);
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'days', direction: 'asc' },
-    sortKeys: ['name', 'shortName', 'days', 'isActive'],
+    defaultSort: NEWEST_FIRST,
+    sortKeys: ['name', 'shortName', 'days', 'isActive', 'createdAt'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES } },
   });
   protected readonly list = injectRecordList<PaymentSchedule>({

@@ -257,6 +257,8 @@ internal sealed class ListProductGroupsHandler(IAdministrationDb db) : IHandler<
             "description" => rows.OrderedBy(row => row.Description, descending),
             "level" => rows.OrderedBy(row => row.Level == ProductGroupLevel.Main ? 0 : row.Level == ProductGroupLevel.Sub ? 1 : 2, descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            "createdat" => rows.OrderedByMoment(row => row.CreatedAt, row => row.NormalizedNumber, descending),
+            "deletedat" => rows.OrderedByMoment(row => row.DeletedAt, row => row.NormalizedNumber, descending),
             _ => rows.OrderedBy(row => row.NormalizedNumber, descending),
         };
 

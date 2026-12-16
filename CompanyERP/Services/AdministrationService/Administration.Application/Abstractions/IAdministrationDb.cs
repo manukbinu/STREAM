@@ -158,6 +158,12 @@ public interface IAdministrationDb : IUnitOfWork
     /// </summary>
     DbSet<Rfq> Rfqs { get; }
 
+    /// <summary>The supplier categories of the working company (a company list, not a branch's), not deleted.</summary>
+    DbSet<SupplierCategory> SupplierCategories { get; }
+
+    /// <summary>Every supplier category of the working company, deleted ones included.</summary>
+    IQueryable<SupplierCategory> SupplierCategoriesIncludingDeleted();
+
     /// <summary>The RFQ types of the working company (a company list, not a branch's), not deleted.</summary>
     DbSet<RfqType> RfqTypes { get; }
 

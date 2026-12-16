@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { CountryDirectory, WorkingContextStore } from '@erp/core';
-import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, Paginator, RecordLink, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type SelectOption } from '@erp/ui';
+import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, NEWEST_FIRST, Paginator, RecordLink, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type SelectOption } from '@erp/ui';
 import { injectEmptyText } from '@erp/core/records';
 import { injectRecordList, type RowCommand } from '@erp/core/records';
 import { rowActionsFor } from '@erp/core/records';
@@ -24,7 +24,7 @@ export class CompanyList {
   protected readonly emptyText = injectEmptyText(this.permissions.create);
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'name', direction: 'asc' },
+    defaultSort: NEWEST_FIRST,
     sortKeys: ['code', 'name', 'legalName', 'countryCode', 'isActive', 'createdAt'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES } },
   });

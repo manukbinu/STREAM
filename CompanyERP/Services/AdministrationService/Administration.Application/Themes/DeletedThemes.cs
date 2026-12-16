@@ -60,7 +60,12 @@ internal sealed class ListDeletedThemesHandler(IAdministrationDb db, ICurrentUse
             themes = themes.Where(theme => EF.Functions.Like(SqlText.Lower(theme.Name), pattern, ListSupport.LikeEscape));
         }
 
-        var ordered = themes.OrderedBy(theme => theme.NormalizedName, query.Page.SortDirection == SortDirection.Desc);
+        var descending = query.Page.SortDirection == SortDirection.Desc;
+        var ordered = ListSupport.SortKey(query.Page.SortBy) switch
+        {
+            "deletedat" => themes.OrderedByMoment(theme => theme.DeletedAt, theme => theme.NormalizedName, descending),
+            _ => themes.OrderedBy(theme => theme.NormalizedName, descending),
+        };
 
         return await ListSupport.PageAsync(
             ordered.Select(theme => new DeletedThemeSummary(theme.Id, theme.Name, theme.Scope, theme.IsDeleted)),

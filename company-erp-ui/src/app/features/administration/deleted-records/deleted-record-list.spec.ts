@@ -77,6 +77,15 @@ describe('DeletedRecordList', () => {
     expect(textOf(element)).not.toContain('Old Trading');
   });
 
+  it('asks for the record that was deleted last first, whatever the kind', async () => {
+    await open('/deleted-records?type=users');
+    await vi.waitFor(() => expect(list.mock.calls.some(([type, params]) => type.key === 'users' && params['page'] === 1 && params['pageSize'] === 25)).toBe(true));
+
+    const asked = list.mock.calls.filter(([, params]) => params['pageSize'] === 25);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every(([, params]) => params['sortBy'] === 'deletedAt' && params['sortDirection'] === 'desc')).toBe(true);
+  });
+
   it('opens a record over the list from its code', async () => {
     const { element } = await open('/deleted-records?type=users&view=1');
 

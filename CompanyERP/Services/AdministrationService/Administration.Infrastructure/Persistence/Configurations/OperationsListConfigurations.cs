@@ -102,6 +102,33 @@ internal sealed class RfqTypeConfiguration : IEntityTypeConfiguration<RfqType>
     }
 }
 
+internal sealed class SupplierCategoryConfiguration : IEntityTypeConfiguration<SupplierCategory>
+{
+    public void Configure(EntityTypeBuilder<SupplierCategory> builder)
+    {
+        builder.ToTable("supplier_categories");
+
+        builder.Property(type => type.Code).HasMaxLength(SupplierCategory.MaxCode).IsRequired();
+        builder.Property(type => type.NormalizedCode).HasMaxLength(SupplierCategory.MaxCode).IsRequired();
+        builder.Property(type => type.Name).HasMaxLength(SupplierCategory.MaxName).IsRequired();
+        builder.Property(type => type.NormalizedName).HasMaxLength(SupplierCategory.MaxName).IsRequired();
+        builder.Property(type => type.Remarks).HasMaxLength(SupplierCategory.MaxRemarks);
+        builder.Property(type => type.IsActive).IsRequired();
+
+        builder.HasAlternateKey(type => new { type.Id, type.CompanyId });
+
+        builder.HasIndex(type => new { type.CompanyId, type.NormalizedCode })
+            .IsUnique()
+            .HasDatabaseName("ux_supplier_categories_company_code")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(type => new { type.CompanyId, type.NormalizedName })
+            .IsUnique()
+            .HasDatabaseName("ux_supplier_categories_company_name")
+            .HasFilter("is_deleted = false");
+    }
+}
+
 internal sealed class OperationsSettingsConfiguration : IEntityTypeConfiguration<OperationsSettings>
 {
     public void Configure(EntityTypeBuilder<OperationsSettings> builder)

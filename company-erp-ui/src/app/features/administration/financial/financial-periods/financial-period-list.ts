@@ -9,6 +9,7 @@ import {
   EmptyState,
   FilterBar,
   ListPage,
+  NEWEST_FIRST,
   Paginator,
   RecordLink,
   RowActions,
@@ -58,8 +59,8 @@ export class FinancialPeriodList {
   protected readonly companyName = computed(() => this.context.company()?.name ?? null);
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'sequenceNumber', direction: 'asc' },
-    sortKeys: ['sequenceNumber', 'code', 'name', 'startDate', 'endDate', 'status', 'isActive'],
+    defaultSort: NEWEST_FIRST,
+    sortKeys: ['sequenceNumber', 'code', 'name', 'startDate', 'endDate', 'status', 'isActive', 'createdAt'],
     filters: {
       status: { default: 'all', values: STATUS_FILTER_VALUES },
       lifecycle: { values: LIFECYCLE_STATUSES },

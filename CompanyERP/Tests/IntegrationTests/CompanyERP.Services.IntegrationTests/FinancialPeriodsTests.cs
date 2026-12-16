@@ -719,6 +719,47 @@ public sealed class FinancialPeriodsTests(PlatformFixture platform)
         (await IdsAsync("page=2&pageSize=3")).ShouldBe([ids[3]]);
     }
 
+    [Fact]
+    public async Task Newest_first_is_the_year_made_last_with_its_periods_in_the_calendars_order()
+    {
+        var (admin, company) = await WorkingAsync();
+        var older = await admin.MakeYearAsync(company.Id(), 2026, "quarterly");
+        var newer = await admin.MakeYearAsync(company.Id(), 2027, "quarterly");
+
+        async Task<long[]> IdsAsync(string query)
+        {
+            using var response = await admin.GetAsync($"{Periods}?{query}", company.Id());
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+            return [.. (await response.ReadJsonAsync()).GetProperty("items").EnumerateArray().Select(item => item.Id())];
+        }
+
+        // A year's periods are made with it, in one save, so they share their moment and keep the calendar's order inside it.
+        (await IdsAsync("sortBy=createdAt&sortDirection=desc")).ShouldBe([.. newer.PeriodIds(), .. older.PeriodIds()]);
+        (await IdsAsync("sortBy=createdAt&sortDirection=asc")).ShouldBe([.. older.PeriodIds(), .. newer.PeriodIds()]);
+    }
+
+    [Fact]
+    public async Task The_deleted_periods_can_be_read_with_the_one_deleted_last_first()
+    {
+        var (admin, company) = await WorkingAsync();
+        var year = await admin.MakeYearAsync(company.Id(), 2026, "quarterly");
+        var ids = year.PeriodIds();
+        foreach (var index in new[] { 1, 3, 2 })
+        {
+            (await admin.DeleteAsync(PeriodUrl(ids[index]), company.Id())).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        async Task<long[]> IdsAsync(string direction)
+        {
+            using var response = await admin.GetAsync($"{Periods}?financialYearId={year.Id()}&status=deleted&sortBy=deletedAt&sortDirection={direction}", company.Id());
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+            return [.. (await response.ReadJsonAsync()).GetProperty("items").EnumerateArray().Select(item => item.Id())];
+        }
+
+        (await IdsAsync("desc")).ShouldBe([ids[2], ids[3], ids[1]]);
+        (await IdsAsync("asc")).ShouldBe([ids[1], ids[3], ids[2]]);
+    }
+
     [Theory]
     [InlineData("status=sideways", "status", "The status is all, active, inactive or deleted.")]
     [InlineData("lifecycle=archived", "lifecycle", "The lifecycle is Draft, Open, Closed or Locked.")]

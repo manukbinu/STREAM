@@ -12,6 +12,7 @@ import {
   ExportMenu,
   FilterBar,
   ListPage,
+  NEWEST_FIRST,
   Paginator,
   RecordLink,
   RowActions,
@@ -50,8 +51,8 @@ export class ItemList {
   protected readonly address = this.api.address();
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'code', direction: 'asc' },
-    sortKeys: ['code', 'productGroupCode', 'adnocMaterialNumber', 'name', 'isActive'],
+    defaultSort: NEWEST_FIRST,
+    sortKeys: ['code', 'productGroupCode', 'adnocMaterialNumber', 'name', 'isActive', 'createdAt'],
     filters: {
       status: { default: 'all', values: STATUS_FILTER_VALUES },
       productGroupId: { default: '', numeric: true },

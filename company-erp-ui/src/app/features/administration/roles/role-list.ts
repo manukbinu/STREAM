@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, PERMISSION_CHECKER, Paginator, RecordLink, RecordModals, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type RowAction, type SelectOption } from '@erp/ui';
+import { AddButton, DataCell, DataColumn, DataTable, FilterBar, ListPage, NEWEST_FIRST, PERMISSION_CHECKER, Paginator, RecordLink, RecordModals, RowActions, Select, StatusBadge, injectListQuery, injectRecordRouting, type RowAction, type SelectOption } from '@erp/ui';
 import { injectEmptyText } from '@erp/core/records';
 import { injectRecordList, type RowCommand } from '@erp/core/records';
 import { rowActionsFor } from '@erp/core/records';
@@ -30,7 +30,7 @@ export class RoleList {
   protected readonly emptyText = injectEmptyText(this.permissions.create);
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'name', direction: 'asc' },
+    defaultSort: NEWEST_FIRST,
     sortKeys: ['code', 'name', 'isActive', 'userCount', 'createdAt'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES } },
   });

@@ -11,6 +11,7 @@ import {
   ExportMenu,
   FilterBar,
   ListPage,
+  NEWEST_FIRST,
   Paginator,
   RecordLink,
   RowActions,
@@ -45,8 +46,8 @@ export class ManufacturerList {
   protected readonly address = inject(ManufacturersApi).address();
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'name', direction: 'asc' },
-    sortKeys: ['code', 'name', 'countryCode', 'isActive'],
+    defaultSort: NEWEST_FIRST,
+    sortKeys: ['code', 'name', 'countryCode', 'isActive', 'createdAt'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES } },
   });
   protected readonly list = injectRecordList<Manufacturer>({

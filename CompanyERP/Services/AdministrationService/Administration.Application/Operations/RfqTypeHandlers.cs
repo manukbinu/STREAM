@@ -126,6 +126,8 @@ internal sealed class ListRfqTypesHandler(IAdministrationDb db) : IHandler<ListR
         {
             "name" => rows.OrderedBy(row => SqlText.Lower(row.Name), descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            "createdat" => rows.OrderedByMoment(row => row.CreatedAt, row => row.NormalizedCode, descending),
+            "deletedat" => rows.OrderedByMoment(row => row.DeletedAt, row => row.NormalizedCode, descending),
             _ => rows.OrderedBy(row => row.NormalizedCode, descending),
         };
 

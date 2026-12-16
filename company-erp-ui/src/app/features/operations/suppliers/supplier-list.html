@@ -1,5 +1,14 @@
 @if (hasCompany()) {
   <erp-list-page heading="Suppliers" description="Who your company buys from.">
+    <erp-export-menu
+      erpListActions
+      [url]="address"
+      subject="suppliers"
+      fileName="Suppliers"
+      [params]="query.params"
+      [printPermission]="permissions.print"
+      [exportPermission]="permissions.export"
+    />
     <erp-import-button erpListActions [permission]="permissions.create" [disabled]="!hasBranch()" (action)="importVendors()" />
     <erp-add-button erpListActions label="Add supplier" [permission]="permissions.create" [disabled]="!hasBranch()" (action)="records.create()" />
 

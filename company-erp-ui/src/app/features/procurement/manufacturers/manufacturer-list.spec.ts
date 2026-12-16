@@ -124,10 +124,10 @@ describe('ManufacturerList', () => {
     expect(element.querySelector('button[aria-label="Edit, Gulf Valves"]')).not.toBeNull();
   });
 
-  it('asks for the first page by name, of every manufacturer that is not deleted', async () => {
+  it('asks for the first page, the manufacturer made last first, of every manufacturer that is not deleted', async () => {
     await loaded();
 
-    expect(list.mock.calls[0][0]).toEqual({ page: 1, pageSize: 25, sortBy: 'name', sortDirection: 'asc', status: 'all' });
+    expect(list.mock.calls[0][0]).toEqual({ page: 1, pageSize: 25, sortBy: 'createdAt', sortDirection: 'desc', status: 'all' });
   });
 
   it('opens the window to add one, with no branch chosen: manufacturers belong to the company', async () => {

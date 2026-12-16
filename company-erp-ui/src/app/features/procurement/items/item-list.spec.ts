@@ -171,10 +171,10 @@ describe('ItemList', () => {
     expect(textOf(element)).not.toContain('AF-200');
   });
 
-  it('asks for the first page by ID, of every item that is not deleted', async () => {
+  it('asks for the first page, the item made last first, of every item that is not deleted', async () => {
     await loaded();
 
-    expect(list.mock.calls[0][0]).toEqual({ page: 1, pageSize: 25, sortBy: 'code', sortDirection: 'asc', status: 'all' });
+    expect(list.mock.calls[0][0]).toEqual({ page: 1, pageSize: 25, sortBy: 'createdAt', sortDirection: 'desc', status: 'all' });
   });
 
   it('asks the server to search and to filter by status, as the address says', async () => {
@@ -184,11 +184,18 @@ describe('ItemList', () => {
     expect(list.mock.calls[0][0]).toEqual({ page: 2, pageSize: 50, sortBy: 'name', sortDirection: 'desc', search: 'bolt', status: 'inactive' });
   });
 
-  it('does not sort by the manufacturer part number any more: an address that asks for it is sorted by ID, as one that asks for anything else it cannot do', async () => {
+  it('does not sort by the manufacturer part number any more: an address that asks for it opens as one that asks for anything else it cannot do, the item made last first', async () => {
     const { element } = await open('/items?sort=manufacturerPartNumber:desc');
     await vi.waitFor(() => expect(textOf(element)).toContain('Item 1'));
 
-    expect(list.mock.calls[0][0]).toMatchObject({ sortBy: 'code', sortDirection: 'asc' });
+    expect(list.mock.calls[0][0]).toMatchObject({ sortBy: 'createdAt', sortDirection: 'desc' });
+  });
+
+  it('can be read from the oldest, as an address asks', async () => {
+    const { element } = await open('/items?sort=createdAt:asc');
+    await vi.waitFor(() => expect(textOf(element)).toContain('Item 1'));
+
+    expect(list.mock.calls[0][0]).toMatchObject({ sortBy: 'createdAt', sortDirection: 'asc' });
   });
 
   it('can be sorted by ID, name and status', async () => {

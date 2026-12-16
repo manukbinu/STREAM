@@ -297,6 +297,23 @@ public static class PermissionCodes
                 }
             }
 
+            public static class SupplierCategories
+            {
+                public const string Menu = "operations.basic.supplier-categories";
+
+                public static class SupplierCategory
+                {
+                    public const string Page = "operations.basic.supplier-categories.supplier-category";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
             public static class RfqTypes
             {
                 public const string Menu = "operations.basic.rfq-types";
@@ -548,6 +565,8 @@ public static class PermissionManifests
         Node.Section("basic", "Basic",
             Node.Menu("customers", "Customer",
                 Node.Page("customer", "Customer", PermissionActions.Records).Route("/operations/customers")).Icon("handshake"),
+            Node.Menu("supplier-categories", "Supplier Category",
+                Node.Page("supplier-category", "Supplier Category", PermissionActions.Records).Route("/operations/supplier-categories")).Icon("tags"),
             Node.Menu("suppliers", "Supplier",
                 Node.Page("supplier", "Supplier", PermissionActions.Records).Route("/operations/suppliers")).Icon("truck"),
             Node.Menu("payment-schedules", "Payment Schedule",

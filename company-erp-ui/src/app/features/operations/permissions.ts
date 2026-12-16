@@ -22,10 +22,11 @@ export const OPERATIONS_PERMISSIONS = {
    */
   principalDocuments: { view: `${PRINCIPAL_DOCUMENTS}.view`, edit: `${PRINCIPAL_DOCUMENTS}.edit` },
   customer: records('operations.basic.customers.customer'),
-  supplier: records('operations.basic.suppliers.supplier'),
+  supplier: { ...records('operations.basic.suppliers.supplier'), export: 'operations.basic.suppliers.supplier.export', print: 'operations.basic.suppliers.supplier.print' },
   paymentSchedule: records('operations.basic.payment-schedules.payment-schedule'),
   terms: records('operations.basic.terms-and-conditions.terms-and-conditions'),
   documentType: records('operations.basic.document-types.document-type'),
+  supplierCategory: records('operations.basic.supplier-categories.supplier-category'),
   rfqType: records('operations.basic.rfq-types.rfq-type'),
   branchSettings: {
     view: 'operations.settings.branch-settings.branch-settings.view',

@@ -563,6 +563,7 @@ public sealed class NavigationBuilderTests
             "operations [module] icon=briefcase route=-",
             "  operations.basic [section] icon=layers route=-",
             "    operations.basic.customers [menu] icon=handshake route=/operations/customers",
+            "    operations.basic.supplier-categories [menu] icon=tags route=/operations/supplier-categories",
             "    operations.basic.suppliers [menu] icon=truck route=/operations/suppliers",
             "    operations.basic.payment-schedules [menu] icon=calendar-clock route=/operations/payment-schedules",
             "    operations.basic.terms-and-conditions [menu] icon=scroll-text route=/operations/terms-and-conditions",

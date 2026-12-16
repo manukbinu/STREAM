@@ -215,6 +215,8 @@ internal sealed class ListManufacturersHandler(IAdministrationDb db) : IHandler<
             "code" => rows.OrderedBy(row => row.NormalizedCode ?? string.Empty, descending),
             "countrycode" => rows.OrderedBy(row => row.CountryCode ?? string.Empty, descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            "createdat" => rows.OrderedByMoment(row => row.CreatedAt, row => row.NormalizedName, descending),
+            "deletedat" => rows.OrderedByMoment(row => row.DeletedAt, row => row.NormalizedName, descending),
             _ => rows.OrderedBy(row => row.NormalizedName, descending),
         };
 

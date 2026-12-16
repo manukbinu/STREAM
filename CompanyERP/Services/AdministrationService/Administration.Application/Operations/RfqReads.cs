@@ -120,6 +120,7 @@ internal sealed class ListRfqsHandler(IAdministrationDb db) : IHandler<ListRfqsQ
             "status" => rows.OrderedBy(row => row.Status, descending),
             "createdby" => rows.OrderedBy(row => SqlText.Lower(row.CreatedByName), descending),
             "createdat" => rows.OrderedBy(row => row.CreatedAt, descending),
+            "deletedat" => rows.OrderedBy(row => row.DeletedAt, descending),
 
             // The number is the year and a running number to five digits; a longer one (after 99999 in a year) is the later one, so the length comes first.
             _ => descending

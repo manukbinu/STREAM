@@ -69,6 +69,7 @@ internal sealed class ListBranchesHandler(IAdministrationDb db, ICallerSecurity 
             "city" => branches.OrderedBy(branch => SqlText.Lower(branch.City ?? string.Empty), descending),
             "isactive" => branches.OrderedBy(branch => branch.IsActive, descending),
             "createdat" => branches.OrderedBy(branch => branch.CreatedAt, descending),
+            "deletedat" => branches.OrderedBy(branch => branch.DeletedAt, descending),
             _ => branches.OrderedBy(branch => SqlText.Lower(branch.Name), descending),
         };
     }

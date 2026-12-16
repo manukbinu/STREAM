@@ -3521,6 +3521,10 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
+                    b.Property<long?>("SupplierCategoryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("supplier_category_id");
+
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -3561,6 +3565,9 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PaymentScheduleId", "CompanyId")
                         .HasDatabaseName("ix_suppliers_payment_schedule_id_company_id");
+
+                    b.HasIndex("SupplierCategoryId", "CompanyId")
+                        .HasDatabaseName("ix_suppliers_supplier_category_id_company_id");
 
                     b.ToTable("suppliers", "administration", t =>
                         {
@@ -3698,6 +3705,110 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_supplier_bank_accounts_number", "account_number IS NOT NULL OR iban IS NOT NULL");
                         });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierCategory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("normalized_code");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_categories");
+
+                    b.HasAlternateKey("Id", "CompanyId")
+                        .HasName("ak_supplier_categories_id_company_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_supplier_categories_company_id");
+
+                    b.HasIndex("CompanyId", "NormalizedCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_categories_company_code")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("CompanyId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_categories_company_name")
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("supplier_categories", "administration");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierContact", b =>
@@ -6168,6 +6279,13 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Id", "CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_suppliers_payment_schedules_payment_schedule_id_company_id");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.SupplierCategory", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierCategoryId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_suppliers_supplier_categories_supplier_category_id_company_");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierBankAccount", b =>

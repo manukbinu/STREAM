@@ -11,7 +11,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CompanyERP.Identity.Application.Roles;
 
 /// <summary>
-/// The roles, a page at a time. Sort by <c>code</c>, <c>name</c>, <c>isActive</c>, <c>userCount</c> or <c>createdAt</c> (the default is the name; anything else sorts by
+/// The roles, a page at a time. Sort by <c>code</c>, <c>name</c>, <c>isActive</c>, <c>userCount</c>, <c>createdAt</c> or <c>deletedAt</c> (the screen opens by <c>createdAt</c> newest first,
+/// docs/adr/0062; the default is the name; anything else sorts by
 /// that too); search looks for the text in the code, the name and the description, whatever its case.
 /// </summary>
 public sealed record ListRolesQuery(PageRequest Page, string? Status = null) : IQuery<PagedResult<RoleSummary>>;
@@ -38,7 +39,8 @@ internal sealed class ListRolesHandler(IIdentityDb db) : IHandler<ListRolesQuery
             .Add("name", role => role.Name)
             .Add("isActive", role => role.IsActive)
             .Add("userCount", role => (from assignment in db.UserRoles join user in db.Users on assignment.UserId equals user.Id where assignment.RoleId == role.Id && !assignment.IsDeleted && !user.IsDeleted select assignment.Id).Count())
-            .Add("createdAt", role => role.CreatedAt);
+            .Add("createdAt", role => role.CreatedAt)
+            .Add("deletedAt", role => role.DeletedAt);
 
         var status = ListStatuses.Of(request.Status);
         var roles = status == ListStatus.Deleted ? db.Roles.OnlyDeleted() : db.Roles.AsQueryable();

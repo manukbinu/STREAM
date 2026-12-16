@@ -522,6 +522,29 @@ public sealed class FinancialYearsTests(PlatformFixture platform)
     }
 
     [Fact]
+    public async Task The_deleted_years_can_be_read_with_the_one_deleted_last_first()
+    {
+        var (admin, company) = await WorkingAsync(platform);
+        var a = await admin.MakeYearAsync(company.Id(), 2026, "none");
+        var b = await admin.MakeYearAsync(company.Id(), 2027, "none");
+        var c = await admin.MakeYearAsync(company.Id(), 2028, "none");
+        foreach (var year in new[] { b, c, a })
+        {
+            (await admin.DeleteAsync(YearUrl(year.Id()), company.Id())).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        async Task<long[]> OrderAsync(string direction)
+        {
+            using var response = await admin.GetAsync($"{Years}?status=deleted&sortBy=deletedAt&sortDirection={direction}", company.Id());
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+            return [.. (await response.ReadJsonAsync()).GetProperty("items").EnumerateArray().Select(item => item.Id())];
+        }
+
+        (await OrderAsync("desc")).ShouldBe([a.Id(), c.Id(), b.Id()]);
+        (await OrderAsync("asc")).ShouldBe([b.Id(), c.Id(), a.Id()]);
+    }
+
+    [Fact]
     public async Task The_list_is_paged_and_a_page_or_size_out_of_range_is_brought_into_range()
     {
         var (admin, company) = await WorkingAsync(platform);

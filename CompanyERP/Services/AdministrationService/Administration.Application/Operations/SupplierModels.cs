@@ -84,7 +84,9 @@ public sealed record SupplierDetail(
     bool IsDeleted,
     DateTimeOffset CreatedAt,
     DateTimeOffset? ModifiedAt,
-    uint Version);
+    uint Version,
+    long? SupplierCategoryId = null,
+    string? SupplierCategory = null);
 
 /// <summary>
 /// A manufacturer or a product group (a main group or a sub group) the supplier deals in, with its name (a group's number and description) whether or not it is still offered, so that
@@ -205,6 +207,9 @@ public record SupplierInput
 
     public long? PaymentScheduleId { get; init; }
 
+    /// <summary>The supplier category, from <c>GET /operations/supplier-categories/options</c>; left out, the supplier has none.</summary>
+    public long? SupplierCategoryId { get; init; }
+
     public string? Location { get; init; }
 
     public string? PoBox { get; init; }
@@ -318,5 +323,6 @@ internal static class SupplierErrors
         input.Email,
         input.Website,
         input.Fax,
-        input.Address);
+        input.Address,
+        input.SupplierCategoryId);
 }

@@ -51,6 +51,8 @@ internal sealed class ListSuppliersHandler(IAdministrationDb db, BranchReach rea
             "countrycode" => rows.OrderedBy(row => row.CountryCode ?? string.Empty, descending),
             "taxnumber" => rows.OrderedBy(row => row.TaxNumber ?? string.Empty, descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            "createdat" => rows.OrderedByMoment(row => row.CreatedAt, row => row.NormalizedCode, descending),
+            "deletedat" => rows.OrderedByMoment(row => row.DeletedAt, row => row.NormalizedCode, descending),
             _ => rows.OrderedBy(row => row.NormalizedCode, descending),
         };
 
@@ -301,7 +303,11 @@ internal static class SupplierReads
             supplier.IsDeleted,
             supplier.CreatedAt,
             supplier.ModifiedAt,
-            version);
+            version,
+            supplier.SupplierCategoryId,
+            supplier.SupplierCategoryId is { } categoryId
+                ? await db.SupplierCategoriesIncludingDeleted().AsNoTracking().Where(category => category.Id == categoryId).Select(category => category.Code + " · " + category.Name).FirstOrDefaultAsync(cancellationToken)
+                : null);
     }
 }
 

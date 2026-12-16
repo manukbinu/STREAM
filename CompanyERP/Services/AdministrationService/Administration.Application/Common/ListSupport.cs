@@ -87,6 +87,20 @@ internal static class ListSupport
             ? query.OrderByDescending(key).ThenByDescending(entity => entity.Id)
             : query.OrderBy(key).ThenBy(entity => entity.Id);
 
+    /// <summary>
+    /// Orders by the moment a record was made (<c>createdAt</c>) or deleted (<c>deletedAt</c>), the newest first when <paramref name="descending"/>: how every list
+    /// opens (docs/adr/0062). Records saved together (a file's rows, the twelve periods of a year, the countries a new server starts with) share their moment, so they
+    /// keep the order the list is read in (<paramref name="usually"/>, whichever way the moments go) and then their id, so that no row is seen twice or missed when a
+    /// list is read a page at a time.
+    /// </summary>
+    public static IOrderedQueryable<T> OrderedByMoment<T, TMoment, TUsually>(
+        this IQueryable<T> query,
+        Expression<Func<T, TMoment>> moment,
+        Expression<Func<T, TUsually>> usually,
+        bool descending)
+        where T : Entity =>
+        (descending ? query.OrderByDescending(moment) : query.OrderBy(moment)).ThenBy(usually).ThenBy(entity => entity.Id);
+
     /// <summary>The page the request asked for, with the total number of rows the query would give without paging.</summary>
     public static async Task<PagedResult<T>> PageAsync<T>(IQueryable<T> ordered, PageRequest request, CancellationToken cancellationToken)
     {

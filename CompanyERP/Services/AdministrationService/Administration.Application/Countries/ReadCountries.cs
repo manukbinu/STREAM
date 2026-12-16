@@ -41,6 +41,8 @@ internal sealed class ListCountriesHandler(IAdministrationDb db) : IHandler<List
             "code" => countries.OrderedBy(country => country.Code, descending),
             "currencycode" => countries.OrderedBy(country => country.CurrencyCode ?? string.Empty, descending),
             "isactive" => countries.OrderedBy(country => country.IsActive, descending),
+            "createdat" => countries.OrderedByMoment(country => country.CreatedAt, country => SqlText.Lower(country.Name), descending),
+            "deletedat" => countries.OrderedByMoment(country => country.DeletedAt, country => SqlText.Lower(country.Name), descending),
             _ => countries.OrderedBy(country => SqlText.Lower(country.Name), descending),
         };
 

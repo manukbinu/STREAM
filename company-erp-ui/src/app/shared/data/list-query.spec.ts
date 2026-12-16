@@ -4,6 +4,12 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { injectListQuery } from './list-query';
+import { LAST_DELETED_FIRST, NEWEST_FIRST } from './sort';
+
+@Component({ selector: 'erp-spec-newest-list', template: '' })
+class NewestList {
+  readonly query = injectListQuery({ defaultSort: NEWEST_FIRST, sortKeys: ['code', 'name', 'createdAt'] });
+}
 
 @Component({ selector: 'erp-spec-companies-list', template: '' })
 class CompaniesList {
@@ -33,6 +39,7 @@ describe('injectListQuery', () => {
       providers: [
         provideRouter([
           { path: 'companies', component: CompaniesList },
+          { path: 'newest', component: NewestList },
           { path: 'plain', component: PlainList },
           { path: 'odd', component: OddSizes },
         ]),
@@ -386,6 +393,50 @@ describe('injectListQuery', () => {
       await Promise.resolve();
 
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a list that opens newest first (docs/adr/0062)', () => {
+    async function openNewest(url: string) {
+      const harness = await RouterTestingHarness.create();
+      const { query } = await harness.navigateByUrl(url, NewestList);
+      const router = TestBed.inject(Router);
+      return { query, url: () => decodeURIComponent(router.url) };
+    }
+
+    it('names the keys the server takes for the record made last and the one deleted last', () => {
+      expect(NEWEST_FIRST).toEqual({ by: 'createdAt', direction: 'desc' });
+      expect(LAST_DELETED_FIRST).toEqual({ by: 'deletedAt', direction: 'desc' });
+    });
+
+    it('asks for the record made last first while the address says nothing, and leaves that out of the address', async () => {
+      const { query, url } = await openNewest('/newest');
+
+      expect(query.sort()).toEqual({ by: 'createdAt', direction: 'desc' });
+      expect(query.params()).toEqual({ page: 1, pageSize: 25, sortBy: 'createdAt', sortDirection: 'desc' });
+
+      query.setSort(NEWEST_FIRST);
+      await Promise.resolve();
+      expect(url()).toBe('/newest');
+    });
+
+    it('sorts by a column when a person asks, and opens newest first again for none', async () => {
+      const { query, url } = await openNewest('/newest');
+
+      query.setSort({ by: 'code', direction: 'asc' });
+      await vi.waitFor(() => expect(url()).toBe('/newest?sort=code:asc'));
+      expect(query.params()).toMatchObject({ sortBy: 'code', sortDirection: 'asc' });
+
+      query.setSort(null);
+      await vi.waitFor(() => expect(url()).toBe('/newest'));
+      expect(query.sort()).toEqual(NEWEST_FIRST);
+    });
+
+    it('asks for the oldest first when the address does', async () => {
+      const { query } = await openNewest('/newest?sort=createdAt:asc');
+
+      expect(query.sort()).toEqual({ by: 'createdAt', direction: 'asc' });
+      expect(query.params()).toMatchObject({ sortBy: 'createdAt', sortDirection: 'asc' });
     });
   });
 

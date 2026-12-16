@@ -42,6 +42,12 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             }
         }
 
+        if (input.SupplierCategoryId is { } category && category != current?.SupplierCategoryId
+            && !await db.SupplierCategories.AnyAsync(candidate => candidate.Id == category && candidate.IsActive, cancellationToken))
+        {
+            return SupplierErrors.OnField("supplier.category_unavailable", "supplierCategoryId", "This supplier category cannot be chosen.");
+        }
+
         var currentId = current?.Id ?? 0;
         var heldTerms = await db.SupplierTerms.Where(link => link.SupplierId == currentId).Select(link => link.TermsId).ToListAsync(cancellationToken);
         var newTerms = (input.TermIds ?? []).Distinct().Where(id => !heldTerms.Contains(id)).ToList();

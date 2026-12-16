@@ -11,6 +11,7 @@ import {
   EmptyState,
   FilterBar,
   ListPage,
+  NEWEST_FIRST,
   NotificationService,
   Paginator,
   RecordLink,
@@ -46,8 +47,8 @@ export class CustomerList {
   protected readonly hasBranch = computed(() => this.context.selection().branchId !== null);
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'code', direction: 'asc' },
-    sortKeys: ['code', 'name', 'countryCode', 'taxNumber', 'isActive'],
+    defaultSort: NEWEST_FIRST,
+    sortKeys: ['code', 'name', 'countryCode', 'taxNumber', 'isActive', 'createdAt'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES }, countryCode: { default: '' } },
   });
   protected readonly list = injectRecordList<CustomerSummary>({

@@ -119,10 +119,10 @@ describe('FinancialYearList', () => {
     expect(list).toHaveBeenCalledWith({ page: 2, pageSize: 10, sortBy: 'code', sortDirection: 'asc', search: 'fy', status: 'inactive', lifecycle: 'Open' });
   });
 
-  it('starts with the latest year, every year that is not deleted, whatever its status', async () => {
+  it('starts with the year made last, every year that is not deleted, whatever its status', async () => {
     await open();
 
-    expect(list).toHaveBeenCalledWith({ page: 1, pageSize: 25, sortBy: 'startDate', sortDirection: 'desc', status: 'all' });
+    expect(list).toHaveBeenCalledWith({ page: 1, pageSize: 25, sortBy: 'createdAt', sortDirection: 'desc', status: 'all' });
   });
 
   it('takes a status that is not one for any status', async () => {

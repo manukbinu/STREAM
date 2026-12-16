@@ -1,6 +1,8 @@
-import { Component, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { approvalName, type ApprovalDetail } from '@erp/core';
-import { DataCell, DataColumn, DataTable, Lookup, RowActions, StatusBadge, type LookupOption, type LookupSearch, type RowAction } from '@erp/ui';
+import { DataCell, DataColumn, DataTable, MultiSelect, RowActions, StatusBadge, type MultiSelectSearch, type RowAction, type SelectOption } from '@erp/ui';
 import { map } from 'rxjs';
 import type { ItemChoice, SupplierItem } from './supplier-models';
 import { SuppliersApi } from './suppliers-api';
@@ -18,16 +20,17 @@ const ACTIONS: readonly RowAction[] = [{ id: 'remove', label: 'Remove', icon: 't
  */
 @Component({
   selector: 'erp-supplier-items',
-  imports: [DataCell, DataColumn, DataTable, Lookup, RowActions, StatusBadge],
+  imports: [DataCell, DataColumn, DataTable, MultiSelect, ReactiveFormsModule, RowActions, StatusBadge],
   template: `
     @if (editable()) {
-      <erp-lookup
-        label="Name this supplier for an item"
-        icon="package"
+      <erp-multi-select
+        label="Name this supplier for items"
         placeholder="Search by ID, name or part number"
-        hint="Pick an item to add it below."
+        hint="Open the list, search, and tick as many items as you need; use Select all to take every one shown."
+        [formControl]="picker"
         [search]="find"
-        [(value)]="chosen"
+        [chosenOptions]="held()"
+        [compareWith]="same"
       />
     }
 
@@ -106,7 +109,7 @@ const ACTIONS: readonly RowAction[] = [{ id: 'remove', label: 'Remove', icon: 't
 })
 export class SupplierItems {
   private readonly api = inject(SuppliersApi);
-  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** The items the supplier is named for. */
   readonly items = input.required<readonly SupplierItem[]>();
@@ -117,34 +120,25 @@ export class SupplierItems {
   protected readonly rows = computed(() => this.items());
   protected readonly name = (approval: ApprovalDetail): string => approvalName(approval);
   protected readonly rowKey = (row: SupplierItem): number => row.id;
-  /** The item just picked in the search: it goes into the table, and the box is emptied for the next one. */
-  protected readonly chosen = signal<ItemChoice | null>(null);
+  /** The items named, as the picker holds them: ticking adds an item to the table, taking its chip off removes its row. */
+  protected readonly picker = new FormControl<readonly ItemChoice[]>([], { nonNullable: true });
+  protected readonly held = computed((): readonly SelectOption<ItemChoice>[] => this.items().map((item) => ({ value: item, label: `${item.code} — ${item.name}` })));
+  protected readonly same = (a: ItemChoice, b: ItemChoice): boolean => a.id === b.id;
 
-  /** The items that go with what was typed, leaving out the ones the supplier is already named for. */
-  protected readonly find: LookupSearch<ItemChoice> = (term) =>
-    this.api.findItems(term).pipe(
-      map((found) => {
-        const named = new Set(this.items().map((item) => item.id));
-        return found.filter((item) => !named.has(item.id)).map((item): LookupOption<ItemChoice> => ({ value: item, label: `${item.code} — ${item.name}` }));
-      }),
-    );
+  /** The items that go with what was typed, as the options of the list. */
+  protected readonly find: MultiSelectSearch<ItemChoice> = (term) =>
+    this.api.findItems(term).pipe(map((found) => found.map((item): SelectOption<ItemChoice> => ({ value: item, label: `${item.code} — ${item.name}` }))));
 
   constructor() {
     effect(() => {
-      const picked = this.chosen();
-      if (picked === null) {
-        return;
-      }
+      const named = this.items();
+      untracked(() => this.picker.setValue(named, { emitEvent: false }));
+    });
 
-      untracked(() => {
-        if (!this.items().some((item) => item.id === picked.id)) {
-          // Nothing is approved for the supplier on an item it has just been named for: that is said in the item's window.
-          this.itemsChange.emit([...this.items(), { id: picked.id, code: picked.code, name: picked.name, isActive: true, approvals: [] }]);
-        }
-
-        // The box is emptied once it has been shown holding the item: emptied at once, what the binding says would not have changed, and nothing would be pushed to the box.
-        afterNextRender(() => this.chosen.set(null), { injector: this.injector });
-      });
+    this.picker.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((picked) => {
+      const before = new Map(this.items().map((item) => [item.id, item]));
+      // Nothing is approved for the supplier on an item it has just been named for: that is said in the item's window. The ones it was already named for keep what they show.
+      this.itemsChange.emit(picked.map((item) => before.get(item.id) ?? { id: item.id, code: item.code, name: item.name, isActive: true, approvals: [] }));
     });
   }
 

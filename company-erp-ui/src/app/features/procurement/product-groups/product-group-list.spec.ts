@@ -164,10 +164,10 @@ describe('ProductGroupList', () => {
       expect(main.filter((cell) => /^\d+$/.test(cell))).toEqual(['10']);
     });
 
-    it('asks for the first page by number, of every group that is not deleted, of every type', async () => {
+    it('asks for the first page, the group made last first, of every group that is not deleted, of every type', async () => {
       await loaded();
 
-      expect(list.mock.calls[0][0]).toEqual({ page: 1, pageSize: 25, sortBy: 'number', sortDirection: 'asc', status: 'all', level: 'all' });
+      expect(list.mock.calls[0][0]).toEqual({ page: 1, pageSize: 25, sortBy: 'createdAt', sortDirection: 'desc', status: 'all', level: 'all' });
     });
   });
 
@@ -353,7 +353,7 @@ describe('ProductGroupList', () => {
 
     it('downloads what the list shows as a PDF or as an Excel file, under the address of the list', async () => {
       const { element } = await show('/product-groups?level=sub&q=cut');
-      const asked = { sortBy: 'number', sortDirection: 'asc', search: 'cut', status: 'all', level: 'sub' };
+      const asked = { sortBy: 'createdAt', sortDirection: 'desc', search: 'cut', status: 'all', level: 'sub' };
 
       await chooseFromExportMenu(element, MENU, 'Download PDF');
       await vi.waitFor(() => expect(exporter.download).toHaveBeenCalledTimes(1));

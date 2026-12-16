@@ -166,6 +166,30 @@ public sealed class UsersListTests(PlatformFixture platform)
     }
 
     [Fact]
+    public async Task The_deleted_people_can_be_read_with_the_one_deleted_last_first()
+    {
+        var admin = await AdministratorAsync(platform);
+        var marker = $"dl{Guid.NewGuid():N}"[..10];
+        var b = IdOf(await CreateUserAsync(admin, $"{marker}-b", "Bravo Person"));
+        var a = IdOf(await CreateUserAsync(admin, $"{marker}-a", "Charlie Person"));
+        var c = IdOf(await CreateUserAsync(admin, $"{marker}-c", "Alpha Person"));
+        foreach (var id in new[] { b, c, a })
+        {
+            (await admin.IdentityDeleteAsync(Url(id))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        async Task<string[]> UsernamesAsync(string direction)
+        {
+            using var response = await admin.IdentityGetAsync($"{Users}?search={marker}&status=deleted&sortBy=deletedAt&sortDirection={direction}");
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, direction);
+            return [.. (await response.ReadJsonAsync()).GetProperty("items").EnumerateArray().Select(item => item.StringProperty("username")!.Replace(marker + "-", string.Empty, StringComparison.Ordinal))];
+        }
+
+        (await UsernamesAsync("desc")).ShouldBe(["a", "c", "b"]);
+        (await UsernamesAsync("asc")).ShouldBe(["b", "c", "a"]);
+    }
+
+    [Fact]
     public async Task Search_finds_the_text_in_the_username_the_name_or_the_email_in_any_case_and_treats_wildcards_as_text()
     {
         var admin = await AdministratorAsync(platform);

@@ -75,6 +75,9 @@ export interface SupplierDetail {
   readonly emirateCode: string | null;
   readonly paymentScheduleId: number | null;
   readonly paymentSchedule: string | null;
+  /** The kind of supplier it is (a supplier category of the company), or null; `supplierCategory` is "code · name". */
+  readonly supplierCategoryId?: number | null;
+  readonly supplierCategory?: string | null;
   readonly location: string | null;
   readonly poBox: string | null;
   readonly mobile: string | null;
@@ -117,6 +120,8 @@ export interface SupplierInput {
   readonly countryCode: string | null;
   readonly emirateCode: string | null;
   readonly paymentScheduleId: number | null;
+  /** The supplier category, from the company's active ones; null for none. */
+  readonly supplierCategoryId?: number | null;
   readonly location: string | null;
   readonly poBox: string | null;
   readonly mobile: string | null;

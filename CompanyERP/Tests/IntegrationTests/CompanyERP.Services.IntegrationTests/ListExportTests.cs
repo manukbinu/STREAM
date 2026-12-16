@@ -22,6 +22,7 @@ public sealed class ListExportTests(PlatformFixture platform)
     private const string Items = "/api/v1/procurement/items";
     private const string Rfqs = "/api/v1/operations/rfqs";
     private const string Customers = "/api/v1/operations/customers";
+    private const string Suppliers = "/api/v1/operations/suppliers";
 
     private const string Pdf = "application/pdf";
     private const string Xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -152,6 +153,27 @@ public sealed class ListExportTests(PlatformFixture platform)
         makerTable.Rows.Select(row => (row[0], row[1], row[2], row[3], row[4])).ShouldBe(
             [(string.Empty, "COMEM", "IT", string.Empty, "COMEM S.p.A."), (string.Empty, "Expo Technologies", "GB", string.Empty, string.Empty), (string.Empty, "Gulf Valves", "AE", "Dubai", string.Empty)],
             "the emirate is said by its name, as the screen says it, and a manufacturer that has no ID has an empty first cell");
+    }
+
+    [Fact]
+    public async Task The_supplier_list_comes_out_with_its_status_and_country_filters_and_a_print_is_a_pdf()
+    {
+        var world = await SetUpAsync();
+        await CreateAsync(world, Suppliers, new { code = "SUP-001", name = "Gulf Valves LLC", countryCode = "AE", activeFrom = "2026-01-01", isActive = true });
+        await CreateAsync(world, Suppliers, new { code = "SUP-002", name = "Roma Pumps SpA", countryCode = "IT", activeFrom = "2026-01-01", isActive = true });
+
+        var (all, response) = await GetFileAsync(world.Person, world, $"{Suppliers}/export?format=xlsx&sortBy=code");
+        response.Content.Headers.ContentType?.MediaType.ShouldBe(Xlsx);
+        var table = Table(await LoadAsync("s.xlsx", Xlsx, all), "ID");
+        table.Headings.ShouldBe(["ID", "Name", "Country", "TRN", "Mobile", "Payment schedule", "Branch", "Status"]);
+        table.Rows.Select(row => (row[0], row[1], row[2], row[7])).ShouldBe([("SUP-001", "Gulf Valves LLC", "AE", "Active"), ("SUP-002", "Roma Pumps SpA", "IT", "Active")]);
+
+        var (italy, _) = await GetFileAsync(world.Person, world, $"{Suppliers}/export?format=xlsx&countryCode=IT");
+        Table(await LoadAsync("s.xlsx", Xlsx, italy), "ID").Rows.Select(row => row[0]).ShouldBe(["SUP-002"], "only the country the list was filtered by");
+
+        var (printed, printResponse) = await GetFileAsync(world.Person, world, $"{Suppliers}/print");
+        printResponse.Content.Headers.ContentType?.MediaType.ShouldBe(Pdf);
+        printed.Length.ShouldBeGreaterThan(0);
     }
 
     [Fact]

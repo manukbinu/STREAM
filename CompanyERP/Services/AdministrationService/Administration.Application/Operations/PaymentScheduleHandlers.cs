@@ -160,6 +160,8 @@ internal sealed class ListPaymentSchedulesHandler(IAdministrationDb db, BranchRe
             "name" => rows.OrderedBy(row => SqlText.Lower(row.Name), descending),
             "shortname" => rows.OrderedBy(row => SqlText.Lower(row.ShortName), descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            "createdat" => rows.OrderedByMoment(row => row.CreatedAt, row => row.Days, descending),
+            "deletedat" => rows.OrderedByMoment(row => row.DeletedAt, row => row.Days, descending),
             _ => rows.OrderedBy(row => row.Days, descending),
         };
 

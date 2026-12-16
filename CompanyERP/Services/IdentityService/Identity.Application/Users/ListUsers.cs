@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CompanyERP.Identity.Application.Users;
 
 /// <summary>
-/// The people, a page at a time. Sort by <c>username</c>, <c>displayName</c>, <c>email</c>, <c>lastLoginAt</c>, <c>isActive</c> or <c>createdAt</c> (the default is the
-/// display name; anything else sorts by that too); search looks for the text in the username, the display name and the email address, whatever its case.
+/// The people, a page at a time. Sort by <c>username</c>, <c>displayName</c>, <c>email</c>, <c>lastLoginAt</c>, <c>isActive</c>, <c>createdAt</c> or <c>deletedAt</c> (the screen opens
+/// by <c>createdAt</c> newest first, docs/adr/0062; the default is the display name; anything else sorts by that too); search looks for the text in the username, the display name and the email address, whatever its case.
 /// The platform's own identity is never listed.
 /// </summary>
 public sealed record ListUsersQuery(PageRequest Page, string? Status = null, long? RoleId = null) : IQuery<PagedResult<UserSummary>>;
@@ -31,7 +31,8 @@ internal sealed class ListUsersHandler(IIdentityDb db, TimeProvider time) : IHan
         .Add("email", user => user.Email)
         .Add("lastLoginAt", user => user.LastLoginAt)
         .Add("isActive", user => user.IsActive)
-        .Add("createdAt", user => user.CreatedAt);
+        .Add("createdAt", user => user.CreatedAt)
+        .Add("deletedAt", user => user.DeletedAt);
 
     // The database lowers the column (lower()), not the runtime: no culture is involved, which is what the analyzers ask about.
 #pragma warning disable CA1304, CA1311

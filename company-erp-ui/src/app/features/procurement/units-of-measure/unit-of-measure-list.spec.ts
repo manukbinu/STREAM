@@ -96,10 +96,10 @@ describe('UnitOfMeasureList', () => {
     expect([...element.querySelectorAll('th')].map((heading) => heading.textContent?.trim())).toEqual(expect.arrayContaining(['Code', 'Name', 'Other names', 'Status']));
   });
 
-  it('asks for the first page by code, of every unit that is not deleted', async () => {
+  it('asks for the first page, the unit made last first, of every unit that is not deleted', async () => {
     await loaded();
 
-    expect(list.mock.calls[0][0]).toEqual({ page: 1, pageSize: 25, sortBy: 'code', sortDirection: 'asc', status: 'all' });
+    expect(list.mock.calls[0][0]).toEqual({ page: 1, pageSize: 25, sortBy: 'createdAt', sortDirection: 'desc', status: 'all' });
   });
 
   it('opens the window to add one, with no branch chosen: units belong to the company', async () => {

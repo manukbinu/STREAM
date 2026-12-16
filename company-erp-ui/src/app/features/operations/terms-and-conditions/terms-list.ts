@@ -10,6 +10,7 @@ import {
   EmptyState,
   FilterBar,
   ListPage,
+  NEWEST_FIRST,
   Paginator,
   RecordLink,
   RowActions,
@@ -39,8 +40,8 @@ export class TermsList {
   protected readonly hasBranch = computed(() => this.context.selection().branchId !== null);
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'title', direction: 'asc' },
-    sortKeys: ['title', 'appliesTo', 'isActive'],
+    defaultSort: NEWEST_FIRST,
+    sortKeys: ['title', 'appliesTo', 'isActive', 'createdAt'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES } },
   });
   protected readonly list = injectRecordList<Terms>({

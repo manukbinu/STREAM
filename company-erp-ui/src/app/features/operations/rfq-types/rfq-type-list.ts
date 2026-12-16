@@ -10,6 +10,7 @@ import {
   EmptyState,
   FilterBar,
   ListPage,
+  NEWEST_FIRST,
   Paginator,
   RecordLink,
   RowActions,
@@ -38,8 +39,8 @@ export class RfqTypeList {
   protected readonly hasCompany = computed(() => this.context.selection().companyId !== null);
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'code', direction: 'asc' },
-    sortKeys: ['code', 'name', 'isActive'],
+    defaultSort: NEWEST_FIRST,
+    sortKeys: ['code', 'name', 'isActive', 'createdAt'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES } },
   });
   protected readonly list = injectRecordList<RfqType>({

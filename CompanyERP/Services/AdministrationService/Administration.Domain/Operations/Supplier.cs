@@ -21,7 +21,8 @@ public sealed record SupplierProfile(
     string? Email = null,
     string? Website = null,
     string? Fax = null,
-    string? Address = null);
+    string? Address = null,
+    long? SupplierCategoryId = null);
 
 /// <summary>
 /// A supplier of the company. It is added in a branch and stays that branch's; whether the other branches see it is the company's choice
@@ -75,6 +76,9 @@ public sealed class Supplier : BranchEntity, IHasAuditLabel
     public string? EmirateCode { get; private set; }
 
     public long? PaymentScheduleId { get; private set; }
+
+    /// <summary>The kind of supplier it is, from the company's list of supplier categories; none for one never given a category.</summary>
+    public long? SupplierCategoryId { get; private set; }
 
     /// <summary>Where the supplier is, in words: a district or a landmark.</summary>
     public string? Location { get; private set; }
@@ -137,6 +141,7 @@ public sealed class Supplier : BranchEntity, IHasAuditLabel
         CountryCode = OrgText.CleanCountryCode(profile.CountryCode);
         EmirateCode = Emirate.CodeFor(CountryCode, profile.EmirateCode);
         PaymentScheduleId = profile.PaymentScheduleId;
+        SupplierCategoryId = profile.SupplierCategoryId is > 0 ? profile.SupplierCategoryId : null;
         Location = OrgText.Clean(profile.Location);
         PoBox = OrgText.Clean(profile.PoBox);
         Mobile = OrgText.Clean(profile.Mobile);

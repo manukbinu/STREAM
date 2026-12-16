@@ -151,6 +151,8 @@ internal sealed class ListTermsListHandler(IAdministrationDb db, BranchReach rea
         {
             "appliesto" => rows.OrderedBy(row => row.AppliesTo, descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            "createdat" => rows.OrderedByMoment(row => row.CreatedAt, row => SqlText.Lower(row.Title), descending),
+            "deletedat" => rows.OrderedByMoment(row => row.DeletedAt, row => SqlText.Lower(row.Title), descending),
             _ => rows.OrderedBy(row => SqlText.Lower(row.Title), descending),
         };
 

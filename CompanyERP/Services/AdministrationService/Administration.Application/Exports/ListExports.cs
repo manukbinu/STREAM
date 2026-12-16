@@ -23,10 +23,11 @@ public static class ExportLists
     public const string ProductGroups = "product-groups";
     public const string Items = "items";
     public const string Rfqs = "rfqs";
+    public const string Suppliers = "suppliers";
 }
 
 /// <summary>What a list was filtered by, exactly as its screen sent it: the page is ignored (everything is taken), the sort and the search are kept.</summary>
-public sealed record ListExportFilters(PageRequest Page, string? Status, long? ProductGroupId, long? ManufacturerId, long? CustomerId, string? Level = null, long? MainGroupId = null);
+public sealed record ListExportFilters(PageRequest Page, string? Status, long? ProductGroupId, long? ManufacturerId, long? CustomerId, string? Level = null, long? MainGroupId = null, string? CountryCode = null);
 
 /// <summary>Every row of a list, as the list itself would show them (same query, same filters, same rights over branches), as a file: <c>xlsx</c> or <c>pdf</c>; or, to print, the PDF shown in the browser.</summary>
 public sealed record ExportListQuery(string List, ListExportFilters Filters, string? Format, bool Inline) : IRequest<RecordFileContent>;
@@ -223,6 +224,36 @@ internal sealed class RfqsExportSource(IHandler<ListRfqsQuery, PagedResult<RfqSu
     }
 }
 
+internal sealed class SuppliersExportSource(IHandler<ListSuppliersQuery, PagedResult<SupplierSummary>> list) : IListExportSource
+{
+    public string List => ExportLists.Suppliers;
+
+    public string Title => "Suppliers";
+
+    public IReadOnlyList<TableColumn> Columns { get; } =
+    [
+        new("ID", 1.2), new("Name", 3), new("Country", 0.8), new("TRN", 1.4), new("Mobile", 1.3), new("Payment schedule", 1.6), new("Branch", 1.2), new("Status", 0.9),
+    ];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListSuppliersQuery(page, filters.Status, filters.CountryCode), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(
+                result.Value.TotalCount,
+                [.. result.Value.Items.Select(supplier => ExportText.Cells(
+                    supplier.Code,
+                    supplier.Name,
+                    supplier.CountryCode,
+                    supplier.TaxNumber,
+                    supplier.Mobile,
+                    supplier.PaymentSchedule,
+                    supplier.BranchName,
+                    ExportText.Status(supplier.IsActive, supplier.IsDeleted)))]);
+    }
+}
+
 /// <summary>What the printed page says about the working company and about who prepared it: the letterhead, the person, the day.</summary>
 internal sealed class ExportLetterhead(IAdministrationDb db, IOrgContext org, ICallerSecurity caller, TimeProvider time)
 {
@@ -333,6 +364,11 @@ internal sealed class ExportListHandler(
         if (query.Filters.CustomerId is not null)
         {
             notes.Add("Filtered by customer");
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Filters.CountryCode))
+        {
+            notes.Add($"Country: {query.Filters.CountryCode.Trim().ToUpperInvariant()}");
         }
 
         if (ProductGroupLevels.TryParse(query.Filters.Level, out var level))

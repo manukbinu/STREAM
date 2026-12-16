@@ -134,7 +134,7 @@ describe('FinancialPeriodList', () => {
     it('is the year the person works in, until they choose another', async () => {
       await open();
 
-      expect(lastParams()).toEqual({ page: 1, pageSize: 25, sortBy: 'sequenceNumber', sortDirection: 'asc', status: 'all', financialYearId: 41 });
+      expect(lastParams()).toEqual({ page: 1, pageSize: 25, sortBy: 'createdAt', sortDirection: 'desc', status: 'all', financialYearId: 41 });
     });
 
     it('is every year when there is none that the person works in', async () => {

@@ -29,9 +29,12 @@ export interface ListQueryFilter {
 }
 
 export interface ListQueryConfig<F extends string = never> {
-  /** How the list is sorted while the address says nothing. Without it, a list is not sorted until a person asks. */
+  /**
+   * How the list is sorted while the address says nothing. Without it, a list is not sorted until a person asks. A list of records says `NEWEST_FIRST`: the record made last
+   * first (docs/adr/0062).
+   */
   readonly defaultSort?: SortState;
-  /** The keys the list can be sorted by (the columns that are `sortable`). Without it, any key that is a plain name. */
+  /** The keys the list can be sorted by (the columns that are `sortable`, and `'createdAt'` for a list that opens newest first). Without it, any key that is a plain name. */
   readonly sortKeys?: readonly string[];
   /** Rows per page while the address says nothing. Default: 25. */
   readonly pageSize?: number;
@@ -244,8 +247,8 @@ export class ListQuery<F extends string = never> {
  *
  * ```ts
  * protected readonly query = injectListQuery({
- *   defaultSort: { by: 'name', direction: 'asc' },
- *   sortKeys: ['code', 'name', 'isActive'],
+ *   defaultSort: NEWEST_FIRST,
+ *   sortKeys: ['code', 'name', 'isActive', 'createdAt'],
  *   filters: { status: { default: 'all', values: ['all', 'active', 'inactive', 'deleted'] } },
  * });
  * protected readonly companies = httpResource<Paged<Company>>(() => ({ url: '/api/v1/administration/companies', params: this.query.params() }));

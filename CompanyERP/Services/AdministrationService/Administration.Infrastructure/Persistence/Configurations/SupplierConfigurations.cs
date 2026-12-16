@@ -53,6 +53,13 @@ internal sealed class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<SupplierCategory>()
+            .WithMany()
+            .HasForeignKey(supplier => new { supplier.SupplierCategoryId, supplier.CompanyId })
+            .HasPrincipalKey(category => new { category.Id, category.CompanyId })
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // The supplier ID is unique within the company, whichever branch added the supplier, so switching the branch-wise choice can never
         // show two suppliers with one ID.
         builder.HasIndex(supplier => new { supplier.CompanyId, supplier.NormalizedCode })

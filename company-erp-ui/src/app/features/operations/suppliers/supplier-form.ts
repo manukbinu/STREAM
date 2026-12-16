@@ -126,6 +126,7 @@ export class SupplierForm {
     countryCode: new FormControl<string | null>(EMIRATES, { nonNullable: true }),
     emirateCode: new FormControl<string | null>(null),
     paymentScheduleId: new FormControl<number | null>(null),
+    supplierCategoryId: new FormControl<number | null>(null),
     location: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
     poBox: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(20)] }),
     mobile: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(40)] }),
@@ -203,6 +204,7 @@ export class SupplierForm {
   protected readonly countryOptions = computed(() => this.countries.options(this.record?.countryCode ?? null));
   protected readonly documentTypes = toSignal(this.api.documentTypes().pipe(catchError(() => of([]))), { initialValue: [] });
   protected readonly offeredTerms = toSignal(this.api.terms().pipe(catchError(() => of([]))), { initialValue: [] });
+  private readonly categories = toSignal(this.api.supplierCategories().pipe(catchError(() => of([]))), { initialValue: [] });
   private readonly schedules = toSignal(this.api.paymentSchedules().pipe(catchError(() => of([]))), { initialValue: [] });
   /** What the manufacturers the supplier already deals in are called, as the server wrote them ("ID · name"): the chips are drawn from this, with nothing asked. */
   protected readonly heldManufacturers: readonly SelectOption<number>[] = (this.record?.manufacturers ?? []).map((choice) => ({ value: choice.id, label: choice.name }));
@@ -215,6 +217,15 @@ export class SupplierForm {
   protected readonly productGroupOptions = computed(() =>
     offeredAndHeld(this.productGroups() ?? [], this.record?.productGroups ?? []),
   );
+
+  /** The active categories as "code — name", and the one the supplier already has even if it is no longer offered. */
+  protected readonly categoryOptions = computed<readonly SelectOption<number>[]>(() => {
+    const options = this.categories().map((category) => ({ value: category.id, label: `${category.code} — ${category.name}` }));
+    const held = this.record;
+    return held?.supplierCategoryId && !options.some((option) => option.value === held.supplierCategoryId)
+      ? [...options, { value: held.supplierCategoryId, label: held.supplierCategory ?? 'Supplier category' }]
+      : options;
+  });
 
   /** What is offered, and the one the supplier already has even if it is no longer offered. */
   protected readonly scheduleOptions = computed<readonly SelectOption<number>[]>(() => {
@@ -277,6 +288,7 @@ export class SupplierForm {
         countryCode: record.countryCode,
         emirateCode: record.emirateCode,
         paymentScheduleId: record.paymentScheduleId,
+        supplierCategoryId: record.supplierCategoryId ?? null,
         location: record.location ?? '',
         poBox: record.poBox ?? '',
         mobile: record.mobile ?? '',
@@ -386,6 +398,7 @@ export class SupplierForm {
       countryCode: value.countryCode,
       emirateCode: value.countryCode === EMIRATES ? value.emirateCode : null,
       paymentScheduleId: value.paymentScheduleId,
+      supplierCategoryId: value.supplierCategoryId,
       location: textOrNull(value.location),
       poBox: textOrNull(value.poBox),
       mobile: textOrNull(value.mobile),

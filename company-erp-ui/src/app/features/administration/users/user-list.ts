@@ -10,6 +10,7 @@ import {
   FilterBar,
   ListPage,
   ModalService,
+  NEWEST_FIRST,
   Paginator,
   RecordLink,
   RowActions,
@@ -52,7 +53,7 @@ export class UserList {
   protected readonly emptyText = injectEmptyText(this.permissions.create);
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'displayName', direction: 'asc' },
+    defaultSort: NEWEST_FIRST,
     sortKeys: ['username', 'displayName', 'email', 'lastLoginAt', 'isActive', 'createdAt'],
     filters: { status: { default: 'all', values: STATUS_FILTER_VALUES }, roleId: { numeric: true } },
   });

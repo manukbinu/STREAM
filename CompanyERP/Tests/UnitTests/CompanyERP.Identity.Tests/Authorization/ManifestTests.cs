@@ -102,7 +102,7 @@ public sealed class ManifestTests
         var nodes = Manifest("operations").Nodes();
 
         nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
-        nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type", "RFQ Type"]);
+        nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier Category", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type", "RFQ Type"]);
         nodes.Where(node => node.ParentCode == "operations.activity").Select(node => node.Name).ShouldBe(["RFQ"]);
         nodes.Where(node => node.ParentCode == "operations.settings").Select(node => node.Name).ShouldBe(["Branch-wise Settings", "RFQ Settings", "Mail Configuration"]);
         nodes.ShouldNotContain(node => node.ParentCode == "operations.report");
@@ -244,6 +244,7 @@ public sealed class ManifestTests
         ["operations.report"] = "table",
         ["operations.settings"] = "wrench",
         ["operations.basic.customers"] = "handshake",
+        ["operations.basic.supplier-categories"] = "tags",
         ["operations.basic.suppliers"] = "truck",
         ["operations.basic.payment-schedules"] = "calendar-clock",
         ["operations.basic.terms-and-conditions"] = "scroll-text",
@@ -304,6 +305,7 @@ public sealed class ManifestTests
         ["administration.activity.deleted-records.deleted-record"] = "/administration/deleted-records",
         ["administration.settings.mail-configuration.mail-configuration"] = "/administration/mail-configuration",
         ["operations.basic.customers.customer"] = "/operations/customers",
+        ["operations.basic.supplier-categories.supplier-category"] = "/operations/supplier-categories",
         ["operations.basic.suppliers.supplier"] = "/operations/suppliers",
         ["operations.basic.payment-schedules.payment-schedule"] = "/operations/payment-schedules",
         ["operations.basic.terms-and-conditions.terms-and-conditions"] = "/operations/terms-and-conditions",

@@ -9,6 +9,15 @@ export interface SortState {
   readonly direction: SortDirection;
 }
 
+/**
+ * How a list of records opens (docs/adr/0062): the record that was made last first. `createdAt` is the key every list's API takes for it. A list gives it as its
+ * `defaultSort` and has `'createdAt'` among its `sortKeys`, so that a link with `?sort=createdAt:asc` shows the oldest first.
+ */
+export const NEWEST_FIRST: SortState = { by: 'createdAt', direction: 'desc' };
+
+/** How the list of deleted records opens: the record that was deleted last first. Every list's API takes `deletedAt` for it, with `status=deleted`. */
+export const LAST_DELETED_FIRST: SortState = { by: 'deletedAt', direction: 'desc' };
+
 /** A key a person could never have typed into the address by accident: a name, as the API's whitelist spells them. */
 const KEY = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
 

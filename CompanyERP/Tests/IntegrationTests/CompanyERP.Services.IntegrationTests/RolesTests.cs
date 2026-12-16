@@ -161,6 +161,30 @@ public sealed class RolesTests(PlatformFixture platform)
     }
 
     [Fact]
+    public async Task The_deleted_roles_can_be_read_with_the_one_deleted_last_first()
+    {
+        var admin = await AdministratorAsync();
+        var prefix = $"del-{Guid.NewGuid():N}"[..14];
+        var bravo = (await CreateAsync(admin, $"{prefix}-b", "Bravo")).GetProperty("id").GetInt64();
+        var alpha = (await CreateAsync(admin, $"{prefix}-a", "Alpha")).GetProperty("id").GetInt64();
+        var charlie = (await CreateAsync(admin, $"{prefix}-c", "Charlie")).GetProperty("id").GetInt64();
+        foreach (var id in new[] { bravo, charlie, alpha })
+        {
+            (await admin.IdentityDeleteAsync(Url(id))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        async Task<string[]> NamesAsync(string direction)
+        {
+            using var response = await admin.IdentityGetAsync($"{Base}?search={prefix}&status=deleted&sortBy=deletedAt&sortDirection={direction}");
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, direction);
+            return [.. (await response.ReadJsonAsync()).GetProperty("items").EnumerateArray().Select(item => item.StringProperty("name")!)];
+        }
+
+        (await NamesAsync("desc")).ShouldBe(["Alpha", "Charlie", "Bravo"]);
+        (await NamesAsync("asc")).ShouldBe(["Bravo", "Charlie", "Alpha"]);
+    }
+
+    [Fact]
     public async Task Search_finds_the_text_in_the_code_the_name_or_the_description_in_any_case_and_treats_wildcards_as_text()
     {
         var admin = await AdministratorAsync();

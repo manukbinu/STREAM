@@ -14,6 +14,7 @@ import {
   ImportButton,
   ListPage,
   ModalService,
+  NEWEST_FIRST,
   Paginator,
   RecordLink,
   RowActions,
@@ -56,8 +57,8 @@ export class ProductGroupList {
   protected readonly address = this.api.address();
 
   protected readonly query = injectListQuery({
-    defaultSort: { by: 'number', direction: 'asc' },
-    sortKeys: ['number', 'description', 'level', 'isActive'],
+    defaultSort: NEWEST_FIRST,
+    sortKeys: ['number', 'description', 'level', 'isActive', 'createdAt'],
     filters: {
       status: { default: 'all', values: STATUS_FILTER_VALUES },
       level: { default: 'all', values: LEVEL_FILTER_VALUES },

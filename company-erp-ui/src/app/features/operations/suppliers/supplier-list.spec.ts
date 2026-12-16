@@ -8,6 +8,7 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, headingText, textOf } from '../../../../testing/dom';
+import { chooseFromExportMenu, exporterStub, hasExportMenu, menuEntries, openExportMenu } from '../../../../testing/export';
 import { chooseFile } from '../../../../testing/images';
 import { pageOf } from '../../../../testing/financial';
 import { SupplierList } from './supplier-list';
@@ -38,6 +39,7 @@ describe('SupplierList', () => {
   const checkImport = vi.fn<SuppliersApi['checkImport']>();
   const doImport = vi.fn<SuppliersApi['import']>();
   const leftOut = vi.fn<SuppliersApi['leftOut']>();
+  const exporter = exporterStub();
   /** The permissions the person has been denied. */
   const withheld = new Set<string>();
   const companyId = signal<number | null>(1);
@@ -52,13 +54,16 @@ describe('SupplierList', () => {
     checkImport.mockReset();
     doImport.mockReset();
     leftOut.mockReset().mockReturnValue(of([]));
+    exporter.download.mockClear();
+    exporter.openInNewTab.mockClear();
     list.mockReset().mockReturnValue(of(pageOf([supplier(1), supplier(2, { isActive: false })])));
     deactivateFor.mockReset().mockReturnValue(of({} as SupplierDetail));
     askReason.mockReset().mockResolvedValue('No longer trading.');
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'suppliers', component: SupplierList }]),
-        { provide: SuppliersApi, useValue: { list, deactivateFor, checkImport, import: doImport, leftOut, activate: vi.fn(), deactivate: vi.fn(), remove: vi.fn(), restore: vi.fn() } },
+        exporter.provider,
+        { provide: SuppliersApi, useValue: { address: () => '/api/v1/operations/suppliers', list, deactivateFor, checkImport, import: doImport, leftOut, activate: vi.fn(), deactivate: vi.fn(), remove: vi.fn(), restore: vi.fn() } },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => !withheld.has(code) } },
         { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true), askReason } },
         { provide: CountryDirectory, useValue: { options: () => [{ value: 'AE', label: 'United Arab Emirates' }], nameOf: (code: string | null) => (code === 'AE' ? 'United Arab Emirates' : ''), reload: () => undefined } },
@@ -248,5 +253,34 @@ describe('SupplierList', () => {
     const { element } = await loaded();
 
     await expectNoAxeViolations(element);
+  });
+
+  describe('print and export', () => {
+    const MENU = 'Print or export suppliers';
+
+    it('offers Print and the two downloads', async () => {
+      const { element } = await loaded();
+
+      expect(hasExportMenu(element, MENU)).toBe(true);
+      await openExportMenu(element, MENU);
+      expect(menuEntries()).toEqual(['Print', 'Download PDF', 'Download Excel']);
+    });
+
+    it('downloads what the list shows, with its sort and without its paging', async () => {
+      const { element } = await loaded();
+
+      await chooseFromExportMenu(element, MENU, 'Download Excel');
+      await vi.waitFor(() => expect(exporter.download).toHaveBeenCalledTimes(1));
+      expect(exporter.download).toHaveBeenCalledWith('/api/v1/operations/suppliers/export', 'Suppliers.xlsx', expect.objectContaining({ format: 'xlsx', sortBy: 'createdAt', sortDirection: 'desc' }));
+    });
+
+    it('is not there for a person who may neither print nor export', async () => {
+      withheld.add('operations.basic.suppliers.supplier.print');
+      withheld.add('operations.basic.suppliers.supplier.export');
+
+      const { element } = await loaded();
+
+      expect(hasExportMenu(element, MENU)).toBe(false);
+    });
   });
 });

@@ -61,6 +61,7 @@ internal sealed class ListCompaniesHandler(IAdministrationDb db, ICallerSecurity
             "countrycode" => companies.OrderedBy(company => company.CountryCode ?? string.Empty, descending),
             "isactive" => companies.OrderedBy(company => company.IsActive, descending),
             "createdat" => companies.OrderedBy(company => company.CreatedAt, descending),
+            "deletedat" => companies.OrderedBy(company => company.DeletedAt, descending),
             _ => companies.OrderedBy(company => SqlText.Lower(company.Name), descending),
         };
     }

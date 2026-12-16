@@ -47,6 +47,12 @@ export const OPERATIONS_ROUTES: Routes = [
     loadComponent: () => import('./document-types/document-type-list').then((module) => module.DocumentTypeList),
   },
   {
+    path: 'supplier-categories',
+    title: 'Supplier categories',
+    canActivate: [permissionGuard(permissions.supplierCategory.view)],
+    loadComponent: () => import('./supplier-categories/supplier-category-list').then((module) => module.SupplierCategoryList),
+  },
+  {
     path: 'rfq-types',
     title: 'RFQ types',
     canActivate: [permissionGuard(permissions.rfqType.view)],

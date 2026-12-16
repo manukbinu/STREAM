@@ -1,0 +1,69 @@
+@if (hasCompany()) {
+  <erp-list-page heading="Supplier categories" description="The kinds of supplier you deal with, such as Manufacturer or Stockist.">
+    <erp-add-button erpListActions label="Add supplier category" [permission]="permissions.create" (action)="records.create()" />
+
+    <erp-filter-bar
+      erpListFilters
+      label="Filter supplier categories"
+      searchLabel="Search supplier categories"
+      searchPlaceholder="Code, name or remarks"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+    </erp-filter-bar>
+
+    <erp-data-table
+      label="Supplier categories"
+      [rows]="list.rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="list.loading()"
+      [error]="list.error()?.message"
+      [sort]="query.sort()"
+      (sortChange)="query.setSort($event)"
+      (retry)="list.reload()"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No supplier category matches' : 'No supplier categories yet'"
+      [emptyDescription]="query.activeFilterCount() > 0 ? 'Change the search or the filter, or clear them.' : emptyText('Add the first supplier category.')"
+    >
+      <erp-column id="code" header="Code" sortable primary width="fit">
+        <ng-template erpCell let-row><erp-record-link [view]="row.id">{{ row.code }}</erp-record-link></ng-template>
+      </erp-column>
+      <erp-column id="name" header="Name" sortable>
+        <ng-template erpCell let-row>{{ row.name }}</ng-template>
+      </erp-column>
+      <erp-column id="remarks" header="Remarks" hideBelow="md">
+        <ng-template erpCell let-row>{{ row.remarks }}</ng-template>
+      </erp-column>
+      <erp-column id="isActive" header="Status" sortable width="fit">
+        <ng-template erpCell let-row><erp-status-badge [tone]="status(row).tone" [label]="status(row).label" /></ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row>
+          <erp-row-actions [actions]="actionsOf(row)" [context]="row.name" (action)="act($event, row)" />
+        </ng-template>
+      </erp-column>
+
+      <erp-add-button erpTableEmpty label="Add supplier category" [permission]="permissions.create" (action)="records.create()" />
+    </erp-data-table>
+
+    <erp-paginator
+      erpListFooter
+      label="Supplier categories"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  </erp-list-page>
+} @else {
+  <erp-list-page heading="Supplier categories" description="The kinds of supplier you deal with, such as Manufacturer or Stockist.">
+    <erp-empty-state icon="tags" heading="Choose a company first" description="Supplier categories belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  </erp-list-page>
+}

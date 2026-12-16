@@ -100,7 +100,7 @@ describe('UserList', () => {
   it('asks the API for the role in the address', async () => {
     await open('/users?roleId=2&status=active');
 
-    expect(list).toHaveBeenCalledWith({ page: 1, pageSize: 25, sortBy: 'displayName', sortDirection: 'asc', status: 'active', roleId: '2' });
+    expect(list).toHaveBeenCalledWith({ page: 1, pageSize: 25, sortBy: 'createdAt', sortDirection: 'desc', status: 'active', roleId: '2' });
   });
 
   it('has nothing an accessibility check can fault', async () => {
