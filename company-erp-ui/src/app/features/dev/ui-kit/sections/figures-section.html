@@ -1,0 +1,144 @@
+<!-- Stat tile -->
+<erp-card
+  heading="Stat tile"
+  subheading="One figure a page leads with: what it counts, the number, and a line about it. The number is the chart: a single value is never drawn as a bar. With a route the whole tile is a link to the list it counts, so it is raised and sinks when pressed; one that is only read has nothing to press."
+>
+  <div class="stack">
+    <div class="case">
+      <p class="case__title">Links to the lists they count, with a drawing each</p>
+      <div class="tiles">
+        <erp-stat-tile label="Customers" icon="handshake" [value]="84" hint="81 active" route="/dev/ui-kit" />
+        <erp-stat-tile label="Suppliers" icon="truck" [value]="8063" hint="5,681 manufacturers, 73 countries" route="/dev/ui-kit" />
+        <erp-stat-tile label="Items" icon="package" [value]="1331" hint="In 24 main groups and 157 sub groups" route="/dev/ui-kit" />
+      </div>
+    </div>
+
+    <div class="case">
+      <p class="case__title">A hue for each, to tell a row of tiles apart at a glance, and the one that leads with its well filled</p>
+      <div class="tiles">
+        <erp-stat-tile label="RFQs in progress" icon="file-question" iconFilled [value]="5" hint="2 waiting for your approval" route="/dev/ui-kit" />
+        <erp-stat-tile label="Suppliers" icon="truck" iconTone="primary" [value]="8063" hint="5,681 manufacturers" route="/dev/ui-kit" />
+        <erp-stat-tile label="Items" icon="package" iconTone="accent" [value]="1331" hint="In 24 main groups" route="/dev/ui-kit" />
+        <erp-stat-tile label="Customers" icon="handshake" iconTone="secondary" [value]="84" hint="All active" route="/dev/ui-kit" />
+      </div>
+    </div>
+
+    <div class="case">
+      <p class="case__title">Only read; a figure given as text; a figure on its way; a figure there is none of yet</p>
+      <div class="tiles">
+        <erp-stat-tile label="Open periods" icon="calendar-days" [value]="1" hint="December 2026" />
+        <erp-stat-tile label="Turnover" value="12.9K" hint="This month" />
+        <erp-stat-tile label="Loading" icon="package" [value]="null" loading />
+        <erp-stat-tile label="Not counted yet" [value]="null" />
+      </div>
+    </div>
+
+    <div class="case">
+      <p class="case__title">Plain, in a row inside a card (a card is never put in a card): the stages of a document, each named by its status badge and each a link</p>
+      <div class="panel">
+        <div class="stages">
+          @for (stage of stages; track stage.label) {
+            <erp-stat-tile variant="plain" [tone]="stage.tone" [label]="stage.label" [value]="stage.value" route="/dev/ui-kit" [queryParams]="{ status: stage.label }" />
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Bar list -->
+<erp-card
+  variant="flat"
+  heading="Bar list"
+  subheading="How many of each, ranked: a name, its figure, and a thin bar as long as the figure is large. One hue for every bar, because the names tell the rows apart; the figure is always in words. It sits on a flat card: a chart is read, not pressed."
+>
+  <div class="grid">
+    <div class="case">
+      <p class="case__title">Rows that are links, with a number before the name, a sentence on hover or focus, and what the list leaves out</p>
+      <erp-bar-list label="Items by main group" unit="items" [items]="groups" caption="And 19 more main groups with 616 items." />
+    </div>
+
+    <div class="case">
+      <p class="case__title">Rows that are only read; nothing is drawn for nothing</p>
+      <erp-bar-list label="Suppliers by country" unit="suppliers" [items]="countries" />
+    </div>
+
+    <div class="case">
+      <p class="case__title">Measured against a figure it is told (twice the largest), to compare two lists</p>
+      <erp-bar-list label="Suppliers by country, against 1,794" unit="suppliers" [items]="countries" [max]="1794" />
+    </div>
+  </div>
+</erp-card>
+
+<!-- Meter -->
+<erp-card
+  variant="flat"
+  heading="Meter"
+  subheading="How much of a whole: a name, the measure in words, and a bar along a track of the same hue. The words are the measure, for the eye and for a screen reader; the bar only shows it."
+>
+  <div class="grid">
+    <div class="case">
+      <p class="case__title">Most of it, little of it</p>
+      <div class="stack">
+        <erp-meter label="Items that name a supplier" [value]="1184" [max]="1331" figure="1,184 of 1,331 (89%)" />
+        <erp-meter label="Suppliers with an e-mail address" [value]="2" [max]="8063" figure="2 of 8,063 (under 1%)" />
+      </div>
+    </div>
+
+    <div class="case">
+      <p class="case__title">All of it, none of it, and a whole of nothing</p>
+      <div class="stack">
+        <erp-meter label="Periods closed" [value]="12" [max]="12" figure="12 of 12 (100%)" />
+        <erp-meter label="Periods locked" [value]="0" [max]="12" figure="0 of 12 (0%)" />
+        <erp-meter label="Lines matched" [value]="0" [max]="0" figure="No lines yet" />
+      </div>
+    </div>
+
+    <div class="case">
+      <p class="case__title">Bent into a ring, with the share in its middle; two side by side are told apart by their hue as well as their words</p>
+      <div class="rings">
+        <erp-meter shape="ring" emphasis="89%" label="Items that name a supplier" [value]="1184" [max]="1331" figure="1,184 of 1,331" />
+        <erp-meter shape="ring" tone="accent" emphasis="87%" label="Items that name a manufacturer" [value]="1163" [max]="1331" figure="1,163 of 1,331" />
+        <erp-meter shape="ring" tone="secondary" emphasis="0%" label="Periods locked" [value]="0" [max]="12" figure="0 of 12" />
+      </div>
+    </div>
+  </div>
+</erp-card>
+
+<!-- Donut chart -->
+<erp-card
+  variant="flat"
+  heading="Donut chart"
+  subheading="One whole and its few parts: a ring cut into the parts, the whole in its middle, and beside it every part by name with its figure and its share. The list is the chart for a screen reader; a part with somewhere to go is a link. The third hue never sits beside the first: something that is not a kind comes between them."
+>
+  <div class="grid">
+    <div class="case">
+      <p class="case__title">The kinds in their order, what is left over, and what is missing as the part left empty</p>
+      <erp-donut-chart label="Suppliers by category" unit="suppliers" figure="8,063" caption="suppliers" [segments]="categories" />
+    </div>
+
+    <div class="case">
+      <p class="case__title">Stacked, for a narrow card, with the tones of a status for the stages of a document</p>
+      <erp-donut-chart stacked label="Documents by stage" unit="documents" figure="9" caption="documents" [segments]="stagesRing" />
+    </div>
+  </div>
+</erp-card>
+
+<!-- Trend chart -->
+<erp-card
+  variant="flat"
+  heading="Trend chart"
+  subheading="A few counts over time, one on top of the other, on one scale from nothing to a round figure. Each series is named above the drawing with what it stands at now; the pointer is told every figure of the day it rests over; a screen reader reads the same figures as a table."
+>
+  <div class="grid">
+    <div class="case">
+      <p class="case__title">Three lists, stacked in the order their hues can be told apart</p>
+      <erp-trend-chart label="Records over the last 7 days" [points]="days" [series]="lists" totalLabel="All" />
+    </div>
+
+    <div class="case">
+      <p class="case__title">One series alone</p>
+      <erp-trend-chart label="Sign-ins over the last 7 days" [points]="days" [series]="visits" />
+    </div>
+  </div>
+</erp-card>

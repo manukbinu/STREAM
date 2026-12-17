@@ -1,0 +1,146 @@
+@use '../../styles/mixins';
+@use '../tones';
+
+// Flat: read me (docs/adr/0014). Bands of colour stacked on one scale, a line along the top of each, hairlines for the scale behind them. The drawing
+// is stretched to the room it is given: its lines keep their width whatever the stretch.
+
+:host {
+  display: grid;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-sm);
+}
+
+@include tones.tones;
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--erp-space-2) var(--erp-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+}
+
+.swatch {
+  inline-size: var(--erp-space-3);
+  block-size: var(--erp-space-3);
+  border-radius: var(--erp-radius-full);
+  background: var(--_tone);
+}
+
+.name {
+  color: var(--erp-color-text-muted);
+}
+
+.latest {
+  font-weight: var(--erp-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+// The scale down the side, the drawing beside it, the points under the drawing.
+.frame {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--erp-space-1) var(--erp-space-2);
+}
+
+.scale,
+.marks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--erp-line-height-none);
+}
+
+.scale {
+  flex-direction: column;
+  text-align: end;
+}
+
+.marks {
+  grid-column: 2;
+}
+
+.plot {
+  position: relative;
+  block-size: 12rem;
+}
+
+.drawing {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--erp-color-border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+// The bands rise from the baseline once, when the chart appears.
+.bands {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: erp-trend-rise calc(var(--erp-duration-slow) * 2) var(--erp-easing) backwards;
+}
+
+@keyframes erp-trend-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.area {
+  fill: var(--_tone);
+  fill-opacity: 0.24;
+}
+
+.edge {
+  fill: none;
+  stroke: var(--_tone);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.strips {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.strip {
+  flex: 1;
+
+  &:hover {
+    background: var(--erp-color-hover);
+  }
+}
+
+.figures {
+  @include mixins.visually-hidden;
+}
+
+// Forced colours keep the lines and drop the fills: the bands are told apart by the words above them.
+@media (forced-colors: active) {
+  .edge {
+    stroke: canvastext;
+  }
+
+  .swatch {
+    background: canvastext;
+  }
+}

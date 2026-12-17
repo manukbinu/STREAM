@@ -1,0 +1,125 @@
+@use '../../styles/mixins';
+
+// Flat: read me (docs/adr/0014). A name and its figure on one line, and under them a thin bar from the start edge: square where it starts,
+// rounded where it ends, because it grows from a baseline. The rows repeat, so they have no depth: a tint under the pointer is all a row that is a
+// link shows. Every bar is the one hue (`--erp-figure-color`); the words beside it say what it is.
+
+:host {
+  // A row has a little room round its words, for the tint of a link.
+  --_row-padding-x: var(--erp-space-2);
+  // A bar is as thick as a small space, and its end is rounded by half of that (less, or not at all, where the corners are set sharper).
+  --_thickness: var(--erp-space-2);
+
+  display: block;
+  min-inline-size: 0;
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-sm);
+}
+
+.list {
+  display: grid;
+  gap: var(--erp-space-3);
+  margin: 0;
+  // Pulled back by the room of a row, so that the words still line up with the heading of the card.
+  margin-inline: calc(var(--_row-padding-x) * -1);
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  min-inline-size: 0;
+}
+
+.row {
+  display: grid;
+  gap: var(--erp-space-1);
+  padding: var(--erp-space-1) var(--_row-padding-x);
+  border-radius: var(--erp-radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--erp-space-3);
+  min-inline-size: 0;
+}
+
+// A long name is cut with an ellipsis: the figure is what must never be pushed off the line.
+.name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  margin-inline-end: var(--erp-space-1);
+  color: var(--erp-color-text-muted);
+}
+
+// The figures are a column: digits of one width, so that they line up from row to row.
+.value {
+  flex: none;
+  font-weight: var(--erp-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  @include mixins.visually-hidden;
+}
+
+.track {
+  display: block;
+  block-size: var(--_thickness);
+}
+
+// A bar that stands for something is never drawn shorter than a sliver, or one among thousands would show nothing.
+.bar {
+  --_end: calc(var(--_thickness) / 2 * var(--erp-radius-scale));
+
+  display: block;
+  min-inline-size: var(--erp-space-1);
+  block-size: 100%;
+  border-start-end-radius: var(--_end);
+  border-end-end-radius: var(--_end);
+  background: var(--erp-figure-color);
+  animation: erp-bar-grow calc(var(--erp-duration-slow) * 2) var(--erp-easing) backwards;
+}
+
+// The bars grow from the baseline once, when the list appears (at once, for a person who asked for less motion: the durations are then nothing).
+@keyframes erp-bar-grow {
+  from {
+    inline-size: 0;
+    min-inline-size: 0;
+  }
+}
+
+a.row {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover {
+    background: var(--erp-color-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+    outline-offset: calc(var(--erp-focus-ring-width) * -1);
+  }
+}
+
+.caption {
+  margin: var(--erp-space-3) 0 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// Forced colours drop every background, and a bar is one: it is drawn in the colour of the text instead.
+@media (forced-colors: active) {
+  .bar {
+    background: canvastext;
+  }
+}

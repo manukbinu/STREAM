@@ -1,7 +1,7 @@
 import { Component, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { ApiError, AuthService, BrandingService, safeReturnUrl } from '@erp/core';
+import { Router } from '@angular/router';
+import { ApiError, AuthService, BrandingService, HOME_URL } from '@erp/core';
 import { ThemeService, type ThemeMode } from '@erp/theme';
 import { Alert, Button, Checkbox, PasswordInput, SegmentedControl, TextInput, type SegmentedOption } from '@erp/ui';
 import { AuthBrand } from '../auth-brand/auth-brand';
@@ -26,7 +26,8 @@ const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
  * wrong. The server's answer to a wrong password is always the
  * same ("the username or password is incorrect"), so the page never says which of the two was wrong.
  *
- * It does not navigate after signing in: it watches the session instead, which also covers somebody signing in from another tab.
+ * It does not navigate when its own sign-in succeeds: it watches the session instead, which also covers somebody signing in from another tab.
+ * Whoever signs in lands on the dashboard, whatever page they came from (docs/adr/0064).
  */
 @Component({
   selector: 'erp-login-page',
@@ -36,7 +37,6 @@ const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
 })
 export class LoginPage {
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   protected readonly auth = inject(AuthService);
   protected readonly branding = inject(BrandingService);
   protected readonly theme = inject(ThemeService);
@@ -61,10 +61,10 @@ export class LoginPage {
   constructor() {
     afterNextRender(() => this.username().focus());
 
-    // Signed in, here or in another tab: go on to where the person was heading.
+    // Signed in, here or in another tab: the dashboard is where everybody starts.
     effect(() => {
       if (this.auth.isReady()) {
-        void this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')) ?? '/');
+        void this.router.navigateByUrl(HOME_URL);
       }
     });
   }

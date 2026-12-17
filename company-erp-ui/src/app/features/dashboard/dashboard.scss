@@ -1,0 +1,103 @@
+// The dashboard only places things: every figure, bar and card is a shared component. It measures the room it is given, not the window, so it is the
+// same page beside an open sidebar and beside a rail.
+
+:host {
+  display: block;
+  container: erp-dashboard / inline-size;
+}
+
+// The figures to start from: two to a line, all on one line where the page is wide (however many the person may see), and one to a line where it is
+// as narrow as a phone. Never three and one left over.
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--erp-page-gap);
+}
+
+@container erp-dashboard (max-width: 30rem) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Two cards of a row share it; one alone takes it all, so a person who may see only one of them has no hole beside it.
+.split,
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-page-gap);
+
+  &:empty {
+    display: none;
+  }
+
+  // The cards of a row are as tall as the tallest of them: a card fills the cell it is given.
+  > erp-card {
+    display: grid;
+  }
+}
+
+@container erp-dashboard (min-width: 60rem) {
+  .tiles {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .split > :only-child,
+  .pair > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+// What is stacked inside a card.
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-space-5);
+}
+
+// The rings of the coverage, side by side while each has room, one under the other where the card is narrow.
+.rings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--erp-space-5) var(--erp-space-3);
+}
+
+// The stages an RFQ goes through, in order, on one line while there is room: each takes the room its own name needs (the names are not of a
+// length) and they share what is left; where the card is narrow they wrap.
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--erp-space-2);
+  // The tiles have room round their words for the tint of a link; pulled back by it, the words line up with the heading of the card.
+  margin-inline: calc(var(--erp-space-3) * -1);
+
+  > * {
+    flex: 1 1 auto;
+  }
+}
+
+.latest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-space-2);
+}
+
+// The heading of a part of a card: the heading of a section of a form, so that a card read and a form filled in look alike.
+.subheading {
+  margin: 0;
+  color: var(--erp-description-heading-color);
+  font-size: var(--erp-description-heading-size);
+  font-weight: var(--erp-description-heading-weight);
+  letter-spacing: var(--erp-letter-spacing-wide);
+  text-transform: uppercase;
+}

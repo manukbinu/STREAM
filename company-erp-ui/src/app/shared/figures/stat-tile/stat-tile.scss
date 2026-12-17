@@ -1,0 +1,175 @@
+// A figure a page leads with. As a link it is a raised surface, the card's own (it reads the card's tokens, so the Layout setting for cards reaches
+// it): it rests raised and sinks when pressed (docs/adr/0014). The plain variant has no surface: it sits in a card with others like it, and a tint
+// under the pointer is all that says it can be pressed.
+
+:host {
+  --_value-size: var(--erp-font-size-3xl);
+
+  display: block;
+  min-inline-size: 0;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-4);
+  box-sizing: border-box;
+  block-size: 100%;
+  padding: var(--erp-card-padding);
+  border: var(--erp-card-border-width) solid var(--erp-card-border-color);
+  border-radius: var(--erp-card-radius);
+  background: var(--erp-card-bg);
+  box-shadow: var(--erp-card-shadow);
+  color: var(--erp-color-text);
+  text-decoration: none;
+}
+
+// The drawing sits in a well of a hue's tint, as tall as a large control: the hue's text colour on its own tint, the pair the audit measures for
+// every hue. The brand's is the default; a row of tiles may give each its own.
+.glyph {
+  --_tint: var(--erp-color-primary-subtle);
+  --_ink: var(--erp-color-primary-text);
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--erp-control-height-lg);
+  block-size: var(--erp-control-height-lg);
+  border-radius: var(--erp-radius-md);
+  background: var(--_tint);
+  color: var(--_ink);
+}
+
+@each $tone in (accent, secondary, success, warning, danger, info) {
+  .glyph[data-tone='#{$tone}'] {
+    --_tint: var(--erp-color-#{$tone}-subtle);
+    --_ink: var(--erp-color-#{$tone}-text);
+  }
+}
+
+// A filled well: the hue itself, and the colour that is read on it.
+@each $tone in (primary, accent, secondary, success, warning, danger, info) {
+  .glyph[data-filled][data-tone='#{$tone}'] {
+    --_tint: var(--erp-color-#{$tone});
+    --_ink: var(--erp-color-on-#{$tone});
+  }
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--erp-space-1);
+  min-inline-size: 0;
+}
+
+.label,
+.hint {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+  line-height: var(--erp-line-height-tight);
+}
+
+.label {
+  font-weight: var(--erp-font-weight-medium);
+}
+
+.badge {
+  display: flex;
+}
+
+// The figure keeps the font's own digits: tabular ones would spread a number that stands alone.
+.value {
+  font-size: var(--_value-size);
+  font-weight: var(--erp-font-weight-semibold);
+  line-height: var(--erp-line-height-tight);
+  letter-spacing: var(--erp-letter-spacing-tight);
+  overflow-wrap: anywhere;
+}
+
+// As tall as the figure it stands in for, so nothing moves when the figure arrives.
+.pending {
+  display: block;
+  inline-size: 40%;
+  block-size: calc(var(--_value-size) * var(--erp-line-height-tight));
+}
+
+// --- a tile that is a link --------------------------------------------------------------------------------------------------
+
+// The mark that says "this goes somewhere" sits in the corner, out of the line of the words: a tile is often narrow, and the words need the room.
+.go {
+  position: absolute;
+  inset-block-start: var(--erp-space-3);
+  inset-inline-end: var(--erp-space-3);
+  color: var(--erp-color-text-muted);
+  transition: transform var(--erp-duration-fast) var(--erp-easing);
+}
+
+a.tile {
+  cursor: pointer;
+  transition: var(--erp-control-transition);
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover .go {
+    color: var(--erp-color-primary-text);
+    transform: translateX(var(--erp-space-1));
+  }
+
+  &:active {
+    box-shadow: var(--erp-shadow-inset);
+    transform: translateY(var(--erp-button-press-shift));
+  }
+
+  &:focus-visible {
+    outline: var(--erp-focus-ring-width) solid var(--erp-color-focus-ring);
+    outline-offset: var(--erp-focus-ring-offset);
+  }
+}
+
+// A language that reads right to left points the other way.
+:host-context([dir='rtl']) {
+  .go {
+    transform: scaleX(-1);
+  }
+
+  a.tile:hover .go {
+    transform: scaleX(-1) translateX(var(--erp-space-1));
+  }
+}
+
+// --- plain: one of a row of figures inside a card ----------------------------------------------------------------------------
+
+:host([data-variant='plain']) {
+  --_value-size: var(--erp-font-size-2xl);
+
+  .tile {
+    align-items: flex-start;
+    padding: var(--erp-space-3);
+    border-color: transparent;
+    border-radius: var(--erp-radius-md);
+    background: transparent;
+    box-shadow: var(--erp-shadow-flat);
+  }
+
+  .go {
+    display: none;
+  }
+
+  a.tile:hover {
+    background: var(--erp-color-hover);
+  }
+
+  a.tile:active {
+    box-shadow: var(--erp-shadow-flat);
+    transform: none;
+  }
+}
+
+// Forced colours draw no shadow and no tint: the border is what is left to say where a tile ends.
+@media (forced-colors: active) {
+  a.tile,
+  :host([data-variant='plain']) a.tile {
+    border-color: linktext;
+  }
+}

@@ -1,0 +1,142 @@
+<erp-page>
+  <erp-page-header heading="Dashboard" [description]="welcome()">
+    @if (hasCompany() && showsAnything()) {
+      <erp-refresh-button erpPageActions [loading]="loading()" (action)="reload()" />
+    }
+  </erp-page-header>
+
+  @if (place() === 'finding') {
+    <div aria-busy="true" aria-label="Loading the dashboard">
+      <erp-skeleton height="7rem" shape="block" />
+    </div>
+  } @else if (place() === 'none') {
+    <erp-empty-state icon="layout-dashboard" size="lg" heading="Nothing to show yet" description="When you are given a company to work in, its figures appear here." />
+  } @else if (place() === 'choose') {
+    <erp-empty-state icon="layout-dashboard" size="lg" heading="Choose a company first" description="The dashboard shows the figures of the company you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  } @else if (!showsAnything() && !loading()) {
+    @if (failure(); as message) {
+      <erp-alert tone="danger" heading="The figures could not be loaded">
+        {{ message }}
+        <erp-button size="sm" icon="refresh-cw" (action)="reload()">Try again</erp-button>
+      </erp-alert>
+    } @else {
+      <erp-empty-state
+        icon="layout-dashboard"
+        size="lg"
+        heading="Nothing to show yet"
+        description="When you are given something to work with, its figures appear here."
+      />
+    }
+  } @else {
+    @if (failure(); as message) {
+      <erp-alert tone="danger" heading="The figures could not be loaded">
+        {{ message }}
+        <erp-button size="sm" icon="refresh-cw" (action)="reload()">Try again</erp-button>
+      </erp-alert>
+    }
+
+    <!-- The figures to start from: each is a link to the list it counts. -->
+    @if (tiles().length > 0) {
+      <div class="tiles" [attr.aria-busy]="loading() ? 'true' : null">
+        @for (tile of tiles(); track tile.part) {
+          <erp-stat-tile [label]="tile.label" [icon]="tile.icon" [iconTone]="tile.tone" [iconFilled]="tile.filled" [value]="tile.value" [hint]="tile.hint" [route]="tile.route" [loading]="loading()" />
+        }
+      </div>
+    }
+
+    @if (summary(); as figures) {
+      <div class="split">
+        @if (trend(); as graph) {
+          <erp-card variant="flat" [heading]="graph.heading" subheading="How the records you have today came in, day by day. A record deleted since is left out.">
+            <erp-trend-chart [label]="graph.heading" [points]="graph.points" [series]="graph.series" totalLabel="All" />
+          </erp-card>
+        }
+
+        @if (categories(); as ring) {
+          <erp-card variant="flat" heading="Suppliers by category" subheading="What kind of supplier each one is.">
+            <erp-donut-chart stacked label="Suppliers by category" unit="suppliers" caption="suppliers" [figure]="ring.figure" [segments]="ring.segments" />
+          </erp-card>
+        }
+      </div>
+
+      <div class="split">
+        @if (figures.rfqs; as rfqs) {
+          <erp-card class="rfqs" variant="flat" heading="RFQs" [subheading]="rfqScope()">
+            @if (rfqTotal() === 0) {
+              <erp-empty-state icon="file-question" heading="No RFQs yet" [headingLevel]="3" description="An RFQ you add, or read from a customer's file, appears here.">
+                <erp-button erpEmptyStateActions (action)="open(lists.rfqs.route)">Open RFQs</erp-button>
+              </erp-empty-state>
+            } @else {
+              <div class="stack">
+                @if (waiting(); as words) {
+                  <erp-alert tone="info">
+                    {{ words }}
+                    <erp-button size="sm" (action)="open(lists.rfqs.route, waitingQuery)">Review</erp-button>
+                  </erp-alert>
+                }
+
+                <div class="stages">
+                  @for (stage of stages(); track stage.stage) {
+                    <erp-stat-tile variant="plain" [tone]="stage.tone" [label]="stage.label" [value]="stage.value" [route]="lists.rfqs.route" [queryParams]="stage.queryParams" />
+                  }
+                </div>
+
+                <div class="latest">
+                  <h3 class="subheading">Made last</h3>
+                  <erp-data-table label="The RFQs made last" [rows]="rfqs.latest" [rowKey]="rfqKey">
+                    <erp-column id="number" header="RFQ number" primary width="fit">
+                      <ng-template erpCell let-row><erp-record-link [list]="lists.rfqs.route" [view]="row.id">{{ row.number }}</erp-record-link></ng-template>
+                    </erp-column>
+                    <erp-column id="customer" header="Customer">
+                      <ng-template erpCell let-row>{{ row.customerCode }} — {{ row.customerName }}</ng-template>
+                    </erp-column>
+                    <erp-column id="title" header="Title" hideBelow="md">
+                      <ng-template erpCell let-row>{{ row.title }}</ng-template>
+                    </erp-column>
+                    <erp-column id="status" header="Status" width="fit">
+                      <ng-template erpCell let-row><erp-status-badge [tone]="stageOf(row.status).tone" [label]="stageOf(row.status).label" /></ng-template>
+                    </erp-column>
+                    <erp-column id="made" header="Made" hideBelow="lg" width="fit">
+                      <ng-template erpCell let-row>{{ made(row) }}</ng-template>
+                    </erp-column>
+                  </erp-data-table>
+                </div>
+              </div>
+            }
+          </erp-card>
+        }
+
+        @if (coverage(); as measures) {
+          <erp-card class="coverage" variant="flat" heading="Sourcing coverage" subheading="How many of the items say who supplies them and who makes them.">
+            <div class="rings">
+              @for (measure of measures; track measure.label) {
+                <erp-meter shape="ring" [tone]="measure.tone" [emphasis]="measure.emphasis" [label]="measure.label" [value]="measure.value" [max]="measure.max" [figure]="measure.figure" />
+              }
+            </div>
+          </erp-card>
+        }
+      </div>
+
+      <div class="pair">
+        @if (groupBars(); as bars) {
+          <erp-card variant="flat" heading="Items by main group" subheading="The main groups with the most items. A main group counts the items of its sub groups.">
+            <erp-bar-list label="Items by main group" unit="items" [items]="bars.rows" [caption]="bars.caption" />
+          </erp-card>
+        }
+
+        @if (countryBars(); as bars) {
+          <erp-card variant="flat" heading="Suppliers by country" subheading="The countries with the most suppliers, manufacturers included.">
+            <erp-bar-list label="Suppliers by country" unit="suppliers" [items]="bars.rows" [caption]="bars.caption" />
+          </erp-card>
+        }
+      </div>
+    } @else if (loading()) {
+      <div class="pair" aria-busy="true" aria-label="Loading the figures">
+        <erp-skeleton height="16rem" shape="block" />
+        <erp-skeleton height="16rem" shape="block" />
+      </div>
+    }
+  }
+</erp-page>

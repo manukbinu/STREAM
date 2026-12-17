@@ -1,0 +1,30 @@
+<ng-template #body>
+  @if (icon(); as name) {
+    <span class="glyph" [attr.data-tone]="iconTone()" [attr.data-filled]="iconFilled() ? '' : null"><erp-icon [name]="name" size="lg" /></span>
+  }
+  <!-- The parts are stacked for the eye and are one name for a screen reader ("Customers 84 81 active"), so a real space is kept after each. -->
+  <span class="text">
+    @if (tone(); as badge) {
+      <span class="badge"><erp-status-badge [tone]="badge" [label]="label()" /></span>&ngsp;
+    } @else {
+      <span class="label">{{ label() }}</span>&ngsp;
+    }
+    @if (pending()) {
+      <erp-skeleton class="pending" shape="block" />
+    } @else {
+      <span class="value">{{ figure() }}</span>&ngsp;
+    }
+    @if (hint(); as line) {
+      <span class="hint">{{ line }}</span>
+    }
+  </span>
+</ng-template>
+
+@if (route(); as link) {
+  <a class="tile" [routerLink]="link" [queryParams]="queryParams()">
+    <ng-container [ngTemplateOutlet]="body" />
+    <erp-icon class="go" name="chevron-right" size="sm" />
+  </a>
+} @else {
+  <div class="tile"><ng-container [ngTemplateOutlet]="body" /></div>
+}

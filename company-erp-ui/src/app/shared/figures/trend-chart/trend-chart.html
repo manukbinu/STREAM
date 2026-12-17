@@ -1,0 +1,64 @@
+<ul class="legend" aria-hidden="true">
+  @for (band of bands(); track band.label) {
+    <li class="key">
+      <span class="swatch" [attr.data-tone]="band.tone"></span>
+      <span class="name">{{ band.label }}</span>&ngsp;
+      <span class="latest">{{ band.latest }}</span>
+    </li>
+  }
+</ul>
+
+<div class="frame" aria-hidden="true">
+  <div class="scale">
+    @for (tick of ticks(); track $index) {
+      <span class="tick">{{ tick }}</span>
+    }
+  </div>
+  <div class="plot">
+    <svg class="drawing" [attr.viewBox]="'0 0 ' + width + ' ' + height" preserveAspectRatio="none" focusable="false">
+      <line class="grid" x1="0" [attr.x2]="width" y1="0" y2="0" />
+      <line class="grid" x1="0" [attr.x2]="width" [attr.y1]="height / 2" [attr.y2]="height / 2" />
+      <line class="grid" x1="0" [attr.x2]="width" [attr.y1]="height" [attr.y2]="height" />
+      <g class="bands">
+        @for (band of bands(); track band.label) {
+          <path class="area" [attr.data-tone]="band.tone" [attr.d]="band.area" />
+          <path class="edge" [attr.data-tone]="band.tone" [attr.d]="band.edge" />
+        }
+      </g>
+    </svg>
+    <!-- One strip over each point: where the pointer rests, the figures of that point are told. -->
+    <div class="strips">
+      @for (column of columns(); track $index) {
+        <span class="strip" [erpTooltip]="column.words" [erpTooltipDescribes]="false"></span>
+      }
+    </div>
+  </div>
+  <div class="marks">
+    @for (mark of marks(); track $index) {
+      <span class="mark">{{ mark }}</span>
+    }
+  </div>
+</div>
+
+<!-- The same figures as a table: what a screen reader reads, and what the drawing is a picture of. -->
+<table class="figures">
+  <caption>{{ label() }}</caption>
+  <thead>
+    <tr>
+      <td></td>
+      @for (band of bands(); track band.label) {
+        <th scope="col">{{ band.label }}</th>
+      }
+    </tr>
+  </thead>
+  <tbody>
+    @for (column of columns(); track $index) {
+      <tr>
+        <th scope="row">{{ column.point }}</th>
+        @for (figure of column.figures; track $index) {
+          <td>{{ figure }}</td>
+        }
+      </tr>
+    }
+  </tbody>
+</table>

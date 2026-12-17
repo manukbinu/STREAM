@@ -82,6 +82,9 @@ export * from './data';
 export * from './records';
 export * from './tree';
 
+// The dashboard (docs/adr/0064): the stat tile, the bar list and the meter.
+export * from './figures';
+
 // Stage 7 (activity logging): the date range picker, the diff viewer, the timeline, the keyset paginator and the disclosure. Each folder has an index of its own.
 export * from './forms/date-range-picker';
 export * from './data/diff-viewer';

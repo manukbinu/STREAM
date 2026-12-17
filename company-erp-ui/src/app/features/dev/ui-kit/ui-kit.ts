@@ -26,6 +26,7 @@ import { DemoForm, demoFields, type DemoFormData } from './demo-form';
 import { KitActivitySection } from './sections/activity-section';
 import { KitDataSection } from './sections/data-section';
 import { KitDisplaySection } from './sections/display-section';
+import { KitFiguresSection } from './sections/figures-section';
 import { KitFinancialSection } from './sections/financial-section';
 import { KitFormsSection } from './sections/forms-section';
 import { KitNavigationSection } from './sections/navigation-section';
@@ -81,6 +82,7 @@ const RESTRICTED = 'demo.restricted';
     KitActivitySection,
     KitDataSection,
     KitDisplaySection,
+    KitFiguresSection,
     KitFinancialSection,
     KitFormsSection,
     KitNavigationSection,

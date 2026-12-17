@@ -1,0 +1,40 @@
+<ng-template #content let-row>
+  <span class="line">
+    <span class="name">
+      @if (row.detail) {
+        <span class="detail">{{ row.detail }}</span>
+      }
+      {{ row.label }}
+    </span>
+    <span class="value">
+      {{ row.figure }}
+      @if (unit(); as word) {
+        <span class="unit">{{ word }}</span>
+      }
+    </span>
+  </span>
+  <span class="track" aria-hidden="true">
+    @if (row.value > 0) {
+      <span class="bar" [style.inline-size.%]="row.share"></span>
+    }
+  </span>
+</ng-template>
+
+<ol class="list" [attr.aria-label]="label()">
+  @for (row of rows(); track $index) {
+    <li class="item">
+      @if (row.route) {
+        <a class="row" [routerLink]="row.route" [queryParams]="row.queryParams" [erpTooltip]="row.description ?? ''">
+          <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: row }" />
+        </a>
+      } @else {
+        <div class="row" [erpTooltip]="row.description ?? ''">
+          <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: row }" />
+        </div>
+      }
+    </li>
+  }
+</ol>
+@if (caption(); as text) {
+  <p class="caption">{{ text }}</p>
+}

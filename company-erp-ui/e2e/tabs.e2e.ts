@@ -67,7 +67,7 @@ test.describe('two tabs', () => {
     await expect(page.getByText('Someone signed in as a different user in another tab.')).toBeVisible();
   });
 
-  test('a session that ended while the tab was away sends the person back to what they were doing', async ({ page }) => {
+  test('a session that ended while the tab was away sends the person to sign in, and signing in starts at the dashboard', async ({ page }) => {
     await signIn(page, USERS.member);
     await page.goto('/settings/typography');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Typography');
@@ -76,8 +76,9 @@ test.describe('two tabs', () => {
     await page.context().clearCookies();
     await page.reload();
 
-    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fsettings%2Ftypography$/);
+    await expect(page).toHaveURL(/\/login$/);
     await submitSignIn(page, USERS.member);
-    await expect(page).toHaveURL(/\/settings\/typography$/);
+    await expect(page).toHaveURL(/^https?:\/\/localhost:\d+\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
   });
 });

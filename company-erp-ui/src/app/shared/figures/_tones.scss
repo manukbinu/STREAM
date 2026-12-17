@@ -1,0 +1,23 @@
+// The colour of a mark, by its tone (figure-tone.ts): `--_tone` on whatever carries `data-tone`. The first of a chart's kinds is the figures' own hue
+// (`--erp-figure-color`, the brand colour), so that one token moves every chart; the others read the hue tokens. All of them are fills the audit holds
+// to 3:1 on the flat surface, except `muted`, which is what is not there and is meant to be faint: the words beside it say how much is missing.
+
+@mixin tones {
+  [data-tone='primary'] {
+    --_tone: var(--erp-figure-color);
+  }
+
+  @each $tone in (accent, secondary, success, warning, danger, info) {
+    [data-tone='#{$tone}'] {
+      --_tone: var(--erp-color-#{$tone});
+    }
+  }
+
+  [data-tone='neutral'] {
+    --_tone: var(--erp-color-border-strong);
+  }
+
+  [data-tone='muted'] {
+    --_tone: var(--erp-color-surface-active);
+  }
+}

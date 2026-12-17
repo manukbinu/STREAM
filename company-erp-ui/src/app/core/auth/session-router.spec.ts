@@ -35,16 +35,16 @@ describe('SessionRouter', () => {
 
   const url = () => TestBed.inject(Router).url;
 
-  it('takes the person back to what they were doing after signing in again, when the session ended under them', async () => {
+  it('takes the person to the sign-in page when the session ended under them, with nothing of where they were: signing in again starts at the dashboard', async () => {
     await RouterTestingHarness.create('/administration/companies?view=3');
 
     events.next({ type: 'signed-out', reason: 'expired' });
-    await vi.waitFor(() => expect(url()).toBe('/login?returnUrl=%2Fadministration%2Fcompanies%3Fview%3D3'));
+    await vi.waitFor(() => expect(url()).toBe('/login'));
 
     await vi.waitFor(() => expect(closeAll).toHaveBeenCalledOnce());
   });
 
-  it('does not, when the person chose to leave', async () => {
+  it('does the same when the person chose to leave', async () => {
     await RouterTestingHarness.create('/administration/companies');
 
     events.next({ type: 'signed-out', reason: 'user' });

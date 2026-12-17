@@ -26,7 +26,7 @@ test.describe('signing in and out', () => {
     expect(entries).toEqual(expect.arrayContaining(['Typography', 'Theme']));
     expect(entries).not.toContain('Company');
     expect(entries.at(-1)).toBe('Logout');
-    await expect(page.getByText('Coming soon')).toBeVisible();
+    await expect(page.getByText('Nothing to show yet')).toBeVisible();
   });
 
   test('a wrong password says so without saying which part was wrong, and keeps the person on the page', async ({ page }) => {
@@ -67,18 +67,22 @@ test.describe('signing in and out', () => {
     await expect(password).toHaveAttribute('type', 'password');
   });
 
-  test('a page that needs a sign-in sends the person to sign in, and back to that page afterwards', async ({ page }) => {
+  test('a page that needs a sign-in sends the person to sign in, and signing in starts at the dashboard, whatever page was asked for', async ({ page }) => {
     await page.goto('/administration/companies');
-    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fadministration%2Fcompanies$/);
+    await expect(page).toHaveURL(/\/login$/);
 
     await submitSignIn(page, USERS.administrator);
 
-    await expect(page).toHaveURL(/\/administration\/companies$/);
+    await expect(page).toHaveURL(/^https?:\/\/localhost:\d+\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
+
+    // The page that was asked for is one press away, and opens as it always did.
+    await page.goto('/administration/companies');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Companies');
     await expect(page.getByRole('button', { name: 'Add company' })).toBeVisible();
   });
 
-  test('an address that leaves the site is never followed after signing in', async ({ page }) => {
+  test('an address that names a page, or leaves the site, is never followed after signing in', async ({ page }) => {
     await page.goto('/login?returnUrl=%2F%2Fexample.org');
 
     await submitSignIn(page, USERS.member);

@@ -1,0 +1,17 @@
+// Tier 3, figures: the stat tile, the bar list and the meter, which are what a dashboard is made of (docs/adr/0064).
+//
+// A figure is read, so it is flat (docs/adr/0014); the one exception is a tile that is a link, which is pressed and so is the card's own raised
+// surface (it reads the card's tokens, so the Layout setting for cards reaches it too). The sizes of a figure are the scale's own: its text is a
+// step of the type scale, its bar is as thick as a small space, so there is nothing here for them.
+//
+// What is here is the one decision the figures share: every mark (a bar, the filled part of a meter) is one hue, and the part of a whole that
+// is not filled is the tint of the same hue. They are aliases of tier 2 colours, so the WCAG audit of those already covers them: the brand fill is
+// held to 3:1 on the flat surface, which is why a chart is put on a flat card and never on a raised one. What a mark stands for is always written
+// beside it in the text colours, so the colour is never the only signal.
+//
+// Only a `theme` mixin, included by both theme mixins: each token costs its bytes once for every theme rule, and the first load is counted.
+
+@mixin theme {
+  --erp-figure-color: var(--erp-color-primary);
+  --erp-figure-track: var(--erp-color-primary-subtle);
+}

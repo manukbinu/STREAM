@@ -39,12 +39,17 @@ internal static class Manufacturers
     /// The suppliers of the working company that are manufacturers, whichever branch keeps the record; deleted ones only when asked. The category is judged by the same query, so that nothing here can
     /// answer another supplier.
     /// </summary>
-    public static IQueryable<Supplier> Query(IAdministrationDb db, bool includeDeleted = false)
+    public static IQueryable<Supplier> Query(IAdministrationDb db, bool includeDeleted = false) => Among(db, db.AcrossBranches<Supplier>(includeDeleted));
+
+    /// <summary>
+    /// Those of these suppliers that are manufacturers: for whoever counts the manufacturers among the suppliers a person may see (the dashboard), where <see cref="Query"/>, which reaches every
+    /// branch, would count more than the person's own list shows. The category is judged by the same query.
+    /// </summary>
+    public static IQueryable<Supplier> Among(IAdministrationDb db, IQueryable<Supplier> suppliers)
     {
         var categories = db.SupplierCategories;
-        return db.AcrossBranches<Supplier>(includeDeleted)
-            .Where(supplier => supplier.SupplierCategoryId != null
-                && categories.Any(category => category.Id == supplier.SupplierCategoryId && category.NormalizedCode == SupplierCategory.ManufacturerCode));
+        return suppliers.Where(supplier => supplier.SupplierCategoryId != null
+            && categories.Any(category => category.Id == supplier.SupplierCategoryId && category.NormalizedCode == SupplierCategory.ManufacturerCode));
     }
 
     /// <summary>Whether every one of these is an active manufacturer (nobody asked for is counted twice): what a manufacturer that is newly named anywhere must be.</summary>

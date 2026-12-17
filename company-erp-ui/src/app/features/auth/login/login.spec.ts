@@ -95,8 +95,8 @@ describe('LoginPage', () => {
     http.expectNone('/api/v1/auth/login');
   });
 
-  it('signs in with what was typed, and goes to the page the person was heading for', async () => {
-    const { harness, element, http, auth, router } = await open('/login?returnUrl=%2Fsettings%2Ftheme');
+  it('signs in with what was typed, and goes to the dashboard', async () => {
+    const { harness, element, http, auth, router } = await open();
     fieldByLabel(element, 'Remember me').click();
 
     await fillAndSubmit(element, harness);
@@ -104,12 +104,12 @@ describe('LoginPage', () => {
     expect(request.request.body).toEqual({ usernameOrEmail: 'ada', password: 'a long password', rememberMe: true });
     request.flush(sessionResponse());
 
-    await vi.waitFor(() => expect(router.url).toBe('/settings/theme'));
+    await vi.waitFor(() => expect(router.url).toBe('/'));
     expect(auth.isAuthenticated()).toBe(true);
   });
 
-  it('goes home when there was no page in mind, and ignores a return address that leaves the site', async () => {
-    const { harness, element, http, router } = await open('/login?returnUrl=%2F%2Fevil.example');
+  it.each(['%2Fsettings%2Ftheme', '%2F%2Fevil.example'])('goes to the dashboard whatever page the address names (returnUrl=%s)', async (returnUrl) => {
+    const { harness, element, http, router } = await open(`/login?returnUrl=${returnUrl}`);
 
     await fillAndSubmit(element, harness);
     http.expectOne('/api/v1/auth/login').flush(sessionResponse());

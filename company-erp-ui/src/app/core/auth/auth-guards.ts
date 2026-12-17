@@ -2,19 +2,22 @@ import { inject } from '@angular/core';
 import { Router, type CanActivateFn } from '@angular/router';
 import { PermissionStore } from '../authz/permission-store';
 import { AuthService } from './auth-service';
-import { returnQuery, safeReturnUrl } from './return-url';
+import { HOME_URL, returnQuery } from './return-url';
 
 /**
- * For every page of the application: signed in, and not obliged to change the password first. Anyone else is sent to the sign-in page
- * with the page they asked for, so they come back to it. (A session that ends while someone is already on a page is handled by
- * `SessionRouter`; a guard only runs when navigating.)
+ * For every page of the application: signed in, and not obliged to change the password first. Anyone who is not signed in is sent to the sign-in
+ * page, and nothing is kept of the page they asked for: signing in always starts at the dashboard (docs/adr/0064). (A session that ends while
+ * someone is already on a page is handled by `SessionRouter`; a guard only runs when navigating.)
+ *
+ * Someone who is signed in and has to change the password first comes back to the page they asked for once it is changed: that is an
+ * interruption of what they were doing, not a sign-in.
  */
 export const authenticatedGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
   if (!auth.isAuthenticated()) {
-    return router.createUrlTree(['/login'], { queryParams: returnQuery(state.url) });
+    return router.createUrlTree(['/login']);
   }
   if (auth.mustChangePassword()) {
     return router.createUrlTree(['/change-password'], { queryParams: returnQuery(state.url) });
@@ -22,31 +25,26 @@ export const authenticatedGuard: CanActivateFn = (_route, state) => {
   return true;
 };
 
-/** For the sign-in page: someone who is already signed in has no business there. */
-export const guestGuard: CanActivateFn = (route) => {
+/** For the sign-in page: someone who is already signed in has no business there, and goes to the dashboard. */
+export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
   if (!auth.isAuthenticated()) {
     return true;
   }
-  if (auth.mustChangePassword()) {
-    return router.createUrlTree(['/change-password']);
-  }
-  return router.parseUrl(safeReturnUrl(route.queryParams['returnUrl']) ?? '/');
+  return router.parseUrl(auth.mustChangePassword() ? '/change-password' : HOME_URL);
 };
 
 /**
  * For the change-password page: anyone who is signed in, whether an administrator made them come (then nothing else is open to them) or
- * they chose to from the user menu. Someone who is not signed in goes to sign in first.
+ * they chose to from the user menu. Someone who is not signed in goes to sign in first, and from there to the dashboard like everyone else.
  */
-export const passwordChangeGuard: CanActivateFn = (route, state) => {
+export const passwordChangeGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  return auth.isAuthenticated()
-    ? true
-    : router.createUrlTree(['/login'], { queryParams: returnQuery(safeReturnUrl(route.queryParams['returnUrl']) ?? state.url) });
+  return auth.isAuthenticated() ? true : router.createUrlTree(['/login']);
 };
 
 /**

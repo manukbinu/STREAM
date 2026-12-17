@@ -33,11 +33,8 @@ describe('route guards', () => {
       expect(run(authenticatedGuard)).toBe(true);
     });
 
-    it('sends someone who is not signed in to the sign-in page, remembering where they were going', () => {
-      expect(target(run(authenticatedGuard, '/administration/companies?view=3'))).toBe('/login?returnUrl=%2Fadministration%2Fcompanies%3Fview%3D3');
-    });
-
-    it('does not remember the home page', () => {
+    it('sends someone who is not signed in to the sign-in page, and keeps nothing of where they were going: signing in starts at the dashboard', () => {
+      expect(target(run(authenticatedGuard, '/administration/companies?view=3'))).toBe('/login');
       expect(target(run(authenticatedGuard, '/'))).toBe('/login');
     });
 
@@ -54,16 +51,11 @@ describe('route guards', () => {
       expect(run(guestGuard, '/login')).toBe(true);
     });
 
-    it('sends a signed-in person to the page they were going to, or home', () => {
+    it('sends a signed-in person to the dashboard, whatever the address says they were going to', () => {
       authenticated.set(true);
 
-      expect(target(run(guestGuard, '/login', { returnUrl: '/administration/users' }))).toBe('/administration/users');
       expect(target(run(guestGuard, '/login'))).toBe('/');
-    });
-
-    it('does not follow a return address that leaves the site', () => {
-      authenticated.set(true);
-
+      expect(target(run(guestGuard, '/login', { returnUrl: '/administration/users' }))).toBe('/');
       expect(target(run(guestGuard, '/login', { returnUrl: '//evil.example' }))).toBe('/');
     });
 
@@ -84,9 +76,9 @@ describe('route guards', () => {
       expect(run(passwordChangeGuard, '/change-password')).toBe(true);
     });
 
-    it('sends someone who is not signed in to sign in first', () => {
+    it('sends someone who is not signed in to sign in first, and from there they start at the dashboard like everyone else', () => {
       expect(target(run(passwordChangeGuard, '/change-password'))).toBe('/login');
-      expect(target(run(passwordChangeGuard, '/change-password', { returnUrl: '/settings/theme' }))).toBe('/login?returnUrl=%2Fsettings%2Ftheme');
+      expect(target(run(passwordChangeGuard, '/change-password', { returnUrl: '/settings/theme' }))).toBe('/login');
     });
   });
 

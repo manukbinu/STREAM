@@ -1,0 +1,135 @@
+// Flat: read me (docs/adr/0014). The bar and its track are one hue, the track the lighter of the two, so the whole reads as one thing and the
+// filled part as how far along it is. The words say the measure; the bar only shows it. A ring is the same bar bent into a circle.
+
+:host {
+  --_fill: var(--erp-figure-color);
+  --_track: var(--erp-figure-track);
+
+  display: grid;
+  gap: var(--erp-space-2);
+  min-inline-size: 0;
+  font-size: var(--erp-font-size-sm);
+}
+
+@each $tone in (accent, secondary) {
+  :host([data-tone='#{$tone}']) {
+    --_fill: var(--erp-color-#{$tone});
+    --_track: var(--erp-color-#{$tone}-subtle);
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--erp-space-1) var(--erp-space-3);
+}
+
+.label {
+  color: var(--erp-color-text);
+  font-weight: var(--erp-font-weight-medium);
+}
+
+.figure {
+  color: var(--erp-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  display: block;
+  block-size: var(--erp-space-2);
+  overflow: hidden;
+  border-radius: var(--erp-radius-pill);
+  background: var(--_track);
+}
+
+.fill {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--erp-radius-pill);
+  background: var(--_fill);
+  animation: erp-meter-fill calc(var(--erp-duration-slow) * 2) var(--erp-easing) backwards;
+}
+
+@keyframes erp-meter-fill {
+  from {
+    inline-size: 0;
+  }
+}
+
+// --- a ring: the dial above, its name and its measure centred under it ------------------------------------------------------
+
+:host([data-shape='ring']) {
+  justify-items: center;
+  text-align: center;
+
+  .head {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--erp-space-1);
+  }
+}
+
+.dial {
+  position: relative;
+  inline-size: 7rem;
+  block-size: 7rem;
+}
+
+// The drawing starts at three o'clock and goes clockwise: turned a quarter back, it starts at the top.
+.drawing {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  transform: rotate(-90deg);
+}
+
+.groove,
+.sweep {
+  fill: none;
+  stroke-width: 4.5;
+}
+
+.groove {
+  stroke: var(--_track);
+}
+
+.sweep {
+  stroke: var(--_fill);
+  stroke-linecap: round;
+  animation: erp-meter-sweep calc(var(--erp-duration-slow) * 2) var(--erp-easing) backwards;
+}
+
+@keyframes erp-meter-sweep {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+// The short figure keeps the font's own digits: it stands alone.
+.emphasis {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--erp-color-text);
+  font-size: var(--erp-font-size-xl);
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: var(--erp-letter-spacing-tight);
+}
+
+// Forced colours drop every background: the track keeps a boundary and the bar is drawn in the colour of the text.
+@media (forced-colors: active) {
+  .track {
+    border: var(--erp-border-width) solid canvastext;
+  }
+
+  .fill {
+    background: canvastext;
+  }
+
+  .sweep {
+    stroke: canvastext;
+  }
+}

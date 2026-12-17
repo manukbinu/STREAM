@@ -19,6 +19,7 @@
 @use 'activity';
 @use 'data';
 @use 'display';
+@use 'figures';
 @use 'forms';
 @use 'navigation';
 @use 'overlays';
@@ -193,6 +194,7 @@
   @include activity.theme;
   @include data.theme;
   @include display.theme;
+  @include figures.theme;
   @include forms.theme;
   @include navigation.theme;
   @include overlays.theme;
@@ -263,6 +265,7 @@
   @include activity.theme;
   @include data.theme;
   @include display.theme;
+  @include figures.theme;
   @include forms.theme;
   @include navigation.theme;
   @include overlays.theme;

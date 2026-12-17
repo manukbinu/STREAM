@@ -15,7 +15,7 @@ export type {
   SignedInUser,
 } from './auth/auth-models';
 export { AuthService } from './auth/auth-service';
-export { returnQuery, safeReturnUrl } from './auth/return-url';
+export { HOME_URL, returnQuery, safeReturnUrl } from './auth/return-url';
 export { SessionRouter } from './auth/session-router';
 
 export { PermissionStore, type MyPermissions, type PermissionStatus } from './authz/permission-store';
