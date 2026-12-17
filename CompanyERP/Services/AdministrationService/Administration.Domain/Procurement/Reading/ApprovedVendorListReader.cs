@@ -349,9 +349,9 @@ public static class ApprovedVendorListReader
             return Refuse(row, vendorKey, "row_vendor_name_too_long", $"the vendor name has more than {Supplier.MaxName} characters.");
         }
 
-        if (manufacturerName is { Length: > Manufacturer.MaxName })
+        if (manufacturerName is { Length: > Supplier.MaxName })
         {
-            return Refuse(row, manufacturerKey.Length == 0 ? null : manufacturerKey, "row_manufacturer_name_too_long", $"the manufacturer name has more than {Manufacturer.MaxName} characters.");
+            return Refuse(row, manufacturerKey.Length == 0 ? null : manufacturerKey, "row_manufacturer_name_too_long", $"the manufacturer name has more than {Supplier.MaxName} characters.");
         }
 
         if (description is { Length: > Item.MaxName })

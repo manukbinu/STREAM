@@ -36,10 +36,11 @@ public sealed class SuppliersController(
     IHandler<GetSupplierDocumentFileQuery, RecordFileContent> documentFile,
     IHandler<ExportListQuery, RecordFileContent> export) : ErpControllerBase
 {
+    /// <summary>The suppliers, optionally of one country and of one category (<c>supplierCategoryId</c>: the Manufacturer category lists the company's manufacturers).</summary>
     [HttpGet]
     [HasPermission(PermissionCodes.Operations.Basic.Suppliers.Supplier.View)]
-    public async Task<IActionResult> List([FromQuery] ListRequest request, [FromQuery] string? countryCode, CancellationToken cancellationToken) =>
-        FromResult(await list.HandleAsync(new ListSuppliersQuery(request.ToPage(), request.Status, countryCode), cancellationToken));
+    public async Task<IActionResult> List([FromQuery] ListRequest request, [FromQuery] string? countryCode, [FromQuery] long? supplierCategoryId, CancellationToken cancellationToken) =>
+        FromResult(await list.HandleAsync(new ListSuppliersQuery(request.ToPage(), request.Status, countryCode, supplierCategoryId), cancellationToken));
 
     /// <summary>
     /// The active suppliers the person may see whose ID contains <c>search</c>, at most <c>take</c> (never more than 50), by ID and nothing else: no name, no address, no e-mail; and the
@@ -54,14 +55,14 @@ public sealed class SuppliersController(
     /// <summary>Every row of the list as it is filtered and sorted, as an Excel file or a PDF (<c>format=xlsx|pdf</c>), always as a download. A list with too many rows is refused, never cut short.</summary>
     [HttpGet("export")]
     [HasPermission(PermissionCodes.Operations.Basic.Suppliers.Supplier.Export)]
-    public async Task<IActionResult> Export([FromQuery] ListRequest request, [FromQuery] string? countryCode, [FromQuery] string? format, CancellationToken cancellationToken) =>
-        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Suppliers, new ListExportFilters(request.ToPage(), request.Status, null, null, null, CountryCode: countryCode), format, Inline: false), cancellationToken), content => this.GeneratedDocument(content, inline: false));
+    public async Task<IActionResult> Export([FromQuery] ListRequest request, [FromQuery] string? countryCode, [FromQuery] long? supplierCategoryId, [FromQuery] string? format, CancellationToken cancellationToken) =>
+        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Suppliers, new ListExportFilters(request.ToPage(), request.Status, null, null, null, CountryCode: countryCode, SupplierCategoryId: supplierCategoryId), format, Inline: false), cancellationToken), content => this.GeneratedDocument(content, inline: false));
 
     /// <summary>The same rows as a PDF shown in the browser, to be printed from there.</summary>
     [HttpGet("print")]
     [HasPermission(PermissionCodes.Operations.Basic.Suppliers.Supplier.Print)]
-    public async Task<IActionResult> Print([FromQuery] ListRequest request, [FromQuery] string? countryCode, CancellationToken cancellationToken) =>
-        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Suppliers, new ListExportFilters(request.ToPage(), request.Status, null, null, null, CountryCode: countryCode), "pdf", Inline: true), cancellationToken), content => this.GeneratedDocument(content, inline: true));
+    public async Task<IActionResult> Print([FromQuery] ListRequest request, [FromQuery] string? countryCode, [FromQuery] long? supplierCategoryId, CancellationToken cancellationToken) =>
+        FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Suppliers, new ListExportFilters(request.ToPage(), request.Status, null, null, null, CountryCode: countryCode, SupplierCategoryId: supplierCategoryId), "pdf", Inline: true), cancellationToken), content => this.GeneratedDocument(content, inline: true));
 
     /// <summary>The ID to propose for a new supplier.</summary>
     [HttpGet("next-code")]

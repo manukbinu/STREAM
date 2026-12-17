@@ -21,7 +21,6 @@ public sealed class RfqsTests(PlatformFixture platform)
     private const string Suppliers = "/api/v1/operations/suppliers";
     private const string Units = "/api/v1/procurement/units-of-measure";
     private const string Groups = "/api/v1/procurement/product-groups";
-    private const string Manufacturers = "/api/v1/procurement/manufacturers";
     private const string Items = "/api/v1/procurement/items";
     private const string Since = "2026-03-01";
 
@@ -70,7 +69,6 @@ public sealed class RfqsTests(PlatformFixture platform)
         .. Records(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
         .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
         .. Records(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
-        .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
         .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
     ];
 
@@ -88,6 +86,10 @@ public sealed class RfqsTests(PlatformFixture platform)
         var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each" });
         return world with { Customer = customer.Id(), Unit = unit.Id() };
     }
+
+    /// <summary>A manufacturer: a supplier of the Manufacturer category (docs/adr/0063), made in the world's first branch.</summary>
+    private static Task<JsonElement> MakerAsync(World world, string name, string? code = null, bool active = true, IEnumerable<string>? aliases = null) =>
+        MakerKit.MakeAsync(world.Person, world.Company, world.First, name, code, aliases: aliases, active: active);
 
     private static bool Nothing(JsonElement record, string name) => !record.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null;
 
@@ -403,7 +405,7 @@ public sealed class RfqsTests(PlatformFixture platform)
         var world = await SetUpAsync();
         var main = await CreateAsync(world, Groups, new { level = "main", number = "12", description = "Air conditioning" });
         var sub = await CreateAsync(world, Groups, new { level = "sub", number = "1220", description = "Breathers", parentId = main.Id() });
-        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var manufacturer = await MakerAsync(world, "COMEM");
 
         var rfq = await CreateRfqAsync(world, Body(world, ("lines", new object[]
         {
@@ -429,7 +431,7 @@ public sealed class RfqsTests(PlatformFixture platform)
         Rows(item, "manufacturers").Select(maker => maker.Text("partNumber")).ShouldBe(["EC2DA"], "the line's part number is the number the manufacturer it names gives the item");
         item.GetProperty("subGroup").Text("description").ShouldBe("Breathers");
         item.GetProperty("mainGroup").Text("description").ShouldBe("Air conditioning");
-        Rows(item, "manufacturers").Select(maker => maker.Text("name")).ShouldBe(["COMEM"]);
+        Rows(item, "manufacturers").Select(maker => MakerKit.NameOf(maker.Text("name"))).ShouldBe(["COMEM"]);
         var number = Rows(item, "customerCodes").Single();
         number.Text("materialNumber").ShouldBe("120013161910");
         number.Text("customerName").ShouldBe("Gulf Gas");
@@ -447,11 +449,11 @@ public sealed class RfqsTests(PlatformFixture platform)
     public async Task A_new_item_takes_the_manufacturer_its_line_names_when_the_company_has_one_by_that_name_and_otherwise_none()
     {
         // Found by importing a customer's RFQ: its new items had no manufacturer, so nobody could be asked about them (suppliers are found through the item's manufacturer).
-        // Two manufacturers cannot go by one name (the master refuses it), so the name finds one or none; a switched-off one is not offered for a new item.
+        // Two manufacturers may share a name (their IDs tell them apart) and then it finds none: nothing is guessed; a switched-off one is not offered for a new item.
         var world = await SetUpAsync();
-        await CreateAsync(world, Manufacturers, new { name = "COMEM", aliases = new[] { "COMEM S.p.A." } });
-        await CreateAsync(world, Manufacturers, new { name = "Idle Ltd", isActive = false });
-        var chosen = await CreateAsync(world, Manufacturers, new { name = "Chosen Maker" });
+        await MakerAsync(world, "COMEM", aliases: ["COMEM S.p.A."]);
+        await MakerAsync(world, "Idle Ltd", active: false);
+        var chosen = await MakerAsync(world, "Chosen Maker");
 
         var rfq = await CreateRfqAsync(world, Body(world, ("lines", new object[]
         {
@@ -466,7 +468,7 @@ public sealed class RfqsTests(PlatformFixture platform)
         foreach (var line in Rows(rfq, "lines"))
         {
             var item = await ReadAsync(world, At(Items, line.GetProperty("itemId").GetInt64()));
-            made.Add(Rows(item, "manufacturers").Select(maker => maker.Text("name")).SingleOrDefault());
+            made.Add(Rows(item, "manufacturers").Select(maker => MakerKit.NameOf(maker.Text("name"))).SingleOrDefault());
         }
 
         made.ShouldBe(["COMEM", "COMEM", null, null, "Chosen Maker"], "by its name, by another name, not a switched-off one, not a name nobody goes by, and what the person chose wins");
@@ -478,8 +480,8 @@ public sealed class RfqsTests(PlatformFixture platform)
         // The window that makes an item for a line starts it with the manufacturer the customer's file names, found in the words the company knows its manufacturers by (the same rule that
         // gives a line's new item its manufacturer): none for a name nobody goes by, a switched-off manufacturer, a line with no name, and a line that already has its item.
         var world = await SetUpAsync();
-        var comem = await CreateAsync(world, Manufacturers, new { name = "COMEM", aliases = new[] { "COMEM S.p.A.: ITALY" } });
-        await CreateAsync(world, Manufacturers, new { name = "Idle Ltd", isActive = false });
+        var comem = await MakerAsync(world, "COMEM", aliases: ["COMEM S.p.A.: ITALY"]);
+        await MakerAsync(world, "Idle Ltd", active: false);
         var held = await CreateAsync(world, Items, new { code = "ITM-1", name = "Existing" });
 
         var rfq = await CreateRfqAsync(world, Body(world, ("lines", new object[]
@@ -506,8 +508,8 @@ public sealed class RfqsTests(PlatformFixture platform)
         // ADNOC's SAP form writes the manufacturer as "0029019327 -COMEM": its number is the manufacturer's ID in the approved vendor list, and two manufacturers of one name tell themselves apart
         // by it. The number is looked for first (leading zeros do not count); a name both go by finds none of them, because nothing is guessed.
         var world = await SetUpAsync();
-        var first = await CreateAsync(world, Manufacturers, new { code = "29019327", name = "COMEM" });
-        var second = await CreateAsync(world, Manufacturers, new { code = "29035265", name = "COMEM" });
+        var first = await MakerAsync(world, "COMEM", "29019327");
+        var second = await MakerAsync(world, "COMEM", "29035265");
         object[] Number(string value) => [new { label = "Manufacturer number", value }];
 
         var rfq = await CreateRfqAsync(world, Body(world, ("lines", new object[]
@@ -683,7 +685,7 @@ public sealed class RfqsTests(PlatformFixture platform)
     public async Task A_line_shows_the_suppliers_of_its_item_by_their_IDs_and_never_by_a_name_or_an_address()
     {
         var world = await SetUpAsync();
-        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var manufacturer = await MakerAsync(world, "COMEM");
         var dealer = await CreateAsync(world, Suppliers, new Dictionary<string, object?>
         {
             ["code"] = "SED-S001",

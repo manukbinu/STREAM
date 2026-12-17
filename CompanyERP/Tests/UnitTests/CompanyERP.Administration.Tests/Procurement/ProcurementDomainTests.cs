@@ -1,4 +1,5 @@
 using System.Reflection;
+using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.SharedKernel.Entities;
@@ -107,41 +108,25 @@ public sealed class ProcurementDomainTests
     }
 
     [Fact]
-    public void A_manufacturer_keeps_its_country_in_capitals_and_none_when_blank()
+    public void A_manufacturer_is_named_by_its_id_and_its_name_and_by_its_name_alone_when_it_has_no_id()
     {
-        Manufacturer.Create("COMEM", "it").CountryCode.ShouldBe("IT");
-        Manufacturer.Create("COMEM", "  ").CountryCode.ShouldBeNull();
-        Manufacturer.Create("  Expo   Technologies ", null).Name.ShouldBe("Expo Technologies");
-        Should.Throw<DomainException>(() => Manufacturer.Create("", null)).Code.ShouldBe("manufacturer.invalid_name");
+        ManufacturerLabel.Of("29010420", "COMEM S.p.A.").ShouldBe("29010420 · COMEM S.p.A.");
+        ManufacturerLabel.Of(null, "COMEM").ShouldBe("COMEM");
+        ManufacturerLabel.Of("", "COMEM").ShouldBe("COMEM");
     }
 
     [Fact]
-    public void A_manufacturer_may_have_an_ID_which_is_tidied_judged_and_taken_away_by_a_blank()
+    public void Another_name_of_a_manufacturer_names_the_supplier_it_is_the_manufacturer_of_and_is_kept_tidied_and_in_capitals()
     {
-        var maker = Manufacturer.Create("CARRIER", "us", code: " 29010420 ");
-        maker.Code.ShouldBe("29010420");
-        maker.NormalizedCode.ShouldBe("29010420");
-        maker.Label.ShouldBe("29010420 · CARRIER");
-        maker.AuditLabel.ShouldBe("29010420 · CARRIER");
+        var supplier = Supplier.Create(new SupplierProfile("SED-V921", "COMEM S.p.A.", new DateOnly(2026, 3, 1), CountryCode: "IT"));
+        typeof(Supplier).GetProperty(nameof(Supplier.Id))!.GetSetMethod(nonPublic: true)!.Invoke(supplier, [41L]);
 
-        Manufacturer.Create("carrier", null, code: "ab-1").NormalizedCode.ShouldBe("AB-1", "an ID is compared in capitals");
-        Manufacturer.Create("COMEM", null).Code.ShouldBeNull();
-        Manufacturer.Create("COMEM", null).Label.ShouldBe("COMEM", "without an ID the name alone is the label");
-        Manufacturer.Create("COMEM", null, code: "  ").Code.ShouldBeNull();
+        var alias = ManufacturerAlias.Create(supplier, "  Comem   Spa ");
 
-        maker.Update("NORTHWIND CONTROLS", "US");
-        maker.Code.ShouldBe("29010420", "changing the name leaves the ID alone");
-        maker.SetCode("  ");
-        maker.Code.ShouldBeNull();
-        maker.NormalizedCode.ShouldBeNull();
-
-        foreach (var wrong in new[] { "has space", "bad/slash", new string('1', 31) })
-        {
-            Should.Throw<DomainException>(() => maker.SetCode(wrong)).Code.ShouldBe("manufacturer.invalid_code");
-        }
-
-        Manufacturer.LabelOf(null, "COMEM").ShouldBe("COMEM");
-        Manufacturer.LabelOf("", "COMEM").ShouldBe("COMEM");
+        alias.ManufacturerId.ShouldBe(41);
+        alias.Alias.ShouldBe("Comem Spa");
+        alias.NormalizedAlias.ShouldBe("COMEM SPA");
+        typeof(ManufacturerAlias).IsDefined(typeof(NotAuditedAttribute), inherit: false).ShouldBeTrue("changes are logged as changes of the supplier");
     }
 
     [Fact]
@@ -173,21 +158,6 @@ public sealed class ProcurementDomainTests
         (itemMaker.ItemId, itemMaker.ManufacturerId, itemMaker.CompanyId).ShouldBe((3L, 5L, 0L));
         var supplierGroup = SupplierProductGroup.Link(4, 12);
         (supplierGroup.SupplierId, supplierGroup.ProductGroupId, supplierGroup.CompanyId).ShouldBe((4L, 12L, 0L));
-    }
-
-    [Fact]
-    public void A_manufacturer_keeps_an_emirate_only_in_the_Emirates_and_it_goes_when_the_country_changes()
-    {
-        Manufacturer.Create("COMEM", "ae", emirateCode: " dxb ").EmirateCode.ShouldBe("DXB");
-        Manufacturer.Create("COMEM", "AE").EmirateCode.ShouldBeNull("the emirate is optional");
-        Manufacturer.Create("COMEM", "IT", emirateCode: "DXB").EmirateCode.ShouldBeNull("only the Emirates have emirates");
-        Manufacturer.Create("COMEM", null, emirateCode: "DXB").EmirateCode.ShouldBeNull();
-
-        var maker = Manufacturer.Create("COMEM", "AE", emirateCode: "AUH");
-        maker.Update("COMEM", "AE", "SHJ");
-        maker.EmirateCode.ShouldBe("SHJ");
-        maker.Update("COMEM", "GB", "SHJ");
-        maker.EmirateCode.ShouldBeNull();
     }
 
     // ---- item ------------------------------------------------------------------------------------------------------------------
@@ -313,14 +283,14 @@ public sealed class ProcurementDomainTests
     [Fact]
     public void The_masters_are_logged_under_procurement_basic_and_their_helper_columns_stay_out_of_the_log()
     {
-        foreach (var type in new[] { typeof(Item), typeof(UnitOfMeasure), typeof(Manufacturer), typeof(ProductGroup) })
+        foreach (var type in new[] { typeof(Item), typeof(UnitOfMeasure), typeof(ProductGroup) })
         {
             var scope = type.GetCustomAttribute<ActivityScopeAttribute>().ShouldNotBeNull(type.Name);
             scope.Module.ShouldBe("Procurement");
             scope.Section.ShouldBe("Basic");
         }
 
-        foreach (var (type, property) in new[] { (typeof(Item), "NormalizedCode"), (typeof(Item), "Revision"), (typeof(UnitOfMeasure), "NormalizedCode"), (typeof(UnitOfMeasure), "NormalizedName"), (typeof(Manufacturer), "NormalizedName"), (typeof(Manufacturer), "NormalizedCode"), (typeof(ProductGroup), "NormalizedNumber") })
+        foreach (var (type, property) in new[] { (typeof(Item), "NormalizedCode"), (typeof(Item), "Revision"), (typeof(UnitOfMeasure), "NormalizedCode"), (typeof(UnitOfMeasure), "NormalizedName"), (typeof(ProductGroup), "NormalizedNumber"), (typeof(Supplier), "NormalizedName") })
         {
             type.GetProperty(property)!.IsDefined(typeof(OperationalDataAttribute), inherit: true).ShouldBeTrue($"{type.Name}.{property}");
         }
@@ -353,34 +323,80 @@ public sealed class ProcurementDomainTests
     [Fact]
     public void The_suppliers_named_on_the_item_win_over_those_of_its_manufacturer_and_groups()
     {
-        var supply = SupplierResolution.Resolve(own: [9, 4], viaManufacturer: [1, 2], viaSubGroup: [3], viaMainGroup: [5]);
+        var supply = SupplierResolution.Resolve(ownManufacturers: [], own: [9, 4], viaManufacturer: [1, 2], viaSubGroup: [3], viaMainGroup: [5]);
 
         supply.Basis.ShouldBe(SupplyBasis.Item);
         supply.SupplierIds.ShouldBe([4, 9]);
+        supply.ManufacturerIds.ShouldBeEmpty();
     }
 
     [Fact]
-    public void An_item_that_names_none_is_asked_of_the_suppliers_of_its_manufacturer()
+    public void An_item_that_names_none_is_asked_of_the_suppliers_that_deal_in_its_manufacturers()
     {
-        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [2, 1, 2], viaSubGroup: [3], viaMainGroup: [5]);
+        var supply = SupplierResolution.Resolve(ownManufacturers: [], own: [], viaManufacturer: [2, 1, 2], viaSubGroup: [3], viaMainGroup: [5]);
 
         supply.Basis.ShouldBe(SupplyBasis.Manufacturer);
         supply.SupplierIds.ShouldBe([1, 2], "each once, in order");
+        supply.ManufacturerIds.ShouldBeEmpty();
     }
 
     [Fact]
-    public void An_item_whose_manufacturer_has_none_is_asked_of_the_suppliers_of_its_sub_group()
+    public void The_items_own_manufacturers_that_can_be_asked_are_always_asked_beside_the_suppliers_it_names()
     {
-        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [], viaSubGroup: [3, 8], viaMainGroup: [5]);
+        var supply = SupplierResolution.Resolve(ownManufacturers: [7, 3], own: [9, 4], viaManufacturer: [1, 2], viaSubGroup: [8], viaMainGroup: [5]);
+
+        supply.Basis.ShouldBe(SupplyBasis.Item, "the suppliers it names are the level that was found");
+        supply.SupplierIds.ShouldBe([3, 4, 7, 9]);
+        supply.ManufacturerIds.ShouldBe([3, 7]);
+    }
+
+    [Fact]
+    public void The_items_own_manufacturers_are_asked_beside_the_dealers_when_it_names_no_supplier()
+    {
+        var supply = SupplierResolution.Resolve(ownManufacturers: [7], own: [], viaManufacturer: [2, 1], viaSubGroup: [8], viaMainGroup: [5]);
+
+        supply.Basis.ShouldBe(SupplyBasis.Manufacturer);
+        supply.SupplierIds.ShouldBe([1, 2, 7]);
+        supply.ManufacturerIds.ShouldBe([7]);
+    }
+
+    [Fact]
+    public void A_manufacturer_that_is_also_named_or_also_a_dealer_is_asked_once_and_is_still_one_of_the_items_manufacturers()
+    {
+        var named = SupplierResolution.Resolve(ownManufacturers: [4], own: [4, 9], viaManufacturer: [], viaSubGroup: [], viaMainGroup: []);
+        named.SupplierIds.ShouldBe([4, 9]);
+        named.ManufacturerIds.ShouldBe([4]);
+
+        var dealer = SupplierResolution.Resolve(ownManufacturers: [2, 7], own: [], viaManufacturer: [2], viaSubGroup: [], viaMainGroup: []);
+        dealer.Basis.ShouldBe(SupplyBasis.Manufacturer);
+        dealer.SupplierIds.ShouldBe([2, 7]);
+        dealer.ManufacturerIds.ShouldBe([2, 7]);
+    }
+
+    [Fact]
+    public void An_item_nobody_deals_for_is_asked_of_its_own_manufacturers_alone_and_never_of_its_groups()
+    {
+        var supply = SupplierResolution.Resolve(ownManufacturers: [7, 3, 7], own: [], viaManufacturer: [], viaSubGroup: [8], viaMainGroup: [5]);
+
+        supply.Basis.ShouldBe(SupplyBasis.ManufacturerSelf);
+        supply.SupplierIds.ShouldBe([3, 7]);
+        supply.ManufacturerIds.ShouldBe([3, 7]);
+    }
+
+    [Fact]
+    public void An_item_whose_manufacturers_cannot_be_asked_is_asked_of_the_suppliers_of_its_sub_group()
+    {
+        var supply = SupplierResolution.Resolve(ownManufacturers: [], own: [], viaManufacturer: [], viaSubGroup: [3, 8], viaMainGroup: [5]);
 
         supply.Basis.ShouldBe(SupplyBasis.SubGroup);
         supply.SupplierIds.ShouldBe([3, 8]);
+        supply.ManufacturerIds.ShouldBeEmpty();
     }
 
     [Fact]
     public void An_item_whose_sub_group_has_none_is_asked_of_the_suppliers_of_its_main_group()
     {
-        var supply = SupplierResolution.Resolve(own: [], viaManufacturer: [], viaSubGroup: [], viaMainGroup: [8, 5]);
+        var supply = SupplierResolution.Resolve(ownManufacturers: [], own: [], viaManufacturer: [], viaSubGroup: [], viaMainGroup: [8, 5]);
 
         supply.Basis.ShouldBe(SupplyBasis.MainGroup);
         supply.SupplierIds.ShouldBe([5, 8]);
@@ -389,10 +405,35 @@ public sealed class ProcurementDomainTests
     [Fact]
     public void An_item_nobody_is_found_for_is_asked_of_nobody_and_says_so()
     {
-        var supply = SupplierResolution.Resolve([], [], [], []);
+        var supply = SupplierResolution.Resolve([], [], [], [], []);
 
         supply.Basis.ShouldBeNull();
         supply.SupplierIds.ShouldBeEmpty();
+        supply.ManufacturerIds.ShouldBeEmpty();
         supply.ShouldBe(ResolvedSupply.None);
+    }
+
+    [Fact]
+    public void A_missing_level_is_refused_loudly()
+    {
+        Should.Throw<ArgumentNullException>(() => SupplierResolution.Resolve(null!, [], [], [], []));
+        Should.Throw<ArgumentNullException>(() => SupplierResolution.Resolve([], [], [], [], null!));
+    }
+
+    // ---- the normalized name of a supplier ---------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("COMEM S.p.A.", "COMEM S.P.A.")]
+    [InlineData("  Expo \t Technologies\n Ltd ", "EXPO TECHNOLOGIES LTD")]
+    [InlineData("Société Générale", "SOCIÉTÉ GÉNÉRALE")]
+    public void A_supplier_keeps_its_name_normalized_the_way_a_manufacturer_is_looked_up_by_it(string typed, string normalized)
+    {
+        var supplier = Supplier.Create(new SupplierProfile("SED-V921", typed, new DateOnly(2026, 3, 1)));
+
+        supplier.NormalizedName.ShouldBe(normalized);
+        supplier.NormalizedName.ShouldBe(ProcurementText.Normalize(typed));
+
+        supplier.Update(new SupplierProfile("SED-V921", "Other name", new DateOnly(2026, 3, 1)));
+        supplier.NormalizedName.ShouldBe("OTHER NAME", "it follows the name whenever the name changes");
     }
 }

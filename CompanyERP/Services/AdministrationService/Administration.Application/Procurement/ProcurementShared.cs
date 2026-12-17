@@ -82,7 +82,8 @@ internal static class ProcurementReads
     }
 
     /// <summary>
-    /// These manufacturers as they are named wherever a name alone would not tell two apart (<see cref="Manufacturer.LabelOf"/>: "29010420 · NORTHWIND CONTROLS CORP."), deleted ones included.
+    /// These manufacturers as they are named wherever a name alone would not tell two apart (<see cref="ManufacturerLabel.Of"/>: "29010420 · NORTHWIND CONTROLS CORP."), deleted ones included. Only
+    /// manufacturers are named: a supplier that is not one is never given a name here, whatever id is asked for.
     /// </summary>
     public static async Task<IReadOnlyDictionary<long, string>> ManufacturerLabelsAsync(this IAdministrationDb db, IEnumerable<long?> ids, CancellationToken cancellationToken)
     {
@@ -92,11 +93,11 @@ internal static class ProcurementReads
             return new Dictionary<long, string>();
         }
 
-        var rows = await db.ManufacturersIncludingDeleted().AsNoTracking()
+        var rows = await Manufacturers.Query(db, includeDeleted: true).AsNoTracking()
             .Where(manufacturer => wanted.Contains(manufacturer.Id))
             .Select(manufacturer => new { manufacturer.Id, manufacturer.Code, manufacturer.Name })
             .ToListAsync(cancellationToken);
-        return rows.ToDictionary(row => row.Id, row => Manufacturer.LabelOf(row.Code, row.Name));
+        return rows.ToDictionary(row => row.Id, row => ManufacturerLabel.Of(row.Code, row.Name));
     }
 
     /// <summary>The other names of these units of measure, by unit.</summary>
@@ -111,7 +112,7 @@ internal static class ProcurementReads
         return rows.GroupBy(row => row.UnitOfMeasureId).ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(row => row.Alias)]);
     }
 
-    /// <summary>The other names of these manufacturers, by manufacturer.</summary>
+    /// <summary>The other names of these manufacturers (by the id of the supplier that is one), by manufacturer.</summary>
     public static async Task<IReadOnlyDictionary<long, IReadOnlyList<string>>> ManufacturerAliasesAsync(this IAdministrationDb db, IEnumerable<long> manufacturerIds, CancellationToken cancellationToken)
     {
         var wanted = manufacturerIds.Distinct().ToList();

@@ -580,7 +580,6 @@ public sealed class NavigationBuilderTests
             "  procurement.basic [section] icon=layers route=-",
             "    procurement.basic.items [menu] icon=package route=/procurement/items",
             "    procurement.basic.product-groups [menu] icon=folder-tree route=/procurement/product-groups",
-            "    procurement.basic.manufacturers [menu] icon=factory route=/procurement/manufacturers",
             "    procurement.basic.units-of-measure [menu] icon=ruler route=/procurement/units-of-measure",
             "  procurement.activity [section] icon=clock route=-",
             "  procurement.report [section] icon=table route=-",

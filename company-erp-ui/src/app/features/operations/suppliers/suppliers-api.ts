@@ -9,11 +9,12 @@ import type { ItemChoice, LeftOutVendors, SupplierDetail, SupplierDuplicate, Sup
 /** How many items one search shows: the person types more to narrow it. */
 const ITEMS_AT_A_TIME = 50;
 
-/** A supplier category as a dropdown needs it. */
+/** A supplier category as a dropdown needs it. `isManufacturer` says it is the Manufacturer category, which is what makes a supplier a manufacturer. */
 export interface CategoryChoice {
   readonly id: number;
   readonly code: string;
   readonly name: string;
+  readonly isManufacturer: boolean;
 }
 
 export interface ScheduleChoice {
@@ -73,7 +74,7 @@ export class SuppliersApi extends RecordsApi<SupplierSummary, SupplierDetail, Su
     return this.http.get<readonly DocumentTypeChoice[]>(`${API_PREFIX}/operations/document-types/options`);
   }
 
-  /** The supplier categories a supplier can be of: the company's active ones. */
+  /** The supplier categories a supplier can be of: the company's active ones, each saying whether it is the Manufacturer category. */
   supplierCategories(): Observable<readonly CategoryChoice[]> {
     return this.http.get<readonly CategoryChoice[]>(`${API_PREFIX}/operations/supplier-categories/options`);
   }
@@ -111,8 +112,8 @@ export class SuppliersApi extends RecordsApi<SupplierSummary, SupplierDetail, Su
   }
 
   /**
-   * Reads an Excel approved vendor list and saves it, leaving out the vendors in `leaveOut` (which the server remembers for next time): the suppliers, manufacturers and items
-   * it names that the company lacks are added, and so is what links them. Nothing the company has is changed, switched on or off, or deleted.
+   * Reads an Excel approved vendor list and saves it, leaving out the vendors in `leaveOut` (which the server remembers for next time): the suppliers, manufacturers (suppliers of the
+   * Manufacturer category) and items it names that the company lacks are added, and so is what links them. Nothing the company has is changed, switched on or off, or deleted.
    */
   import(file: File, leaveOut: string): Observable<SupplierImportResult> {
     return this.send(file, leaveOut, true);

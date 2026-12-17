@@ -90,6 +90,13 @@ internal abstract class SupplierInputValidator<TCommand> : AbstractValidator<TCo
             .Must(ids => ids is null || ids.Count <= SupplyLimits.MaxManufacturersPerSupplier)
             .WithMessage($"A supplier can deal in at most {SupplyLimits.MaxManufacturersPerSupplier} manufacturers.");
 
+        RuleFor(supplier => supplier.Aliases)
+            .Must(aliases => aliases is null || aliases.Count <= ProcurementText.MaxAliases)
+            .WithMessage($"A manufacturer can have at most {ProcurementText.MaxAliases} other names.");
+        RuleForEach(supplier => supplier.Aliases)
+            .Must(alias => ProcurementText.TidyRequired(alias).Length <= ProcurementText.MaxAlias)
+            .WithMessage($"A name can have at most {ProcurementText.MaxAlias} characters.");
+
         RuleFor(supplier => supplier.ProductGroupIds)
             .Must(ids => ids is null || ids.Count <= SupplyLimits.MaxProductGroupsPerSupplier)
             .WithMessage($"A supplier can deal in at most {SupplyLimits.MaxProductGroupsPerSupplier} product groups.");

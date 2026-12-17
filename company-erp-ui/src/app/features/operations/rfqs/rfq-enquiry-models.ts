@@ -8,8 +8,11 @@ import type { StatusTone } from '@erp/ui';
 /** Where one supplier's enquiry stands: offered and not saved, saved, on its way, gone, or tried and not gone. */
 export type EnquiryStatus = 'not_planned' | 'not_sent' | 'sending' | 'sent' | 'failed';
 
-/** How the supplier came to be offered for a line. */
-export type EnquiryBasis = 'item' | 'manufacturer' | 'sub_group' | 'main_group';
+/**
+ * How the supplier came to be offered for a line: named on the item, one that deals in the item's manufacturers (`manufacturer`), the item's own manufacturer, asked directly
+ * (`manufacturer_self`: a manufacturer is a supplier of the Manufacturer category, and it is asked once it has an email address), or one that deals in the item's sub group or main group.
+ */
+export type EnquiryBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'sub_group' | 'main_group';
 
 /** Why nobody can be asked about a line. */
 export type UncoveredReason = 'no_item' | 'no_supplier';
@@ -119,12 +122,14 @@ export function enquiryStatus(status: string): { readonly label: string; readonl
 export const BASIS_LABELS: Readonly<Record<EnquiryBasis, string>> = {
   item: 'Item',
   manufacturer: 'Manufacturer',
+  manufacturer_self: "The item's manufacturer",
   sub_group: 'Sub group',
   main_group: 'Main group',
 };
 export const BASIS_EXPLAINED: Readonly<Record<EnquiryBasis, string>> = {
   item: 'Named on the item',
   manufacturer: "Found through the item's manufacturer",
+  manufacturer_self: "The item's own manufacturer, asked directly",
   sub_group: "Found through the item's sub group",
   main_group: "Found through the item's main group",
 };

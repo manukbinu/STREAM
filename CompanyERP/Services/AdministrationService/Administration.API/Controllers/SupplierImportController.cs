@@ -8,8 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace CompanyERP.Administration.API.Controllers;
 
 /// <summary>
-/// The loading of a customer's approved vendor list (<c>/api/v1/operations/suppliers/import</c>): suppliers, the manufacturers they deal in, and what each is approved for on which item. It is
-/// the supplier's own page that offers it, so it takes the right to add suppliers and a selected branch, which the suppliers it makes then belong to.
+/// The loading of a customer's approved vendor list (<c>/api/v1/operations/suppliers/import</c>): suppliers, the manufacturers they deal in, and what each is approved for on which item. A manufacturer
+/// is a supplier of the Manufacturer category (docs/adr/0063), so the manufacturers the list adds are made as suppliers. It is the supplier's own page that offers it, so it takes the right to add suppliers
+/// (the manufacturers' too) and a selected branch, which the suppliers it makes then belong to.
 /// </summary>
 [ApiVersion("1.0")]
 [RequireOrgContext]

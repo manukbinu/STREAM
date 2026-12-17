@@ -320,6 +320,7 @@ describe('RfqLineDialog', () => {
 
     it.each([
       ['item', 'named on the item'],
+      ['manufacturer_self', "the item's own manufacturer"],
       ['sub_group', "through the item's sub group"],
       ['main_group', "through the item's main group"],
     ] as const)('says when they are found %s', async (basis, words) => {

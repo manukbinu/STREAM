@@ -37,7 +37,8 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
     }
 
     /// <summary>
-    /// A manufacturer is listed once. One that is new on the item's list must exist and be switched on; one the item has already may stay, even if it has since been switched off.
+    /// A manufacturer is listed once. One that is new on the item's list must be an active supplier of the Manufacturer category (docs/adr/0063); one the item has already may stay, even if it has since been
+    /// switched off.
     /// </summary>
     private async Task<Error?> ManufacturerRefusalAsync(IReadOnlyList<ItemManufacturerInput>? manufacturers, long currentId, CancellationToken cancellationToken)
     {
@@ -54,7 +55,7 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
 
         var held = await db.ItemManufacturers.Where(link => link.ItemId == currentId).Select(link => link.ManufacturerId).ToListAsync(cancellationToken);
         var added = wanted.Where(manufacturer => !held.Contains(manufacturer)).ToList();
-        return added.Count > 0 && await db.Manufacturers.CountAsync(candidate => added.Contains(candidate.Id) && candidate.IsActive, cancellationToken) != added.Count
+        return !await Manufacturers.AllAvailableAsync(db, added, cancellationToken)
             ? ProcurementErrors.OnField("item.manufacturer_unavailable", "manufacturers", "Some of these manufacturers cannot be chosen.")
             : null;
     }
@@ -195,8 +196,8 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
     }
 
     /// <summary>
-    /// What a supplier is approved for on the item: each manufacturer once and local manufacture once, and every manufacturer one the supplier deals in. A manufacturer that is new on the
-    /// supplier's approvals must be switched on; one it is approved for already may stay.
+    /// What a supplier is approved for on the item: each manufacturer once and local manufacture once, and every manufacturer one the supplier deals in: one it lists, or, when the supplier is itself a
+    /// manufacturer, itself (it sells its own make, which it needs no row for). A manufacturer that is new on the supplier's approvals must be an active manufacturer; one it is approved for already may stay.
     /// </summary>
     private async Task<Error?> ApprovalRefusalAsync(List<(long SupplierId, IReadOnlyList<ItemApprovalInput>? Approvals)> suppliers, long currentId, CancellationToken cancellationToken)
     {
@@ -220,7 +221,9 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             .Where(link => supplierIds.Contains(link.SupplierId))
             .Select(link => new { link.SupplierId, link.ManufacturerId })
             .ToListAsync(cancellationToken)).Select(link => (link.SupplierId, link.ManufacturerId)).ToHashSet();
-        if (asked.Any(supplier => supplier.Approvals!.Any(approval => approval.ManufacturerId is { } maker && !dealt.Contains((supplier.SupplierId, maker)))))
+        var makers = await Manufacturers.AmongAsync(db, supplierIds, cancellationToken);
+        if (asked.Any(supplier => supplier.Approvals!.Any(approval =>
+                approval.ManufacturerId is { } maker && !dealt.Contains((supplier.SupplierId, maker)) && !(maker == supplier.SupplierId && makers.Contains(maker)))))
         {
             return ProcurementErrors.OnField(
                 "item.approval_manufacturer_not_dealt",
@@ -236,7 +239,7 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             .SelectMany(supplier => supplier.Approvals!.Where(approval => approval.ManufacturerId is not null && !heldPairs.Contains((supplier.SupplierId, approval.ManufacturerId))).Select(approval => approval.ManufacturerId!.Value))
             .Distinct()
             .ToList();
-        return fresh.Count > 0 && await db.Manufacturers.CountAsync(maker => fresh.Contains(maker.Id) && maker.IsActive, cancellationToken) != fresh.Count
+        return !await Manufacturers.AllAvailableAsync(db, fresh, cancellationToken)
             ? ProcurementErrors.OnField("item.approval_manufacturer_unavailable", "suppliers", "One of the manufacturers cannot be chosen.")
             : null;
     }
@@ -264,7 +267,7 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
     }
 
     /// <summary>
-    /// Makes the manufacturers of the item, and the numbers each knows it by, what the form says. The log names them by their IDs (or by name when they have none), each followed by its
+    /// Makes the manufacturers of the item, and the numbers each knows it by, what the form says. The log names them by their IDs, each followed by its
     /// numbers when it has any, so that a change of a number is in it too.
     /// </summary>
     private async Task ApplyManufacturersAsync(Item item, IReadOnlyList<ItemManufacturerInput> input, RelatedChange change, CancellationToken cancellationToken)
@@ -340,7 +343,7 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
 
     /// <summary>
     /// Makes the suppliers named for the item, and what each is approved for, what the form says. A supplier the person cannot see is neither shown nor taken away, and nor are its approvals.
-    /// The log names suppliers by their IDs only, and manufacturers by their IDs (or their names when they have none).
+    /// The log names suppliers by their IDs only, and manufacturers by their IDs.
     /// </summary>
     private async Task ApplySuppliersAsync(Item item, List<(long SupplierId, IReadOnlyList<ItemApprovalInput>? Approvals)> named, RelatedChange change, CancellationToken cancellationToken)
     {
@@ -471,7 +474,7 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             .ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Code, cancellationToken);
     }
 
-    /// <summary>The ID a manufacturer goes by in the log: its ID, or its name when it has none.</summary>
+    /// <summary>The ID a manufacturer goes by in the log: its supplier ID, never its name.</summary>
     private async Task<Dictionary<long, string>> ManufacturerIdsOfAsync(IEnumerable<long?> ids, CancellationToken cancellationToken)
     {
         var named = ids.OfType<long>().Distinct().ToList();
@@ -480,11 +483,9 @@ internal sealed class ItemRows(IAdministrationDb db, BranchReach reach)
             return [];
         }
 
-        var rows = await db.ManufacturersIncludingDeleted().AsNoTracking()
+        return await Manufacturers.Query(db, includeDeleted: true).AsNoTracking()
             .Where(maker => named.Contains(maker.Id))
-            .Select(maker => new { maker.Id, maker.Code, maker.Name })
-            .ToListAsync(cancellationToken);
-        return rows.ToDictionary(row => row.Id, row => row.Code ?? row.Name);
+            .ToDictionaryAsync(maker => maker.Id, maker => maker.Code, cancellationToken);
     }
 
     private static string Describe(long? manufacturer, Dictionary<long, string> codes) => manufacturer is { } id ? codes.GetValueOrDefault(id, "?") : "local";

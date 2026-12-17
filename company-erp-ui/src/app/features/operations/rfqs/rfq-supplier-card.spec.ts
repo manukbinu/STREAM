@@ -174,6 +174,16 @@ describe('RfqSupplierCard', () => {
       expect(rows[1]).toContain('Manufacturer');
     });
 
+    it('say that a supplier is the item\'s own manufacturer, in words, for a line it is asked directly about', async () => {
+      const { element } = await render(enquirySupplier(3, { lines: [enquiryLine(1, { basis: 'manufacturer_self' }), enquiryLine(2, { basis: 'item' })] }));
+
+      const rows = [...element.querySelectorAll('tbody tr')].map((row) => textOf(row));
+      expect(rows[0]).toContain("The item's manufacturer");
+      expect(rows[1]).not.toContain("The item's manufacturer");
+      const badge = [...element.querySelectorAll('erp-status-badge')].find((each) => textOf(each) === "The item's manufacturer");
+      expect(badge).toBeDefined();
+    });
+
     it('leave a line out when its box is cleared, and say so in what the person decided', async () => {
       const { element, host } = await render();
 

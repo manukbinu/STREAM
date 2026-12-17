@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CompanyERP.Administration.Application.Procurement;
 
 /// <summary>
-/// Finds the company's manufacturers by the words a customer's file uses for them: a manufacturer goes by its own name and by the other names it was given, compared exactly once both are written in
+/// Finds the company's manufacturers (the suppliers of its Manufacturer category, docs/adr/0063) by the words a customer's file uses for them: a manufacturer goes by its own name and by the other names it was given, compared exactly once both are written in
 /// capitals (<see cref="Domain.Procurement.ProcurementText.Normalize"/>). One answer is a match; none, or two, is not (nothing is guessed). The reading of a customer's file uses it to find an item by its
 /// manufacturer and part number, and an RFQ line that asks for a new item uses it to give the new item the manufacturer the file names.
 /// </summary>
@@ -24,7 +24,7 @@ internal static class ManufacturerNames
             return makers;
         }
 
-        foreach (var maker in await db.Manufacturers.AsNoTracking()
+        foreach (var maker in await Manufacturers.Query(db).AsNoTracking()
             .Where(maker => names.Contains(maker.NormalizedName) && (!activeOnly || maker.IsActive))
             .Select(maker => new { maker.Id, maker.NormalizedName })
             .ToListAsync(cancellationToken))
@@ -39,7 +39,7 @@ internal static class ManufacturerNames
         var owners = aliases.Select(alias => alias.ManufacturerId).Distinct().ToList();
 
         // An alias belongs to a manufacturer that may since have been deleted (or switched off): it counts only while its owner does.
-        var live = (await db.Manufacturers.AsNoTracking()
+        var live = (await Manufacturers.Query(db).AsNoTracking()
             .Where(maker => owners.Contains(maker.Id) && (!activeOnly || maker.IsActive))
             .Select(maker => maker.Id)
             .ToListAsync(cancellationToken)).ToHashSet();
@@ -76,7 +76,7 @@ internal static class ManufacturerNames
         return stripped == digits ? [digits] : [digits, stripped];
     }
 
-    /// <summary>The live manufacturers that have one of these IDs, by ID (an ID is one manufacturer's among the live ones).</summary>
+    /// <summary>The live manufacturers that have one of these IDs, by ID (a supplier ID is one supplier's among the live ones).</summary>
     public static async Task<Dictionary<string, long>> FindByCodesAsync(IAdministrationDb db, List<string> numbers, bool activeOnly, CancellationToken cancellationToken)
     {
         if (numbers.Count == 0)
@@ -84,9 +84,9 @@ internal static class ManufacturerNames
             return [];
         }
 
-        var rows = await db.Manufacturers.AsNoTracking()
-            .Where(maker => maker.NormalizedCode != null && numbers.Contains(maker.NormalizedCode) && (!activeOnly || maker.IsActive))
-            .Select(maker => new { maker.Id, Code = maker.NormalizedCode! })
+        var rows = await Manufacturers.Query(db).AsNoTracking()
+            .Where(maker => numbers.Contains(maker.NormalizedCode) && (!activeOnly || maker.IsActive))
+            .Select(maker => new { maker.Id, Code = maker.NormalizedCode })
             .ToListAsync(cancellationToken);
         return rows.ToDictionary(row => row.Code, row => row.Id, StringComparer.Ordinal);
     }

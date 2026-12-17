@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ApiError, CountryDirectory, WorkingContextStore } from '@erp/core';
 import { STATUS_FILTER_OPTIONS, STATUS_FILTER_VALUES, injectEmptyText, injectRecordList, recordStatus, rowActionsFor, type RowCommand } from '@erp/core/records';
 import {
@@ -25,7 +26,7 @@ import {
   injectRecordRouting,
   type SelectOption,
 } from '@erp/ui';
-import { firstValueFrom, lastValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, lastValueFrom, of } from 'rxjs';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
 import { SupplierImportDialog } from './supplier-import-dialog';
 import { supplierModal } from './supplier-modal';
@@ -33,8 +34,10 @@ import type { SupplierImportResult, SupplierSummary } from './supplier-models';
 import { SuppliersApi } from './suppliers-api';
 
 /**
- * Suppliers: those of the working company that the person may see, which depends on whether the company keeps them branch-wise. An Excel approved vendor list is imported from here: the
- * suppliers it adds belong to the branch that is selected, as one added by hand does, so Import, like Add, waits for a branch.
+ * Suppliers: those of the working company that the person may see, which depends on whether the company keeps them branch-wise. A manufacturer is a supplier whose category is
+ * Manufacturer, so the list can be narrowed to the manufacturers (or to any other category) by its Category filter, which is in the address like the others and goes with a print or an
+ * export. An Excel approved vendor list is imported from here: the suppliers it adds belong to the branch that is selected, as one added by hand does, so Import, like Add, waits for a
+ * branch.
  */
 @Component({
   selector: 'erp-supplier-list',
@@ -60,7 +63,7 @@ export class SupplierList {
   protected readonly query = injectListQuery({
     defaultSort: NEWEST_FIRST,
     sortKeys: ['code', 'name', 'countryCode', 'taxNumber', 'isActive', 'createdAt'],
-    filters: { status: { default: 'all', values: STATUS_FILTER_VALUES }, countryCode: { default: '' } },
+    filters: { status: { default: 'all', values: STATUS_FILTER_VALUES }, countryCode: { default: '' }, supplierCategoryId: { default: '', numeric: true } },
   });
   protected readonly list = injectRecordList<SupplierSummary>({
     api: this.api,
@@ -71,6 +74,16 @@ export class SupplierList {
     scope: () => (this.context.selection().companyId === null ? null : this.context.key()),
   });
   protected readonly records = injectRecordRouting(supplierModal, { onSaved: () => this.list.reload() });
+
+  /** The categories the list can be narrowed to (the company's active ones), read again when the person works somewhere else. */
+  private readonly categories = rxResource({
+    params: () => this.context.selection().companyId ?? undefined,
+    stream: () => this.api.supplierCategories().pipe(catchError(() => of([]))),
+  });
+  protected readonly categoryOptions = computed<readonly SelectOption<string>[]>(() => [
+    { value: '', label: 'All categories' },
+    ...(this.categories.hasValue() ? this.categories.value() : []).map((category) => ({ value: String(category.id), label: category.name })),
+  ]);
 
   protected readonly statusOptions: readonly SelectOption<string>[] = STATUS_FILTER_OPTIONS;
   protected readonly countryOptions = computed<readonly SelectOption<string>[]>(() => [{ value: '', label: 'All countries' }, ...this.countries.options()]);

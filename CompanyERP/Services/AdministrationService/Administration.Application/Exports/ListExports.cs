@@ -19,7 +19,6 @@ namespace CompanyERP.Administration.Application.Exports;
 public static class ExportLists
 {
     public const string UnitsOfMeasure = "units-of-measure";
-    public const string Manufacturers = "manufacturers";
     public const string ProductGroups = "product-groups";
     public const string Items = "items";
     public const string Rfqs = "rfqs";
@@ -27,7 +26,16 @@ public static class ExportLists
 }
 
 /// <summary>What a list was filtered by, exactly as its screen sent it: the page is ignored (everything is taken), the sort and the search are kept.</summary>
-public sealed record ListExportFilters(PageRequest Page, string? Status, long? ProductGroupId, long? ManufacturerId, long? CustomerId, string? Level = null, long? MainGroupId = null, string? CountryCode = null);
+public sealed record ListExportFilters(
+    PageRequest Page,
+    string? Status,
+    long? ProductGroupId,
+    long? ManufacturerId,
+    long? CustomerId,
+    string? Level = null,
+    long? MainGroupId = null,
+    string? CountryCode = null,
+    long? SupplierCategoryId = null);
 
 /// <summary>Every row of a list, as the list itself would show them (same query, same filters, same rights over branches), as a file: <c>xlsx</c> or <c>pdf</c>; or, to print, the PDF shown in the browser.</summary>
 public sealed record ExportListQuery(string List, ListExportFilters Filters, string? Format, bool Inline) : IRequest<RecordFileContent>;
@@ -130,36 +138,6 @@ internal sealed class ProductGroupsExportSource(IHandler<ListProductGroupsQuery,
     }
 }
 
-internal sealed class ManufacturersExportSource(IHandler<ListManufacturersQuery, PagedResult<ManufacturerDetail>> list, IAdministrationDb db) : IListExportSource
-{
-    public string List => ExportLists.Manufacturers;
-
-    public string Title => "Manufacturers";
-
-    public IReadOnlyList<TableColumn> Columns { get; } = [new("Manufacturer ID", 1), new("Name", 3), new("Country", 1), new("Emirate", 1), new("Other names", 3), new("Status", 1)];
-
-    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
-    {
-        var result = await list.HandleAsync(new ListManufacturersQuery(page, filters.Status), cancellationToken);
-        if (result.IsFailure)
-        {
-            return result.Error;
-        }
-
-        // The list carries the emirate's code and the screen says its name, so the name is what a sheet holds.
-        var emirates = await db.Emirates.AsNoTracking().ToDictionaryAsync(emirate => emirate.Code, emirate => emirate.Name, cancellationToken);
-        return new ExportPage(
-            result.Value.TotalCount,
-            [.. result.Value.Items.Select(maker => ExportText.Cells(
-                maker.Code,
-                maker.Name,
-                maker.CountryCode,
-                maker.EmirateCode is { } code ? emirates.GetValueOrDefault(code, code) : null,
-                string.Join(", ", maker.Aliases),
-                ExportText.Status(maker.IsActive, maker.IsDeleted)))]);
-    }
-}
-
 internal sealed class ItemsExportSource(IHandler<ListItemsQuery, PagedResult<ItemSummary>> list) : IListExportSource
 {
     public string List => ExportLists.Items;
@@ -232,12 +210,12 @@ internal sealed class SuppliersExportSource(IHandler<ListSuppliersQuery, PagedRe
 
     public IReadOnlyList<TableColumn> Columns { get; } =
     [
-        new("ID", 1.2), new("Name", 3), new("Country", 0.8), new("TRN", 1.4), new("Mobile", 1.3), new("Payment schedule", 1.6), new("Branch", 1.2), new("Status", 0.9),
+        new("ID", 1.2), new("Name", 3), new("Category", 1.4), new("Country", 0.8), new("TRN", 1.4), new("Mobile", 1.3), new("Payment schedule", 1.6), new("Branch", 1.2), new("Status", 0.9),
     ];
 
     public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
     {
-        var result = await list.HandleAsync(new ListSuppliersQuery(page, filters.Status, filters.CountryCode), cancellationToken);
+        var result = await list.HandleAsync(new ListSuppliersQuery(page, filters.Status, filters.CountryCode, filters.SupplierCategoryId), cancellationToken);
         return result.IsFailure
             ? result.Error
             : new ExportPage(
@@ -245,6 +223,7 @@ internal sealed class SuppliersExportSource(IHandler<ListSuppliersQuery, PagedRe
                 [.. result.Value.Items.Select(supplier => ExportText.Cells(
                     supplier.Code,
                     supplier.Name,
+                    supplier.SupplierCategory,
                     supplier.CountryCode,
                     supplier.TaxNumber,
                     supplier.Mobile,
@@ -369,6 +348,11 @@ internal sealed class ExportListHandler(
         if (!string.IsNullOrWhiteSpace(query.Filters.CountryCode))
         {
             notes.Add($"Country: {query.Filters.CountryCode.Trim().ToUpperInvariant()}");
+        }
+
+        if (query.Filters.SupplierCategoryId is not null)
+        {
+            notes.Add("Filtered by category");
         }
 
         if (ProductGroupLevels.TryParse(query.Filters.Level, out var level))

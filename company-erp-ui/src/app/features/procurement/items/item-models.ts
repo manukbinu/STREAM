@@ -182,13 +182,19 @@ export interface ItemInput {
   readonly suppliers: readonly ItemSupplierInput[];
 }
 
-/** Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer, else through its sub group, else through its main group. */
-export type SupplyBasis = 'item' | 'manufacturer' | 'sub_group' | 'main_group';
+/**
+ * Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer (the suppliers that deal in it), else through its sub group, else through its
+ * main group; or, when nobody else is named, the item's own manufacturers (`manufacturer_self`: a manufacturer is a supplier of the Manufacturer category, and it is asked once it has
+ * an email address).
+ */
+export type SupplyBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'sub_group' | 'main_group';
 
 /** Who an enquiry for an item goes to, and where they were found. `basis` is null when nobody was. */
 export interface ItemSupplierResolution {
   readonly basis: SupplyBasis | null;
   readonly suppliers: readonly ItemSupplier[];
+  /** Which of `suppliers` are the item's own manufacturers (they are asked beside the suppliers the item names), by id. The screens do not use it. */
+  readonly manufacturerSupplierIds?: readonly number[];
 }
 
 /** A unit of measure, a customer and a supplier as the item's form offers them. (The groups are the product groups' own options, and a manufacturer is asked of the server as the person types.) */

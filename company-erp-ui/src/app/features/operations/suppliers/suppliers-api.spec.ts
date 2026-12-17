@@ -36,6 +36,23 @@ describe('SuppliersApi', () => {
 
   afterEach(() => http.verify());
 
+  it('asks for the active supplier categories of the company, each saying whether it is the Manufacturer one', () => {
+    const found = vi.fn();
+    api.supplierCategories().subscribe(found);
+
+    const request = http.expectOne('/api/v1/operations/supplier-categories/options');
+    expect(request.request.method).toBe('GET');
+    request.flush([
+      { id: 5, code: 'STOCKIST', name: 'Stockist', isManufacturer: false },
+      { id: 9, code: 'MANUFACTURER', name: 'Manufacturer', isManufacturer: true },
+    ]);
+
+    expect(found).toHaveBeenCalledWith([
+      { id: 5, code: 'STOCKIST', name: 'Stockist', isManufacturer: false },
+      { id: 9, code: 'MANUFACTURER', name: 'Manufacturer', isManufacturer: true },
+    ]);
+  });
+
   it('asks Procurement for the main groups and sub groups a supplier can be said to deal in, each named by its number and description (the manufacturers are asked of the server as the person types: ManufacturerSearch)', () => {
     const groups = vi.fn();
     api.productGroups().subscribe(groups);

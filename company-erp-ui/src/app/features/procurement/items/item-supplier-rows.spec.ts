@@ -55,7 +55,9 @@ describe('ItemSupplierRows', () => {
       const { element } = render();
 
       expect(textOf(element)).toContain('No supplier named');
-      expect(textOf(element)).toContain('An item that names no supplier is asked of the suppliers that deal in its manufacturer, sub group or main group.');
+      expect(textOf(element)).toContain(
+        'An item that names no supplier is asked of its own manufacturers that have an email address and of the suppliers that deal in them; if that leaves nobody, of those that deal in its sub group or main group.',
+      );
     });
 
     it('shows each supplier by its ID and nothing else, with the columns Supplier ID and Approved for', () => {

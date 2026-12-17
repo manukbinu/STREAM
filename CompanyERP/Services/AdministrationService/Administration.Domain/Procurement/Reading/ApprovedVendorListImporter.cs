@@ -8,11 +8,18 @@ public sealed record ExistingVendorItem(long Id, string Key, bool IsActive);
 
 /// <summary>
 /// A supplier the company holds (not deleted). <paramref name="Reachable"/> is whether the person may see and change it: a supplier that is kept branch-wise and belongs to another branch is not.
+/// A manufacturer is a supplier of the company's Manufacturer category (docs/adr/0063): <paramref name="IsManufacturer"/> says this is one, and then <paramref name="NormalizedAliases"/> are the other
+/// names it goes by, in the form <see cref="ProcurementText.Normalize"/> gives. Suppliers and manufacturers are one list of IDs: a number is the ID of one record, whichever role the file gives it.
+/// A manufacturer is found whichever branch keeps its record, so whether it is reachable matters only to a row that names it as a vendor.
 /// </summary>
-public sealed record ExistingVendorSupplier(long Id, string Key, string NormalizedName, bool IsActive, bool Reachable);
-
-/// <summary>A manufacturer the company holds (not deleted). <paramref name="Key"/> is null when it has no ID. The names are in the form <see cref="ProcurementText.Normalize"/> gives.</summary>
-public sealed record ExistingVendorManufacturer(long Id, string? Key, string NormalizedName, IReadOnlyList<string> NormalizedAliases, bool IsActive);
+public sealed record ExistingVendorSupplier(
+    long Id,
+    string Key,
+    string NormalizedName,
+    bool IsActive,
+    bool Reachable,
+    bool IsManufacturer = false,
+    IReadOnlyList<string>? NormalizedAliases = null);
 
 /// <summary>
 /// A main group or a sub group the company holds (not deleted), which an item that the list adds is placed under, and which a supplier is linked to. <paramref name="ParentId"/> is the main
@@ -31,11 +38,13 @@ public sealed record ExistingVendorLinks(
     IReadOnlySet<(long ItemId, long ManufacturerId)>? ItemManufacturers = null,
     IReadOnlySet<(long SupplierId, long GroupId)>? SupplierGroups = null);
 
-/// <summary>Everything the plan needs to know of the company: what it holds already (live records only, every key in key form), the countries of its list, and the vendors the person left out.</summary>
+/// <summary>
+/// Everything the plan needs to know of the company: what it holds already (live records only, every key in key form; the manufacturers are among the suppliers), the countries of its list, and the
+/// vendors the person left out.
+/// </summary>
 public sealed record VendorListContext(
     IReadOnlyList<ExistingVendorItem> Items,
     IReadOnlyList<ExistingVendorSupplier> Suppliers,
-    IReadOnlyList<ExistingVendorManufacturer> Manufacturers,
     IReadOnlyList<ExistingVendorGroup> Groups,
     IReadOnlyList<CountryName> Countries,
     ExistingVendorLinks Links,
@@ -43,18 +52,27 @@ public sealed record VendorListContext(
 
 /// <summary>
 /// A record the plan refers to: one the company has already (<paramref name="ExistingId"/>), or one the import makes (null; it is found among the new ones by <paramref name="Key"/>). The key
-/// of a manufacturer that the company has without an ID is its normalized name: such a manufacturer is only ever found by its <paramref name="ExistingId"/>.
+/// is the record's ID: a manufacturer is a supplier (docs/adr/0063), so a vendor and a manufacturer with one key are one record.
 /// </summary>
 public readonly record struct VendorRef(string Key, long? ExistingId);
 
 /// <summary>An item the list adds: its ID is the key, its name the description the file gives, and its group the main group or sub group its number starts with (none when no group's number is).</summary>
 public sealed record PlannedVendorItem(string Key, string Name, long? GroupId, string? GroupKey, int Row);
 
-/// <summary>A manufacturer the list adds: its ID is the key; the country is the one the file names when the company's list has it.</summary>
+/// <summary>
+/// A manufacturer the list adds: its ID is the key; the country is the one the file names when the company's list has it. It is made as a supplier of the Manufacturer category. When the file
+/// gives the same number as a vendor too, the two are one record (see <see cref="ApprovedVendorImportPlan.NewRecords"/>).
+/// </summary>
 public sealed record PlannedVendorManufacturer(string Key, string Name, string? CountryCode, int Row);
 
-/// <summary>A supplier the list adds: its ID is the key.</summary>
+/// <summary>A supplier the list adds, named as a vendor: its ID is the key.</summary>
 public sealed record PlannedVendorSupplier(string Key, string Name, int Row);
+
+/// <summary>
+/// A supplier the import makes, once: a vendor, a manufacturer (a supplier of the Manufacturer category, with the country the file names), or one that the file gives as both under one number.
+/// A record that is both is made as a manufacturer, under the vendor's name.
+/// </summary>
+public sealed record PlannedVendorRecord(string Key, string Name, int Row, bool IsManufacturer, string? CountryCode);
 
 /// <summary>A supplier named for an item that it was not named for.</summary>
 public sealed record PlannedItemSupplier(VendorRef Item, VendorRef Supplier);
@@ -99,11 +117,34 @@ public sealed record ApprovedVendorImportPlan(
 {
     /// <summary>The rows that are neither left out nor refused: the ones whose approvals are loaded (or are there already).</summary>
     public int RowsLoaded => RowsRead - RowsLeftOut - RowsRefused;
+
+    /// <summary>
+    /// The suppliers to make, each once, in the order of the row that first names it: a number the file gives as a vendor and as a manufacturer is one record, made as a manufacturer (its name is the
+    /// vendor's). <see cref="NewSuppliers"/> and <see cref="NewManufacturers"/> are the same records by the role the file gives them, which is what the counts say; this is what is saved, so that one
+    /// number is never made twice.
+    /// </summary>
+    public IReadOnlyList<PlannedVendorRecord> NewRecords
+    {
+        get
+        {
+            var makers = NewManufacturers.ToDictionary(maker => maker.Key, StringComparer.Ordinal);
+            var records = NewSuppliers
+                .Select(vendor => makers.TryGetValue(vendor.Key, out var maker)
+                    ? new PlannedVendorRecord(vendor.Key, vendor.Name, Math.Min(vendor.Row, maker.Row), true, maker.CountryCode)
+                    : new PlannedVendorRecord(vendor.Key, vendor.Name, vendor.Row, false, null))
+                .ToList();
+            var vendors = NewSuppliers.Select(vendor => vendor.Key).ToHashSet(StringComparer.Ordinal);
+            records.AddRange(NewManufacturers.Where(maker => !vendors.Contains(maker.Key)).Select(maker => new PlannedVendorRecord(maker.Key, maker.Name, maker.Row, true, maker.CountryCode)));
+            return [.. records.OrderBy(record => record.Row)];
+        }
+    }
 }
 
 /// <summary>
 /// Decides what loading a customer's approved vendor list does to the company's items, suppliers and manufacturers, row by row. A vendor, a manufacturer and an item are found by their
 /// numbers (the vendor number is the supplier's ID, the manufacturer's number its ID, the product group number the item's ID): one the company has is used as it is, one it has not is added.
+/// A manufacturer is a supplier of the Manufacturer category (docs/adr/0063), so vendor numbers and manufacturer numbers are one list of IDs: a number the file gives as both is one record, a vendor
+/// that is a manufacturer deals in no row of its own make, and a manufacturer number that is the ID of a supplier of another category leaves its rows out until a person gives that supplier the category.
 /// The import only adds: nothing the company has is changed, deleted or switched on or off, so a name completed by hand survives the next list; a difference is a remark. A row whose record is
 /// switched off, or which the person may not see, is left out with a remark, and so is a row that would take a supplier or an item past what its window holds. Pure and in file order.
 /// <para>
@@ -228,11 +269,12 @@ public static class ApprovedVendorListImporter
         public VendorRef Ref => new(Key, Existing?.Id);
     }
 
-    private sealed class ManufacturerState(string key, ExistingVendorManufacturer? existing, int firstRow, string name, string? countryText)
+    /// <summary>A manufacturer a row names: the supplier of the Manufacturer category the company has by that number, or a new one. <see cref="Existing"/> may be a supplier of another category (<see cref="NotManufacturer"/>).</summary>
+    private sealed class ManufacturerState(string key, ExistingVendorSupplier? existing, int firstRow, string name, string? countryText)
     {
         public string Key { get; } = key;
 
-        public ExistingVendorManufacturer? Existing { get; } = existing;
+        public ExistingVendorSupplier? Existing { get; } = existing;
 
         public int FirstRow { get; } = firstRow;
 
@@ -249,12 +291,12 @@ public static class ApprovedVendorListImporter
 
         public bool NameVaries { get; set; }
 
-        /// <summary>A manufacturer the file would add has the name of one the company has without an ID.</summary>
-        public bool NameTaken { get; set; }
-
         public bool Loaded { get; set; }
 
-        public bool Inactive => Existing is { IsActive: false };
+        /// <summary>The number is the ID of a supplier of the company that is not in the Manufacturer category: only a person gives it the category.</summary>
+        public bool NotManufacturer => Existing is { IsManufacturer: false };
+
+        public bool Inactive => Existing is { IsManufacturer: true, IsActive: false };
 
         public VendorRef Ref => new(Key, Existing?.Id);
     }
@@ -305,10 +347,8 @@ public static class ApprovedVendorListImporter
 
         private readonly Dictionary<string, ExistingVendorItem> _existingItems = new(StringComparer.Ordinal);
         private readonly Dictionary<string, ExistingVendorSupplier> _existingSuppliers = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, ExistingVendorManufacturer> _existingManufacturers = new(StringComparer.Ordinal);
         private readonly Dictionary<string, ExistingVendorGroup> _groups = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, List<ExistingVendorManufacturer>> _manufacturersByName = new(StringComparer.Ordinal);
-        private readonly HashSet<string> _namesWithoutId = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<ExistingVendorSupplier>> _manufacturersByName = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _supplierKeyByName = new(StringComparer.Ordinal);
         private readonly Dictionary<long, ExistingVendorGroup> _groupById = [];
         private readonly Dictionary<long, int> _itemsOfSupplier = [];
@@ -378,14 +418,10 @@ public static class ApprovedVendorListImporter
                 }
             }
 
-            foreach (var manufacturer in context.Manufacturers)
+            // The manufacturers are the suppliers of the Manufacturer category, found by the words a file uses for them as well as by their numbers.
+            foreach (var manufacturer in context.Suppliers.Where(supplier => supplier.IsManufacturer))
             {
-                if (manufacturer.Key is { } key)
-                {
-                    _existingManufacturers.TryAdd(key, manufacturer);
-                }
-
-                foreach (var name in manufacturer.NormalizedAliases.Prepend(manufacturer.NormalizedName).Distinct(StringComparer.Ordinal))
+                foreach (var name in (manufacturer.NormalizedAliases ?? []).Prepend(manufacturer.NormalizedName).Distinct(StringComparer.Ordinal))
                 {
                     if (!_manufacturersByName.TryGetValue(name, out var named))
                     {
@@ -393,10 +429,10 @@ public static class ApprovedVendorListImporter
                         _manufacturersByName[name] = named;
                     }
 
-                    named.Add(manufacturer);
-                    if (manufacturer.Key is null)
+                    // A context that holds a record twice is read with the first of it.
+                    if (named.TrueForAll(held => held.Id != manufacturer.Id))
                     {
-                        _namesWithoutId.Add(name);
+                        named.Add(manufacturer);
                     }
                 }
             }
@@ -576,12 +612,15 @@ public static class ApprovedVendorListImporter
             return state;
         }
 
-        /// <summary>The manufacturer a row names by its number: the company's, or a new one that every row with the same number is one record of.</summary>
+        /// <summary>
+        /// The manufacturer a row names by its number: the company's, or a new one that every row with the same number is one record of. The number is an ID among the suppliers' (a manufacturer is a
+        /// supplier of the Manufacturer category): when the company has a supplier of another category by it, the row names no manufacturer the company has, and is left out.
+        /// </summary>
         private ManufacturerState ManufacturerByNumber(VendorListRow row, string number)
         {
             if (!_manufacturerByKey.TryGetValue(number, out var state))
             {
-                _existingManufacturers.TryGetValue(number, out var existing);
+                _existingSuppliers.TryGetValue(number, out var existing);
                 if (existing is not null && _manufacturerById.TryGetValue(existing.Id, out state))
                 {
                     _manufacturerByKey[number] = state;
@@ -611,7 +650,8 @@ public static class ApprovedVendorListImporter
                 var existing = found[0];
                 if (!_manufacturerById.TryGetValue(existing.Id, out var state))
                 {
-                    state = NewManufacturerState(existing.Key ?? existing.NormalizedName, existing, row);
+                    state = NewManufacturerState(existing.Key, existing, row);
+                    _manufacturerByKey.TryAdd(existing.Key, state);
                 }
 
                 Note(state, row);
@@ -628,14 +668,10 @@ public static class ApprovedVendorListImporter
             return new Candidate(row, item, supplier, null, ApprovalKind.Named, nameOnly);
         }
 
-        private ManufacturerState NewManufacturerState(string key, ExistingVendorManufacturer? existing, VendorListRow row)
+        private ManufacturerState NewManufacturerState(string key, ExistingVendorSupplier? existing, VendorListRow row)
         {
             var state = new ManufacturerState(key, existing, row.Row, row.ManufacturerName ?? key, row.CountryText);
-            if (existing is null)
-            {
-                state.NameTaken = _namesWithoutId.Contains(ProcurementText.Normalize(state.Name));
-            }
-            else
+            if (existing is not null)
             {
                 _manufacturerById[existing.Id] = state;
             }
@@ -674,7 +710,7 @@ public static class ApprovedVendorListImporter
             || candidate.Supplier.Unreachable
             || candidate.Supplier.Inactive
             || candidate.Manufacturer is { Inactive: true }
-            || candidate.Manufacturer is { NameTaken: true };
+            || candidate.Manufacturer is { NotManufacturer: true };
 
         /// <summary>Loads a row: what it names is added or found, and what it links is planned unless a window would hold more than its limit. False when the limit refuses it.</summary>
         private bool Load(Candidate candidate)
@@ -697,9 +733,11 @@ public static class ApprovedVendorListImporter
                 return true;
             }
 
+            // A manufacturer sells its own make: a row whose vendor is the manufacturer (one number) is an approval for itself and needs no link to a manufacturer it deals in.
+            var itsOwnMake = manufacturer is not null && string.Equals(manufacturer.Key, supplier.Key, StringComparison.Ordinal);
             var itemSupplierKnown = _itemSupplierLinks.Contains((item, supplier));
             var newItemSupplier = !itemSupplierKnown && !ExistsItemSupplier(item, supplier);
-            var manufacturerLinkKnown = manufacturer is null || _supplierManufacturerLinks.Contains((supplier, manufacturer));
+            var manufacturerLinkKnown = manufacturer is null || itsOwnMake || _supplierManufacturerLinks.Contains((supplier, manufacturer));
             var newManufacturerLink = !manufacturerLinkKnown && !ExistsSupplierManufacturer(supplier, manufacturer!);
 
             var blocked = false;
@@ -960,6 +998,13 @@ public static class ApprovedVendorListImporter
             }
 
             _newSuppliers.Add(new PlannedVendorSupplier(supplier.Key, supplier.Name, supplier.FirstRow));
+
+            // A number the file also gives as a manufacturer is the one record, and it is a manufacturer: whatever happened to the row that says so, it is not made a plain supplier a person must
+            // then give the category before the list can be loaded again.
+            if (_manufacturerByKey.TryGetValue(supplier.Key, out var alsoManufacturer) && alsoManufacturer.Existing is null)
+            {
+                Use(alsoManufacturer);
+            }
         }
 
         private void Use(ManufacturerState manufacturer)
@@ -1191,14 +1236,14 @@ public static class ApprovedVendorListImporter
                         $"Row {manufacturer.FirstRow}: manufacturer {manufacturer.Key} is switched off, so nothing is loaded from its {Plural(manufacturer.Rows, "row")}. Switch it on first if suppliers should be approved for it.");
                 }
 
-                if (manufacturer.NameTaken)
+                if (manufacturer.NotManufacturer)
                 {
                     Remark(
                         manufacturer.FirstRow,
                         manufacturer.Key,
-                        "manufacturer_name_taken",
+                        "manufacturer_is_supplier",
                         ReadSeverity.Warning,
-                        $"Row {manufacturer.FirstRow}: manufacturer {manufacturer.Key} ('{Shown(manufacturer.Name)}') is left out with its {Plural(manufacturer.Rows, "row")}: the company already has a manufacturer of that name that has no ID. Give that one its ID first.");
+                        $"Row {manufacturer.FirstRow}: the number {manufacturer.Key} that the file gives the manufacturer '{Shown(manufacturer.Name)}' is the ID of a supplier of the company that is not in the Manufacturer category, so nothing is loaded from its {Plural(manufacturer.Rows, "row")}. Give that supplier the category Manufacturer first.");
                 }
 
                 if (!manufacturer.Loaded)
@@ -1209,7 +1254,7 @@ public static class ApprovedVendorListImporter
                 if (manufacturer.Existing is { } existing)
                 {
                     var name = ProcurementText.Normalize(manufacturer.Name);
-                    if (!string.Equals(name, existing.NormalizedName, StringComparison.Ordinal) && !existing.NormalizedAliases.Contains(name, StringComparer.Ordinal))
+                    if (!string.Equals(name, existing.NormalizedName, StringComparison.Ordinal) && !(existing.NormalizedAliases ?? []).Contains(name, StringComparer.Ordinal))
                     {
                         Remark(
                             manufacturer.FirstRow,
@@ -1230,6 +1275,17 @@ public static class ApprovedVendorListImporter
                         "manufacturer_varies",
                         ReadSeverity.Check,
                         $"Row {manufacturer.FirstRow}: the file gives manufacturer {manufacturer.Key} more than one name or country. The first ('{Shown(manufacturer.Name)}') is used.");
+                }
+
+                if (_supplierByKey.TryGetValue(manufacturer.Key, out var sameRecord) && sameRecord.Loaded
+                    && !string.Equals(ProcurementText.Normalize(sameRecord.Name), ProcurementText.Normalize(manufacturer.Name), StringComparison.Ordinal))
+                {
+                    Remark(
+                        manufacturer.FirstRow,
+                        manufacturer.Key,
+                        "record_name_differs",
+                        ReadSeverity.Check,
+                        $"Row {manufacturer.FirstRow}: the file gives number {manufacturer.Key} as the vendor '{Shown(sameRecord.Name)}' and as the manufacturer '{Shown(manufacturer.Name)}'. It is one supplier, a manufacturer, added under the vendor's name.");
                 }
 
                 if (manufacturer.CountryText is { } country && manufacturer.CountryCode is null)

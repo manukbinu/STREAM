@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, type ActivatedRouteSnapshot, type CanActivateFn, type RouterStateSnapshot } from '@angular/router';
 import { PermissionStore } from '@erp/core';
 import { ItemList } from './items/item-list';
-import { ManufacturerList } from './manufacturers/manufacturer-list';
 import { PROCUREMENT_PERMISSIONS } from './permissions';
 import { PROCUREMENT_ROUTES } from './procurement.routes';
 import { ProductGroupList } from './product-groups/product-group-list';
@@ -13,7 +12,6 @@ describe('the Procurement routes', () => {
 
   describe.each([
     ['items', 'Items', PROCUREMENT_PERMISSIONS.item.view, () => ItemList],
-    ['manufacturers', 'Manufacturers', PROCUREMENT_PERMISSIONS.manufacturer.view, () => ManufacturerList],
     ['product-groups', 'Item groups', PROCUREMENT_PERMISSIONS.productGroup.view, () => ProductGroupList],
     ['units-of-measure', 'Units of measure', PROCUREMENT_PERMISSIONS.unitOfMeasure.view, () => UnitOfMeasureList],
   ] as const)('%s', (path, title, view, screen) => {
@@ -67,7 +65,7 @@ describe('the Procurement routes', () => {
     const paths = PROCUREMENT_ROUTES.map((route) => route.path ?? '');
 
     expect(paths.filter((path) => /(^|\/)(new|create|add|edit)$/.test(path))).toEqual([]);
-    expect(paths).toEqual(['items', 'manufacturers', 'product-groups', 'units-of-measure']);
+    expect(paths).toEqual(['items', 'product-groups', 'units-of-measure']);
   });
 
   it('says the permissions as the server writes them: every page of the basic section has its own', () => {
@@ -80,7 +78,6 @@ describe('the Procurement routes', () => {
       print: 'procurement.basic.items.item.print',
       export: 'procurement.basic.items.item.export',
     });
-    expect(PROCUREMENT_PERMISSIONS.manufacturer.print).toBe('procurement.basic.manufacturers.manufacturer.print');
     expect(PROCUREMENT_PERMISSIONS.productGroup).toEqual({
       view: 'procurement.basic.product-groups.product-group.view',
       create: 'procurement.basic.product-groups.product-group.create',
@@ -91,7 +88,6 @@ describe('the Procurement routes', () => {
       export: 'procurement.basic.product-groups.product-group.export',
     });
     expect(PROCUREMENT_PERMISSIONS.unitOfMeasure.export).toBe('procurement.basic.units-of-measure.unit-of-measure.export');
-    expect(PROCUREMENT_PERMISSIONS.manufacturer.edit).toBe('procurement.basic.manufacturers.manufacturer.edit');
     expect(PROCUREMENT_PERMISSIONS.unitOfMeasure.restore).toBe('procurement.basic.units-of-measure.unit-of-measure.restore');
   });
 });

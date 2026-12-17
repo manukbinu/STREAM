@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Common;
+using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Common.Application.Messaging;
@@ -165,6 +166,12 @@ internal sealed class DeleteSupplierHandler(IAdministrationDb db, BranchReach re
 
             if (!supplier.IsDeleted)
             {
+                // A supplier named as a manufacturer is switched off, never deleted: what names it would have nothing to name.
+                if (await Manufacturers.IsUsedAsync(db, supplier.Id, cancellationToken))
+                {
+                    return SupplierErrors.UsedAsManufacturer;
+                }
+
                 await reach.PrepareWriteAsync<Supplier>(cancellationToken);
                 db.Suppliers.Remove(supplier);
                 await db.SaveChangesAsync(cancellationToken);

@@ -7,8 +7,10 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace CompanyERP.Administration.Infrastructure.Persistence.Configurations;
 
 // Procurement's basic data belongs to the company, not to a branch: company_id and its foreign key and filter come from the platform. Each entry has the key (id, company_id), so
-// what refers to it can say it is one of its own company. A unit, a product group, a manufacturer or an item is unique in the company among live rows. What belongs to an entry
-// (aliases, customers' material numbers, suppliers) refers to it by (parent_id, company_id), so no row can belong to another company's entry. A name or a number that must also be
+// what refers to it can say it is one of its own company. A unit, a product group or an item is unique in the company among live rows. What belongs to an entry
+// (aliases, customers' material numbers, suppliers) refers to it by (parent_id, company_id), so no row can belong to another company's entry. A manufacturer is a supplier of the Manufacturer
+// category (docs/adr/0063): what names a manufacturer (an item's manufacturers, a supplier's "deals in" list, what a supplier is approved for, a manufacturer's other names) refers to the supplier
+// by (manufacturer_id, company_id). That the supplier is of the Manufacturer category is a fact about another row, so the handlers judge it. A name or a number that must also be
 // unique across the entries (an alias against another unit's code, a material number against another item's) is judged by the handlers, over live entries only: a deleted
 // entry's rows stay where they are, and must not keep a name from a new one.
 
@@ -102,40 +104,6 @@ internal sealed class ProductGroupConfiguration : IEntityTypeConfiguration<Produ
     }
 }
 
-internal sealed class ManufacturerConfiguration : IEntityTypeConfiguration<Manufacturer>
-{
-    public void Configure(EntityTypeBuilder<Manufacturer> builder)
-    {
-        builder.ToTable("manufacturers");
-
-        builder.Property(manufacturer => manufacturer.Code).HasMaxLength(OrgText.MaxCode);
-        builder.Property(manufacturer => manufacturer.NormalizedCode).HasMaxLength(OrgText.MaxCode);
-        builder.Property(manufacturer => manufacturer.Name).HasMaxLength(Manufacturer.MaxName).IsRequired();
-        builder.Property(manufacturer => manufacturer.NormalizedName).HasMaxLength(Manufacturer.MaxName).IsRequired();
-        builder.Property(manufacturer => manufacturer.CountryCode).HasMaxLength(OrgText.CountryCodeLength);
-        builder.Property(manufacturer => manufacturer.EmirateCode).HasMaxLength(Emirate.MaxCode);
-        builder.Property(manufacturer => manufacturer.IsActive).IsRequired();
-        builder.Property(manufacturer => manufacturer.Revision).IsRequired();
-
-        builder.HasAlternateKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId });
-
-        // A manufacturer that has an ID is told from another of the same name by it, so a name is unique only among those that have none. (That a name may be shared only when both have an ID is
-        // a fact about two rows; the handlers judge it, aliases included.)
-        builder.HasIndex(manufacturer => new { manufacturer.CompanyId, manufacturer.NormalizedName })
-            .IsUnique()
-            .HasDatabaseName("ux_manufacturers_company_name")
-            .HasFilter("is_deleted = false AND normalized_code IS NULL");
-
-        builder.HasIndex(manufacturer => new { manufacturer.CompanyId, manufacturer.NormalizedCode })
-            .IsUnique()
-            .HasDatabaseName("ux_manufacturers_company_code")
-            .HasFilter("is_deleted = false AND normalized_code IS NOT NULL");
-
-        // What a name is looked up by (a second index over the same columns, so it has a name of its own).
-        builder.HasIndex(manufacturer => new { manufacturer.CompanyId, manufacturer.NormalizedName }, "ix_manufacturers_company_name_lookup");
-    }
-}
-
 internal sealed class ManufacturerAliasConfiguration : IEntityTypeConfiguration<ManufacturerAlias>
 {
     public void Configure(EntityTypeBuilder<ManufacturerAlias> builder)
@@ -146,10 +114,10 @@ internal sealed class ManufacturerAliasConfiguration : IEntityTypeConfiguration<
         builder.Property(alias => alias.Alias).HasMaxLength(ProcurementText.MaxAlias).IsRequired();
         builder.Property(alias => alias.NormalizedAlias).HasMaxLength(ProcurementText.MaxAlias).IsRequired();
 
-        builder.HasOne<Manufacturer>()
+        builder.HasOne<Supplier>()
             .WithMany()
             .HasForeignKey(alias => new { alias.ManufacturerId, alias.CompanyId })
-            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
+            .HasPrincipalKey(supplier => new { supplier.Id, supplier.CompanyId })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(alias => new { alias.ManufacturerId, alias.NormalizedAlias })
@@ -288,10 +256,10 @@ internal sealed class ItemManufacturerConfiguration : IEntityTypeConfiguration<I
             .HasPrincipalKey(item => new { item.Id, item.CompanyId })
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne<Manufacturer>()
+        builder.HasOne<Supplier>()
             .WithMany()
             .HasForeignKey(link => new { link.ManufacturerId, link.CompanyId })
-            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
+            .HasPrincipalKey(supplier => new { supplier.Id, supplier.CompanyId })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(link => new { link.ItemId, link.ManufacturerId })
@@ -318,10 +286,10 @@ internal sealed class SupplierManufacturerConfiguration : IEntityTypeConfigurati
             .HasPrincipalKey(supplier => new { supplier.Id, supplier.CompanyId })
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne<Manufacturer>()
+        builder.HasOne<Supplier>()
             .WithMany()
             .HasForeignKey(link => new { link.ManufacturerId, link.CompanyId })
-            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
+            .HasPrincipalKey(supplier => new { supplier.Id, supplier.CompanyId })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(link => new { link.SupplierId, link.ManufacturerId })
@@ -379,10 +347,10 @@ internal sealed class ItemSupplierApprovalConfiguration : IEntityTypeConfigurati
             .OnDelete(DeleteBehavior.Restrict);
 
         // No manufacturer is local manufacture: the foreign key is not checked while one of its columns is null.
-        builder.HasOne<Manufacturer>()
+        builder.HasOne<Supplier>()
             .WithMany()
             .HasForeignKey(approval => new { approval.ManufacturerId, approval.CompanyId })
-            .HasPrincipalKey(manufacturer => new { manufacturer.Id, manufacturer.CompanyId })
+            .HasPrincipalKey(supplier => new { supplier.Id, supplier.CompanyId })
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 

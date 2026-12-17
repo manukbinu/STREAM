@@ -16,7 +16,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
 {
     private const string Units = "/api/v1/procurement/units-of-measure";
     private const string Groups = "/api/v1/procurement/product-groups";
-    private const string Manufacturers = "/api/v1/procurement/manufacturers";
+    private const string ManufacturerOptions = "/api/v1/procurement/manufacturers/options";
     private const string Items = "/api/v1/procurement/items";
     private const string Suppliers = "/api/v1/operations/suppliers";
     private const string Customers = "/api/v1/operations/customers";
@@ -28,7 +28,6 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     [
         .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
         .. Records(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
-        .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
         .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
         .. Records(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
         .. Records(PermissionCodes.Operations.Basic.Customers.Customer.Page),
@@ -55,6 +54,10 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
         return await response.ReadJsonAsync();
     }
+
+    /// <summary>A manufacturer: a supplier of the Manufacturer category (docs/adr/0063), made in the world's branch.</summary>
+    private static Task<JsonElement> MakerAsync(World world, string name, string? code = null, string? countryCode = null, bool active = true, IEnumerable<string>? aliases = null) =>
+        MakerKit.MakeAsync(world.Person, world.Company, world.Branch, name, code, countryCode, aliases: aliases, active: active);
 
     private static async Task<JsonElement> ReadAsync(World world, string url)
     {
@@ -271,46 +274,26 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task A_manufacturer_is_found_by_its_name_or_an_other_name_and_cannot_be_deleted_while_an_item_or_a_supplier_uses_it()
+    public async Task A_manufacturer_is_a_supplier_found_by_its_name_or_an_other_name_and_cannot_be_deleted_while_an_item_or_a_supplier_uses_it()
     {
         var world = await SetUpAsync();
-        var comem = await CreateAsync(world, Manufacturers, new { name = "COMEM", countryCode = "it", aliases = new[] { "COMEM S.p.A." } });
+        var comem = await MakerAsync(world, "COMEM", countryCode: "it", aliases: ["COMEM S.p.A."]);
         comem.StringProperty("countryCode").ShouldBe("IT");
         NamesOf(comem, "aliases").ShouldBe(["COMEM S.p.A."]);
+        comem.GetProperty("isManufacturer").GetBoolean().ShouldBeTrue();
 
-        await RefusedAsync(world, Manufacturers, new { name = "comem s.p.a." }, HttpStatusCode.Conflict, "manufacturer.name_taken");
-        await RefusedAsync(world, Manufacturers, new { name = "Expo", aliases = new[] { "Comem" } }, HttpStatusCode.Conflict, "manufacturer.alias_taken");
-        (await IdsAsync(world, $"{Manufacturers}?search=s.p.a")).ShouldContain(comem.Id());
+        // Another manufacturer cannot go by a name a manufacturer already goes by; a name may be shared by two manufacturers (their IDs tell them apart).
+        await RefusedAsync(world, Suppliers, await MakerKit.BodyAsync(world.Person, world.Company, world.Branch, "Expo", aliases: ["Comem"]), HttpStatusCode.Conflict, "supplier.alias_taken");
+        (await MakerAsync(world, "comem s.p.a.")).StringProperty("code").ShouldNotBeNull();
+        (await IdsAsync(world, $"{ManufacturerOptions}?search=s.p.a")).ShouldContain(comem.Id());
 
-        var expo = await CreateAsync(world, Manufacturers, new { name = "Expo Technologies", aliases = new[] { "Expo Technologies United Kingdom" } });
+        var expo = await MakerAsync(world, "Expo Technologies", aliases: ["Expo Technologies United Kingdom"]);
         var supplier = await SupplierAsync(world, links: new { manufacturerIds = new[] { expo.Id() } });
-        await DeleteRefusedAsync(world, Manufacturers, expo.Id(), "manufacturer.in_use");
+        await DeleteRefusedAsync(world, Suppliers, expo.Id(), "supplier.used_as_manufacturer");
 
         await SaveAsync(world, Suppliers, supplier.Id(), new { code = supplier.StringProperty("code"), name = "Falcon Fittings", activeFrom = Since, manufacturerIds = Array.Empty<long>(), version = supplier.Version() });
-        await DeleteAsync(world, Manufacturers, expo.Id());
-        (await IdsAsync(world, $"{Manufacturers}?status=deleted")).ShouldContain(expo.Id());
-    }
-
-    [Fact]
-    public async Task A_manufacturer_in_the_Emirates_may_name_its_emirate_and_anywhere_else_the_emirate_is_dropped()
-    {
-        await AdministrationDatabase.SeedEmiratesAsync(platform.Administration.Services, NullLogger.Instance, Ct);
-        var world = await SetUpAsync();
-
-        var local = await CreateAsync(world, Manufacturers, new { name = "Gulf Valves", countryCode = "AE", emirateCode = "dxb" });
-        local.Text("emirateCode").ShouldBe("DXB");
-        (await ReadAsync(world, At(Manufacturers, local.Id()))).Text("emirateCode").ShouldBe("DXB");
-        var listed = (await ReadAsync(world, $"{Manufacturers}?search=gulf")).GetProperty("items").EnumerateArray().Single();
-        listed.Text("emirateCode").ShouldBe("DXB", "the list carries it too");
-
-        // It is optional, and one that is not among the seven is refused.
-        (await CreateAsync(world, Manufacturers, new { name = "Desert Pumps", countryCode = "AE" })).Text("emirateCode").ShouldBeNull();
-        await RefusedAsync(world, Manufacturers, new { name = "Nowhere Ltd", countryCode = "AE", emirateCode = "XX" }, HttpStatusCode.BadRequest, "manufacturer.emirate_unknown");
-
-        // Anywhere else there is no emirate: it is dropped, and moving a manufacturer out of the Emirates takes its emirate away.
-        (await CreateAsync(world, Manufacturers, new { name = "Abroad Ltd", countryCode = "GB", emirateCode = "DXB" })).Text("emirateCode").ShouldBeNull();
-        var moved = await SaveAsync(world, Manufacturers, local.Id(), new { name = "Gulf Valves", countryCode = "GB", emirateCode = "DXB", version = local.Version() });
-        moved.Text("emirateCode").ShouldBeNull();
+        await DeleteAsync(world, Suppliers, expo.Id());
+        (await IdsAsync(world, $"{Suppliers}?status=deleted")).ShouldContain(expo.Id());
     }
 
     // ---- items -----------------------------------------------------------------------------------------------------------------
@@ -322,7 +305,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var main = await MainGroupAsync(world);
         var sub = await SubGroupAsync(world, main);
         var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each" });
-        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var manufacturer = await MakerAsync(world, "COMEM");
         var customer = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Gulf Gas" });
         var supplier = await SupplierAsync(world);
 
@@ -344,7 +327,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         item.GetProperty("subGroup").StringProperty("number").ShouldBe("1220");
         item.GetProperty("subGroup").StringProperty("description").ShouldBe("Breathers");
         item.StringProperty("unit").ShouldBe("EA");
-        item.GetProperty("manufacturers").EnumerateArray().Select(maker => (maker.StringProperty("name"), maker.StringProperty("partNumber"))).ShouldBe([("COMEM", "EC2DA")]);
+        item.GetProperty("manufacturers").EnumerateArray().Select(maker => (maker.StringProperty("name"), maker.StringProperty("partNumber"))).ShouldBe([(MakerKit.Label(manufacturer), "EC2DA")]);
         item.StringProperty("specification").ShouldBe("FILTER MEDIA :SILICA GEL\nMATERIAL :ALUMINIUM ALLOY");
         var number = item.GetProperty("customerCodes").EnumerateArray().Single();
         number.StringProperty("customerCode").ShouldBe(customer.StringProperty("code"));
@@ -377,8 +360,9 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
 
     private static readonly string[] ManufacturerNumberFields = ["partNumber", "modelNumber", "serialNumber", "drawingNumber", "positionNumber", "tagNumber", "assemblyNumber"];
 
+    /// <summary>The manufacturers of an item, by their names (an item names them by label, "MFR-000007 · COMEM"), each with the part number it gives the item.</summary>
     private static List<(string? Name, string? PartNumber)> Makers(JsonElement item) =>
-        [.. item.GetProperty("manufacturers").EnumerateArray().Select(maker => (maker.StringProperty("name"), maker.StringProperty("partNumber")))];
+        [.. item.GetProperty("manufacturers").EnumerateArray().Select(maker => (MakerKit.NameOf(maker.StringProperty("name")), maker.StringProperty("partNumber")))];
 
     /// <summary>The seven numbers of a manufacturer line, in the order of <see cref="ManufacturerNumberFields"/> (null where there is none).</summary>
     private static List<string?> NumbersOf(JsonElement maker) => [.. ManufacturerNumberFields.Select(field => maker.StringProperty(field))];
@@ -387,9 +371,9 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task An_item_has_several_manufacturers_each_with_the_part_number_it_gives_the_item_which_a_save_changes_empties_and_leaves_alone_when_it_leaves_them_out()
     {
         var world = await SetUpAsync();
-        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
-        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
-        var third = await CreateAsync(world, Manufacturers, new { name = "Zeta Seals" });
+        var first = await MakerAsync(world, "COMEM");
+        var second = await MakerAsync(world, "Expo Valves");
+        var third = await MakerAsync(world, "Zeta Seals");
 
         // Each manufacturer has a number of its own for the item (or none), and is listed once, in the order of their names.
         var item = await CreateAsync(world, Items, new
@@ -405,7 +389,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
 
         // The list shows every one of them and their numbers; it can be asked for the items of one of them; what a person types is found in any of the numbers.
         var row = await RowAsync(world, Items, item.Id());
-        row.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.GetString()).ShouldBe(["COMEM", "Expo Valves"]);
+        row.GetProperty("manufacturers").EnumerateArray().Select(maker => MakerKit.NameOf(maker.GetString())).ShouldBe(["COMEM", "Expo Valves"]);
         row.GetProperty("partNumbers").EnumerateArray().Select(number => number.GetString()).ShouldBe(["EC2DA", "EX-77"]);
         row.TryGetProperty("manufacturerPartNumber", out _).ShouldBeFalse();
         (await IdsAsync(world, $"{Items}?manufacturerId={second.Id()}")).ShouldBe([item.Id()]);
@@ -454,8 +438,8 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task Each_manufacturer_of_an_item_has_seven_numbers_of_its_own_which_are_tidied_read_back_found_by_search_and_changed_one_at_a_time()
     {
         var world = await SetUpAsync();
-        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
-        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
+        var first = await MakerAsync(world, "COMEM");
+        var second = await MakerAsync(world, "Expo Valves");
 
         var item = await CreateAsync(world, Items, new
         {
@@ -526,8 +510,8 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task A_manufacturer_is_listed_once_on_an_item_a_line_needs_a_manufacturer_and_each_number_has_a_limit()
     {
         var world = await SetUpAsync();
-        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
-        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
+        var first = await MakerAsync(world, "COMEM");
+        var second = await MakerAsync(world, "Expo Valves");
 
         var twice = new object[] { new { manufacturerId = first.Id(), partNumber = "A" }, new { manufacturerId = second.Id() }, new { manufacturerId = first.Id(), partNumber = "B" } };
         using var duplicated = await world.Person.PostAsync(Items, new { code = "ITM-1", name = "Item", manufacturers = twice }, world.Company, world.Branch);
@@ -564,8 +548,8 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task A_change_of_an_items_manufacturers_or_of_any_of_their_numbers_is_logged_under_the_item_by_the_IDs_of_the_manufacturers()
     {
         var world = await SetUpAsync();
-        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM", code = AdminNames.Code("MFR") });
-        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves", code = AdminNames.Code("MFR") });
+        var first = await MakerAsync(world, "COMEM");
+        var second = await MakerAsync(world, "Expo Valves");
         var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturers = new object[] { new { manufacturerId = first.Id(), partNumber = "EC2DA" } } });
 
         var seen = await ActivityWatch.DuringAsync(platform, async () =>
@@ -599,32 +583,32 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task A_manufacturer_that_is_switched_off_or_unknown_cannot_be_added_to_an_item_but_one_it_has_may_stay_and_one_an_item_has_cannot_be_deleted()
     {
         var world = await SetUpAsync();
-        var live = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
-        var off = await CreateAsync(world, Manufacturers, new { name = "Idle Ltd" });
-        await PostAsync(world, $"{At(Manufacturers, off.Id())}/deactivate");
+        var live = await MakerAsync(world, "COMEM");
+        var off = await MakerAsync(world, "Idle Ltd");
+        await PostAsync(world, $"{At(Suppliers, off.Id())}/deactivate", new { reason = "Idle" });
 
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturers = new[] { new { manufacturerId = off.Id() } } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
         await RefusedAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturers = new[] { new { manufacturerId = 123_456_789L } } }, HttpStatusCode.BadRequest, "item.manufacturer_unavailable");
 
         var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", manufacturers = new[] { new { manufacturerId = live.Id(), partNumber = "EC2DA" } } });
-        await DeleteRefusedAsync(world, Manufacturers, live.Id(), "manufacturer.in_use");
+        await DeleteRefusedAsync(world, Suppliers, live.Id(), "supplier.used_as_manufacturer");
 
         // Switched off since, the manufacturer is still the item's, named, and the item can be saved with it (and its number changed).
-        await PostAsync(world, $"{At(Manufacturers, live.Id())}/deactivate");
+        await PostAsync(world, $"{At(Suppliers, live.Id())}/deactivate", new { reason = "Idle" });
         var saved = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", manufacturers = new[] { new { manufacturerId = live.Id(), partNumber = "EC5DA" } }, version = item.Version() });
         Makers(saved).ShouldBe([("COMEM", "EC5DA")]);
 
         // Taken off the item, it can be deleted.
         await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Item, renamed", manufacturers = Array.Empty<object>(), version = saved.Version() });
-        await DeleteAsync(world, Manufacturers, live.Id());
+        await DeleteAsync(world, Suppliers, live.Id());
     }
 
     [Fact]
     public async Task An_item_that_names_no_suppliers_is_asked_of_the_suppliers_that_deal_in_any_of_its_manufacturers()
     {
         var world = await SetUpAsync();
-        var first = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
-        var second = await CreateAsync(world, Manufacturers, new { name = "Expo Valves" });
+        var first = await MakerAsync(world, "COMEM");
+        var second = await MakerAsync(world, "Expo Valves");
         var viaFirst = await SupplierAsync(world, "First Supplier", links: new { manufacturerIds = new[] { first.Id() } });
         var viaSecond = await SupplierAsync(world, "Second Supplier", links: new { manufacturerIds = new[] { second.Id() } });
         var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturers = new[] { new { manufacturerId = first.Id() }, new { manufacturerId = second.Id() } } });
@@ -641,7 +625,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var world = await SetUpAsync();
         var main = await MainGroupAsync(world);
         var sub = await SubGroupAsync(world, main);
-        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var manufacturer = await MakerAsync(world, "COMEM");
         var customer = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Gulf Gas" });
         var item = await CreateAsync(world, Items, new
         {
@@ -663,7 +647,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var row = await RowAsync(world, Items, item.Id());
         row.GetProperty("mainGroup").StringProperty("description").ShouldBe("Air conditioning");
         row.GetProperty("subGroup").StringProperty("description").ShouldBe("Breathers");
-        row.GetProperty("manufacturers").EnumerateArray().Select(maker => maker.GetString()).ShouldBe(["COMEM"]);
+        row.GetProperty("manufacturers").EnumerateArray().Select(maker => MakerKit.NameOf(maker.GetString())).ShouldBe(["COMEM"]);
         row.GetProperty("partNumbers").EnumerateArray().Select(number => number.GetString()).ShouldBe(["EC5DA"]);
         (await IdsAsync(world, $"{Items}?manufacturerId={manufacturer.Id()}")).ShouldBe([item.Id()]);
 
@@ -762,10 +746,10 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     {
         var world = await SetUpAsync();
 
-        // No branch: a unit, a product group, a manufacturer and an item are all added, and read, with the company alone.
+        // No branch: a unit, a product group and an item are all added, and read, with the company alone. (A manufacturer is a supplier, which is added in a branch.)
         var unit = await CreateAsync(world, Units, new { code = UnitCode(), name = "Each" }, withBranch: false);
         var group = await MainGroupAsync(world, withBranch: false);
-        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" }, withBranch: false);
+        var manufacturer = await MakerAsync(world, "COMEM");
         var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Item", unitId = unit.Id(), productGroupId = group.Id(), manufacturers = new[] { new { manufacturerId = manufacturer.Id() } } }, withBranch: false);
         using (var read = await world.Person.GetAsync(At(Items, item.Id()), world.Company))
         {
@@ -782,7 +766,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         // Another company sees none of it, and may use the same IDs and names.
         var otherCompany = (await world.Person.MakeCompanyAsync()).Id();
         world.Person.UseCompany(otherCompany);
-        foreach (var url in new[] { At(Items, item.Id()), At(Units, unit.Id()), At(Groups, group.Id()), At(Manufacturers, manufacturer.Id()) })
+        foreach (var url in new[] { At(Items, item.Id()), At(Units, unit.Id()), At(Groups, group.Id()), At(Suppliers, manufacturer.Id()) })
         {
             using var response = await world.Person.GetAsync(url, otherCompany);
             response.StatusCode.ShouldBe(HttpStatusCode.NotFound, url);
@@ -803,7 +787,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var reader = await AdminPerson.CreateAsync(platform);
         reader.UseCompany(world.Company);
         reader.AddBranch(world.Company, world.Branch);
-        foreach (var url in new[] { Items, Units, Groups, Manufacturers, At(Units, unit.Id()) })
+        foreach (var url in new[] { Items, Units, Groups, At(Units, unit.Id()) })
         {
             using var list = await reader.GetAsync(url, world.Company, world.Branch);
             await list.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
@@ -812,7 +796,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         using var refused = await reader.PostAsync(Units, new { code = UnitCode(), name = "Metre" }, world.Company, world.Branch);
         await refused.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
 
-        foreach (var url in new[] { $"{Units}/options", $"{Groups}/options", $"{Manufacturers}/options", $"{Customers}/options", $"{Suppliers}/id-options" })
+        foreach (var url in new[] { $"{Units}/options", $"{Groups}/options", ManufacturerOptions, $"{Customers}/options", $"{Suppliers}/id-options" })
         {
             using var options = await reader.GetAsync(url, world.Company, world.Branch);
             options.StatusCode.ShouldBe(HttpStatusCode.OK, $"{url}: whoever fills in a form needs the dropdown");
@@ -869,7 +853,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task A_supplier_names_the_manufacturers_and_product_groups_it_deals_in_and_a_form_that_leaves_them_out_keeps_them()
     {
         var world = await SetUpAsync();
-        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var manufacturer = await MakerAsync(world, "COMEM");
         var main = await MainGroupAsync(world);
         var sub = await SubGroupAsync(world, main);
         var product = await ThirdLevelGroupAsync(world, sub);
@@ -890,7 +874,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         LongsOf(cleared, "productGroupIds").ShouldBe([sub.Id()]);
 
         // A choice that is new must exist and be offered.
-        await PostAsync(world, $"{At(Manufacturers, manufacturer.Id())}/deactivate");
+        await DeactivateSupplierAsync(world, manufacturer.Id());
         await RefusedSaveAsync(
             world,
             Suppliers,
@@ -920,20 +904,20 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task A_supplier_still_names_what_it_deals_in_after_that_is_switched_off()
     {
         var world = await SetUpAsync();
-        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var manufacturer = await MakerAsync(world, "COMEM");
         var main = await MainGroupAsync(world);
         var sub = await SubGroupAsync(world, main);
         var supplier = await SupplierAsync(world, links: new { manufacturerIds = new[] { manufacturer.Id() }, productGroupIds = new[] { sub.Id() } });
 
         // A manufacturer or a product group a supplier deals in cannot be deleted, so it is switched off; the supplier's window must still say what it is.
-        await PostAsync(world, $"{At(Manufacturers, manufacturer.Id())}/deactivate");
+        await DeactivateSupplierAsync(world, manufacturer.Id());
         await PostAsync(world, $"{At(Groups, sub.Id())}/deactivate");
-        (await IdsAsync(world, $"{Manufacturers}/options")).ShouldNotContain(manufacturer.Id());
+        (await IdsAsync(world, ManufacturerOptions)).ShouldNotContain(manufacturer.Id());
 
         var read = await ReadAsync(world, At(Suppliers, supplier.Id()));
         LongsOf(read, "manufacturerIds").ShouldBe([manufacturer.Id()]);
         LongsOf(read, "productGroupIds").ShouldBe([sub.Id()]);
-        read.GetProperty("manufacturers").EnumerateArray().Select(row => (row.Id(), row.StringProperty("name"))).ShouldBe([(manufacturer.Id(), "COMEM")]);
+        read.GetProperty("manufacturers").EnumerateArray().Select(row => (row.Id(), row.StringProperty("name"))).ShouldBe([(manufacturer.Id(), MakerKit.Label(manufacturer))]);
         read.GetProperty("productGroups").EnumerateArray().Select(row => (row.Id(), row.StringProperty("name"))).ShouldBe([(sub.Id(), "1220 — Breathers")]);
     }
 
@@ -941,7 +925,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task An_enquiry_for_an_item_goes_to_the_suppliers_named_on_it_then_to_its_manufacturers_then_to_its_sub_groups_then_to_its_main_groups_and_never_to_one_that_is_switched_off()
     {
         var world = await SetUpAsync();
-        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var manufacturer = await MakerAsync(world, "COMEM");
         var main = await MainGroupAsync(world);
         var sub = await SubGroupAsync(world, main);
         var named = await SupplierAsync(world, "Named Supplier");
@@ -989,7 +973,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     public async Task Those_who_work_with_items_see_a_supplier_by_its_id_and_nothing_else()
     {
         var world = await SetUpAsync();
-        var manufacturer = await CreateAsync(world, Manufacturers, new { name = "COMEM" });
+        var manufacturer = await MakerAsync(world, "COMEM");
         var supplier = await SupplierAsync(world, "Secret Trading LLC", new { manufacturerIds = new[] { manufacturer.Id() } }, email: "sales@secret-trading.example");
         var switchedOff = await SupplierAsync(world, "Dormant Trading LLC");
         await DeactivateSupplierAsync(world, switchedOff.Id());

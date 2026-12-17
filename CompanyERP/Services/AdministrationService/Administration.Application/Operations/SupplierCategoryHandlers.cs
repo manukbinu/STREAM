@@ -13,8 +13,8 @@ namespace CompanyERP.Administration.Application.Operations;
 /// <summary>A supplier category, as a row of the list and as one record.</summary>
 public sealed record SupplierCategoryDetail(long Id, string Code, string Name, string? Remarks, bool IsActive, bool IsDeleted, uint Version);
 
-/// <summary>A supplier category as a dropdown needs it.</summary>
-public sealed record SupplierCategoryOption(long Id, string Code, string Name);
+/// <summary>A supplier category as a dropdown needs it. <c>IsManufacturer</c> says it is the company's Manufacturer category (docs/adr/0063), which a screen must not guess from its code.</summary>
+public sealed record SupplierCategoryOption(long Id, string Code, string Name, bool IsManufacturer);
 
 public record SupplierCategoryInput
 {
@@ -81,8 +81,9 @@ internal static class SupplierCategorySupport
 
     public static readonly Error ProtectedActive = Error.Conflict("supplier_category.protected_active", "The Manufacturer category is used by other menus and cannot be made inactive.");
 
-    /// <summary>The Manufacturer category is what items, RFQs and the vendor list tie manufacturers to, so it is never deleted.</summary>
-    public static bool IsManufacturer(SupplierCategory type) => type.NormalizedCode == OrgText.NormalizeCode(SupplierCategory.Defaults[0].Code);
+    /// <summary>The Manufacturer category is what makes a supplier a manufacturer (items, RFQs and the vendor list tie manufacturers to it), so its code is the one thing that never changes.</summary>
+    public static Error CodeLocked() =>
+        CommonErrors.ConflictOnField("supplier_category.code_locked", "code", "The code of the Manufacturer category cannot be changed: it is how the company's manufacturers are told from its other suppliers.");
 
     public static readonly Error InUse = Error.Conflict("supplier_category.in_use", "Suppliers use this category. Make it inactive instead of deleting it.");
 
@@ -153,7 +154,7 @@ internal sealed class ListSupplierCategoryOptionsHandler(IAdministrationDb db) :
         await db.SupplierCategories.AsNoTracking()
             .Where(row => row.IsActive)
             .OrderBy(row => row.NormalizedCode)
-            .Select(row => new SupplierCategoryOption(row.Id, row.Code, row.Name))
+            .Select(row => new SupplierCategoryOption(row.Id, row.Code, row.Name, row.NormalizedCode == SupplierCategory.ManufacturerCode))
             .ToListAsync(cancellationToken);
 }
 
@@ -212,15 +213,24 @@ internal sealed class UpdateSupplierCategoryHandler(IAdministrationDb db) : IHan
 
         db.ExpectVersion(type, version);
 
+        // The Manufacturer category is judged as it is, before the form changes it: a form that renames the category and switches it off in one save is refused as the second alone would be.
+        if (type.IsManufacturer)
+        {
+            if (OrgText.NormalizeCode(OrgText.CleanRequired(command.Code)) != type.NormalizedCode)
+            {
+                return SupplierCategorySupport.CodeLocked();
+            }
+
+            if (!command.IsActive)
+            {
+                return SupplierCategorySupport.ProtectedActive;
+            }
+        }
+
         type.Update(command.Code!, command.Name!, command.Remarks);
         if (await SupplierCategorySupport.TakenAsync(db, type, cancellationToken) is { } taken)
         {
             return taken;
-        }
-
-        if (!command.IsActive && SupplierCategorySupport.IsManufacturer(type))
-        {
-            return SupplierCategorySupport.ProtectedActive;
         }
 
         _ = command.IsActive ? type.Activate() : type.Deactivate();
@@ -249,7 +259,7 @@ internal sealed class SetSupplierCategoryActiveHandler(IAdministrationDb db) : I
                 return SupplierCategorySupport.NotFound;
             }
 
-            if (!command.Active && SupplierCategorySupport.IsManufacturer(type))
+            if (!command.Active && type.IsManufacturer)
             {
                 return SupplierCategorySupport.ProtectedActive;
             }
@@ -273,7 +283,7 @@ internal sealed class DeleteSupplierCategoryHandler(IAdministrationDb db) : IHan
 
             if (!type.IsDeleted)
             {
-                if (SupplierCategorySupport.IsManufacturer(type))
+                if (type.IsManufacturer)
                 {
                     return SupplierCategorySupport.Protected;
                 }

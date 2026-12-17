@@ -85,11 +85,13 @@ describe('the words', () => {
     expect(BASIS_LABELS).toEqual({
       item: 'Item',
       manufacturer: 'Manufacturer',
+      manufacturer_self: "The item's manufacturer",
       sub_group: 'Sub group',
       main_group: 'Main group',
     });
     expect(BASIS_EXPLAINED.item).toBe('Named on the item');
     expect(BASIS_EXPLAINED.manufacturer).toContain('manufacturer');
+    expect(BASIS_EXPLAINED.manufacturer_self).toBe("The item's own manufacturer, asked directly");
     expect(BASIS_EXPLAINED.sub_group).toContain('sub group');
     expect(BASIS_EXPLAINED.main_group).toContain('main group');
   });

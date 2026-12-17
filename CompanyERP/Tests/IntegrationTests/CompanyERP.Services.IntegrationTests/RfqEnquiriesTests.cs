@@ -23,7 +23,6 @@ public sealed class RfqEnquiriesTests(PlatformFixture platform) : IAsyncLifetime
     private const string Customers = "/api/v1/operations/customers";
     private const string Suppliers = "/api/v1/operations/suppliers";
     private const string Units = "/api/v1/procurement/units-of-measure";
-    private const string Manufacturers = "/api/v1/procurement/manufacturers";
     private const string Items = "/api/v1/procurement/items";
 
     private const string CustomerName = "Gulf Gas Operations";
@@ -57,7 +56,6 @@ public sealed class RfqEnquiriesTests(PlatformFixture platform) : IAsyncLifetime
         .. Records(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
         .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
         .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
-        .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
     ];
 
     private static string[] Sending() =>
@@ -121,9 +119,9 @@ public sealed class RfqEnquiriesTests(PlatformFixture platform) : IAsyncLifetime
         var customerCode = AdminNames.Code("CUS");
         var customer = await CreateAsync(world, Customers, new { code = customerCode, name = CustomerName });
         var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each" });
-        var comem = await CreateAsync(world, Manufacturers, new { code = AdminNames.Code("MAN"), name = "COMEM" });
-        var expo = await CreateAsync(world, Manufacturers, new { code = AdminNames.Code("MAN"), name = "Expo Technologies" });
-        var third = await CreateAsync(world, Manufacturers, new { code = AdminNames.Code("MAN"), name = "Nowhere Industries" });
+        var comem = await MakerKit.MakeAsync(creator, company, branch, "COMEM");
+        var expo = await MakerKit.MakeAsync(creator, company, branch, "Expo Technologies");
+        var third = await MakerKit.MakeAsync(creator, company, branch, "Nowhere Industries");
         var one = await CreateAsync(world, Suppliers, new { code = AdminNames.Code("SUP"), name = SecretName, activeFrom = "2026-01-01", email = SecretMail, manufacturerIds = new[] { comem.Id() } });
         var two = await CreateAsync(world, Suppliers, new { code = AdminNames.Code("SUP"), name = HiddenName, activeFrom = "2026-01-01", manufacturerIds = new[] { expo.Id() }, contacts = new[] { new { name = "Buyer Person", email = HiddenContactMail } } });
         var noMail = await CreateAsync(world, Suppliers, new { code = AdminNames.Code("SUP"), name = "Silent Partners", activeFrom = "2026-01-01", manufacturerIds = new[] { third.Id() } });
@@ -276,6 +274,68 @@ public sealed class RfqEnquiriesTests(PlatformFixture platform) : IAsyncLifetime
 
         // And the RFQ itself, which also shows the suppliers of its lines, says the same.
         (await (await world.Sender.GetAsync(At(Rfqs, rfq.Id()), world.Company, world.Branch)).Content.ReadAsStringAsync(Ct)).ShouldNotContain("Secret");
+    }
+
+    [Fact]
+    public async Task A_manufacturer_that_can_be_written_to_is_offered_as_a_supplier_of_its_own_items_with_a_basis_of_its_own_and_one_that_cannot_is_not_and_neither_is_named()
+    {
+        var world = await SetUpAsync();
+        var mailable = await MakerKit.MakeAsync(world.Creator, world.Company, world.Branch, "Mailable Maker Incorporated", email: "mailable@maker.example");
+        var silent = await MakerKit.MakeAsync(world.Creator, world.Company, world.Branch, "Silent Maker Incorporated");
+        var pump = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Pump", unitId = world.Unit, manufacturers = new[] { new { manufacturerId = mailable.Id() } } });
+        var seal = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Seal", unitId = world.Unit, manufacturers = new[] { new { manufacturerId = silent.Id() } } });
+        var rfq = await CreateAsync(world, Rfqs, new
+        {
+            customerId = world.Customer,
+            customerRfqNumber = CustomerRfqNumber,
+            title = "Pumps",
+            lines = new object[]
+            {
+                new { description = "PUMP, CENTRIFUGAL", quantity = 1, itemId = pump.Id(), unitId = world.Unit },
+                new { description = "SEAL, MECHANICAL", quantity = 2, itemId = seal.Id(), unitId = world.Unit },
+            },
+        });
+        using (var submitted = await world.Creator.PostAsync($"{At(Rfqs, rfq.Id())}/submit", new { version = rfq.Version() }, world.Company, world.Branch))
+        {
+            submitted.StatusCode.ShouldBe(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync(Ct));
+        }
+
+        using (var approved = await world.Approver.PostAsync($"{At(Rfqs, rfq.Id())}/approve", null, world.Company, world.Branch))
+        {
+            approved.StatusCode.ShouldBe(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync(Ct));
+        }
+
+        using var response = await world.Sender.GetAsync(Enquiries(rfq.Id()), world.Company, world.Branch);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
+        var plan = JsonDocument.Parse(text).RootElement;
+
+        // The manufacturer with an address is offered its own item, as itself, by its ID.
+        var offered = plan.GetProperty("suppliers").EnumerateArray().Single();
+        offered.Text("supplierCode").ShouldBe(mailable.Text("code"));
+        offered.GetProperty("canBeSent").GetBoolean().ShouldBeTrue();
+        var line = offered.GetProperty("lines").EnumerateArray().Single();
+        (line.GetProperty("lineNumber").GetInt32(), line.Text("basis")).ShouldBe((1, "manufacturer_self"));
+
+        // The one without an address is not asked itself, so nobody supplies its item.
+        var uncovered = plan.GetProperty("uncovered").EnumerateArray().Single();
+        (uncovered.GetProperty("lineNumber").GetInt32(), uncovered.Text("reason")).ShouldBe((2, "no_supplier"));
+
+        // Neither is named, nor is the address: only IDs leave the server.
+        foreach (var secret in new[] { "Mailable Maker", "Silent Maker", "mailable@maker.example" })
+        {
+            text.ShouldNotContain(secret, Case.Insensitive);
+        }
+
+        // The RFQ's own lines say who they are asked of the same way.
+        using var read = await world.Sender.GetAsync(At(Rfqs, rfq.Id()), world.Company, world.Branch);
+        var readText = await read.Content.ReadAsStringAsync(Ct);
+        read.StatusCode.ShouldBe(HttpStatusCode.OK, readText);
+        var asked = JsonDocument.Parse(readText).RootElement.GetProperty("lines").EnumerateArray().First().GetProperty("suppliers");
+        asked.Text("basis").ShouldBe("manufacturer_self");
+        asked.GetProperty("suppliers").EnumerateArray().Select(supplier => supplier.Text("code")).ShouldBe([mailable.Text("code")]);
+        asked.GetProperty("manufacturerSupplierIds").EnumerateArray().Select(id => id.GetInt64()).ShouldBe([mailable.Id()]);
+        readText.ShouldNotContain("Mailable Maker", Case.Insensitive);
     }
 
     [Fact]

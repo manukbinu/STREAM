@@ -73,7 +73,7 @@ const somethingToAdd = (found: SupplierImportResult): boolean =>
 
 /**
  * Imports ADNOC's approved vendor list, or one of the same layout, from Excel: its vendors become suppliers (a vendor's number is the supplier's ID), its manufacturers
- * become manufacturers (a manufacturer's number is its ID), its product group numbers are the items (an item the company lacks is added, under the sub group its number starts with), and
+ * are added as suppliers of the Manufacturer category (a manufacturer's number is its supplier ID, and a vendor that is also a manufacturer is one supplier), its product group numbers are the items (an item the company lacks is added, under the sub group its number starts with), and
  * which manufacturers each supplier is approved for on each item is kept with them. An item also gets the manufacturers the list names for it (an item may have several), and a supplier the
  * groups the list says it deals in; those links are counted like the rest. As soon as a file is chosen it is sent to be read, and the window says what importing it would do: how
  * many suppliers, manufacturers and items, and how many links, it would add and how many are there already, which rows are left out or cannot be loaded, and what is to be looked at
@@ -144,7 +144,7 @@ export class SupplierImportDialog {
       ? []
       : [
           { key: 'suppliers', what: 'Suppliers', count: found.suppliers },
-          { key: 'manufacturers', what: 'Manufacturers', count: found.manufacturers },
+          { key: 'manufacturers', what: 'Manufacturers (suppliers of the Manufacturer category)', count: found.manufacturers },
           { key: 'items', what: 'Items', count: found.items },
           { key: 'itemSuppliers', what: 'Suppliers named for an item', count: found.itemSuppliers },
           { key: 'itemManufacturers', what: 'Manufacturers named for an item', count: found.itemManufacturers },

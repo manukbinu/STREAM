@@ -320,10 +320,11 @@ public sealed class ActivityCoverageTests(PlatformFixture platform)
         var companyId = company.Id();
         manager.UseCompany(companyId);
 
-        // A company is made with its current year and period, and what is said of them is the company's too: filed under it, so only the people who have it read it.
+        // A company is made with its current year and period and the five supplier categories it starts with, and what is said of them is the company's too: filed under it, so only the people who have it read it.
         entries.ShouldAllBe(entry => entry.CompanyId == companyId);
-        entries.Select(entry => entry.Entity).Distinct().Order().ToList().ShouldBe(["Company", "FinancialPeriod", "FinancialYear"]);
+        entries.Select(entry => entry.Entity).Distinct().Order().ToList().ShouldBe(["Company", "FinancialPeriod", "FinancialYear", "SupplierCategory"]);
         entries.Where(entry => entry.Type == ActivityTypes.Create && entry.Entity == "FinancialPeriod").Count().ShouldBe(12);
+        entries.Where(entry => entry.Type == ActivityTypes.Create && entry.Entity == "SupplierCategory").Count().ShouldBe(5);
 
         made.Type.ShouldBe(ActivityTypes.Create);
         (made.Module, made.Section, made.Entity, made.RecordId, made.UserId).ShouldBe(("Administration", "Basic", "Company", Id(companyId), manager.UserId));

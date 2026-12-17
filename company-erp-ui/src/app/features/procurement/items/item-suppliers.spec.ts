@@ -56,6 +56,44 @@ describe('ItemSuppliers', () => {
     expect(textOf(element)).toContain('No supplier is named on this item, so these are the suppliers that deal in one of its manufacturers.');
   });
 
+  it('says that the item\'s own manufacturers are asked as well when they are in the list beside the suppliers named on the item', async () => {
+    answer({ basis: 'item', suppliers: [...SUPPLIERS, { id: 5, code: 'SED-V921' }], manufacturerSupplierIds: [5] });
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-V921'));
+    expect(textOf(element)).toContain("These are the suppliers named on this item. The item's own manufacturers that have an email address are asked as well, and are in this list.");
+  });
+
+  it('says nothing of manufacturers when none of the item\'s own is in the list', async () => {
+    answer({ basis: 'item', suppliers: SUPPLIERS, manufacturerSupplierIds: [] });
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
+    expect(textOf(element)).not.toContain('are asked as well');
+  });
+
+  it('says that the item\'s own manufacturers are asked, directly, when nobody is named on the item and none deals in its manufacturers', async () => {
+    answer({ basis: 'manufacturer_self', suppliers: [{ id: 5, code: 'SED-V921' }], manufacturerSupplierIds: [5] });
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-V921'));
+    expect(textOf(element)).toContain(
+      'No supplier is named on this item and none deals in its manufacturers, so these are its own manufacturers, each asked directly because it has an email address.',
+    );
+    expect([...element.querySelectorAll('li')].map((entry) => textOf(entry))).toEqual(['SED-V921']);
+  });
+
+  it('shows a supplier by its ID alone when it is the item\'s own manufacturer too: nothing else of it is asked or said', async () => {
+    suppliersOf.mockReturnValue(
+      of({ basis: 'manufacturer_self', suppliers: [{ id: 5, code: 'SED-V921', name: 'COMEM S.p.A.', email: 'sales@comem.test' }], manufacturerSupplierIds: [5] } as unknown as ItemSupplierResolution),
+    );
+    const { element } = await render();
+
+    await vi.waitFor(() => expect(textOf(element)).toContain('SED-V921'));
+    expect(textOf(element)).not.toContain('COMEM');
+    expect(element.innerHTML).not.toContain('sales@comem.test');
+  });
+
   it('says that the suppliers of the sub group are asked when neither the item nor its manufacturers have any', async () => {
     answer({ basis: 'sub_group', suppliers: SUPPLIERS });
     const { element } = await render();

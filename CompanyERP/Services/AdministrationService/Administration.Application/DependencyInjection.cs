@@ -28,7 +28,6 @@ public static class DependencyInjection
             .AddScoped<Exports.ExportLetterhead>()
             .AddScoped<Exports.IListExportSource, Exports.UnitsExportSource>()
             .AddScoped<Exports.IListExportSource, Exports.ProductGroupsExportSource>()
-            .AddScoped<Exports.IListExportSource, Exports.ManufacturersExportSource>()
             .AddScoped<Exports.IListExportSource, Exports.ItemsExportSource>()
             .AddScoped<Exports.IListExportSource, Exports.RfqsExportSource>()
             .AddScoped<Exports.IListExportSource, Exports.SuppliersExportSource>();

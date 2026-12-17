@@ -1,4 +1,5 @@
 using CompanyERP.Administration.Application.Abstractions;
+using CompanyERP.Administration.Application.Common;
 using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
@@ -49,6 +50,11 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
         }
 
         var currentId = current?.Id ?? 0;
+        if (await ManufacturerRefusalAsync(input, current, currentId, cancellationToken) is { } manufacturerRefusal)
+        {
+            return manufacturerRefusal;
+        }
+
         var heldTerms = await db.SupplierTerms.Where(link => link.SupplierId == currentId).Select(link => link.TermsId).ToListAsync(cancellationToken);
         var newTerms = (input.TermIds ?? []).Distinct().Where(id => !heldTerms.Contains(id)).ToList();
         if (newTerms.Count > 0)
@@ -63,12 +69,18 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             }
         }
 
-        // What the supplier deals in is Procurement's: a choice that is new must exist and be offered (active); one it already has may stay.
+        // What the supplier deals in is Procurement's: a choice that is new must be an active supplier of the Manufacturer category (docs/adr/0063); one it already has may stay. A manufacturer sells its own
+        // make directly, so it is never in its own list.
         if (input.ManufacturerIds is { } manufacturers)
         {
+            if (currentId != 0 && manufacturers.Contains(currentId))
+            {
+                return SupplierErrors.OnField("supplier.manufacturer_itself", "manufacturerIds", "A manufacturer sells its own make; do not list it.");
+            }
+
             var held = await db.SupplierManufacturers.Where(link => link.SupplierId == currentId).Select(link => link.ManufacturerId).ToListAsync(cancellationToken);
             var added = manufacturers.Distinct().Where(id => !held.Contains(id)).ToList();
-            if (added.Count > 0 && await db.Manufacturers.CountAsync(candidate => added.Contains(candidate.Id) && candidate.IsActive, cancellationToken) != added.Count)
+            if (!await Manufacturers.AllAvailableAsync(db, added, cancellationToken))
             {
                 return SupplierErrors.OnField("supplier.manufacturer_unavailable", "manufacturerIds", "Some of these manufacturers cannot be chosen.");
             }
@@ -107,6 +119,39 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
         }
 
         return await DocumentRefusalAsync(input, current, cancellationToken);
+    }
+
+    /// <summary>
+    /// What the form says about being a manufacturer (docs/adr/0063). A supplier named as a manufacturer anywhere cannot be moved to another category (it can be switched off); other names are only for
+    /// a supplier of the Manufacturer category, and no other manufacturer may go by the same name, so that a customer's RFQ finds one manufacturer by it.
+    /// </summary>
+    private async Task<Error?> ManufacturerRefusalAsync(SupplierInput input, Supplier? current, long currentId, CancellationToken cancellationToken)
+    {
+        var manufacturerCategory = await Manufacturers.CategoryIdAsync(db, cancellationToken);
+        if (current is not null && current.SupplierCategoryId is { } held && held == manufacturerCategory && input.SupplierCategoryId != held
+            && await Manufacturers.IsUsedAsync(db, currentId, cancellationToken))
+        {
+            return SupplierErrors.UsedAsManufacturer;
+        }
+
+        var names = ProcurementText.TidyAliases(input.Aliases).Where(alias => ProcurementText.Normalize(alias) != ProcurementText.Normalize(input.Name)).ToList();
+        if (names.Count == 0)
+        {
+            return null;
+        }
+
+        if (manufacturerCategory is null || input.SupplierCategoryId != manufacturerCategory)
+        {
+            return SupplierErrors.OnField("supplier.aliases_need_manufacturer", "aliases", "Only a manufacturer has other names. Give the supplier the category Manufacturer first.");
+        }
+
+        // Another manufacturer that goes by one of the names, by its own name or by another name of its: a name that finds two manufacturers finds none.
+        var keys = names.Select(ProcurementText.Normalize).ToList();
+        var others = Manufacturers.Query(db).Where(other => other.Id != currentId);
+        var theirNames = db.ManufacturerAliases.Where(alias => alias.ManufacturerId != currentId && others.Any(other => other.Id == alias.ManufacturerId));
+        return await others.AnyAsync(other => keys.Contains(other.NormalizedName), cancellationToken) || await theirNames.AnyAsync(alias => keys.Contains(alias.NormalizedAlias), cancellationToken)
+            ? CommonErrors.ConflictOnField("supplier.alias_taken", "aliases", "Another manufacturer already has, or goes by, one of these names.")
+            : null;
     }
 
     /// <summary>
@@ -245,6 +290,11 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
         if (input.ManufacturerIds is { } manufacturers)
         {
             await ApplyManufacturersAsync(supplier, [.. manufacturers.Distinct()], change, lost, cancellationToken);
+        }
+
+        if (input.Aliases is { } aliases)
+        {
+            await ApplyAliasesAsync(supplier, aliases, change, cancellationToken);
         }
 
         if (input.ProductGroupIds is { } groups)
@@ -410,6 +460,27 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             held.Where(link => !removed.Contains(link)).Select(link => link.ManufacturerId).Concat(added).Select(manufacturerId => names.GetValueOrDefault(manufacturerId)).ToList());
     }
 
+    /// <summary>
+    /// Makes the other names the supplier goes by what the form says: tidied, each once, without its own name. A name that is already held is kept as it is, whatever its case. They are the supplier's own rows,
+    /// so the log says it as a change of the supplier.
+    /// </summary>
+    private async Task ApplyAliasesAsync(Supplier supplier, IReadOnlyList<string> typed, RelatedChange change, CancellationToken cancellationToken)
+    {
+        var id = supplier.Id;
+        var wanted = ProcurementText.TidyAliases(typed).Where(alias => ProcurementText.Normalize(alias) != supplier.NormalizedName).ToList();
+        var held = await db.ManufacturerAliases.Where(alias => alias.ManufacturerId == id).OrderBy(alias => alias.Alias).ToListAsync(cancellationToken);
+        var changed = ProcurementReads.SyncAliases(
+            held,
+            wanted,
+            alias => alias.Alias,
+            alias => db.ManufacturerAliases.Remove(alias),
+            alias => db.ManufacturerAliases.Add(ManufacturerAlias.Create(supplier, alias)));
+        if (changed is not null)
+        {
+            change.Add("other names", changed.Before["other names"], changed.After["other names"]);
+        }
+    }
+
     private async Task ApplyProductGroupsAsync(Supplier supplier, List<long> wanted, RelatedChange change, CancellationToken cancellationToken)
     {
         var id = supplier.Id;
@@ -572,7 +643,7 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
         }
     }
 
-    /// <summary>The ID a manufacturer goes by in the log: its ID, or its name when it has none.</summary>
+    /// <summary>The ID a manufacturer goes by in the log: its supplier ID, never its name.</summary>
     private async Task<Dictionary<long, string>> ManufacturerIdsAsync(IEnumerable<long?> ids, CancellationToken cancellationToken)
     {
         var named = ids.OfType<long>().Distinct().ToList();
@@ -581,8 +652,7 @@ internal sealed class SupplierRows(IAdministrationDb db, BranchReach reach, ICur
             return [];
         }
 
-        var rows = await db.ManufacturersIncludingDeleted().AsNoTracking().Where(maker => named.Contains(maker.Id)).Select(maker => new { maker.Id, maker.Code, maker.Name }).ToListAsync(cancellationToken);
-        return rows.ToDictionary(row => row.Id, row => row.Code ?? row.Name);
+        return await Manufacturers.Query(db, includeDeleted: true).AsNoTracking().Where(maker => named.Contains(maker.Id)).ToDictionaryAsync(maker => maker.Id, maker => maker.Code, cancellationToken);
     }
 
     private static string Describe(long? manufacturer, Dictionary<long, string> codes) => manufacturer is { } maker ? codes.GetValueOrDefault(maker, "?") : "local";

@@ -15,12 +15,6 @@ export const PROCUREMENT_ROUTES: Routes = [
     loadComponent: () => import('./items/item-list').then((module) => module.ItemList),
   },
   {
-    path: 'manufacturers',
-    title: 'Manufacturers',
-    canActivate: [permissionGuard(permissions.manufacturer.view)],
-    loadComponent: () => import('./manufacturers/manufacturer-list').then((module) => module.ManufacturerList),
-  },
-  {
     path: 'product-groups',
     title: 'Item groups',
     canActivate: [permissionGuard(permissions.productGroup.view)],

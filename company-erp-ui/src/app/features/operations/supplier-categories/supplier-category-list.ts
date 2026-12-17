@@ -22,6 +22,7 @@ import {
   type SelectOption,
 } from '@erp/ui';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
+import { isManufacturerCategory } from './manufacturer-category';
 import { supplierCategoryModal } from './supplier-category-modal';
 import type { SupplierCategory } from './supplier-category-models';
 import { SupplierCategoriesApi } from './supplier-categories-api';
@@ -58,11 +59,11 @@ export class SupplierCategoryList {
   protected readonly rowKey = (row: SupplierCategory): number => row.id;
   protected readonly tone = (row: SupplierCategory) => (row.isDeleted ? ('removed' as const) : row.isActive ? null : ('muted' as const));
   private readonly rowActions = rowActionsFor(this.permissions);
-  /** The Manufacturer category is linked from other menus, so it cannot be deleted or deactivated. */
+  /** A manufacturer is a supplier of the Manufacturer category, so that category can be neither deleted nor deactivated. */
   private readonly withoutDelete = new WeakMap<object, readonly RowAction[]>();
   protected readonly actionsOf = (row: SupplierCategory): readonly RowAction[] => {
     const actions = this.rowActions(row);
-    if (row.code.trim().toUpperCase() !== 'MANUFACTURER') {
+    if (!isManufacturerCategory(row)) {
       return actions;
     }
     let kept = this.withoutDelete.get(row);

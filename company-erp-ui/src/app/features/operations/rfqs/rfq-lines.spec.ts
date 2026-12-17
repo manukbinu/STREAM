@@ -291,6 +291,7 @@ describe('RfqLines', () => {
       for (const [basis, words] of [
         ['item', 'Suppliers named on the item'],
         ['manufacturer', "Suppliers found through the item's manufacturer"],
+        ['manufacturer_self', "The item's own manufacturers"],
         ['sub_group', "Suppliers found through the item's sub group"],
         ['main_group', "Suppliers found through the item's main group"],
       ] as const) {

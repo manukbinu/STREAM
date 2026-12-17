@@ -15,7 +15,6 @@ const records = (page: string) => ({
 
 export const PROCUREMENT_PERMISSIONS = {
   item: records('procurement.basic.items.item'),
-  manufacturer: records('procurement.basic.manufacturers.manufacturer'),
   productGroup: records('procurement.basic.product-groups.product-group'),
   unitOfMeasure: records('procurement.basic.units-of-measure.unit-of-measure'),
 } as const;

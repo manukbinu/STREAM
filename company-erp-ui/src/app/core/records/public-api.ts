@@ -3,6 +3,7 @@
 
 export { compactBankNumber, groupedIban, iban, isIban, isSwiftCode, swiftCode } from './bank-validators';
 export { injectEmptyText } from './empty-text';
+export { MAX_OTHER_NAMES, MAX_OTHER_NAME_LENGTH, OTHER_NAMES_MESSAGES, namesFromText, otherNames, textFromNames } from './other-names';
 export { toHttpParams, type ListParams, type PagedResult } from './paged-result';
 export { RecordList, injectRecordList, type RecordListApi, type RecordListOptions, type RecordListQuery, type RowCommand } from './record-list';
 export { RecordsApi } from './records-api';

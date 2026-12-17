@@ -45,7 +45,7 @@ const ACTIONS: readonly RowAction[] = [
       [rows]="rows()"
       [rowKey]="rowKey"
       emptyTitle="No supplier named"
-      emptyDescription="An item that names no supplier is asked of the suppliers that deal in its manufacturer, sub group or main group."
+      emptyDescription="An item that names no supplier is asked of its own manufacturers that have an email address and of the suppliers that deal in them; if that leaves nobody, of those that deal in its sub group or main group."
     >
       <erp-column id="code" header="Supplier ID" primary>
         <ng-template erpCell let-row>{{ row.code }}</ng-template>

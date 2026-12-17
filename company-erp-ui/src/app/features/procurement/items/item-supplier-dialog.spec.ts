@@ -67,6 +67,21 @@ describe('ItemSupplierDialog', () => {
       expect(manufacturersOfSupplier).toHaveBeenCalledExactlyOnceWith(3);
     });
 
+    it('says that only the manufacturers the supplier deals in can be chosen, and that a supplier that is itself a manufacturer can be approved for its own make', async () => {
+      await open();
+
+      expect(textOf(dialog())).toContain('Only the manufacturers this supplier deals in can be chosen: say so on its own window, on the Supplies tab.');
+      expect(textOf(dialog())).toContain('A supplier that is itself a manufacturer can also be approved for its own make.');
+    });
+
+    it('offers a supplier that is itself a manufacturer its own make among what it deals in, as the server lists it', async () => {
+      // The server lists a manufacturer's own make beside the makes it also deals in, so the supplier "29010420 · Acme Fasteners" can be approved for itself.
+      manufacturersOfSupplier.mockReturnValue(of([ACME, BOLT]));
+      await open({ id: 6, code: '29010420', approvals: [] });
+
+      expect(await offered()).toEqual(['Local manufacture', '29010420 · Acme Fasteners', 'Bolt & Co']);
+    });
+
     it('says that nothing is stated while there is nothing approved, which is allowed', async () => {
       await open();
 

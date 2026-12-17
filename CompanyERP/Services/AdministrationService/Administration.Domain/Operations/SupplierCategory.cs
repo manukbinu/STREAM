@@ -15,6 +15,12 @@ public sealed class SupplierCategory : CompanyEntity, IHasAuditLabel
     public const int MaxName = 100;
     public const int MaxRemarks = 500;
 
+    /// <summary>
+    /// The code of the category whose suppliers are the company's manufacturers (docs/adr/0063): a manufacturer is a supplier of this category. It is the one place the code is written; a company's
+    /// category of this code can be neither deleted, nor switched off, nor given another code.
+    /// </summary>
+    public const string ManufacturerCode = "MANUFACTURER";
+
     private SupplierCategory()
     {
     }
@@ -36,6 +42,9 @@ public sealed class SupplierCategory : CompanyEntity, IHasAuditLabel
     public bool IsActive { get; private set; }
 
     public string AuditLabel => Name;
+
+    /// <summary>Whether this is the company's Manufacturer category (<see cref="ManufacturerCode"/>): the one every manufacturer belongs to.</summary>
+    public bool IsManufacturer => NormalizedCode == ManufacturerCode;
 
     /// <summary>A code is 1 to <see cref="MaxCode"/> letters, digits, hyphens or underscores.</summary>
     public static bool IsCode(string? value)
@@ -63,7 +72,7 @@ public sealed class SupplierCategory : CompanyEntity, IHasAuditLabel
     /// <summary>What every company starts with (code, name, remarks).</summary>
     public static IReadOnlyList<(string Code, string Name, string Remarks)> Defaults { get; } =
     [
-        ("MANUFACTURER", "Manufacturer", "Makes the goods it sells."),
+        (ManufacturerCode, "Manufacturer", "Makes the goods it sells."),
         ("EXCLUSIVE", "Exclusive", "The only supplier that may sell a make in the region."),
         ("STOCKIST", "Stockist", "Keeps the goods in stock and sells them on."),
         ("DISTRIBUTOR", "Distributer", "Buys from manufacturers and distributes to others."),

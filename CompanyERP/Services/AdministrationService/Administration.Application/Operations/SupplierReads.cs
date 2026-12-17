@@ -30,10 +30,16 @@ internal sealed class ListSuppliersHandler(IAdministrationDb db, BranchReach rea
             rows = rows.Where(row => row.CountryCode == country);
         }
 
+        if (query.SupplierCategoryId is { } category)
+        {
+            rows = rows.Where(row => row.SupplierCategoryId == category);
+        }
+
         if (ListSupport.SearchTerm(query.Page.Search) is { } term)
         {
             var pattern = ListSupport.ContainsPattern(term);
             var contacts = db.SupplierContacts.Where(contact => !contact.IsDeleted);
+            var otherNames = db.ManufacturerAliases.Where(alias => !alias.IsDeleted);
             rows = rows.Where(row =>
                 EF.Functions.Like(SqlText.Lower(row.Code), pattern, ListSupport.LikeEscape)
                 || EF.Functions.Like(SqlText.Lower(row.Name), pattern, ListSupport.LikeEscape)
@@ -41,16 +47,19 @@ internal sealed class ListSuppliersHandler(IAdministrationDb db, BranchReach rea
                 || (row.TradeLicenceNumber != null && EF.Functions.Like(SqlText.Lower(row.TradeLicenceNumber), pattern, ListSupport.LikeEscape))
                 || (row.Mobile != null && EF.Functions.Like(SqlText.Lower(row.Mobile), pattern, ListSupport.LikeEscape))
                 || (row.Phone != null && EF.Functions.Like(SqlText.Lower(row.Phone), pattern, ListSupport.LikeEscape))
-                || contacts.Any(contact => contact.SupplierId == row.Id && EF.Functions.Like(SqlText.Lower(contact.Name), pattern, ListSupport.LikeEscape)));
+                || contacts.Any(contact => contact.SupplierId == row.Id && EF.Functions.Like(SqlText.Lower(contact.Name), pattern, ListSupport.LikeEscape))
+                || otherNames.Any(alias => alias.ManufacturerId == row.Id && EF.Functions.Like(SqlText.Lower(alias.Alias), pattern, ListSupport.LikeEscape)));
         }
 
         var descending = query.Page.SortDirection == SortDirection.Desc;
+        var categoryNames = db.SupplierCategoriesIncludingDeleted();
         var ordered = ListSupport.SortKey(query.Page.SortBy) switch
         {
             "name" => rows.OrderedBy(row => SqlText.Lower(row.Name), descending),
             "countrycode" => rows.OrderedBy(row => row.CountryCode ?? string.Empty, descending),
             "taxnumber" => rows.OrderedBy(row => row.TaxNumber ?? string.Empty, descending),
             "isactive" => rows.OrderedBy(row => row.IsActive, descending),
+            "suppliercategory" => rows.OrderedBy(row => categoryNames.Where(category => category.Id == row.SupplierCategoryId).Select(category => category.Name).FirstOrDefault() ?? string.Empty, descending),
             "createdat" => rows.OrderedByMoment(row => row.CreatedAt, row => row.NormalizedCode, descending),
             "deletedat" => rows.OrderedByMoment(row => row.DeletedAt, row => row.NormalizedCode, descending),
             _ => rows.OrderedBy(row => row.NormalizedCode, descending),
@@ -70,17 +79,23 @@ internal sealed class ListSuppliersHandler(IAdministrationDb db, BranchReach rea
                 string.Empty,
                 row.IsActive,
                 row.IsDeleted,
-                EF.Property<uint>(row, OperationsReads.VersionColumn))),
+                EF.Property<uint>(row, OperationsReads.VersionColumn),
+                row.SupplierCategoryId)),
             query.Page,
             cancellationToken);
 
         var branches = await db.BranchNamesAsync(page.Items.Select(item => item.BranchId), cancellationToken);
         var schedules = await db.PaymentScheduleNamesAsync(page.Items.Select(item => item.PaymentScheduleId), cancellationToken);
+        var categoryIds = page.Items.Select(item => item.SupplierCategoryId).OfType<long>().Distinct().ToList();
+        var categories = categoryIds.Count == 0
+            ? new Dictionary<long, string>()
+            : await db.SupplierCategoriesIncludingDeleted().AsNoTracking().Where(category => categoryIds.Contains(category.Id)).ToDictionaryAsync(category => category.Id, category => category.Name, cancellationToken);
         var items = page.Items
             .Select(item => item with
             {
                 BranchName = branches.GetValueOrDefault(item.BranchId, string.Empty),
                 PaymentSchedule = item.PaymentScheduleId is { } id ? schedules.GetValueOrDefault(id) : null,
+                SupplierCategory = item.SupplierCategoryId is { } categoryId ? categories.GetValueOrDefault(categoryId) : null,
             })
             .ToList();
         return PagedResult.Create(items, query.Page, page.TotalCount);
@@ -210,8 +225,9 @@ internal static class SupplierReads
 
         // What the supplier deals in, named whether or not it is still offered: a manufacturer or a product group that a supplier deals in is switched off rather than deleted.
         // The links and the names are read apart: "including deleted" applies to a whole query, so joining them would bring back the links that were taken away.
+        // A manufacturer sells its own make directly and never lists itself among what it deals in.
         var manufacturerIds = await db.SupplierManufacturers.AsNoTracking()
-            .Where(link => link.SupplierId == id)
+            .Where(link => link.SupplierId == id && link.ManufacturerId != id)
             .OrderBy(link => link.Id)
             .Select(link => link.ManufacturerId)
             .ToListAsync(cancellationToken);
@@ -260,6 +276,17 @@ internal static class SupplierReads
         var branches = await db.BranchNamesAsync([supplier.BranchId], cancellationToken);
         var schedules = await db.PaymentScheduleNamesAsync([supplier.PaymentScheduleId], cancellationToken);
 
+        // The category is named whether or not it is still offered, and says whether this supplier is a manufacturer: only then it has other names and items it makes.
+        var category = supplier.SupplierCategoryId is { } categoryId
+            ? await db.SupplierCategoriesIncludingDeleted().AsNoTracking()
+                .Where(candidate => candidate.Id == categoryId)
+                .Select(candidate => new { candidate.Code, candidate.Name, candidate.NormalizedCode })
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+        var isManufacturer = category?.NormalizedCode == SupplierCategory.ManufacturerCode;
+        var aliases = isManufacturer ? (await db.ManufacturerAliasesAsync([id], cancellationToken)).GetValueOrDefault(id, []) : [];
+        var madeItems = isManufacturer ? await MadeItemsAsync(db, id, cancellationToken) : [];
+
         return new SupplierDetail(
             supplier.Id,
             supplier.Code,
@@ -305,9 +332,35 @@ internal static class SupplierReads
             supplier.ModifiedAt,
             version,
             supplier.SupplierCategoryId,
-            supplier.SupplierCategoryId is { } categoryId
-                ? await db.SupplierCategoriesIncludingDeleted().AsNoTracking().Where(category => category.Id == categoryId).Select(category => category.Code + " · " + category.Name).FirstOrDefaultAsync(cancellationToken)
-                : null);
+            category is null ? null : category.Code + " · " + category.Name,
+            isManufacturer,
+            aliases,
+            madeItems);
+    }
+
+    /// <summary>
+    /// The live items that list the supplier among their manufacturers, by item ID, each with the part number its line for the supplier gives. The links and the items are read apart: a link of a deleted
+    /// item stays, and a deleted item is not shown.
+    /// </summary>
+    private static async Task<IReadOnlyList<SupplierMadeItemDetail>> MadeItemsAsync(IAdministrationDb db, long manufacturerId, CancellationToken cancellationToken)
+    {
+        var links = await db.ItemManufacturers.AsNoTracking()
+            .Where(link => link.ManufacturerId == manufacturerId)
+            .Select(link => new { link.ItemId, link.PartNumber })
+            .ToListAsync(cancellationToken);
+        if (links.Count == 0)
+        {
+            return [];
+        }
+
+        var itemIds = links.Select(link => link.ItemId).Distinct().ToList();
+        var items = await db.Items.AsNoTracking()
+            .Where(item => itemIds.Contains(item.Id))
+            .OrderBy(item => item.NormalizedCode).ThenBy(item => item.Id)
+            .Select(item => new { item.Id, item.Code, item.Name, item.IsActive })
+            .ToListAsync(cancellationToken);
+        var partNumbers = links.GroupBy(link => link.ItemId).ToDictionary(group => group.Key, group => group.Select(link => link.PartNumber).FirstOrDefault());
+        return [.. items.Select(item => new SupplierMadeItemDetail(item.Id, item.Code, item.Name, item.IsActive, partNumbers.GetValueOrDefault(item.Id)))];
     }
 }
 

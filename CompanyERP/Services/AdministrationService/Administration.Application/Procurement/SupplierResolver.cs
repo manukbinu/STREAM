@@ -8,10 +8,17 @@ namespace CompanyERP.Administration.Application.Procurement;
 
 /// <summary>
 /// Finds the suppliers an enquiry for items goes to (see <see cref="SupplierResolution"/> for the rule). A supplier counts only if it is active and the person may see it, so
-/// what an RFQ offers to send is what the person could be sent to by hand. Many items are resolved with a handful of queries, so a long RFQ costs no more than a short one.
+/// what an RFQ offers to send is what the person could be sent to by hand. An item's own manufacturers are asked as suppliers too (docs/adr/0063), but only the ones that can be written to: a
+/// manufacturer with no e-mail address of its own or a contact's is not asked itself, by the rule an enquiry's recipients are found by (<see cref="EnquiryPlanner.Recipients"/>). Addresses are read
+/// here and go no further: the answer is ids and IDs. Many items are resolved with a handful of queries, so a long RFQ costs no more than a short one.
 /// </summary>
 internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
 {
+    // What is read of a supplier that may be asked, and of its contacts: the address only decides whether a manufacturer can be written to, and goes no further.
+    private sealed record Candidate(long Id, string Code, string? Email);
+
+    private sealed record ContactEmail(long SupplierId, string? Email);
+
     public async Task<IReadOnlyDictionary<long, ItemSupplierResolution>> ResolveAsync(IReadOnlyCollection<long> itemIds, CancellationToken cancellationToken)
     {
         var wanted = itemIds.Distinct().ToList();
@@ -29,7 +36,7 @@ internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
             .Select(link => new { link.ItemId, link.SupplierId })
             .ToListAsync(cancellationToken);
 
-        // The manufacturers of each item: an item that has several is asked of the suppliers that deal in any of them.
+        // The manufacturers of each item: an item that has several is asked of them (those that can be) and of the suppliers that deal in any of them.
         var itemMakers = await db.ItemManufacturers.AsNoTracking()
             .Where(link => wanted.Contains(link.ItemId))
             .Select(link => new { link.ItemId, link.ManufacturerId })
@@ -55,16 +62,32 @@ internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
             .ToListAsync(cancellationToken);
 
         var supplierIds = named.Select(link => link.SupplierId)
+            .Concat(manufacturerIds)
             .Concat(viaManufacturer.Select(link => link.SupplierId))
             .Concat(viaGroup.Select(link => link.SupplierId))
             .Distinct()
             .ToList();
-        var usable = supplierIds.Count == 0
-            ? new Dictionary<long, string>()
+        var found = supplierIds.Count == 0
+            ? new List<Candidate>()
             : await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking()
                 .Where(supplier => supplier.IsActive && supplierIds.Contains(supplier.Id))
-                .Select(supplier => new { supplier.Id, supplier.Code })
-                .ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Code, cancellationToken);
+                .Select(supplier => new Candidate(supplier.Id, supplier.Code, supplier.Email))
+                .ToListAsync(cancellationToken);
+        var usable = found.ToDictionary(supplier => supplier.Id, supplier => supplier.Code);
+
+        // An item's manufacturer is asked itself only when it can be written to.
+        var contactEmails = manufacturerIds.Count == 0
+            ? new List<ContactEmail>()
+            : await db.SupplierContacts.AsNoTracking()
+                .Where(contact => manufacturerIds.Contains(contact.SupplierId) && contact.Email != null)
+                .OrderBy(contact => contact.SortOrder).ThenBy(contact => contact.Id)
+                .Select(contact => new ContactEmail(contact.SupplierId, contact.Email))
+                .ToListAsync(cancellationToken);
+        var askable = found
+            .Where(supplier => manufacturerIds.Contains(supplier.Id)
+                && EnquiryPlanner.Recipients(supplier.Email, contactEmails.Where(contact => contact.SupplierId == supplier.Id).Select(contact => contact.Email)).Count > 0)
+            .Select(supplier => supplier.Id)
+            .ToHashSet();
 
         IEnumerable<long> SuppliersOf(long? groupId) =>
             groupId is { } known ? viaGroup.Where(link => link.ProductGroupId == known).Select(link => link.SupplierId).Where(usable.ContainsKey) : [];
@@ -77,6 +100,7 @@ internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
             var manufacturers = itemMakerIds.Count == 0
                 ? Enumerable.Empty<long>()
                 : viaManufacturer.Where(link => itemMakerIds.Contains(link.ManufacturerId)).Select(link => link.SupplierId).Where(usable.ContainsKey).Distinct();
+            var ownMakers = itemMakerIds.Where(askable.Contains);
 
             // An item listed under a sub group is asked of that group's suppliers and then of its main group's; one listed under a main group, of the latter only.
             var groupId = item.ProductGroupId;
@@ -84,17 +108,11 @@ internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
             var subGroups = mainId == groupId ? Enumerable.Empty<long>() : SuppliersOf(groupId);
             var mainGroups = SuppliersOf(mainId);
 
-            var supply = SupplierResolution.Resolve(own, manufacturers, subGroups, mainGroups);
+            var supply = SupplierResolution.Resolve(ownMakers, own, manufacturers, subGroups, mainGroups);
             resolved[item.Id] = new ItemSupplierResolution(
-                supply.Basis switch
-                {
-                    SupplyBasis.Item => "item",
-                    SupplyBasis.Manufacturer => "manufacturer",
-                    SupplyBasis.SubGroup => "sub_group",
-                    SupplyBasis.MainGroup => "main_group",
-                    _ => null,
-                },
-                [.. supply.SupplierIds.Select(id => new ItemSupplierDetail(id, usable[id])).OrderBy(supplier => supplier.Code, StringComparer.OrdinalIgnoreCase)]);
+                ItemSupplierBasis.Wire(supply.Basis),
+                [.. supply.SupplierIds.Select(id => new ItemSupplierDetail(id, usable[id])).OrderBy(supplier => supplier.Code, StringComparer.OrdinalIgnoreCase)],
+                [.. supply.ManufacturerIds.Order()]);
         }
 
         return resolved;

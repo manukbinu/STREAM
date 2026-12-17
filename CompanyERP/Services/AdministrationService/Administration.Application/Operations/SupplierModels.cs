@@ -7,7 +7,7 @@ using CompanyERP.SharedKernel.Results;
 
 namespace CompanyERP.Administration.Application.Operations;
 
-/// <summary>A supplier as a row of the list.</summary>
+/// <summary>A supplier as a row of the list. <c>SupplierCategory</c> is the category's name; the manufacturers of the company are the suppliers of its Manufacturer category.</summary>
 public sealed record SupplierSummary(
     long Id,
     string Code,
@@ -21,7 +21,9 @@ public sealed record SupplierSummary(
     string BranchName,
     bool IsActive,
     bool IsDeleted,
-    uint Version);
+    uint Version,
+    long? SupplierCategoryId = null,
+    string? SupplierCategory = null);
 
 public sealed record SupplierBankAccountDetail(
     long Id,
@@ -85,8 +87,17 @@ public sealed record SupplierDetail(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ModifiedAt,
     uint Version,
-    long? SupplierCategoryId = null,
-    string? SupplierCategory = null);
+    long? SupplierCategoryId,
+    string? SupplierCategory,
+    bool IsManufacturer,
+    IReadOnlyList<string> Aliases,
+    IReadOnlyList<SupplierMadeItemDetail> MadeItems);
+
+/// <summary>
+/// An item a manufacturer makes: one of the live items that list the supplier among their manufacturers, with the part number the item's line for it gives. Read from the item's side (the Item
+/// window's Manufacturer part numbers tab writes it); nothing is changed through it.
+/// </summary>
+public sealed record SupplierMadeItemDetail(long Id, string Code, string Name, bool IsActive, string? PartNumber);
 
 /// <summary>
 /// A manufacturer or a product group (a main group or a sub group) the supplier deals in, with its name (a group's number and description) whether or not it is still offered, so that
@@ -236,8 +247,17 @@ public record SupplierInput
 
     public IReadOnlyList<SupplierDocumentInput>? Documents { get; init; }
 
-    /// <summary>The manufacturers the supplier deals in. Left out (null), the supplier keeps the ones it has, so a client that does not know the list cannot wipe it; an empty list takes them all away.</summary>
+    /// <summary>
+    /// The manufacturers the supplier deals in: the makes it sells besides its own. A manufacturer is a supplier of the Manufacturer category (docs/adr/0063) and sells its own make directly, so it is never in
+    /// its own list; a new one must be active. Left out (null), the supplier keeps the ones it has, so a client that does not know the list cannot wipe it; an empty list takes them all away.
+    /// </summary>
     public IReadOnlyList<long>? ManufacturerIds { get; init; }
+
+    /// <summary>
+    /// The other names a manufacturer goes by, how a customer's RFQ finds it ("COMEM S.p.A."): the whole list, left as it is when it is left out (null); an empty list takes them all away. Only a supplier of the
+    /// Manufacturer category has any, and no other manufacturer may go by the same name.
+    /// </summary>
+    public IReadOnlyList<string>? Aliases { get; init; }
 
     /// <summary>The main groups and sub groups the supplier deals in. Left out (null), the supplier keeps the ones it has; an empty list takes them all away.</summary>
     public IReadOnlyList<long>? ProductGroupIds { get; init; }
@@ -259,7 +279,8 @@ public sealed record DeactivateSupplierInput
     public string? Reason { get; init; }
 }
 
-public sealed record ListSuppliersQuery(PageRequest Page, string? Status, string? CountryCode) : IQuery<PagedResult<SupplierSummary>>;
+/// <param name="SupplierCategoryId">Only the suppliers of this category (the Manufacturer category lists the company's manufacturers); left out, every category.</param>
+public sealed record ListSuppliersQuery(PageRequest Page, string? Status, string? CountryCode, long? SupplierCategoryId = null) : IQuery<PagedResult<SupplierSummary>>;
 
 public sealed record GetSupplierQuery(long Id, bool IncludeDeleted = false) : IQuery<SupplierDetail>;
 
@@ -303,6 +324,11 @@ internal static class SupplierErrors
     public static readonly Error NotFound = Error.NotFound("supplier.not_found", "The supplier was not found.");
 
     public static Error CodeTaken() => CommonErrors.ConflictOnField("supplier.code_taken", "code", "Another supplier already has this ID.");
+
+    /// <summary>A supplier named as a manufacturer (on an item, in another supplier's list, or in what a supplier is approved for) is switched off, never deleted or moved to another category.</summary>
+    public static readonly Error UsedAsManufacturer = Error.Conflict(
+        "supplier.used_as_manufacturer",
+        "This supplier is named as a manufacturer (on an item, a deleted item included, among what another supplier deals in, or in what a supplier is approved for). Make it inactive instead of deleting it or changing its category.");
 
     public static Error OnField(string code, string field, string message) =>
         Error.Validation(code, message, new Dictionary<string, string[]> { [field] = [message] });

@@ -2,6 +2,7 @@ using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Common;
 using CompanyERP.Administration.Application.Financial;
 using CompanyERP.Administration.Domain.Companies;
+using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Contracts.Security;
@@ -13,7 +14,8 @@ namespace CompanyERP.Administration.Application.Companies;
 /// <summary>
 /// Makes a company. Its code must not be one that a live company has, in any case. Saving it also queues, in the same transaction, the event that tells
 /// Identity about it (see the DbContext) and gives the person who made it access to it there. A company is made with its current financial year and period
-/// (<see cref="FirstFinancialYear"/>), in the same save, so it is never seen without them: the header has something to offer from the first day.
+/// (<see cref="FirstFinancialYear"/>), in the same save, so it is never seen without them: the header has something to offer from the first day. It is also made with the five supplier categories a
+/// company starts with (<see cref="SupplierCategory.Defaults"/>), in the same save: one of them, Manufacturer, is what makes a supplier a manufacturer (docs/adr/0063), so a company always has it.
 /// </summary>
 public sealed record CreateCompanyCommand : CompanyInput, ICommand<CompanyDetail>
 {
@@ -44,6 +46,11 @@ internal sealed class CreateCompanyHandler(IAdministrationDb db, ICallerSecurity
         db.Companies.Add(company); // it has its id now, which its first financial year names
 
         FirstFinancialYear.Add(db, company.Id, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), FinancialSupport.ChangeBy(snapshot, time));
+
+        foreach (var (code, name, remarks) in SupplierCategory.Defaults)
+        {
+            db.SupplierCategories.Add(SupplierCategory.CreateForCompany(company.Id, code, name, remarks));
+        }
 
         try
         {

@@ -102,7 +102,7 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>The uploaded files of suppliers, attached or not yet.</summary>
     DbSet<SupplierFile> SupplierFiles { get; }
 
-    /// <summary>The manufacturers each supplier deals in.</summary>
+    /// <summary>The manufacturers each supplier deals in: the other makes it sells, apart from its own when it is a manufacturer itself.</summary>
     DbSet<SupplierManufacturer> SupplierManufacturers { get; }
 
     /// <summary>The main groups and sub groups each supplier deals in.</summary>
@@ -125,13 +125,10 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>Every product group of the working company, deleted ones included.</summary>
     IQueryable<ProductGroup> ProductGroupsIncludingDeleted();
 
-    /// <summary>The manufacturers of the working company, not deleted.</summary>
-    DbSet<Manufacturer> Manufacturers { get; }
-
-    /// <summary>Every manufacturer of the working company, deleted ones included.</summary>
-    IQueryable<Manufacturer> ManufacturersIncludingDeleted();
-
-    /// <summary>The other names of the manufacturers.</summary>
+    /// <summary>
+    /// The other names of the manufacturers. A manufacturer is a supplier of the Manufacturer category (docs/adr/0063): <c>ManufacturerId</c> is the supplier's id. To read the manufacturers themselves
+    /// use <c>Manufacturers.Query</c>.
+    /// </summary>
     DbSet<ManufacturerAlias> ManufacturerAliases { get; }
 
     /// <summary>The items of the working company, not deleted.</summary>
@@ -149,7 +146,7 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>What each supplier named for an item is approved for there: a manufacturer's goods, or its own make.</summary>
     DbSet<ItemSupplierApproval> ItemSupplierApprovals { get; }
 
-    /// <summary>The manufacturers each item is approved from (a list of its own, apart from its single manufacturer).</summary>
+    /// <summary>The manufacturers each item may come from (a list of its own), each with the numbers it knows the item by.</summary>
     DbSet<ItemManufacturer> ItemManufacturers { get; }
 
     /// <summary>

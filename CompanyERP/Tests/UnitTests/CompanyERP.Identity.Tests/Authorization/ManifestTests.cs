@@ -129,11 +129,12 @@ public sealed class ManifestTests
 
         nodes[0].Name.ShouldBe("Procurement");
         nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
-        nodes.Where(node => node.ParentCode == "procurement.basic").Select(node => node.Name).ShouldBe(["Item", "Item Group", "Manufacturer", "Unit of Measure"]);
+        nodes.Where(node => node.ParentCode == "procurement.basic").Select(node => node.Name).ShouldBe(["Item", "Item Group", "Unit of Measure"]);
         nodes.ShouldNotContain(node => node.ParentCode == "procurement.activity" || node.ParentCode == "procurement.report" || node.ParentCode == "procurement.settings");
 
-        // Four pages, each with the usual actions of a page of records.
-        Manifest("procurement").PermissionCodes().Count.ShouldBe(4 * PermissionActions.Records.Count);
+        // Three pages, each with the usual actions of a page of records. A manufacturer is a supplier of the Manufacturer category (docs/adr/0063): it has no page of its own.
+        Manifest("procurement").PermissionCodes().Count.ShouldBe(3 * PermissionActions.Records.Count);
+        nodes.ShouldNotContain(node => node.Code.Contains("manufacturers", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -260,7 +261,6 @@ public sealed class ManifestTests
         ["procurement.report"] = "table",
         ["procurement.settings"] = "wrench",
         ["procurement.basic.items"] = "package",
-        ["procurement.basic.manufacturers"] = "factory",
         ["procurement.basic.product-groups"] = "folder-tree",
         ["procurement.basic.units-of-measure"] = "ruler",
         ["finance"] = "wallet",
@@ -316,7 +316,6 @@ public sealed class ManifestTests
         ["operations.settings.rfq-settings.rfq-settings"] = "/operations/rfq-settings",
         ["operations.settings.mail-configuration.mail-configuration"] = "/operations/mail-configuration",
         ["procurement.basic.items.item"] = "/procurement/items",
-        ["procurement.basic.manufacturers.manufacturer"] = "/procurement/manufacturers",
         ["procurement.basic.product-groups.product-group"] = "/procurement/product-groups",
         ["procurement.basic.units-of-measure.unit-of-measure"] = "/procurement/units-of-measure",
         ["settings.typography.typography"] = "/settings/typography",

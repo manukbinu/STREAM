@@ -1,4 +1,3 @@
-import { manufacturerLabel } from '@erp/core';
 import { formatDate, formatInstant, humanize, toInstant } from '@erp/ui';
 import type { BranchDetail } from '../branches/branch-models';
 import type { CompanyDetail } from '../companies/company-models';
@@ -338,20 +337,12 @@ const OPERATIONS_TYPES: readonly DeletedType[] = [
 
 const procurementRecords = (page: string) => ({ view: `procurement.basic.${page}.view`, restore: `procurement.basic.${page}.restore` });
 
-/** The other names of a unit or a manufacturer on one line; nothing when there are none. */
+/** The other names of a unit on one line; nothing when there are none. */
 const otherNames = (names: readonly string[] | undefined): string | null => (names !== undefined && names.length > 0 ? names.join(', ') : null);
 
 interface DeletedUnit extends DeletedRow {
   readonly code: string;
   readonly name: string;
-  readonly aliases?: readonly string[];
-  readonly isActive: boolean;
-}
-
-interface DeletedManufacturer extends DeletedRow {
-  readonly code?: string | null;
-  readonly name: string;
-  readonly countryCode: string | null;
   readonly aliases?: readonly string[];
   readonly isActive: boolean;
 }
@@ -421,9 +412,6 @@ const manufacturerNumberWords = (item: DeletedItem): string | undefined => {
   return given.length > 0 ? given.join('; ') : item.partNumbers?.join('; ');
 };
 
-/** For the lists of records that have a name and nothing like a code or a branch to put beside it: whether they were in use when they were deleted. */
-const wasActive = { first: 'Name', second: 'Was active', secondOf: (row: { readonly isActive: boolean }) => yesNo(row.isActive) };
-
 const PROCUREMENT_TYPES: readonly DeletedType[] = [
   define<DeletedItem>({
     key: 'items',
@@ -450,27 +438,6 @@ const PROCUREMENT_TYPES: readonly DeletedType[] = [
       ['Suppliers', item.suppliers?.map((supplier) => supplier.code).join(', ')],
       ['Was active', yesNo(item.isActive)],
       ...history(item),
-    ],
-  }),
-  define<DeletedManufacturer>({
-    key: 'manufacturers',
-    module: 'procurement',
-    plural: 'Manufacturers',
-    noun: 'manufacturer',
-    entity: 'Manufacturer',
-    permissions: procurementRecords('manufacturers.manufacturer'),
-    needsCompany: true,
-    changesContext: false,
-    // Two manufacturers may go by one name when both have an ID, so a row says its ID and then its name.
-    columns: { ...wasActive, first: 'ID and name' },
-    codeOf: (manufacturer) => manufacturerLabel(manufacturer),
-    nameOf: (manufacturer) => manufacturerLabel(manufacturer),
-    fieldsOf: (manufacturer, { countryName }) => [
-      ['Manufacturer ID', manufacturer.code],
-      ['Name', manufacturer.name],
-      ['Country', countryName(manufacturer.countryCode)],
-      ['Other names', otherNames(manufacturer.aliases)],
-      ['Was active', yesNo(manufacturer.isActive)],
     ],
   }),
   define<DeletedProductGroup>({

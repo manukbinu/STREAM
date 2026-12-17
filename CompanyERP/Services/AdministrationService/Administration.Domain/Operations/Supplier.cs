@@ -1,4 +1,5 @@
 using CompanyERP.Administration.Domain.Organization;
+using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.SharedKernel.Entities;
 using CompanyERP.SharedKernel.Results;
 
@@ -54,6 +55,13 @@ public sealed class Supplier : BranchEntity, IHasAuditLabel
     public string NormalizedCode { get; private set; } = string.Empty;
 
     public string Name { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// The name the way <see cref="ProcurementText.Normalize"/> writes it (tidied and upper-cased): how a manufacturer is found by what a customer's file calls it, and told from another of the same name.
+    /// Set whenever the name is.
+    /// </summary>
+    [OperationalData]
+    public string NormalizedName { get; private set; } = string.Empty;
 
     [RecordedByActivity]
     public bool IsActive { get; private set; }
@@ -135,6 +143,7 @@ public sealed class Supplier : BranchEntity, IHasAuditLabel
         Code = code;
         NormalizedCode = OrgText.NormalizeCode(code);
         Name = name;
+        NormalizedName = ProcurementText.Normalize(name);
         ActiveFrom = profile.ActiveFrom;
         TaxNumber = OrgText.Clean(profile.TaxNumber);
         TradeLicenceNumber = OrgText.Clean(profile.TradeLicenceNumber);

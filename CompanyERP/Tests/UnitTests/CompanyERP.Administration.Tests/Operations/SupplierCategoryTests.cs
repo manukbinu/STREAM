@@ -38,6 +38,21 @@ public sealed class SupplierCategoryTests
         SupplierCategory.Defaults.ShouldAllBe(type => SupplierCategory.IsCode(type.Code) && type.Name.Length <= SupplierCategory.MaxName);
     }
 
+    [Theory]
+    [InlineData("MANUFACTURER", true)]
+    [InlineData("manufacturer", true)]
+    [InlineData("  Manufacturer ", true)]
+    [InlineData("MANUFACTURERS", false)]
+    [InlineData("MAKER", false)]
+    [InlineData("LOCAL", false)]
+    public void The_Manufacturer_category_is_the_one_whose_code_is_MANUFACTURER_in_whatever_letters(string code, bool isManufacturer)
+    {
+        SupplierCategory.Create(code, "Whatever", null).IsManufacturer.ShouldBe(isManufacturer);
+        SupplierCategory.ManufacturerCode.ShouldBe("MANUFACTURER");
+        SupplierCategory.Defaults[0].Code.ShouldBe(SupplierCategory.ManufacturerCode, "the code is written once");
+        SupplierCategory.Defaults.Count(type => SupplierCategory.Create(type.Code, type.Name, null).IsManufacturer).ShouldBe(1, "exactly one of the five a company starts with");
+    }
+
     [Fact]
     public void Switching_a_category_off_and_on_says_so_only_when_it_changes()
     {

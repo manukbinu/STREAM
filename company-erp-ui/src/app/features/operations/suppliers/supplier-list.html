@@ -16,12 +16,13 @@
       erpListFilters
       label="Filter suppliers"
       searchLabel="Search suppliers"
-      searchPlaceholder="ID, name, TRN, licence, phone or contact"
+      searchPlaceholder="ID, name, other name, TRN, licence, phone or contact"
       [search]="query.search()"
       (searchChange)="query.setSearch($event)"
       [activeCount]="query.activeFilterCount()"
       (clear)="query.clearFilters()"
     >
+      <erp-select label="Category" size="sm" [options]="categoryOptions()" [value]="query.filters.supplierCategoryId()" (valueChange)="query.setFilter('supplierCategoryId', $event)" />
       <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
       <erp-select label="Country" size="sm" searchable [options]="countryOptions()" [value]="query.filters.countryCode()" (valueChange)="query.setFilter('countryCode', $event)" />
     </erp-filter-bar>
@@ -44,6 +45,9 @@
       </erp-column>
       <erp-column id="name" header="Name" sortable>
         <ng-template erpCell let-row>{{ row.name }}</ng-template>
+      </erp-column>
+      <erp-column id="supplierCategory" header="Category" hideBelow="md">
+        <ng-template erpCell let-row>{{ row.supplierCategory }}</ng-template>
       </erp-column>
       <erp-column id="countryCode" header="Country" sortable hideBelow="lg">
         <ng-template erpCell let-row>{{ country(row) }}</ng-template>

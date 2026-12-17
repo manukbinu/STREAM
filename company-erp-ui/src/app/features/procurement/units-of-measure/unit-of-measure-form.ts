@@ -1,9 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { requiredText, saveRecord, trimmed } from '@erp/core/records';
+import { OTHER_NAMES_MESSAGES, namesFromText, otherNames, requiredText, saveRecord, textFromNames, trimmed } from '@erp/core/records';
 import { FormModal, FormSection, FormSpan, PERMISSION_CHECKER, Switch, TextInput, Textarea, injectRecordModal, type FormSaveResult } from '@erp/ui';
 import { PROCUREMENT_PERMISSIONS } from '../permissions';
-import { OTHER_NAMES_MESSAGES, namesFromText, otherNames, textFromNames } from '../record-parts/other-names';
 import type { UnitOfMeasure } from './unit-of-measure-models';
 import { UnitsOfMeasureApi } from './units-of-measure-api';
 

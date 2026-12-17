@@ -6,13 +6,13 @@ using CompanyERP.Services.IntegrationTests.Support;
 namespace CompanyERP.Services.IntegrationTests;
 
 /// <summary>
-/// What an approved vendor list needs of the masters, through real HTTP on the real database: a manufacturer's ID and the names two manufacturers may share, the dropdowns that search the server
-/// instead of listing everything, and what a supplier is approved for on an item (one of the manufacturers it deals in, or local manufacture).
+/// What an approved vendor list needs of the masters, through real HTTP on the real database: the dropdowns that search the server instead of listing everything, and what a supplier is approved for
+/// on an item (one of the manufacturers it deals in, or local manufacture). A manufacturer is a supplier of the Manufacturer category (docs/adr/0063).
 /// </summary>
 [Collection(SharedPlatform.Name)]
 public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
 {
-    private const string Manufacturers = "/api/v1/procurement/manufacturers";
+    private const string ManufacturerOptions = "/api/v1/procurement/manufacturers/options";
     private const string Items = "/api/v1/procurement/items";
     private const string Suppliers = "/api/v1/operations/suppliers";
     private const string Since = "2026-03-01";
@@ -22,7 +22,6 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
     private static string[] Keeper() =>
     [
         .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
-        .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
         .. Records(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
     ];
 
@@ -36,6 +35,9 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
         var branch = (await person.MakeBranchAsync(company)).Id();
         return new World(person, company, branch);
     }
+
+    private static Task<JsonElement> MakerAsync(World world, string name, string? code = null, string? countryCode = null, bool active = true) =>
+        MakerKit.MakeAsync(world.Person, world.Company, world.Branch, name, code, countryCode, active: active);
 
     private static string At(string url, long id) => $"{url}/{id.ToString(CultureInfo.InvariantCulture)}";
 
@@ -104,65 +106,7 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
 
     private static bool IsNull(JsonElement record, string name) => record.GetProperty(name).ValueKind == JsonValueKind.Null;
 
-    // ---- a manufacturer's ID ---------------------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task A_manufacturer_may_have_an_ID_and_two_that_have_one_may_share_a_name_but_no_name_is_taken_from_one_without()
-    {
-        var world = await SetUpAsync();
-        var first = await CreateAsync(world, Manufacturers, new { code = "29010420", name = "CARRIER", countryCode = "US" });
-        first.StringProperty("code").ShouldBe("29010420");
-
-        // Two of one name tell themselves apart by their IDs, whatever the case of the name.
-        var second = await CreateAsync(world, Manufacturers, new { code = "29035265", name = "Carrier", countryCode = "FR" });
-        second.StringProperty("code").ShouldBe("29035265");
-        (await IdsAsync(world, $"{Manufacturers}?search=carrier")).ShouldBe([first.Id(), second.Id()], ignoreOrder: true);
-
-        // A name with no ID to tell it apart is one manufacturer's.
-        var problem = await RefusedAsync(world, Manufacturers, new { name = "CARRIER" }, HttpStatusCode.Conflict, "manufacturer.name_taken");
-        problem.FieldErrors("name").ShouldNotBeEmpty();
-        var plain = await CreateAsync(world, Manufacturers, new { name = "Plain Maker" });
-        plain.IsNull("code").ShouldBeTrue();
-        await RefusedAsync(world, Manufacturers, new { code = "7", name = "plain maker" }, HttpStatusCode.Conflict, "manufacturer.name_taken");
-
-        // An ID is one manufacturer's, in capitals or not.
-        await CreateAsync(world, Manufacturers, new { code = "ab-1", name = "First" });
-        var taken = await RefusedAsync(world, Manufacturers, new { code = "AB-1", name = "Second" }, HttpStatusCode.Conflict, "manufacturer.code_taken");
-        taken.FieldErrors("code").ShouldNotBeEmpty();
-
-        // Another name of a manufacturer is shared on the same terms.
-        await CreateAsync(world, Manufacturers, new { code = "A1", name = "COMEM", aliases = new[] { "COMEM Italy" } });
-        await CreateAsync(world, Manufacturers, new { code = "A2", name = "COMEM Two", aliases = new[] { "comem italy" } });
-        await RefusedAsync(world, Manufacturers, new { name = "Comem Three", aliases = new[] { "COMEM ITALY" } }, HttpStatusCode.Conflict, "manufacturer.alias_taken");
-
-        // An ID is letters, digits, hyphens and underscores.
-        var wrong = await RefusedAsync(world, Manufacturers, new { code = "has space", name = "Bad" }, HttpStatusCode.BadRequest);
-        wrong.FieldErrors("code").ShouldNotBeEmpty();
-    }
-
-    [Fact]
-    public async Task A_form_that_leaves_the_ID_out_keeps_it_and_a_blank_takes_it_away_unless_the_name_is_shared()
-    {
-        var world = await SetUpAsync();
-        var maker = await CreateAsync(world, Manufacturers, new { code = "29010420", name = "CARRIER" });
-
-        // A client that does not know the ID cannot wipe it.
-        var renamed = await SaveAsync(world, Manufacturers, maker.Id(), new { name = "CARRIER INTL", version = maker.Version() });
-        renamed.StringProperty("code").ShouldBe("29010420");
-        var recoded = await SaveAsync(world, Manufacturers, maker.Id(), new { code = "29010421", name = "CARRIER INTL", version = renamed.Version() });
-        recoded.StringProperty("code").ShouldBe("29010421");
-        (await IdsAsync(world, $"{Manufacturers}?search=2901042")).ShouldContain(maker.Id(), "found by its ID");
-
-        var plain = await SaveAsync(world, Manufacturers, maker.Id(), new { code = "", name = "CARRIER INTL", version = recoded.Version() });
-        plain.IsNull("code").ShouldBeTrue();
-        await RefusedAsync(world, Manufacturers, new { code = "5", name = "carrier intl" }, HttpStatusCode.Conflict, "manufacturer.name_taken");
-
-        // Two that share a name cannot lose their IDs, or one of them would no longer be told apart.
-        var a = await CreateAsync(world, Manufacturers, new { code = "A", name = "TWIN" });
-        await CreateAsync(world, Manufacturers, new { code = "B", name = "TWIN" });
-        await RefusedSaveAsync(world, Manufacturers, a.Id(), new { code = "", name = "TWIN", version = a.Version() }, HttpStatusCode.Conflict, "manufacturer.name_taken");
-        await RefusedSaveAsync(world, Manufacturers, a.Id(), new { code = "B", name = "TWIN", version = a.Version() }, HttpStatusCode.Conflict, "manufacturer.code_taken");
-    }
+    // ---- the dropdowns that search the server ---------------------------------------------------------------------------------
 
     [Fact]
     public async Task The_manufacturer_options_are_a_search_of_at_most_fifty_and_name_what_a_form_already_holds()
@@ -171,30 +115,35 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
         var makers = new List<JsonElement>();
         for (var number = 1; number <= 55; number++)
         {
-            makers.Add(await CreateAsync(world, Manufacturers, new { code = $"CAP{number:D2}", name = $"Cap Maker {number:D2}", countryCode = "IT" }));
+            makers.Add(await MakerAsync(world, $"Cap Maker {number:D2}", $"CAP{number:D2}", "IT"));
         }
 
-        var idle = await CreateAsync(world, Manufacturers, new { code = "CAPIDLE", name = "Cap Idle", isActive = false });
+        var idle = await MakerAsync(world, "Cap Idle", "CAPIDLE", active: false);
+        var plain = await SupplierAsync(world, "CAP-PLAIN", "Cap Plain Trading");
 
-        var all = await ListAsync(world, $"{Manufacturers}/options");
+        var all = await ListAsync(world, ManufacturerOptions);
         all.Count.ShouldBe(50, "no more than fifty are ever offered");
         all.Select(option => option.StringProperty("name")).ShouldBe(all.Select(option => option.StringProperty("name")).Order(StringComparer.Ordinal), "by name");
         all.ShouldAllBe(option => option.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).SequenceEqual(new[] { "code", "countryCode", "id", "name" }));
+        all.ShouldAllBe(option => option.StringProperty("code") != null, "a manufacturer always has an ID now");
+        all.Select(option => option.Id()).ShouldNotContain(plain.Id(), "a supplier that is not a manufacturer is never offered as one");
 
-        (await ListAsync(world, $"{Manufacturers}/options?take=3")).Count.ShouldBe(3);
-        (await ListAsync(world, $"{Manufacturers}/options?take=500")).Count.ShouldBe(50);
-        (await ListAsync(world, $"{Manufacturers}/options?search=cap")).Count.ShouldBe(50);
+        (await ListAsync(world, $"{ManufacturerOptions}?take=3")).Count.ShouldBe(3);
+        (await ListAsync(world, $"{ManufacturerOptions}?take=500")).Count.ShouldBe(50);
+        (await ListAsync(world, $"{ManufacturerOptions}?search=cap")).Count.ShouldBe(50);
 
-        // Found by its ID, its name or another name; a switched-off one is not offered by a search.
-        (await ListAsync(world, $"{Manufacturers}/options?search=CAP17")).Select(option => option.Id()).ShouldBe([makers[16].Id()]);
-        (await ListAsync(world, $"{Manufacturers}/options?search=Maker%2042")).Select(option => option.Id()).ShouldBe([makers[41].Id()]);
-        (await ListAsync(world, $"{Manufacturers}/options?search=idle")).ShouldBeEmpty();
+        // Found by its ID or its name; a switched-off one is not offered by a search, and a supplier of another category is not found by its name or its ID.
+        (await ListAsync(world, $"{ManufacturerOptions}?search=CAP17")).Select(option => option.Id()).ShouldBe([makers[16].Id()]);
+        (await ListAsync(world, $"{ManufacturerOptions}?search=Maker%2042")).Select(option => option.Id()).ShouldBe([makers[41].Id()]);
+        (await ListAsync(world, $"{ManufacturerOptions}?search=idle")).ShouldBeEmpty();
+        (await ListAsync(world, $"{ManufacturerOptions}?search=plain")).ShouldBeEmpty("neither by its name nor by its ID");
 
-        // What a form holds is named whatever its status, and alone when nothing is searched for.
-        var held = await ListAsync(world, $"{Manufacturers}/options?ids={idle.Id()},{makers[3].Id()}");
+        // What a form holds is named whatever its status, and alone when nothing is searched for; a supplier that is no manufacturer is named by nobody.
+        var held = await ListAsync(world, $"{ManufacturerOptions}?ids={idle.Id()},{makers[3].Id()}");
         held.Select(option => option.Id()).ShouldBe([idle.Id(), makers[3].Id()], ignoreOrder: true);
-        (await ListAsync(world, $"{Manufacturers}/options?ids={idle.Id()}&search=CAP05")).Select(option => option.Id()).ShouldBe([idle.Id(), makers[4].Id()], ignoreOrder: true);
-        (await ListAsync(world, $"{Manufacturers}/options?ids=oops,,-4")).ShouldBeEmpty("an address that names no id names nobody");
+        (await ListAsync(world, $"{ManufacturerOptions}?ids={idle.Id()}&search=CAP05")).Select(option => option.Id()).ShouldBe([idle.Id(), makers[4].Id()], ignoreOrder: true);
+        (await ListAsync(world, $"{ManufacturerOptions}?ids=oops,,-4")).ShouldBeEmpty("an address that names no id names nobody");
+        (await ListAsync(world, $"{ManufacturerOptions}?ids={plain.Id()}")).ShouldBeEmpty("another supplier's name cannot be read through here");
     }
 
     [Fact]
@@ -249,8 +198,8 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
     public async Task A_supplier_is_approved_on_an_item_for_manufacturers_it_deals_in_or_for_local_manufacture_and_the_supplier_window_shows_it()
     {
         var world = await SetUpAsync();
-        var carrier = await CreateAsync(world, Manufacturers, new { code = "29010420", name = "CARRIER" });
-        var harbour = await CreateAsync(world, Manufacturers, new { code = "29002571", name = "HARBOUR" });
+        var carrier = await MakerAsync(world, "CARRIER", "29010420");
+        var harbour = await MakerAsync(world, "HARBOUR", "29002571");
         var supplier = await SupplierAsync(world, "91000020", "Falcon Fittings", new { manufacturerIds = new[] { carrier.Id() } });
         var item = await CreateAsync(world, Items, new { code = "122010", name = "COOLING UNITS" });
 
@@ -302,8 +251,8 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
     public async Task What_a_supplier_is_approved_for_goes_with_a_manufacturer_taken_off_the_supplier_and_with_the_item_taken_off_it_and_that_is_in_the_items_log()
     {
         var world = await SetUpAsync();
-        var carrier = await CreateAsync(world, Manufacturers, new { code = "29010420", name = "CARRIER" });
-        var harbour = await CreateAsync(world, Manufacturers, new { code = "29002571", name = "HARBOUR" });
+        var carrier = await MakerAsync(world, "CARRIER", "29010420");
+        var harbour = await MakerAsync(world, "HARBOUR", "29002571");
         var supplier = await SupplierAsync(world, "91000020", "Secret Trading LLC", new { manufacturerIds = new[] { carrier.Id(), harbour.Id() } });
         var first = await CreateAsync(world, Items, new { code = "122010", name = "COOLING UNITS" });
         var second = await CreateAsync(world, Items, new { code = "122020", name = "A/C PACKAGES" });
@@ -332,11 +281,11 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
         (await ReadAsync(world, At(Items, first.Id()))).GetProperty("suppliers").GetArrayLength().ShouldBe(0);
 
         // A manufacturer nothing uses any more can be deleted; one the supplier deals in cannot.
-        using var inUse = await world.Person.DeleteAsync(At(Manufacturers, carrier.Id()), world.Company, world.Branch);
-        await inUse.ProblemAsync(HttpStatusCode.Conflict, "manufacturer.in_use");
+        using var inUse = await world.Person.DeleteAsync(At(Suppliers, carrier.Id()), world.Company, world.Branch);
+        await inUse.ProblemAsync(HttpStatusCode.Conflict, "supplier.used_as_manufacturer");
         var wider = await ReadAsync(world, At(Suppliers, supplier.Id()));
         await SaveAsync(world, Suppliers, supplier.Id(), new { code = "91000020", name = "Secret Trading LLC", activeFrom = Since, manufacturerIds = Array.Empty<long>(), version = wider.Version() });
-        using var deleted = await world.Person.DeleteAsync(At(Manufacturers, carrier.Id()), world.Company, world.Branch);
+        using var deleted = await world.Person.DeleteAsync(At(Suppliers, carrier.Id()), world.Company, world.Branch);
         deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent, await deleted.Content.ReadAsStringAsync(Ct));
     }
 
@@ -344,8 +293,8 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
     public async Task Taking_a_manufacturer_off_a_supplier_that_is_approved_for_items_by_it_takes_the_right_to_change_items()
     {
         var world = await SetUpAsync();
-        var carrier = await CreateAsync(world, Manufacturers, new { code = "29010420", name = "CARRIER" });
-        var harbour = await CreateAsync(world, Manufacturers, new { code = "29002571", name = "HARBOUR" });
+        var carrier = await MakerAsync(world, "CARRIER", "29010420");
+        var harbour = await MakerAsync(world, "HARBOUR", "29002571");
         var supplier = await SupplierAsync(world, "91000020", "Falcon Fittings", new { manufacturerIds = new[] { carrier.Id(), harbour.Id() } });
         var item = await CreateAsync(world, Items, new { code = "122010", name = "COOLING UNITS" });
         await NameSuppliersAsync(world, item, Named(supplier.Id(), Approval(carrier.Id())));
@@ -385,7 +334,7 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
     public async Task An_items_log_says_what_a_supplier_is_approved_for_by_IDs_only()
     {
         var world = await SetUpAsync();
-        var carrier = await CreateAsync(world, Manufacturers, new { code = "29010420", name = "CARRIER" });
+        var carrier = await MakerAsync(world, "CARRIER", "29010420");
         var supplier = await SupplierAsync(world, "91000020", "Secret Trading LLC", new { manufacturerIds = new[] { carrier.Id() } });
         var item = await CreateAsync(world, Items, new { code = "122010", name = "COOLING UNITS" });
 
@@ -405,16 +354,13 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
     public async Task The_manufacturers_a_supplier_deals_in_are_read_for_the_item_window_by_whoever_may_view_items_and_an_unknown_supplier_is_not_found()
     {
         var world = await SetUpAsync();
-        var carrier = await CreateAsync(world, Manufacturers, new { code = "29010420", name = "CARRIER", countryCode = "US" });
-        var harbour = await CreateAsync(world, Manufacturers, new { code = "29002571", name = "HARBOUR" });
-        await CreateAsync(world, Manufacturers, new { code = "29000001", name = "NOBODY'S" });
+        var carrier = await MakerAsync(world, "CARRIER", "29010420", "US");
+        var harbour = await MakerAsync(world, "HARBOUR", "29002571");
+        await MakerAsync(world, "NOBODY'S", "29000001");
         var supplier = await SupplierAsync(world, "91000020", "Secret Trading LLC", new { manufacturerIds = new[] { carrier.Id(), harbour.Id() } });
 
         // A manufacturer the supplier deals in that has been switched off since is still read: it may be approved for already.
-        using (var off = await world.Person.PostAsync($"{At(Manufacturers, harbour.Id())}/deactivate", null, world.Company, world.Branch))
-        {
-            off.StatusCode.ShouldBe(HttpStatusCode.OK);
-        }
+        await MakerKit.DeactivateAsync(world.Person, world.Company, world.Branch, harbour.Id());
 
         var read = await ListAsync(world, $"{Items}/suppliers/{supplier.Id()}/manufacturers");
         read.Select(option => option.Id()).ShouldBe([carrier.Id(), harbour.Id()], "the ones it deals in by name, a switched-off one too (it may be approved already)");

@@ -4,7 +4,6 @@ import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach } from 'vitest';
 import { ItemsApi } from '../items/items-api';
-import { ManufacturersApi } from '../manufacturers/manufacturers-api';
 import { ProductGroupsApi } from '../product-groups/product-groups-api';
 import { UnitsOfMeasureApi } from '../units-of-measure/units-of-measure-api';
 import type { ProcurementApi } from './procurement-api';
@@ -21,7 +20,6 @@ describe('the calls of the Procurement lists', () => {
 
   describe.each([
     ['units of measure', 'units-of-measure', UnitsOfMeasureApi],
-    ['manufacturers', 'manufacturers', ManufacturersApi],
     ['item groups', 'product-groups', ProductGroupsApi],
     ['items', 'items', ItemsApi],
   ] as const)('%s', (_name, resource, api) => {

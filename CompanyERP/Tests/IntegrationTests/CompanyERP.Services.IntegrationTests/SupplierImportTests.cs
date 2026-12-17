@@ -17,7 +17,6 @@ public sealed class SupplierImportTests(PlatformFixture platform)
 {
     private const string Import = "/api/v1/operations/suppliers/import";
     private const string Suppliers = "/api/v1/operations/suppliers";
-    private const string Manufacturers = "/api/v1/procurement/manufacturers";
     private const string Items = "/api/v1/procurement/items";
     private const string Groups = "/api/v1/procurement/product-groups";
     private const string Since = "2026-03-01";
@@ -27,7 +26,6 @@ public sealed class SupplierImportTests(PlatformFixture platform)
     private static string[] Keeper() =>
     [
         .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
-        .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
         .. Records(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
         .. Records(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
     ];
@@ -135,6 +133,14 @@ public sealed class SupplierImportTests(PlatformFixture platform)
 
     private static string[] RemarkCodes(JsonElement result) => [.. result.GetProperty("remarks").EnumerateArray().Select(remark => remark.Text("code")!)];
 
+    /// <summary>The manufacturers of the company: the suppliers of its Manufacturer category (docs/adr/0063).</summary>
+    private static async Task<List<JsonElement>> ManufacturersAsync(World world) =>
+        await PagedAsync(world, $"{Suppliers}?supplierCategoryId={(await MakerKit.CategoryAsync(world.Person, world.Company, world.Branch)).ToString(CultureInfo.InvariantCulture)}");
+
+    /// <summary>The suppliers that are not manufacturers.</summary>
+    private static async Task<List<JsonElement>> VendorsAsync(World world) =>
+        [.. (await PagedAsync(world, Suppliers)).Where(row => row.IsNull("supplierCategoryId"))];
+
     private static async Task<JsonElement> ByCodeAsync(World world, string url, string code) => (await PagedAsync(world, url)).Single(row => row.Text("code") == code);
 
     private static List<string> CodesOf(IEnumerable<JsonElement> rows) => [.. rows.Select(row => row.Text("code")!).Order(StringComparer.Ordinal)];
@@ -165,8 +171,8 @@ public sealed class SupplierImportTests(PlatformFixture platform)
         RemarkCodes(result).ShouldContain("vendor_left_out");
 
         // Nothing was saved, and nothing is remembered.
-        (await PagedAsync(world, Suppliers)).ShouldBeEmpty();
-        (await PagedAsync(world, Manufacturers)).ShouldBeEmpty();
+        (await PagedAsync(world, Suppliers)).ShouldBeEmpty("neither vendors nor the manufacturers, which are suppliers too");
+        (await ManufacturersAsync(world)).ShouldBeEmpty();
         (await PagedAsync(world, Items)).Select(item => item.Text("code")).ShouldBe(["122010"]);
         (await ReadAsync(world, $"{Import}/left-out")).GetProperty("vendors").GetArrayLength().ShouldBe(0);
     }
@@ -187,18 +193,21 @@ public sealed class SupplierImportTests(PlatformFixture platform)
         Count(done, "supplierGroups").ShouldBe((4, 0));
 
         // The suppliers: the vendor number is the supplier ID, switched on, in the branch the list was loaded in, with the vendor's name as the list gives it.
-        var suppliers = await PagedAsync(world, Suppliers);
+        var suppliers = await VendorsAsync(world);
         CodesOf(suppliers).ShouldBe(["91000020", "91070167"]);
         var united = suppliers.Single(row => row.Text("code") == "91000020");
         united.Text("name").ShouldBe("Falcon Technical Services Company");
         united.GetProperty("isActive").GetBoolean().ShouldBeTrue();
         united.GetProperty("branchId").GetInt64().ShouldBe(world.Branch);
 
-        // The manufacturers: the number is the ID.
-        var makers = await PagedAsync(world, Manufacturers);
+        // The manufacturers: the number is the ID, and each is a supplier of the Manufacturer category, in the same branch.
+        var makers = await ManufacturersAsync(world);
         CodesOf(makers).ShouldBe(["29007034", "29010420"]);
         var carrier = makers.Single(row => row.Text("code") == "29010420");
         carrier.Text("name").ShouldBe("NORTHWIND CONTROLS CORP.");
+        carrier.Text("supplierCategory").ShouldBe("Manufacturer");
+        carrier.GetProperty("branchId").GetInt64().ShouldBe(world.Branch);
+        carrier.GetProperty("isActive").GetBoolean().ShouldBeTrue();
 
         // The items: the one the company had is as it was; the other is made under the sub group its number starts with.
         var items = await PagedAsync(world, Items);
@@ -245,7 +254,7 @@ public sealed class SupplierImportTests(PlatformFixture platform)
         Count(again, "supplierGroups").Existing.ShouldBe(4);
 
         Count(again, "suppliers").Existing.ShouldBe(2);
-        (await PagedAsync(world, Suppliers)).Count.ShouldBe(2);
+        (await PagedAsync(world, Suppliers)).Count.ShouldBe(4, "two vendors and two manufacturers, as before");
     }
 
     [Fact]
@@ -253,7 +262,7 @@ public sealed class SupplierImportTests(PlatformFixture platform)
     {
         var world = await SetUpAsync();
         var supplier = await CreateAsync(world, Suppliers, new { code = "91000020", name = "Our own name for the vendor", activeFrom = Since });
-        var maker = await CreateAsync(world, Manufacturers, new { code = "29010420", name = "Carrier, as we call it", countryCode = "US" });
+        var maker = await MakerKit.MakeAsync(world.Person, world.Company, world.Branch, "Carrier, as we call it", "29010420", "US");
 
         var result = await LoadAsync(world, Sample(), commit: true, leaveOut: "91010452");
 
@@ -261,7 +270,7 @@ public sealed class SupplierImportTests(PlatformFixture platform)
         Count(result, "manufacturers").ShouldBe((1, 1));
         var after = await ReadAsync(world, At(Suppliers, supplier.Id()));
         after.Text("name").ShouldBe("Our own name for the vendor");
-        (await ReadAsync(world, At(Manufacturers, maker.Id()))).Text("name").ShouldBe("Carrier, as we call it");
+        (await ReadAsync(world, At(Suppliers, maker.Id()))).Text("name").ShouldBe("Carrier, as we call it");
         after.GetProperty("items").GetArrayLength().ShouldBe(2, "it gained the items it is named for");
 
         // A window of the supplier that was open before the load is out of date, and its save is refused rather than taking away what the load added.
@@ -274,10 +283,10 @@ public sealed class SupplierImportTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task Manufacturers_that_share_a_name_are_made_apart_by_their_numbers_and_one_the_company_has_without_an_ID_is_found_by_its_name_when_the_list_gives_no_number()
+    public async Task Manufacturers_that_share_a_name_are_made_apart_by_their_numbers_and_one_the_company_has_is_found_by_its_other_name_when_the_list_gives_no_number()
     {
         var world = await SetUpAsync();
-        var comem = await CreateAsync(world, Manufacturers, new { name = "COMEM S.p.A.", aliases = new[] { "COMEM" } });
+        var comem = await MakerKit.MakeAsync(world.Person, world.Company, world.Branch, "COMEM S.p.A.", aliases: ["COMEM"]);
 
         var result = await LoadAsync(
             world,
@@ -289,23 +298,40 @@ public sealed class SupplierImportTests(PlatformFixture platform)
             commit: true);
 
         Count(result, "manufacturers").ShouldBe((2, 1));
-        var makers = await PagedAsync(world, Manufacturers);
+        var makers = await ManufacturersAsync(world);
         makers.Where(row => row.Text("name") == "TWINFLOW CONTROLS INTERNATIONAL, INC").Select(row => row.Text("code")).ShouldBe(["29033926", "29035265"], ignoreOrder: true);
         var supplier = await ByCodeAsync(world, Suppliers, "91000020");
         (await ReadAsync(world, At(Suppliers, supplier.Id()))).GetProperty("manufacturerIds").EnumerateArray().Select(id => id.GetInt64()).ShouldContain(comem.Id());
     }
 
     [Fact]
-    public async Task A_manufacturer_the_company_has_under_a_name_of_its_own_without_an_ID_keeps_the_name_and_the_rows_that_would_take_it_are_left_out_with_a_warning()
+    public async Task A_manufacturer_number_that_is_the_ID_of_a_supplier_of_another_category_leaves_its_rows_out_with_a_warning_and_the_vendor_that_is_its_own_manufacturer_is_one_record()
     {
         var world = await SetUpAsync();
-        await CreateAsync(world, Manufacturers, new { name = "CARRIER" });
+        var stockist = await CreateAsync(world, Suppliers, new { code = "29010420", name = "Carrier Stockists", activeFrom = Since });
 
-        var result = await LoadAsync(world, List(Head, Row("122010", "Valves", "91000020", "Falcon", "29010420", "Carrier")), commit: true);
+        var result = await LoadAsync(
+            world,
+            List(
+                Head,
+                Row("122010", "Valves", "91000020", "Falcon", "29010420", "Carrier"),
+                Row("122020", "Pumps", "29033926", "Twinflow Controls", "29033926", "Twinflow Controls", "United States")),
+            commit: true);
 
-        RemarkCodes(result).ShouldContain("manufacturer_name_taken");
+        RemarkCodes(result).ShouldContain("manufacturer_is_supplier");
         result.GetProperty("rowsRefused").GetInt32().ShouldBe(1);
-        (await PagedAsync(world, Suppliers)).ShouldBeEmpty("a vendor with no row that can be loaded is not made");
+        Count(result, "suppliers").ShouldBe((1, 0), "the vendor that is its own manufacturer; the vendor of the refused row is not made");
+        Count(result, "manufacturers").ShouldBe((1, 0));
+        (await ReadAsync(world, At(Suppliers, stockist.Id()))).GetProperty("isManufacturer").GetBoolean().ShouldBeFalse("the import changes nothing the company has");
+
+        // A number that is both a vendor and a manufacturer is one supplier, of the Manufacturer category, that deals in no row of its own make and is approved for it.
+        var twinflow = (await ManufacturersAsync(world)).Single();
+        twinflow.Text("code").ShouldBe("29033926");
+        var window = await ReadAsync(world, At(Suppliers, twinflow.Id()));
+        window.GetProperty("manufacturerIds").GetArrayLength().ShouldBe(0, "a manufacturer never lists itself");
+        window.GetProperty("items").EnumerateArray().Single().GetProperty("approvals").EnumerateArray().Single().Text("manufacturer").ShouldBe(MakerKit.Label("29033926", "Twinflow Controls"));
+        window.GetProperty("madeItems").EnumerateArray().Select(row => row.Text("code")).ShouldBe(["ITM-00001"], "the item the one loaded row names, which it makes");
+        (await VendorsAsync(world)).Select(row => row.Text("code")).ShouldBe(["29010420"], "only the stockist the company made is a plain supplier");
     }
 
     // ---- who may, and what is refused -----------------------------------------------------------------------------------------------
@@ -322,15 +348,10 @@ public sealed class SupplierImportTests(PlatformFixture platform)
         {
             using var refused = await SendAsync(buyer, world, Sample(), "91010452", commit);
             var problem = await refused.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied");
-            problem.Text("detail")!.ShouldContain("you may not add manufacturers");
+            problem.Text("detail")!.ShouldContain("you may not add items");
         }
 
-        buyer.Allow(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Create);
-        using (var items = await SendAsync(buyer, world, Sample(), "91010452", commit: true))
-        {
-            (await items.ProblemAsync(HttpStatusCode.Forbidden, "auth.permission_denied")).Text("detail")!.ShouldContain("you may not add items");
-        }
-
+        // The manufacturers the list adds are suppliers: the right to add suppliers is the one that covers them, and no other is asked for.
         buyer.Allow(PermissionCodes.Procurement.Basic.Items.Item.Create);
         using (var allowed = await SendAsync(buyer, world, Sample(), "91010452", commit: true))
         {
@@ -410,7 +431,8 @@ public sealed class SupplierImportTests(PlatformFixture platform)
         Count(result, "suppliers").ShouldBe((2, 0));
         RemarkCodes(result).ShouldContain("row_no_vendor_number");
         RemarkCodes(result).ShouldContain("row_no_item_number");
-        CodesOf(await PagedAsync(world, Suppliers)).ShouldBe(["91000020", "91000021"]);
+        CodesOf(await VendorsAsync(world)).ShouldBe(["91000020", "91000021"]);
+        CodesOf(await ManufacturersAsync(world)).ShouldBe(["29010420"], "the manufacturer of the row that is loaded");
     }
 
     // ---- the log ------------------------------------------------------------------------------------------------------------------------
@@ -455,8 +477,8 @@ public sealed class SupplierImportTests(PlatformFixture platform)
 
         var seen = await ActivityWatch.DuringAsync(platform, async () => await LoadAsync(world, Sample(), commit: true, leaveOut: "91010452"));
 
-        seen.Count(entry => entry.Entity == "Supplier" && entry.Type == "Create").ShouldBe(2);
-        seen.Count(entry => entry.Entity == "Manufacturer" && entry.Type == "Create").ShouldBe(2);
+        seen.Count(entry => entry.Entity == "Supplier" && entry.Type == "Create").ShouldBe(4, "two vendors and two manufacturers, which are suppliers");
+        seen.Count(entry => entry.Entity == "Manufacturer").ShouldBe(0, "there is no such thing but a supplier of the Manufacturer category");
         seen.Count(entry => entry.Entity == "Item" && entry.Type == "Create").ShouldBe(1);
         seen.Where(entry => entry.Type == "ModifySettings").ShouldHaveSingleItem().Description.ShouldContain("vendors");
 

@@ -111,7 +111,6 @@ public sealed class ListsOpenNewestFirstTests(PlatformFixture platform)
             [
                 .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
                 .. Records(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
-                .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
                 .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
             ]);
         var token = Token();
@@ -120,7 +119,6 @@ public sealed class ListsOpenNewestFirstTests(PlatformFixture platform)
         Case[] lists =
         [
             new("units of measure", "/api/v1/procurement/units-of-measure", (n, t) => new { code = $"U{Marks[n]}", name = $"Unit {Marks[n]} {t}" }),
-            new("manufacturers", "/api/v1/procurement/manufacturers", (n, t) => new { name = $"Maker {Marks[n]} {t}" }),
             new("item groups", "/api/v1/procurement/product-groups", (n, t) => new { level = "main", number = numbers[n], description = $"Group {Marks[n]} {t}" }),
             new("items", "/api/v1/procurement/items", (n, t) => new { code = $"IT-{Marks[n]}", name = $"Item {Marks[n]} {t}" }),
         ];

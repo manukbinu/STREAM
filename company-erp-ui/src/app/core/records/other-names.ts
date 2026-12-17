@@ -1,7 +1,10 @@
 import type { ValidatorFn } from '@angular/forms';
 import { provideValidationMessages } from '@erp/ui';
 
-/** The most other names a unit of measure or a manufacturer can have, and the longest of them: the limits the server holds them to. */
+/**
+ * The most other names a unit of measure or a manufacturer (a supplier of the Manufacturer category) can have, and the longest of them: the limits the server holds them to.
+ * It is in the core because two features use it (Procurement's units of measure and Operations' suppliers), and a feature never reaches into another.
+ */
 export const MAX_OTHER_NAMES = 20;
 export const MAX_OTHER_NAME_LENGTH = 100;
 

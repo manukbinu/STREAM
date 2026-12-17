@@ -24,8 +24,8 @@ const keyOf = (approval: ApprovalDetail): string => (approval.manufacturerId ===
 
 /**
  * What a supplier is approved for on an item: the manufacturers it makes the item through, each with a remark, and local manufacture, which is no manufacturer. A manufacturer is chosen from
- * the ones the supplier deals in (it is said on the supplier's own window, on the Supplies tab), so one the supplier does not deal in cannot be named; local manufacture is always on offer,
- * once. Its Save puts the list on the supplier's row; the item's own Save keeps it. A supplier with nothing here is "not stated", which is allowed.
+ * the ones the supplier deals in (it is said on the supplier's own window, on the Supplies tab), so one the supplier does not deal in cannot be named; a supplier that is itself a
+ * manufacturer (of the Manufacturer category) deals in its own make as well, so it can be approved for itself; local manufacture is always on offer, once. Its Save puts the list on the supplier's row; the item's own Save keeps it. A supplier with nothing here is "not stated", which is allowed.
  */
 @Component({
   selector: 'erp-item-supplier-dialog',
@@ -42,7 +42,7 @@ const keyOf = (approval: ApprovalDetail): string => (approval.manufacturerId ===
       <erp-select
         label="Add what it is approved for"
         placeholder="Choose a manufacturer, or local manufacture"
-        hint="Only the manufacturers this supplier deals in can be chosen: say so on its own window, on the Supplies tab."
+        hint="Only the manufacturers this supplier deals in can be chosen: say so on its own window, on the Supplies tab. A supplier that is itself a manufacturer can also be approved for its own make."
         searchable
         [options]="choices()"
         [loading]="loading()"

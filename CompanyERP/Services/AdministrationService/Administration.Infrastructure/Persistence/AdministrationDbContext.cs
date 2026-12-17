@@ -130,10 +130,6 @@ public sealed class AdministrationDbContext(
 
     public IQueryable<ProductGroup> ProductGroupsIncludingDeleted() => ProductGroups.IncludeDeleted();
 
-    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
-
-    public IQueryable<Manufacturer> ManufacturersIncludingDeleted() => Manufacturers.IncludeDeleted();
-
     public DbSet<ManufacturerAlias> ManufacturerAliases => Set<ManufacturerAlias>();
 
     public DbSet<Item> Items => Set<Item>();

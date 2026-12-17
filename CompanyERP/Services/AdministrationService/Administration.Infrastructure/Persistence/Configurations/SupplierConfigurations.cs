@@ -27,6 +27,7 @@ internal sealed class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
         builder.Property(supplier => supplier.Code).HasMaxLength(OrgText.MaxCode).IsRequired();
         builder.Property(supplier => supplier.NormalizedCode).HasMaxLength(OrgText.MaxCode).IsRequired();
         builder.Property(supplier => supplier.Name).HasMaxLength(Supplier.MaxName).IsRequired();
+        builder.Property(supplier => supplier.NormalizedName).HasMaxLength(Supplier.MaxName).IsRequired();
         builder.Property(supplier => supplier.IsActive).IsRequired();
         builder.Property(supplier => supplier.InactiveReason).HasMaxLength(Supplier.MaxReason);
         builder.Property(supplier => supplier.ActiveFrom).HasColumnType("date").IsRequired();
@@ -66,6 +67,9 @@ internal sealed class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
             .IsUnique()
             .HasDatabaseName("ux_suppliers_company_id_normalized_code")
             .HasFilter("is_deleted = false");
+
+        // What a manufacturer is found by when a customer's RFQ says its name (docs/adr/0063); not unique, since manufacturers of one name are told apart by their IDs.
+        builder.HasIndex(supplier => new { supplier.CompanyId, supplier.NormalizedName }).HasDatabaseName("ix_suppliers_company_name_lookup");
     }
 }
 

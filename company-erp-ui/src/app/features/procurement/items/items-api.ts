@@ -26,7 +26,10 @@ export class ItemsApi extends ProcurementApi<ItemSummary, ItemDetail, ItemInput>
     return this.http.get<{ readonly code: string | null }>(`${this.base}/next-code`).pipe(map((next) => next.code ?? null));
   }
 
-  /** Who an enquiry for the item goes to, by supplier ID only, and whether they were found through the item, its manufacturer, its sub group or its main group. */
+  /**
+   * Who an enquiry for the item goes to, by supplier ID only, and whether they were found through the item, its manufacturer, its sub group or its main group (or are the item's own
+   * manufacturers, asked directly).
+   */
   suppliersOf(id: number): Observable<ItemSupplierResolution> {
     return this.http.get<ItemSupplierResolution>(`${this.base}/${id}/suppliers`);
   }

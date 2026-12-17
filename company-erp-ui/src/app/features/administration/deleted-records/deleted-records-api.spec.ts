@@ -32,7 +32,6 @@ describe('DeletedRecordsApi', () => {
   it("asks Procurement's own APIs for the deleted records of its lists, for one of them, and to restore it", () => {
     for (const [key, id] of [
       ['items', 3],
-      ['manufacturers', 5],
       ['product-groups', 7],
       ['units-of-measure', 6],
     ] as const) {

@@ -34,8 +34,8 @@ internal sealed record EnquiryContext(
 }
 
 /// <summary>
-/// Works out who an RFQ can be sent to and what each is sent: for every line, the suppliers that supply its item (the item's own, else its manufacturer's, else its sub group's, else its main group's, see
-/// <see cref="SupplierResolution"/>), grouped by supplier; merged with what has been saved, so that the person can leave items out, give a supplier its own words, and see what has been sent.
+/// Works out who an RFQ can be sent to and what each is sent: for every line, the suppliers that supply its item (the item's own manufacturers that can be written to, with the suppliers the item names,
+/// else the ones that deal in its manufacturers; only when that leaves nobody its sub group's, else its main group's, see <see cref="SupplierResolution"/>), grouped by supplier; merged with what has been saved, so that the person can leave items out, give a supplier its own words, and see what has been sent.
 /// </summary>
 internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver resolver, BranchReach reach, ICallerSecurity caller, TimeProvider time)
 {
@@ -97,8 +97,8 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
                 Recipients(row.Email, contacts.Where(contact => contact.SupplierId == row.Id).Select(contact => contact.Email))));
     }
 
-    /// <summary>The addresses an enquiry goes to: the supplier's own first, then its contacts', each once and each a real address.</summary>
-    private static List<string> Recipients(string? own, IEnumerable<string?> contacts)
+    /// <summary>The addresses an enquiry goes to: the supplier's own first, then its contacts', each once and each a real address. Whether a supplier can be asked at all is whether there is one.</summary>
+    internal static List<string> Recipients(string? own, IEnumerable<string?> contacts)
     {
         var found = new List<string>();
         foreach (var address in new[] { own }.Concat(contacts))
@@ -219,7 +219,9 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
         var lines = new List<EnquiryLinePlan>();
         foreach (var line in shown)
         {
-            var basis = line.ItemId is { } itemId && context.Resolved.TryGetValue(itemId, out var resolution) && resolution.Suppliers.Any(found => found.Id == supplierId) ? resolution.Basis : null;
+            var basis = line.ItemId is { } itemId && context.Resolved.TryGetValue(itemId, out var resolution) && resolution.Suppliers.Any(found => found.Id == supplierId)
+                ? (resolution.ManufacturerSupplierIds.Contains(supplierId) ? ItemSupplierBasis.ManufacturerSelf : resolution.Basis)
+                : null;
             lines.Add(new EnquiryLinePlan(
                 line.Id,
                 context.NumberOf(line),

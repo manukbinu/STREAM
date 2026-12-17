@@ -11,6 +11,9 @@ export interface SupplierSummary {
   readonly taxNumber: string | null;
   readonly paymentScheduleId: number | null;
   readonly paymentSchedule: string | null;
+  /** The kind of supplier it is (a supplier category of the company), by its name alone; null for none. A manufacturer is a supplier of the Manufacturer category. */
+  readonly supplierCategoryId: number | null;
+  readonly supplierCategory: string | null;
   readonly branchId: number;
   readonly branchName: string;
   readonly isActive: boolean;
@@ -35,8 +38,10 @@ export interface BankAccount {
   readonly isDefault: boolean;
 }
 
-/** A supplier with everything that belongs to it. */
-/** A manufacturer, or a main group or sub group of the product groups (named by its number and description), as the Supplies tab offers it, or as a supplier already has it. Procurement keeps them. */
+/**
+ * A manufacturer (a supplier of the Manufacturer category, named "ID · name"), or a main group or sub group of the product groups (named by its number and description), as the Supplies
+ * tab offers it, or as a supplier already has it. Procurement keeps the groups.
+ */
 export interface SupplyChoice {
   readonly id: number;
   readonly name: string;
@@ -54,6 +59,19 @@ export interface SupplierItem {
   readonly approvals: readonly ApprovalDetail[];
 }
 
+/**
+ * An item that lists a manufacturer (a supplier of the Manufacturer category) among its own manufacturers, with the part number that item's line for the manufacturer gives. It is
+ * what the manufacturer's Supplies tab says it makes; it is read from the items and never written from here (the lines are added and changed in the Item window, on its
+ * Manufacturer part numbers tab).
+ */
+export interface SupplierMadeItem {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+  readonly isActive: boolean;
+  readonly partNumber: string | null;
+}
+
 /** An item the Supplies tab can add, found by searching for its ID, its name or its part number. */
 export interface ItemChoice {
   readonly id: number;
@@ -61,6 +79,7 @@ export interface ItemChoice {
   readonly name: string;
 }
 
+/** A supplier with everything that belongs to it. */
 export interface SupplierDetail {
   readonly id: number;
   readonly code: string;
@@ -78,6 +97,10 @@ export interface SupplierDetail {
   /** The kind of supplier it is (a supplier category of the company), or null; `supplierCategory` is "code · name". */
   readonly supplierCategoryId?: number | null;
   readonly supplierCategory?: string | null;
+  /** Whether its category is Manufacturer: a manufacturer is a supplier of that category, and nothing else tells it from any other supplier. */
+  readonly isManufacturer: boolean;
+  /** The other names a manufacturer goes by (how a customer's RFQ text finds it); none for a supplier that is not a manufacturer. */
+  readonly aliases: readonly string[];
   readonly location: string | null;
   readonly poBox: string | null;
   readonly mobile: string | null;
@@ -91,12 +114,17 @@ export interface SupplierDetail {
   readonly terms: readonly TermsText[];
   readonly contacts: readonly ContactRow[];
   readonly documents: readonly DocumentRow[];
-  /** The manufacturers and the product groups (main groups and sub groups) the supplier deals in, which Procurement keeps. */
+  /**
+   * The manufacturers (other suppliers, of the Manufacturer category) and the product groups (main groups and sub groups, which Procurement keeps) the supplier deals in. For a
+   * manufacturer the manufacturers are the OTHER makes it also deals in: its own make needs no entry, and the supplier itself is never among them.
+   */
   readonly manufacturerIds: readonly number[];
   readonly productGroupIds: readonly number[];
-  /** The same, by name, whether or not each is still offered: one a supplier deals in is switched off, never deleted. */
+  /** The same, by name (a manufacturer by "ID · name"), whether or not each is still offered: one a supplier deals in is switched off, never deleted. */
   readonly manufacturers: readonly SupplyChoice[];
   readonly productGroups: readonly SupplyChoice[];
+  /** For a manufacturer, the items that list it as one of their manufacturers, by item ID: read-only, and none for a supplier that is not a manufacturer. */
+  readonly madeItems: readonly SupplierMadeItem[];
   /** The items the supplier is named for: the same list as the suppliers named in each item's own window, read from this side. */
   readonly itemIds: readonly number[];
   readonly items: readonly SupplierItem[];
@@ -148,6 +176,11 @@ export interface SupplierInput {
   readonly manufacturerIds?: readonly number[];
   readonly productGroupIds?: readonly number[];
   /**
+   * The other names of a manufacturer: the whole list (an empty one takes them all away). Null leaves them as they are, and is what a supplier whose category is not Manufacturer
+   * sends: the server refuses names for a supplier whose category is not Manufacturer.
+   */
+  readonly aliases?: readonly string[] | null;
+  /**
    * The items the supplier is named for: the whole list, which is the items' own (it changes what those items are asked of). Left out, the server keeps it; the form leaves it
    * out for a person who may not change items, because the server refuses a change to it.
    */
@@ -192,6 +225,7 @@ export interface SupplierImportResult {
   /** Rows that cannot be loaded. */
   readonly rowsRefused: number;
   readonly suppliers: ImportCount;
+  /** The manufacturers added: suppliers of the Manufacturer category, whose ID is the manufacturer's number. */
   readonly manufacturers: ImportCount;
   readonly items: ImportCount;
   /** Which supplier is named for which item. */

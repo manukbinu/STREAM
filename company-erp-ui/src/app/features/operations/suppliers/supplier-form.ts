@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, signal } from '@angula
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CountryDirectory, CurrencyRates, EmirateDirectory, ManufacturerSearch } from '@erp/core';
-import { requiredText, saveRecord, textOrNull, trimmed } from '@erp/core/records';
+import { OTHER_NAMES_MESSAGES, namesFromText, otherNames, requiredText, saveRecord, textFromNames, textOrNull, trimmed } from '@erp/core/records';
 import {
   Alert,
   DatePicker,
@@ -23,6 +23,7 @@ import {
   injectRecordModal,
   localDate,
   type FormSaveResult,
+  type MultiSelectSearch,
   type SelectOption,
 } from '@erp/ui';
 import { catchError, combineLatest, debounceTime, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
@@ -35,9 +36,10 @@ import { injectRecordPicture } from '../record-parts/record-picture';
 import { RecordTerms } from '../record-parts/record-terms';
 import type { ContactRow, DocumentRow } from '../record-parts/record-rows';
 import { BankAccounts } from './bank-accounts';
-import type { BankAccount, SupplierDetail, SupplierDuplicate, SupplierInput, SupplierItem, SupplyChoice } from './supplier-models';
+import type { BankAccount, SupplierDetail, SupplierDuplicate, SupplierInput, SupplierItem, SupplierMadeItem, SupplyChoice } from './supplier-models';
 import { NAME_ITEMS_PERMISSION, SupplierItems } from './supplier-items';
-import { SuppliersApi } from './suppliers-api';
+import { SupplierMadeItems } from './supplier-made-items';
+import { SuppliersApi, type CategoryChoice } from './suppliers-api';
 
 /** Letters, digits, hyphens and underscores: what a supplier ID may be, as the server judges it. */
 const SUPPLIER_ID = /^[A-Za-z0-9_-]+$/;
@@ -46,7 +48,7 @@ const EMIRATES = 'AE';
 const TYPING_PAUSE_MS = 400;
 
 /** The fields of the two tabs that have fields, for marking a tab when one of them is wrong. */
-const DETAIL_FIELDS = ['taxNumber', 'tradeLicenceNumber', 'countryCode', 'emirateCode', 'paymentScheduleId'] as const;
+const DETAIL_FIELDS = ['taxNumber', 'tradeLicenceNumber', 'countryCode', 'emirateCode', 'paymentScheduleId', 'aliases'] as const;
 const CONTACT_FIELDS = ['location', 'poBox', 'mobile', 'phone', 'email', 'website', 'fax', 'address'] as const;
 
 /** The two lists of the Supplies tab, for marking the tab when the server refuses one of them. */
@@ -67,8 +69,12 @@ function offeredAndHeld(offered: readonly SupplyChoice[], held: readonly SupplyC
 const TABLES = ['bankAccounts', 'termIds', 'contacts', 'documents', 'pictureFileId', 'itemIds'] as const;
 
 /**
- * A supplier: its ID, name, status and the date it is active from above seven tabs, the last of which says which manufacturers and product
- * groups it deals in, and which items it is named for. The currency and its rate are shown from the country and are not saved with the supplier.
+ * A supplier: its ID, name, status, category and the date it is active from above seven tabs, the last of which says which manufacturers and product groups it deals in, and which
+ * items it is named for. The currency and its rate are shown from the country and are not saved with the supplier.
+ *
+ * A manufacturer is a supplier whose category is Manufacturer (the options of the categories say which that is), and the window follows the category as the person chooses it: a
+ * manufacturer has an "Other names" box (how a customer's RFQ text finds it), and its dropdown of manufacturers is "Other manufacturers it also deals in", which never offers the
+ * supplier itself because it sells its own make directly. Once saved, a manufacturer also shows the items it makes, read-only.
  */
 @Component({
   selector: 'erp-supplier-form',
@@ -88,6 +94,7 @@ const TABLES = ['bankAccounts', 'termIds', 'contacts', 'documents', 'pictureFile
     Select,
     RecordTerms,
     SupplierItems,
+    SupplierMadeItems,
     Switch,
     Tab,
     TabContent,
@@ -95,6 +102,7 @@ const TABLES = ['bankAccounts', 'termIds', 'contacts', 'documents', 'pictureFile
     TextInput,
     Textarea,
   ],
+  providers: [OTHER_NAMES_MESSAGES],
   templateUrl: './supplier-form.html',
   styleUrl: './supplier-form.scss',
 })
@@ -105,11 +113,18 @@ export class SupplierForm {
   private readonly rates = inject(CurrencyRates);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly emirates = inject(EmirateDirectory);
-  /** What "Manufacturers it deals in" asks as the person types: the options of its list are whatever the server answers. */
-  protected readonly findManufacturers = inject(ManufacturerSearch).selectSearch;
+  private readonly manufacturerSearch = inject(ManufacturerSearch);
   protected readonly context = injectRecordModal<SupplierDetail, SupplierDetail>();
 
   protected readonly record = this.context.record;
+  /** The supplier's own id, once it is saved. A manufacturer sells its own make directly, so it is never offered as one of the manufacturers it deals in. */
+  private readonly ownId = this.record?.id ?? null;
+  /**
+   * What the list of manufacturers asks as the person types: the options are whatever the server answers, less the supplier itself (the server answers for every manufacturer, this
+   * one among them, and refuses it as one of its own makes).
+   */
+  protected readonly findManufacturers: MultiSelectSearch<number> = (term) =>
+    this.manufacturerSearch.selectSearch(term).pipe(map((options) => options.filter((option) => option.value !== this.ownId)));
   protected readonly viewing = this.context.mode === 'view';
   protected readonly canEdit = computed(() => this.permissions.can(OPERATIONS_PERMISSIONS.supplier.edit));
   protected readonly successMessage = this.context.mode === 'create' ? 'Supplier added.' : 'Supplier saved.';
@@ -142,6 +157,8 @@ export class SupplierForm {
     termIds: new FormControl<readonly number[]>([], { nonNullable: true }),
     contacts: new FormControl<readonly ContactRow[]>([], { nonNullable: true }),
     documents: new FormControl<readonly DocumentRow[]>([], { nonNullable: true }),
+    /** The other names of a manufacturer, one to a line. The box is there, and the control counts, only while the category is Manufacturer. */
+    aliases: new FormControl('', { nonNullable: true, validators: [otherNames] }),
     manufacturerIds: new FormControl<readonly number[]>([], { nonNullable: true }),
     productGroupIds: new FormControl<readonly number[]>([], { nonNullable: true }),
     /** The items the supplier is named for, with their ID and name, which is what the table shows. Saved as their ids. */
@@ -150,6 +167,7 @@ export class SupplierForm {
 
   private readonly isActive = toSignal(this.form.controls.isActive.valueChanges);
   private readonly countryCode = toSignal(this.form.controls.countryCode.valueChanges);
+  private readonly categoryChanged = toSignal(this.form.controls.supplierCategoryId.valueChanges);
   private readonly bankChanged = toSignal(this.form.controls.bankAccounts.valueChanges);
   private readonly termsChanged = toSignal(this.form.controls.termIds.valueChanges);
   private readonly contactsChanged = toSignal(this.form.controls.contacts.valueChanges);
@@ -165,6 +183,22 @@ export class SupplierForm {
     return changed === undefined ? this.form.controls.countryCode.value : changed;
   });
   protected readonly inEmirates = computed(() => this.country() === EMIRATES);
+  /** The category chosen now: the one the person has picked, or else the one the supplier has. */
+  private readonly categoryId = computed(() => {
+    const changed = this.categoryChanged();
+    return changed === undefined ? this.form.controls.supplierCategoryId.value : changed;
+  });
+  /** Whether the supplier is a manufacturer: whether the category chosen is the Manufacturer one, as the options of the categories say. */
+  protected readonly isManufacturer = computed(() => this.isManufacturerCategoryId(this.categoryId()));
+  /** What the list of manufacturers is called: a manufacturer sells its own make directly, so for one it holds the other makes it also deals in. */
+  protected readonly manufacturersLabel = computed(() => (this.isManufacturer() ? 'Other manufacturers it also deals in' : 'Manufacturers it deals in'));
+  protected readonly manufacturersHint = computed(() =>
+    this.isManufacturer()
+      ? 'Optional: its own make needs no entry. Open the list and search by ID, name or other name.'
+      : 'Open the list and search by ID, name or other name.',
+  );
+  /** What the manufacturer makes is read from the items that list it, so it is shown for a supplier that has been saved as one, and not while it is being added. */
+  protected readonly showsMadeItems = computed(() => this.record !== null && this.isManufacturer());
   protected readonly bankAccounts = computed(() => this.bankChanged() ?? this.form.controls.bankAccounts.value);
   protected readonly termIds = computed(() => this.termsChanged() ?? this.form.controls.termIds.value);
   protected readonly contacts = computed(() => this.contactsChanged() ?? this.form.controls.contacts.value);
@@ -174,7 +208,7 @@ export class SupplierForm {
   protected readonly canNameItems = computed(() => this.permissions.can(NAME_ITEMS_PERMISSION));
   protected readonly itemsDescription = computed(() => {
     const said =
-      "The same list as the suppliers named in each item's window. An item that names suppliers is asked of those suppliers only. What this supplier is approved for on each item is shown here and changed in the item's window.";
+      "The same list as the suppliers named in each item's window. An item that names suppliers is asked of those suppliers, and of its own manufacturers that have an email address. What this supplier is approved for on each item is shown here and changed in the item's window.";
     return this.viewing || this.canNameItems() ? said : `${said} You may not change it: that takes the right to change items.`;
   });
   /** How many manufacturers, product groups and items the supplier deals in or is named for, for the tab's badge. */
@@ -204,10 +238,14 @@ export class SupplierForm {
   protected readonly countryOptions = computed(() => this.countries.options(this.record?.countryCode ?? null));
   protected readonly documentTypes = toSignal(this.api.documentTypes().pipe(catchError(() => of([]))), { initialValue: [] });
   protected readonly offeredTerms = toSignal(this.api.terms().pipe(catchError(() => of([]))), { initialValue: [] });
-  private readonly categories = toSignal(this.api.supplierCategories().pipe(catchError(() => of([]))), { initialValue: [] });
+  private readonly categories = toSignal(this.api.supplierCategories().pipe(catchError(() => of<readonly CategoryChoice[]>([]))), { initialValue: [] as readonly CategoryChoice[] });
   private readonly schedules = toSignal(this.api.paymentSchedules().pipe(catchError(() => of([]))), { initialValue: [] });
   /** What the manufacturers the supplier already deals in are called, as the server wrote them ("ID · name"): the chips are drawn from this, with nothing asked. */
-  protected readonly heldManufacturers: readonly SelectOption<number>[] = (this.record?.manufacturers ?? []).map((choice) => ({ value: choice.id, label: choice.name }));
+  protected readonly heldManufacturers: readonly SelectOption<number>[] = (this.record?.manufacturers ?? [])
+    .filter((choice) => choice.id !== this.ownId)
+    .map((choice) => ({ value: choice.id, label: choice.name }));
+  /** What the manufacturer makes, as the server read it from the items. */
+  protected readonly madeItems: readonly SupplierMadeItem[] = this.record?.madeItems ?? [];
   // Null until it has come. What the supplier already deals in is named from its own record meanwhile, so a bare number is never shown.
   private readonly productGroups = toSignal(
     this.api.productGroups().pipe(catchError(() => of([]))),
@@ -275,6 +313,17 @@ export class SupplierForm {
       reason.updateValueAndValidity();
     });
 
+    // The other names are a manufacturer's: the box is there only while the category is Manufacturer, and only then does it count. A box that is not there is switched off, so that
+    // names typed before the category was changed cannot stop a save that the person cannot see the reason for.
+    effect(() => {
+      const aliases = this.form.controls.aliases;
+      if (this.isManufacturer()) {
+        aliases.enable({ emitEvent: false });
+      } else {
+        aliases.disable({ emitEvent: false });
+      }
+    });
+
     if (this.record !== null) {
       const record = this.record;
       this.form.patchValue({
@@ -289,6 +338,7 @@ export class SupplierForm {
         emirateCode: record.emirateCode,
         paymentScheduleId: record.paymentScheduleId,
         supplierCategoryId: record.supplierCategoryId ?? null,
+        aliases: textFromNames(record.aliases),
         location: record.location ?? '',
         poBox: record.poBox ?? '',
         mobile: record.mobile ?? '',
@@ -302,7 +352,8 @@ export class SupplierForm {
         termIds: record.terms.map((terms) => terms.id),
         contacts: record.contacts,
         documents: record.documents,
-        manufacturerIds: record.manufacturerIds,
+        // A manufacturer's own make needs no entry, so the supplier itself is never among the makes it deals in.
+        manufacturerIds: record.manufacturerIds.filter((id) => id !== this.ownId),
         productGroupIds: record.productGroupIds,
         items: record.items,
       });
@@ -372,6 +423,24 @@ export class SupplierForm {
       });
   }
 
+  /**
+   * Whether a category is the Manufacturer one. The options of the categories say which it is; one that is not among them (the supplier's own category, if it has been switched off)
+   * is known from the record, which also says it before the options have come.
+   */
+  private isManufacturerCategoryId(id: number | null): boolean {
+    if (id === null) {
+      return false;
+    }
+
+    const offered = this.categories().find((category) => category.id === id);
+    if (offered !== undefined) {
+      return offered.isManufacturer === true;
+    }
+
+    const held = this.record;
+    return held !== null && held.supplierCategoryId === id && held.isManufacturer === true;
+  }
+
   private anyWrong(fields: readonly (keyof typeof this.form.controls)[]): boolean {
     this.formEvents();
     return fields.some((name) => this.form.controls[name].touched && this.form.controls[name].invalid);
@@ -421,6 +490,9 @@ export class SupplierForm {
       // Both lists are always sent: left out, the server keeps the ones it has, and an empty one takes them all away.
       manufacturerIds: value.manufacturerIds,
       productGroupIds: value.productGroupIds,
+      // The other names are a manufacturer's, so they are sent, whole, only while the category is Manufacturer. For any other supplier they are none (left as they are): the box is not
+      // there, and the server refuses names for a supplier that is not a manufacturer.
+      aliases: this.isManufacturerCategoryId(value.supplierCategoryId) ? namesFromText(value.aliases) : null,
       // The items are the items' own list, so a person who may not change items leaves it out (the server keeps it, and refuses a change to it).
       ...(this.canNameItems() ? { itemIds: value.items.map((item) => item.id) } : {}),
     };
@@ -428,6 +500,12 @@ export class SupplierForm {
     const record = this.record;
     const result = await saveRecord(record === null ? this.api.create(input) : this.api.update(record.id, { ...input, version: record.version }), {
       'supplier.code_taken': 'code',
+      // What the server says of a manufacturer's lists and other names goes beside them. (A supplier that is named as a manufacturer anywhere cannot be deleted or change its category
+      // away from Manufacturer: `supplier.used_as_manufacturer` has no field, and is said above the form in the server's own words.)
+      'supplier.manufacturer_itself': 'manufacturerIds',
+      'supplier.manufacturer_unavailable': 'manufacturerIds',
+      'supplier.aliases_need_manufacturer': 'aliases',
+      'supplier.alias_taken': 'aliases',
     });
     return sayAboveTheForm(result, TABLES);
   };

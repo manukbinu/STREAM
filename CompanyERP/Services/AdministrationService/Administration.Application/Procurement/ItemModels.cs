@@ -55,11 +55,32 @@ public sealed record ItemManufacturerDetail(
     string? AssemblyNumber);
 
 /// <summary>
-/// The suppliers an enquiry for an item goes to, and where they were found: <c>item</c> (the item names them), <c>manufacturer</c> (the item names none, so the ones that deal
-/// in its manufacturer), <c>sub_group</c> (nor does its manufacturer, so the ones that deal in its sub group), <c>main_group</c> (nor does its sub group, so the ones that deal in its
-/// main group), or null when nobody was found.
+/// The suppliers an enquiry for an item goes to, and where they were found: <c>item</c> (the item names them), <c>manufacturer</c> (the item names none, so the ones that deal in its manufacturers),
+/// <c>manufacturer_self</c> (nor do any deal in them, so only the item's own manufacturers, which sell their own make), <c>sub_group</c> (nor can any of those be asked, so the ones that deal in its
+/// sub group), <c>main_group</c> (nor does its sub group, so the ones that deal in its main group), or null when nobody was found. The item's own manufacturers that can be written to are asked beside the
+/// first two levels; <c>ManufacturerSupplierIds</c> says which of <c>Suppliers</c> they are (ids only: whoever may ask for this sees a supplier by its ID alone).
 /// </summary>
-public sealed record ItemSupplierResolution(string? Basis, IReadOnlyList<ItemSupplierDetail> Suppliers);
+public sealed record ItemSupplierResolution(string? Basis, IReadOnlyList<ItemSupplierDetail> Suppliers, IReadOnlyList<long> ManufacturerSupplierIds);
+
+/// <summary>The words by which an answer says where the suppliers of an item were found (<see cref="ItemSupplierResolution.Basis"/>, and the basis of a supplier on an RFQ's enquiry plan).</summary>
+internal static class ItemSupplierBasis
+{
+    public const string Item = "item";
+    public const string Manufacturer = "manufacturer";
+    public const string ManufacturerSelf = "manufacturer_self";
+    public const string SubGroup = "sub_group";
+    public const string MainGroup = "main_group";
+
+    public static string? Wire(SupplyBasis? basis) => basis switch
+    {
+        SupplyBasis.Item => Item,
+        SupplyBasis.Manufacturer => Manufacturer,
+        SupplyBasis.ManufacturerSelf => ManufacturerSelf,
+        SupplyBasis.SubGroup => SubGroup,
+        SupplyBasis.MainGroup => MainGroup,
+        _ => null,
+    };
+}
 
 /// <summary>An item with everything that belongs to it.</summary>
 public sealed record ItemDetail(
@@ -188,7 +209,10 @@ public sealed record GetNextItemCodeQuery : IQuery<NextItemCode>;
 
 public sealed record GetItemSuppliersQuery(long Id) : IQuery<ItemSupplierResolution>;
 
-/// <summary>The manufacturers a supplier deals in, for the item window to choose what the supplier is approved for. The supplier is named by the ID the caller already has, never shown.</summary>
+/// <summary>
+/// The manufacturers a supplier deals in, for the item window to choose what the supplier is approved for: the makes it lists and, when the supplier is itself a manufacturer, its own. The supplier
+/// is named by the ID the caller already has, never shown.
+/// </summary>
 public sealed record ListSupplierManufacturersQuery(long SupplierId) : IQuery<IReadOnlyList<ManufacturerOption>>;
 
 public sealed record CreateItemCommand : ItemInput, ICommand<ItemDetail>

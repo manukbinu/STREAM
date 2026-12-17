@@ -179,13 +179,14 @@ internal sealed class GetItemSuppliersHandler(IAdministrationDb db, SupplierReso
         }
 
         var resolved = await resolver.ResolveAsync([query.Id], cancellationToken);
-        return resolved.TryGetValue(query.Id, out var found) ? found : new ItemSupplierResolution(null, []);
+        return resolved.TryGetValue(query.Id, out var found) ? found : new ItemSupplierResolution(null, [], []);
     }
 }
 
 /// <summary>
-/// The manufacturers a supplier deals in, for the item window to say what the supplier is approved for. The supplier is one the person names by the ID they have; nothing about it is shown
-/// but the manufacturers, which are the company's own list. A supplier the person may not see is not found.
+/// The manufacturers a supplier deals in, for the item window to say what the supplier is approved for: the makes it lists, and, when the supplier is itself a manufacturer, itself first (it sells its own
+/// make, which its list never holds). The supplier is one the person names by the ID they have; nothing about it is shown but the manufacturers, which are the company's own list. A supplier the person may
+/// not see is not found.
 /// </summary>
 internal sealed class ListSupplierManufacturersHandler(IAdministrationDb db, BranchReach reach) : IHandler<ListSupplierManufacturersQuery, IReadOnlyList<ManufacturerOption>>
 {
@@ -198,11 +199,17 @@ internal sealed class ListSupplierManufacturersHandler(IAdministrationDb db, Bra
         }
 
         var dealt = db.SupplierManufacturers.Where(link => link.SupplierId == id).Select(link => link.ManufacturerId);
-        return await db.Manufacturers.AsNoTracking()
-            .Where(maker => dealt.Contains(maker.Id))
+        var listed = await Manufacturers.Query(db).AsNoTracking()
+            .Where(maker => dealt.Contains(maker.Id) && maker.Id != id)
             .OrderBy(maker => maker.NormalizedName).ThenBy(maker => maker.Id)
             .Select(maker => new ManufacturerOption(maker.Id, maker.Code, maker.Name, maker.CountryCode))
             .ToListAsync(cancellationToken);
+
+        var itself = await Manufacturers.Query(db).AsNoTracking()
+            .Where(maker => maker.Id == id)
+            .Select(maker => new ManufacturerOption(maker.Id, maker.Code, maker.Name, maker.CountryCode))
+            .FirstOrDefaultAsync(cancellationToken);
+        return itself is null ? listed : [itself, .. listed];
     }
 }
 

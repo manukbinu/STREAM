@@ -58,8 +58,12 @@ export interface RfqSummary {
   readonly version: number;
 }
 
-/** Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer, else through its sub group, else through its main group. */
-export type SupplyBasis = 'item' | 'manufacturer' | 'sub_group' | 'main_group';
+/**
+ * Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer (the suppliers that deal in it), else through its sub group, else through
+ * its main group; or, when nobody else is named, the item's own manufacturers (`manufacturer_self`: a manufacturer is a supplier of the Manufacturer category, and it is asked once it
+ * has an email address).
+ */
+export type SupplyBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'sub_group' | 'main_group';
 
 /** A supplier, by its ID and nothing else: whoever works with RFQs sees a supplier only so, never by its name, e-mail or phone. */
 export interface SupplierId {
@@ -71,12 +75,15 @@ export interface SupplierId {
 export interface SupplierResolution {
   readonly basis: SupplyBasis | null;
   readonly suppliers: readonly SupplierId[];
+  /** Which of `suppliers` are the item's own manufacturers (they are asked beside the suppliers the item names), by id. The screens do not use it. */
+  readonly manufacturerSupplierIds?: readonly number[];
 }
 
 /** What is said of where the suppliers were found, as a short phrase that goes after a dash: "Asked of: SED-S001 — through the item's manufacturer". */
 export const BASIS_WORDS: Readonly<Record<SupplyBasis, string>> = {
   item: 'named on the item',
   manufacturer: "through the item's manufacturer",
+  manufacturer_self: "the item's own manufacturer",
   sub_group: "through the item's sub group",
   main_group: "through the item's main group",
 };
@@ -85,6 +92,7 @@ export const BASIS_WORDS: Readonly<Record<SupplyBasis, string>> = {
 export const BASIS_TITLES: Readonly<Record<SupplyBasis, string>> = {
   item: 'Suppliers named on the item',
   manufacturer: "Suppliers found through the item's manufacturer",
+  manufacturer_self: "The item's own manufacturers",
   sub_group: "Suppliers found through the item's sub group",
   main_group: "Suppliers found through the item's main group",
 };
@@ -123,7 +131,7 @@ export interface RfqLineDetail {
   readonly details: readonly LineDetail[];
   /** The suppliers asked about the line's item, by their IDs. Null when the line has no item. */
   readonly suppliers: SupplierResolution | null;
-  /** Only for a line that has no item: the company's manufacturer that goes by the name the line gives (its own name or another name of it); null when none does. */
+  /** Only for a line that has no item: the company's manufacturer (a supplier of the Manufacturer category) that goes by the name the line gives (its own name or another name of it); null when none does. */
   readonly manufacturerId?: number | null;
 }
 

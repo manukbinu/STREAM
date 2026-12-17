@@ -19,7 +19,6 @@ public sealed class RfqImportsTests(PlatformFixture platform)
     private const string Uploads = "/api/v1/operations/rfq-files";
     private const string Customers = "/api/v1/operations/customers";
     private const string Units = "/api/v1/procurement/units-of-measure";
-    private const string Manufacturers = "/api/v1/procurement/manufacturers";
     private const string Items = "/api/v1/procurement/items";
 
     private static string[] Records(string page) => [$"{page}.view", $"{page}.create", $"{page}.edit", $"{page}.delete", $"{page}.restore"];
@@ -29,7 +28,7 @@ public sealed class RfqImportsTests(PlatformFixture platform)
         .. Records(PermissionCodes.Operations.Activity.Rfqs.Rfq.Page),
         .. Records(PermissionCodes.Operations.Basic.Customers.Customer.Page),
         .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
-        .. Records(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
+        .. MakerKit.Rights(),
         .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
     ];
 
@@ -168,9 +167,9 @@ public sealed class RfqImportsTests(PlatformFixture platform)
     {
         var world = await SetUpAsync();
         var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each", aliases = new[] { "Pieces" } });
-        var acme = await CreateAsync(world, Manufacturers, new { name = "ACME FITTINGS LTD" });
+        var acme = await MakerKit.MakeAsync(world.Person, world.Company, world.Branch, "ACME FITTINGS LTD");
         var byNumber = await CreateAsync(world, Items, new { code = "ITM-1", name = "Valve", unitId = unit.Id(), customerCodes = new[] { new { customerId = world.Customer, materialNumber = "500000000101" } } });
-        var other = await CreateAsync(world, Manufacturers, new { name = "OTHER MAKER LTD" });
+        var other = await MakerKit.MakeAsync(world.Person, world.Company, world.Branch, "OTHER MAKER LTD");
         // An item may have several manufacturers: the line names one of them (the second), and that is enough.
         var byMaker = await CreateAsync(world, Items, new { code = "ITM-2", name = "Breather", unitId = unit.Id(), manufacturers = new[] { new { manufacturerId = other.Id(), partNumber = "OTHER-1" }, new { manufacturerId = acme.Id(), partNumber = "af-br" } } });
 
@@ -237,8 +236,8 @@ public sealed class RfqImportsTests(PlatformFixture platform)
     {
         var world = await SetUpAsync();
         await CreateAsync(world, Units, new { code = "EA", name = "Each" });
-        var acme = await CreateAsync(world, Manufacturers, new { name = "ACME FITTINGS LTD" });
-        var other = await CreateAsync(world, Manufacturers, new { name = "OTHER MAKER LTD" });
+        var acme = await MakerKit.MakeAsync(world.Person, world.Company, world.Branch, "ACME FITTINGS LTD");
+        var other = await MakerKit.MakeAsync(world.Person, world.Company, world.Branch, "OTHER MAKER LTD");
         await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", manufacturers = new[] { new { manufacturerId = acme.Id(), partNumber = "AF-1" }, new { manufacturerId = other.Id(), partNumber = "OM-9" } } });
         await CreateAsync(world, Items, new { code = "ITM-2", name = "Valve", manufacturers = new[] { new { manufacturerId = acme.Id(), partNumber = "BF-2" } } });
 

@@ -54,6 +54,15 @@
             <erp-text-input label="Currency" [formControl]="currency" readonly />
             <erp-text-input label="Current rate" [formControl]="currentRate" readonly />
             <erp-select label="Payment schedule" formControlName="paymentScheduleId" [options]="scheduleOptions()" clearable [readonly]="viewing" />
+            @if (isManufacturer()) {
+              <erp-textarea
+                label="Other names"
+                formControlName="aliases"
+                [rows]="3"
+                hint="The other names this manufacturer goes by, one on each line: a customer's RFQ finds it by them."
+                erpFormSpan="full"
+              />
+            }
           </erp-form-grid>
         </ng-container>
       </ng-template>
@@ -118,13 +127,13 @@
         <ng-container [formGroup]="form">
           <erp-form-section
             heading="What this supplier deals in"
-            description="An enquiry for an item goes to the suppliers named on the item; if none, to the ones that deal in its manufacturer; if none, to the ones that deal in its sub group; if none, to the ones that deal in its main group."
+            description="An enquiry for an item goes to the item's own manufacturers that have an email address and to the suppliers named on the item; if it names none, to the ones that deal in its manufacturers; only if that leaves nobody, to the ones that deal in its sub group, then in its main group."
             columns="1"
           >
             <erp-multi-select
-              label="Manufacturers it deals in"
+              [label]="manufacturersLabel()"
               formControlName="manufacturerIds"
-              hint="Open the list and search by ID, name or other name."
+              [hint]="manufacturersHint()"
               [search]="findManufacturers"
               [chosenOptions]="heldManufacturers"
             />
@@ -136,6 +145,16 @@
             />
           </erp-form-section>
         </ng-container>
+
+        @if (showsMadeItems()) {
+          <erp-form-section
+            heading="Items it makes"
+            description="The items that list this manufacturer. They are added and changed in the item's window, on its Manufacturer part numbers tab."
+            columns="1"
+          >
+            <erp-supplier-made-items [items]="madeItems" />
+          </erp-form-section>
+        }
 
         <erp-form-section heading="Items it is named for" [description]="itemsDescription()" columns="1">
           <erp-supplier-items [items]="items()" [editable]="!viewing && canNameItems()" (itemsChange)="setItems($event)" />

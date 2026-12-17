@@ -180,7 +180,7 @@ The AI reader (ADR 0051) exists only where a key is set. Set it as a secret, nev
 | `RfqAi:LeaseMinutes` | `10` | How long a worker holds a reading before another may take it up (a reading is tried three times at most) |
 | `RfqAi:MaxTextCharacters` | `350000` | The most text of a workbook that is sent; a file with more is refused, never cut |
 | `RfqAi:MaxOutputTokens` | `32000` | The most the reader may answer with |
-| `Exports:MaxRows` | `10000` | How many rows a list may have to be printed or exported (ADR 0050); a list with more is refused, never cut. It was 5000 until the Manufacturer list passed that with an approved vendor list (5,700 manufacturers export as Excel in under a second and print as a PDF in two) |
+| `Exports:MaxRows` | `10000` | How many rows a list may have to be printed or exported (ADR 0050); a list with more is refused, never cut. It was 5000 until the Manufacturer list passed that with an approved vendor list (5,700 manufacturers export as Excel in under a second and print as a PDF in two); the manufacturers are now suppliers, so the Supplier list (about 8,000 rows with them) is what comes closest |
 
 To send real email from your machine:
 

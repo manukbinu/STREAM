@@ -4,6 +4,7 @@ using CompanyERP.Administration.Application.Settings;
 using CompanyERP.Administration.Domain.Countries;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Financial;
+using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.Administration.Domain.Themes;
 using CompanyERP.Common.Infrastructure.Persistence;
 using CompanyERP.SharedKernel.Identity;
@@ -23,11 +24,13 @@ public static partial class AdministrationDatabase
     /// <summary>
     /// Brings the schema up to date and seeds it: the look a new installation starts with (<see cref="SeedOrganizationLookAsync"/>), and for every company that has no
     /// financial year the one a new company starts with (<see cref="SeedFirstFinancialYearsAsync"/>). The test databases are not seeded (<paramref name="seedData"/>
-    /// false): what is in them is the tests' own, and a test that wants a year or a look makes it.
+    /// false): what is in them is the tests' own, and a test that wants a year or a look makes it. What the schema's own migrations leave to be made exact is made so in every database,
+    /// seeded or not (<see cref="NormalizeSupplierNamesAsync"/>).
     /// </summary>
     public static async Task MigrateAndSeedAsync(IServiceProvider services, ILogger logger, bool seedData = true, CancellationToken cancellationToken = default)
     {
         await DatabaseMigration.MigrateAsync<AdministrationDbContext>(services, DatabaseRoles.AdministrationApp, logger, cancellationToken);
+        await NormalizeSupplierNamesAsync(services, logger, cancellationToken);
         if (seedData)
         {
             await SeedOrganizationLookAsync(services, logger, cancellationToken);
@@ -38,6 +41,47 @@ public static partial class AdministrationDatabase
             await SeedSupplierCategoriesAsync(services, logger, cancellationToken);
         }
     }
+
+    /// <summary>
+    /// Makes the normalized name of every supplier what the application writes (<see cref="ProcurementText.Normalize"/>: tidied and upper-cased), for the suppliers whose stored value differs. The migration
+    /// that gave suppliers the column filled it in SQL, which is exact for plain letters and not for every accented one (the database and .NET capitalise a few differently), and a person finds a
+    /// manufacturer by exactly this text. It looks at every supplier, deleted ones too, in every company and branch, runs in the migrator's system scope, and changes nothing else: no stamp of who and
+    /// when, no entry in the activity log (it is not a change anybody made). Safe to run again; the second time it finds nothing.
+    /// </summary>
+    /// <returns>How many suppliers were given another normalized name.</returns>
+    public static async Task<int> NormalizeSupplierNamesAsync(IServiceProvider services, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.Migrator);
+        var db = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+
+        var every = db.Suppliers.IgnoreQueryFilters([ErpFilters.Company, ErpFilters.Branch, ErpFilters.SoftDelete]);
+        var stored = await every.AsNoTracking().Select(supplier => new { supplier.Id, supplier.Name, supplier.NormalizedName }).ToListAsync(cancellationToken);
+        var wrong = stored
+            .Select(supplier => (supplier.Id, Right: ProcurementText.Normalize(supplier.Name), supplier.NormalizedName))
+            .Where(supplier => !string.Equals(supplier.Right, supplier.NormalizedName, StringComparison.Ordinal))
+            .ToList();
+
+        foreach (var group in wrong.GroupBy(supplier => supplier.Right, StringComparer.Ordinal))
+        {
+            foreach (var batch in group.Select(supplier => supplier.Id).Chunk(1000))
+            {
+                var ids = batch.ToList();
+                var normalized = group.Key;
+                await every.Where(supplier => ids.Contains(supplier.Id)).ExecuteUpdateAsync(set => set.SetProperty(supplier => supplier.NormalizedName, normalized), cancellationToken);
+            }
+        }
+
+        if (wrong.Count > 0)
+        {
+            LogSupplierNamesNormalized(logger, wrong.Count);
+        }
+
+        return wrong.Count;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Made the normalized name of {Count} suppliers what the application writes.")]
+    private static partial void LogSupplierNamesNormalized(ILogger logger, int count);
 
     /// <summary>
     /// Gives a new installation its look, from the seed file (<c>Persistence/Seed/organization-look.json</c>, written from a running system by

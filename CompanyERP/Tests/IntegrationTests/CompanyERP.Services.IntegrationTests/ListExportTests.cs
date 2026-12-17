@@ -18,7 +18,6 @@ public sealed class ListExportTests(PlatformFixture platform)
 {
     private const string Units = "/api/v1/procurement/units-of-measure";
     private const string Groups = "/api/v1/procurement/product-groups";
-    private const string Makers = "/api/v1/procurement/manufacturers";
     private const string Items = "/api/v1/procurement/items";
     private const string Rfqs = "/api/v1/operations/rfqs";
     private const string Customers = "/api/v1/operations/customers";
@@ -33,14 +32,13 @@ public sealed class ListExportTests(PlatformFixture platform)
     [
         .. Everything(PermissionCodes.Procurement.Basic.Items.Item.Page),
         .. Everything(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
-        .. Everything(PermissionCodes.Procurement.Basic.Manufacturers.Manufacturer.Page),
         .. Everything(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
         .. Everything(PermissionCodes.Operations.Activity.Rfqs.Rfq.Page),
         .. Everything(PermissionCodes.Operations.Basic.Customers.Customer.Page),
         .. Everything(PermissionCodes.Operations.Basic.Suppliers.Supplier.Page),
     ];
 
-    private sealed record World(AdminPerson Person, long Company, long Branch, long Unit, long Sub, long Maker);
+    private sealed record World(AdminPerson Person, long Company, long Branch, long Unit, long Sub, long Maker, string MakerLabel);
 
     private async Task<World> SetUpAsync()
     {
@@ -48,12 +46,12 @@ public sealed class ListExportTests(PlatformFixture platform)
         var company = (await person.MakeCompanyAsync()).Id();
         person.UseCompany(company);
         var branch = (await person.MakeBranchAsync(company)).Id();
-        var world = new World(person, company, branch, 0, 0, 0);
+        var world = new World(person, company, branch, 0, 0, 0, string.Empty);
         var unit = await CreateAsync(world, Units, new { code = "EA", name = "Each", aliases = new[] { "Pieces", "PCS" } });
         var main = await CreateAsync(world, Groups, new { level = "main", number = "12", description = "Valves" });
         var sub = await CreateAsync(world, Groups, new { level = "sub", number = "1220", description = "Relief valves", parentId = main.Id() });
-        var maker = await CreateAsync(world, Makers, new { name = "COMEM", countryCode = "IT", aliases = new[] { "COMEM S.p.A." } });
-        return world with { Unit = unit.Id(), Sub = sub.Id(), Maker = maker.Id() };
+        var maker = await MakerKit.MakeAsync(person, company, branch, "COMEM", countryCode: "IT", aliases: ["COMEM S.p.A."]);
+        return world with { Unit = unit.Id(), Sub = sub.Id(), Maker = maker.Id(), MakerLabel = MakerKit.Label(maker) };
     }
 
     private static async Task<JsonElement> CreateAsync(World world, string url, object body)
@@ -118,7 +116,7 @@ public sealed class ListExportTests(PlatformFixture platform)
 
         headings.ShouldBe(["Item ID", "Name", "Main group", "Sub group", "Unit", "Manufacturers", "Part numbers", "Status"]);
         rows.Select(row => row[0]).ShouldBe([.. listed.Select(item => item.Text("code")!)], "the same rows in the same order as the list");
-        rows[0].ShouldBe(["ITM-0001", "Valve, relief", "12 — Valves", "1220 — Relief valves", "EA", "COMEM", "PN-ITM-0001", "Active"], "what the screen shows: the names, not the ids");
+        rows[0].ShouldBe(["ITM-0001", "Valve, relief", "12 — Valves", "1220 — Relief valves", "EA", world.MakerLabel, "PN-ITM-0001", "Active"], "what the screen shows: the names, not the ids; a manufacturer by its ID and its name");
         rows.Select(row => row[1]).ShouldNotContain("Gasket, flange", "the search of the screen is kept");
 
         var sheetText = string.Join('\n', (await LoadAsync("items.xlsx", Xlsx, bytes)).Sheets[0].Rows.SelectMany(row => row.Select(cell => cell.Text)));
@@ -132,9 +130,6 @@ public sealed class ListExportTests(PlatformFixture platform)
         var world = await SetUpAsync();
         await CreateAsync(world, Units, new { code = "M", name = "Metre", isActive = false });
         await CreateAsync(world, Groups, new { level = "main", number = "14", description = "Gaskets" });
-        await CreateAsync(world, Makers, new { name = "Expo Technologies", countryCode = "GB" });
-        await AdministrationDatabase.SeedEmiratesAsync(platform.Administration.Services, NullLogger.Instance, Ct);
-        await CreateAsync(world, Makers, new { name = "Gulf Valves", countryCode = "AE", emirateCode = "DXB" });
 
         var (units, _) = await GetFileAsync(world.Person, world, $"{Units}/export?format=xlsx&status=inactive");
         var unitTable = Table(await LoadAsync("u.xlsx", Xlsx, units), "Code");
@@ -146,32 +141,33 @@ public sealed class ListExportTests(PlatformFixture platform)
 
         var (groups, _) = await GetFileAsync(world.Person, world, $"{Groups}/export?format=xlsx&sortBy=number");
         Table(await LoadAsync("g.xlsx", Xlsx, groups), "Number").Rows.Select(row => (row[0], row[1])).ShouldBe([("12", "Valves"), ("1220", "Relief valves"), ("14", "Gaskets")]);
-
-        var (makers, _) = await GetFileAsync(world.Person, world, $"{Makers}/export?format=xlsx&sortBy=name");
-        var makerTable = Table(await LoadAsync("m.xlsx", Xlsx, makers), "Manufacturer ID");
-        makerTable.Headings.ShouldBe(["Manufacturer ID", "Name", "Country", "Emirate", "Other names", "Status"]);
-        makerTable.Rows.Select(row => (row[0], row[1], row[2], row[3], row[4])).ShouldBe(
-            [(string.Empty, "COMEM", "IT", string.Empty, "COMEM S.p.A."), (string.Empty, "Expo Technologies", "GB", string.Empty, string.Empty), (string.Empty, "Gulf Valves", "AE", "Dubai", string.Empty)],
-            "the emirate is said by its name, as the screen says it, and a manufacturer that has no ID has an empty first cell");
     }
 
     [Fact]
-    public async Task The_supplier_list_comes_out_with_its_status_and_country_filters_and_a_print_is_a_pdf()
+    public async Task The_supplier_list_comes_out_with_its_category_and_its_status_country_and_category_filters_and_a_print_is_a_pdf()
     {
         var world = await SetUpAsync();
         await CreateAsync(world, Suppliers, new { code = "SUP-001", name = "Gulf Valves LLC", countryCode = "AE", activeFrom = "2026-01-01", isActive = true });
         await CreateAsync(world, Suppliers, new { code = "SUP-002", name = "Roma Pumps SpA", countryCode = "IT", activeFrom = "2026-01-01", isActive = true });
+        var category = await MakerKit.CategoryAsync(world.Person, world.Company, world.Branch);
 
         var (all, response) = await GetFileAsync(world.Person, world, $"{Suppliers}/export?format=xlsx&sortBy=code");
         response.Content.Headers.ContentType?.MediaType.ShouldBe(Xlsx);
         var table = Table(await LoadAsync("s.xlsx", Xlsx, all), "ID");
-        table.Headings.ShouldBe(["ID", "Name", "Country", "TRN", "Mobile", "Payment schedule", "Branch", "Status"]);
-        table.Rows.Select(row => (row[0], row[1], row[2], row[7])).ShouldBe([("SUP-001", "Gulf Valves LLC", "AE", "Active"), ("SUP-002", "Roma Pumps SpA", "IT", "Active")]);
+        table.Headings.ShouldBe(["ID", "Name", "Category", "Country", "TRN", "Mobile", "Payment schedule", "Branch", "Status"]);
+        table.Rows.Select(row => (row[0], row[1], row[2], row[3], row[8])).ShouldBe(
+            [(world.MakerLabel.Split(" · ")[0], "COMEM", "Manufacturer", "IT", "Active"), ("SUP-001", "Gulf Valves LLC", string.Empty, "AE", "Active"), ("SUP-002", "Roma Pumps SpA", string.Empty, "IT", "Active")]);
 
-        var (italy, _) = await GetFileAsync(world.Person, world, $"{Suppliers}/export?format=xlsx&countryCode=IT");
-        Table(await LoadAsync("s.xlsx", Xlsx, italy), "ID").Rows.Select(row => row[0]).ShouldBe(["SUP-002"], "only the country the list was filtered by");
+        var (italy, _) = await GetFileAsync(world.Person, world, $"{Suppliers}/export?format=xlsx&countryCode=IT&sortBy=code");
+        Table(await LoadAsync("s.xlsx", Xlsx, italy), "ID").Rows.Select(row => row[0]).ShouldBe([world.MakerLabel.Split(" · ")[0], "SUP-002"], "only the country the list was filtered by");
 
-        var (printed, printResponse) = await GetFileAsync(world.Person, world, $"{Suppliers}/print");
+        // The category the list was filtered by is kept, and said in the notes.
+        var (makers, _) = await GetFileAsync(world.Person, world, $"{Suppliers}/export?format=xlsx&supplierCategoryId={category.ToString(CultureInfo.InvariantCulture)}");
+        var makerSheet = await LoadAsync("s.xlsx", Xlsx, makers);
+        Table(makerSheet, "ID").Rows.Select(row => (row[1], row[2])).ShouldBe([("COMEM", "Manufacturer")], "the manufacturers are the suppliers of the Manufacturer category");
+        string.Join('\n', makerSheet.Sheets[0].Rows.SelectMany(row => row.Select(cell => cell.Text))).ShouldContain("Filtered by category");
+
+        var (printed, printResponse) = await GetFileAsync(world.Person, world, $"{Suppliers}/print?supplierCategoryId={category.ToString(CultureInfo.InvariantCulture)}");
         printResponse.Content.Headers.ContentType?.MediaType.ShouldBe(Pdf);
         printed.Length.ShouldBeGreaterThan(0);
     }

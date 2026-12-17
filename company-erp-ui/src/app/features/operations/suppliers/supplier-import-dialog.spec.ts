@@ -237,7 +237,7 @@ describe('SupplierImportDialog', () => {
       const rows = [...dialog().querySelectorAll('tbody tr')].map((row) => [...row.querySelectorAll('th, td')].map((cell) => textOf(cell)));
       expect(rows).toEqual([
         ['Suppliers', '1,462', '0'],
-        ['Manufacturers', '5,679', '0'],
+        ['Manufacturers (suppliers of the Manufacturer category)', '5,679', '0'],
         ['Items', '30', '1,142'],
         ['Suppliers named for an item', '16,717', '0'],
         ['Manufacturers named for an item', '9,432', '0'],

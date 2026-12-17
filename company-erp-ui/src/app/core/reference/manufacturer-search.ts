@@ -4,10 +4,16 @@ import type { LookupOption, SelectOption } from '@erp/ui';
 import { forkJoin, map, of, type Observable } from 'rxjs';
 import { API_PREFIX } from '../http/api-paths';
 
-/** A manufacturer as `GET /api/v1/procurement/manufacturers/options` sends it. */
+/**
+ * A manufacturer as `GET /api/v1/procurement/manufacturers/options` sends it. A manufacturer is a supplier whose supplier category is Manufacturer: the endpoint answers only
+ * such suppliers (whichever branch keeps the record), and `id` is the supplier's own id.
+ */
 export interface ManufacturerChoice {
   readonly id: number;
-  /** Its ID, which is usually the customer's own number for it. A manufacturer need not have one. */
+  /**
+   * Its ID: the supplier's ID, which is usually the customer's own number for it. A manufacturer always has one now; a choice that somehow has none is still named by its name
+   * alone.
+   */
   readonly code: string | null;
   readonly name: string;
   readonly countryCode: string | null;
@@ -15,8 +21,8 @@ export interface ManufacturerChoice {
 
 /**
  * How a manufacturer is named to a person everywhere: "29010420 · NORTHWIND CONTROLS CORP.", or its name alone when it has no ID. The server writes the same label
- * wherever it names a manufacturer in one string, so what a record says and what a search offers read alike. Two manufacturers may share a name when both have an ID,
- * which is what the ID in front is for.
+ * wherever it names a manufacturer in one string, so what a record says and what a search offers read alike. Two manufacturers may go by one name, which is what the ID in
+ * front is for. (Every other supplier is shown by its ID alone wherever people work with items and RFQs; only a manufacturer is shown with its name.)
  */
 export const manufacturerLabel = (manufacturer: { readonly code?: string | null; readonly name: string }): string =>
   manufacturer.code ? `${manufacturer.code} · ${manufacturer.name}` : manufacturer.name;
@@ -38,9 +44,10 @@ export const MANUFACTURERS_AT_A_TIME = 50;
 const IDS_AT_A_TIME = 50;
 
 /**
- * The one way every screen finds a manufacturer. A company has thousands of them, so no screen loads the list: it asks the server for the ones that go with what was typed
- * (`search`), or for the ones it already holds by their ids (`byIds`, which also answers for a manufacturer that has been switched off, so that a record that names one
- * can still say who it is). The three that follow are the same two questions in the shape the controls take, so that a screen gives its control one of them and nothing more.
+ * The one way every screen finds a manufacturer, that is a supplier of the Manufacturer category. A company has thousands of them, so no screen loads the list: it asks the
+ * server for the ones that go with what was typed (`search`), or for the ones it already holds by their ids (`byIds`, which also answers for a manufacturer that has been
+ * switched off, so that a record that names one can still say who it is). It never answers for a supplier of another category, whatever ids it is asked for. The three that
+ * follow are the same two questions in the shape the controls take, so that a screen gives its control one of them and nothing more.
  *
  * It is here, in the core, because Items, Suppliers and RFQs all pick a manufacturer and a feature never reaches into another.
  */

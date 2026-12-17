@@ -184,7 +184,7 @@ public sealed class ItemSupplier : CompanyEntity
 /// <summary>
 /// That an item may come from a manufacturer: one of the manufacturers of the item (an approved vendor list names several for most items), with the numbers that manufacturer knows the item
 /// by (<see cref="ItemNumbers"/>: its part number, and the model, serial, drawing, position, tag and assembly numbers). It is the item's own list, apart from what each supplier is approved
-/// for. Changes are logged as changes of the item.
+/// for. <see cref="ManufacturerId"/> is the id of a supplier of the company's Manufacturer category (docs/adr/0063). Changes are logged as changes of the item.
 /// </summary>
 [NotAudited]
 public sealed class ItemManufacturer : CompanyEntity
@@ -244,7 +244,7 @@ public sealed class ItemManufacturer : CompanyEntity
 
 /// <summary>
 /// What a supplier is approved for on an item: one manufacturer's goods, or the supplier's own make ("local manufacture", no manufacturer), and what the list that says so remarks about it.
-/// The manufacturer is one the supplier deals in. Changes are logged as changes of the item.
+/// The manufacturer is one the supplier deals in, or the supplier itself when it is a manufacturer (it sells its own make, which it needs no row for). Changes are logged as changes of the item.
 /// </summary>
 [NotAudited]
 public sealed class ItemSupplierApproval : CompanyEntity
@@ -287,7 +287,10 @@ public sealed class ItemSupplierApproval : CompanyEntity
     }
 }
 
-/// <summary>That a supplier deals in a manufacturer's goods. Changes are logged as changes of the supplier.</summary>
+/// <summary>
+/// That a supplier deals in a manufacturer's goods: another make than its own, for a supplier that is a manufacturer itself (it sells its own make directly and is never in its own list).
+/// Changes are logged as changes of the supplier.
+/// </summary>
 [NotAudited]
 public sealed class SupplierManufacturer : CompanyEntity
 {
