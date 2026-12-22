@@ -1,0 +1,68 @@
+// What has to be read before anything else: said above the tabs, each on a line of its own.
+.notice {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+.message {
+  display: block;
+}
+
+.answer {
+  display: inline-block;
+  margin-block-start: var(--erp-space-3);
+}
+
+.muted {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.number-note {
+  margin: 0 0 var(--erp-space-4);
+}
+
+.facts {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+// The version that is shown and where it stands, on one line where there is room.
+.version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--erp-space-2) var(--erp-space-4);
+  margin-block-end: var(--erp-space-4);
+}
+
+.standing {
+  flex: 1 1 calc(var(--erp-space-16) * 6);
+}
+
+.part {
+  display: grid;
+  gap: var(--erp-space-4);
+  min-inline-size: 0;
+
+  > p {
+    margin: 0;
+  }
+}
+
+.points {
+  margin: 0;
+  padding-inline-start: var(--erp-space-5);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

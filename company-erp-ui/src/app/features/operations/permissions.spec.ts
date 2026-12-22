@@ -13,6 +13,19 @@ describe('OPERATIONS_PERMISSIONS', () => {
     });
   });
 
+  it('writes the codes of a supplier\'s quotation as the server does, with those of the printed list', () => {
+    const page = 'operations.activity.supplier-quotations.supplier-quotation';
+    expect(OPERATIONS_PERMISSIONS.supplierQuotation).toEqual({
+      view: `${page}.view`,
+      create: `${page}.create`,
+      edit: `${page}.edit`,
+      delete: `${page}.delete`,
+      restore: `${page}.restore`,
+      export: `${page}.export`,
+      print: `${page}.print`,
+    });
+  });
+
   it('has a right of its own for the principal\'s documents, beside the RFQ\'s: to see them and to change them (docs/adr/0059)', () => {
     expect(OPERATIONS_PERMISSIONS.principalDocuments).toEqual({
       view: 'operations.activity.rfqs.principal-documents.view',

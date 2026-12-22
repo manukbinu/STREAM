@@ -1,3 +1,6 @@
+using CompanyERP.Identity.Application.Abstractions;
+using CompanyERP.Identity.Domain.Mail;
+
 namespace CompanyERP.Identity.Infrastructure.Email;
 
 /// <summary>
@@ -29,4 +32,23 @@ public sealed class EmailOptions
 
     /// <summary>What a person may name as a mail server of their own (docs/adr/0054).</summary>
     public OwnServerOptions OwnServer { get; set; } = new();
+
+    /// <summary>Who a message is from: the address the file gives, else the account it signs in with. One that is left empty, as the committed file has it, is one that is not given.</summary>
+    internal string? Sender => new[] { FromAddress, Username }.FirstOrDefault(name => !string.IsNullOrWhiteSpace(name))?.Trim();
+
+    /// <summary>The way to the mail server the file names, with the account it gives; null when it names none.</summary>
+    internal MailRoute? ServerRoute() => string.IsNullOrWhiteSpace(Host)
+        ? null
+        : new MailRoute(
+            MailMethods.Smtp,
+            Sender ?? string.Empty,
+            FromName,
+            Host.Trim(),
+            Port,
+            EnableSsl,
+            Username,
+            Password,
+            TenantId: null,
+            ClientId: null,
+            ClientSecret: null);
 }

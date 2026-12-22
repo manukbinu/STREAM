@@ -194,7 +194,7 @@ public sealed class ListExportTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task One_RFQ_is_a_document_with_its_head_and_its_lines_and_names_a_supplier_by_its_ID_only()
+    public async Task One_RFQ_is_a_document_with_its_head_and_its_lines_and_shows_a_supplier_by_its_ID_and_name()
     {
         var world = await SetUpAsync();
         var customer = await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Gulf Gas Operations" });
@@ -213,10 +213,9 @@ public sealed class ListExportTests(PlatformFixture platform)
         text.ShouldContain("Draft");
         text.ShouldContain("DDU");
         var (headings, rows) = Table(await LoadAsync("one.xlsx", Xlsx, bytes), "#");
-        headings.ShouldBe(["#", "Customer ref.", "Customer material no.", "Item ID", "Description", "Specification", "Manufacturer", "Part number", "Quantity", "Unit", "Needed by", "Suppliers (IDs)"]);
+        headings.ShouldBe(["#", "Customer ref.", "Customer material no.", "Item ID", "Description", "Specification", "Manufacturer", "Part number", "Quantity", "Unit", "Needed by", "Suppliers"]);
         var line = rows.ShouldHaveSingleItem();
-        (line[3], line[4], line[5], line[9], line[11]).ShouldBe(("ITM-0001", "BREATHER, OLTC", "with oil seal", "EA", supplierCode), "the supplier of the line is shown by its ID");
-        string.Join('\n', text).ShouldNotContain("Secret", Case.Insensitive);
+        (line[3], line[4], line[5], line[9], line[11]).ShouldBe(("ITM-0001", "BREATHER, OLTC", "with oil seal", "EA", $"{supplierCode} · Secret Trading LLC"), "the supplier of the line is shown by its ID and name");
         string.Join('\n', text).ShouldNotContain("secret-trading", Case.Insensitive);
         sheet.Cell(sheet.Rows.ToList().FindIndex(row => row.Count > 0 && row[0].Text == "#") + 1, 8).Number.ShouldBe(2.5m);
 

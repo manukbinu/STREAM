@@ -29,6 +29,7 @@ describe('RfqSettingsApi', () => {
       enquiryBody: null,
       defaultEnquirySubject: 'Request for quotation {number}',
       defaultEnquiryBody: 'Dear Sir or Madam, please reply {replyBy}.',
+      quotationRoles: [{ id: 9, name: 'Operations managers' }],
       version: 7,
     };
     http.expectOne(URL).flush(settings);
@@ -54,5 +55,36 @@ describe('RfqSettingsApi', () => {
     expect(second.request.body).toEqual({ approverRoleId: null, enquirySubject: null, enquiryBody: null, version: 8 });
     first.flush({});
     second.flush({});
+  });
+
+  it('sends the roles that are told only when it is them that are saved: none is a list too', () => {
+    const rest = { approverRoleId: null, enquirySubject: null, enquiryBody: null, version: 7 };
+    api.save({ ...rest, quotationRoleIds: [4, 9] }).subscribe();
+    api.save({ ...rest, quotationRoleIds: [] }).subscribe();
+    api.save(rest).subscribe();
+
+    const requests = http.match(URL);
+    expect(requests.map((request) => (request.request.body as { quotationRoleIds?: unknown }).quotationRoleIds)).toEqual([[4, 9], [], undefined]);
+    requests.forEach((request) => request.flush({}));
+  });
+
+  it('asks how the mailbox stands, has it read now, and says that somebody has looked', () => {
+    const answer = vi.fn();
+    api.mailbox().subscribe(answer);
+    api.checkMailbox().subscribe(answer);
+    api.mailboxLooked().subscribe(answer);
+
+    const state = { isEnabled: true, address: 'quotes@example.test', isReading: false, lastReadAt: null, problem: null, problemSince: null, unfiledCount: 0, lastUnfiledAt: null };
+    for (const [url, method] of [
+      [`${URL}/mailbox`, 'GET'],
+      [`${URL}/mailbox/check`, 'POST'],
+      [`${URL}/mailbox/looked`, 'POST'],
+    ]) {
+      const request = http.expectOne(url);
+      expect(request.request.method).toBe(method);
+      request.flush(state);
+    }
+    expect(answer).toHaveBeenCalledTimes(3);
+    expect(answer).toHaveBeenLastCalledWith(state);
   });
 });

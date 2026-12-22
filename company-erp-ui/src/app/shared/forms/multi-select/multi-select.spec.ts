@@ -1658,6 +1658,42 @@ describe('MultiSelect', () => {
       expect(document.querySelector('erp-multi-select .field')?.hasAttribute('data-readonly')).toBe(true);
     });
 
+    it('draws the first twelve of very many and offers the rest, so that a view stays a view', async () => {
+      const { host, control, fixture } = await render();
+      host.options.set(Array.from({ length: 150 }, (_, index) => ({ value: index + 1, label: `Group ${index + 1}` })));
+      control.setValue(Array.from({ length: 150 }, (_, index) => index + 1));
+      host.readonly.set(true);
+      fixture.detectChanges();
+      await settle();
+
+      const drawn = () => [...document.querySelectorAll('erp-multi-select .chips[data-readonly] .chip')];
+      const toggle = () => document.querySelector('erp-multi-select .fold button') as HTMLButtonElement;
+      expect(drawn()).toHaveLength(12);
+      expect(toggle().textContent?.trim()).toBe('Show all 150');
+
+      toggle().click();
+      fixture.detectChanges();
+      expect(drawn()).toHaveLength(150);
+      expect(toggle().textContent?.trim()).toBe('Show fewer');
+
+      toggle().click();
+      fixture.detectChanges();
+      expect(drawn()).toHaveLength(12);
+      await expectNoAxeViolations(document.querySelector('erp-multi-select') as HTMLElement);
+    });
+
+    it('folds nothing away when there are thirteen or fewer: one over is drawn, not hidden', async () => {
+      const { host, control, fixture } = await render();
+      host.options.set(Array.from({ length: 13 }, (_, index) => ({ value: index + 1, label: `Group ${index + 1}` })));
+      control.setValue(Array.from({ length: 13 }, (_, index) => index + 1));
+      host.readonly.set(true);
+      fixture.detectChanges();
+      await settle();
+
+      expect(document.querySelectorAll('erp-multi-select .chips[data-readonly] .chip')).toHaveLength(13);
+      expect(document.querySelector('erp-multi-select .fold')).toBeNull();
+    });
+
     it('shows a dash with "Not set" for a screen reader when nothing is chosen', async () => {
       const { host, fixture } = await render();
       host.readonly.set(true);

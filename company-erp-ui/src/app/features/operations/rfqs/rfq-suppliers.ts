@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators, type ValidatorFn } from '@angular/forms';
-import { ApiError, FileDownloads, MailAccountApi, type MailAccount } from '@erp/core';
+import { ApiError, FileDownloads } from '@erp/core';
 import {
   Alert,
   Button,
@@ -25,7 +25,7 @@ import {
   provideValidationMessages,
 } from '@erp/ui';
 import { firstValueFrom, map, startWith } from 'rxjs';
-import { MailPageLink } from '../mail-configuration/mail-page-link';
+import { joinNames, sentence } from '../record-parts/supplier-name';
 import {
   askedLineIds,
   canSendNow,
@@ -33,15 +33,17 @@ import {
   holdsRfqNumber,
   isLocked,
   planInputOf,
+  planSupplierLabel,
   sameDraft,
   suppliersAsked,
   uncoveredWords,
+  type EnquirySender,
   type EnquirySupplierPlan,
   type PlanDraft,
   type RfqEnquiryPlan,
   type SupplierDraft,
 } from './rfq-enquiry-models';
-import { NEEDS_ACKNOWLEDGEMENT, enquiryFailure } from './rfq-enquiry-words';
+import { NEEDS_ACKNOWLEDGEMENT, NOT_TRIED_WORDS, enquiryFailure, mayHaveGone } from './rfq-enquiry-words';
 import { OWN_BODY_MAX, OWN_SUBJECT_MAX, RfqSupplierCard, type CardFailure, type SupplierGroup } from './rfq-supplier-card';
 import { RfqsApi } from './rfqs-api';
 
@@ -59,7 +61,9 @@ type Working = { readonly kind: 'save' } | { readonly kind: 'preview' | 'send'; 
 /** One line of the account of "Send to all that are ready": where each supplier stands. */
 export interface BulkRow {
   readonly code: string;
-  readonly state: 'waiting' | 'sending' | 'sent' | 'failed' | 'skipped';
+  /** How the supplier is called: its ID and name. */
+  readonly name: string;
+  readonly state: 'waiting' | 'sending' | 'sent' | 'unknown' | 'failed' | 'skipped';
   readonly text: string;
 }
 
@@ -67,19 +71,15 @@ const BULK_TONES: Readonly<Record<BulkRow['state'], 'neutral' | 'warning' | 'suc
   waiting: 'neutral',
   sending: 'warning',
   sent: 'success',
+  unknown: 'warning',
   failed: 'danger',
   skipped: 'neutral',
 };
 
-const BULK_LABELS: Readonly<Record<BulkRow['state'], string>> = { waiting: 'Waiting', sending: 'Sending', sent: 'Sent', failed: 'Failed', skipped: 'Not sent' };
+const BULK_LABELS: Readonly<Record<BulkRow['state'], string>> = { waiting: 'Waiting', sending: 'Sending', sent: 'Sent', unknown: 'Not known yet', failed: 'Failed', skipped: 'Not sent' };
 
 /** The key of what went wrong with the plan itself, and not with one supplier. */
 const PLAN = 'plan';
-
-/** "S-001", "S-001 and S-002", "S-001, S-002 and S-003". */
-export function joinCodes(codes: readonly string[]): string {
-  return codes.length <= 1 ? (codes[0] ?? '') : `${codes.slice(0, -1).join(', ')} and ${codes[codes.length - 1]}`;
-}
 
 /** The subject of the RFQ holds its number: a supplier's reply is found by it. */
 const subjectHoldsNumber =
@@ -105,23 +105,22 @@ const ownWords =
 
 /**
  * The Suppliers tab of an approved RFQ: who it is asked of, in what words, and what has gone. It shows what the server plans (`GET .../enquiries`): the
- * words every supplier is told and the day to reply by, then a card for each supplier, by its ID and by nothing else, with the lines it is asked about, and
+ * words every supplier is told and the day to reply by, then a card for each supplier, by its ID and name, with the lines it is asked about, and
  * the lines nobody can be asked about. It is asked for the first time the tab is shown.
  *
  *  - **Saving** sends the whole decision, as the server wants it: the words, the day, and the suppliers with their lines. Whatever a button needs saved is
  *    saved first (the sheet of a supplier, Send), so nothing is made from what the person has not decided.
- *  - **Send** asks first, saves, and sends as the person from their own mail account. A customer named in the words is shown, and sent only once the person
- *    has confirmed it. **Send to all that are ready** sends one after another and says how each went; a supplier that names the customer is left for the person
- *    to send on its own, and a run stops when the person's own mail is not ready.
- *  - **Everything waits** while one thing is being done, and is switched off for a person who may not change the plan. Mail that cannot be sent as the person
- *    stops Send and says why, with the way to Settings, Mail; it does not stop the person deciding.
+ *  - **Send** asks first, saves, and sends from the company's mailbox (docs/adr/0066), whoever presses it. A customer named in the words is shown, and sent only
+ *    once the person has confirmed it. **Send to all that are ready** sends one after another and says how each went; a supplier that names the customer is left
+ *    for the person to send on its own, and a run stops when the mailbox cannot send.
+ *  - **Everything waits** while one thing is being done, and is switched off for a person who may not change the plan. A mailbox that cannot send stops Send and
+ *    says why; it does not stop the person deciding.
  *  - What the server refuses is said in words, beside the field or on the card it is about; a refusal that means the tab is out of date reads it again.
  */
 @Component({
   selector: 'erp-rfq-suppliers',
   imports: [
     ReactiveFormsModule,
-    MailPageLink,
     Alert,
     Button,
     Card,
@@ -150,7 +149,6 @@ const ownWords =
 })
 export class RfqSuppliers {
   private readonly api = inject(RfqsApi);
-  private readonly mails = inject(MailAccountApi);
   private readonly downloads = inject(FileDownloads);
   private readonly confirm = inject(ConfirmService);
   private readonly notifications = inject(NotificationService);
@@ -172,10 +170,10 @@ export class RfqSuppliers {
   protected readonly status = signal<Status>('idle');
   protected readonly loadFailure = signal('');
   protected readonly plan = signal<RfqEnquiryPlan | null>(null);
-  /** The person's own mail: whether mail can be sent as them, and why not. */
-  protected readonly mail = signal<MailAccount | null>(null);
-  /** The mail could not be looked at: it does not stop anything, the server judges when something is sent. */
-  protected readonly mailProblem = signal<string | null>(null);
+  /** The mailbox enquiries leave from, the company's own: whether it can send, and why not. */
+  protected readonly sender = signal<EnquirySender | null>(null);
+  /** It could not be looked at: that does not stop anything, the server judges when something is sent. */
+  protected readonly senderProblem = signal<string | null>(null);
   protected readonly working = signal<Working | null>(null);
   /** What the last thing asked for was refused with, by supplier code (or `plan`). */
   protected readonly failures = signal<Readonly<Record<string, CardFailure>>>({});
@@ -221,8 +219,8 @@ export class RfqSuppliers {
 
   protected readonly canEdit = computed(() => this.plan()?.canSend === true);
   protected readonly busy = computed(() => this.working() !== null);
-  /** Mail can be sent as the person; where nobody could say, it is taken as it can, and the server says when it cannot. */
-  protected readonly mailReady = computed(() => this.mail()?.canSend ?? true);
+  /** The mailbox can send; where nobody could say, it is taken as it can, and the server says when it cannot. */
+  protected readonly mailReady = computed(() => this.sender()?.canSend ?? true);
   /** How many lines each supplier is asked about, as decided now. */
   protected readonly asked = computed(() => (this.plan()?.suppliers ?? []).map((supplier, index) => askedLineIds(supplier, this.draft().suppliers[index]).length));
   protected readonly suppliersAskedCount = computed(() => {
@@ -243,8 +241,12 @@ export class RfqSuppliers {
     if (plan === null) {
       return '';
     }
-    const sent = plan.suppliers.filter((supplier) => supplier.status === 'sent').length;
-    return this.dirty() ? 'You have changes that are not saved yet. They are saved when you send, too.' : sent > 0 ? `${sent} of ${plan.suppliers.length} sent.` : 'Nothing is sent yet.';
+    if (this.dirty()) {
+      return 'You have changes that are not saved yet. They are saved when you send, too.';
+    }
+    const [sent, returned] = (['sent', 'undelivered'] as const).map((status) => plan.suppliers.filter((supplier) => supplier.status === status).length);
+    const back = returned === 0 ? '' : ` ${returned} could not be delivered.`;
+    return sent > 0 ? `${sent} of ${plan.suppliers.length} sent.${back}` : returned > 0 ? back.trim() : 'Nothing is sent yet.';
   });
   protected readonly doing = computed(() => {
     const working = this.working();
@@ -252,9 +254,9 @@ export class RfqSuppliers {
       case 'save':
         return 'Saving the suppliers…';
       case 'preview':
-        return `Making the sheet for ${working.code}…`;
+        return `Making the sheet for ${this.nameOf(working.code)}…`;
       case 'send':
-        return `Sending the enquiry to ${working.code}…`;
+        return `Sending the enquiry to ${this.nameOf(working.code)}…`;
       case 'all':
         return 'Sending the enquiries…';
       default:
@@ -287,7 +289,7 @@ export class RfqSuppliers {
 
   protected async load(): Promise<void> {
     this.status.set('loading');
-    void this.loadMail();
+    void this.loadSender();
     try {
       this.adopt(await firstValueFrom(this.api.enquiryPlan(this.rfq().id)));
       this.status.set('ready');
@@ -297,17 +299,23 @@ export class RfqSuppliers {
     }
   }
 
-  protected async loadMail(): Promise<void> {
+  protected async loadSender(): Promise<void> {
     try {
-      this.mail.set(await firstValueFrom(this.mails.get()));
-      this.mailProblem.set(null);
+      this.sender.set(await firstValueFrom(this.api.enquirySender()));
+      this.senderProblem.set(null);
     } catch (error) {
-      this.mailProblem.set(ApiError.from(error).message);
+      this.senderProblem.set(ApiError.from(error).message);
     }
   }
 
   protected groupAt(index: number): SupplierGroup {
     return this.form.controls.suppliers.at(index);
+  }
+
+  /** How the supplier with this ID is called to a person: its ID and name. */
+  private nameOf(code: string): string {
+    const supplier = this.plan()?.suppliers.find((candidate) => candidate.supplierCode === code);
+    return supplier === undefined ? code : planSupplierLabel(supplier);
   }
 
   protected failureOf(code: string): CardFailure | null {
@@ -392,7 +400,7 @@ export class RfqSuppliers {
     const rfq = this.rfq();
     const yes = await this.confirm.ask({
       title: 'Send this enquiry?',
-      message: `The enquiry for ${rfq.number} will be emailed to supplier ${code}${this.fromWords()}. It goes at once and cannot be called back.`,
+      message: `${sentence(`The enquiry for ${rfq.number} will be emailed to supplier ${this.nameOf(code)}${this.fromWords()}`)} It goes at once and cannot be called back.`,
       confirmLabel: 'Send',
       cancelLabel: 'Not yet',
     });
@@ -413,7 +421,7 @@ export class RfqSuppliers {
       }
 
       if (await this.sendOne(supplier)) {
-        this.notifications.success(`The enquiry was sent to supplier ${code}.`);
+        this.notifications.success(sentence(`The enquiry was sent to supplier ${this.nameOf(code)}`));
       }
     } catch (error) {
       await this.refuse(code, error);
@@ -428,10 +436,10 @@ export class RfqSuppliers {
     }
 
     const rfq = this.rfq();
-    const codes = this.ready().map((supplier) => supplier.supplierCode);
+    const names = this.ready().map(planSupplierLabel);
     const yes = await this.confirm.ask({
       title: 'Send to all that are ready?',
-      message: `The enquiry for ${rfq.number} will be emailed, one after another, to ${joinCodes(codes)}${this.fromWords()}. They go at once and cannot be called back.`,
+      message: `${sentence(`The enquiry for ${rfq.number} will be emailed, one after another, to ${joinNames(names)}${this.fromWords()}`)} They go at once and cannot be called back.`,
       confirmLabel: 'Send them',
       cancelLabel: 'Not yet',
     });
@@ -448,7 +456,7 @@ export class RfqSuppliers {
       }
 
       const rows = (this.plan()?.suppliers ?? []).filter((supplier, index) => canSendNow(supplier, askedLineIds(supplier, this.draft().suppliers[index]).length)).map((supplier) => supplier.supplierCode);
-      this.bulk.set(rows.map((code) => ({ code, state: 'waiting', text: 'Waiting' })));
+      this.bulk.set(rows.map((code) => ({ code, name: this.nameOf(code), state: 'waiting', text: 'Waiting' })));
       await this.runAll(rows);
     } finally {
       this.working.set(null);
@@ -461,10 +469,10 @@ export class RfqSuppliers {
 
   // --- what saving and sending are made of -----------------------------------------------------------------------------------------------
 
-  /** The words of "from your own address", when the address is known. */
+  /** The words of where it goes out from, when the address is known. */
   private fromWords(): string {
-    const address = this.mail()?.address;
-    return address ? `, from ${address}, as you` : ', as you';
+    const address = this.sender()?.address;
+    return address ? `, from ${address}` : '';
   }
 
   /** What is on a supplier's card, once everything the person has decided is saved: saved first when there is something to save. */
@@ -516,7 +524,7 @@ export class RfqSuppliers {
       // What has a field to stand beside is said there, and the first is where the person is taken; what has none is said above.
       focusFirstInvalid(this.host.nativeElement);
       if (unplaced.length > 0) {
-        this.failures.update((held) => ({ ...held, [PLAN]: { text: unplaced.join(' '), setup: false } }));
+        this.failures.update((held) => ({ ...held, [PLAN]: { text: unplaced.join(' ') } }));
       }
       return false;
     }
@@ -558,7 +566,7 @@ export class RfqSuppliers {
     const where = supplier.warnings.map((warning) => warning.message).join(' ');
     return this.confirm.ask({
       title: 'The customer is named',
-      message: `${where} Send the enquiry to supplier ${supplier.supplierCode} all the same?`,
+      message: `${where} Send the enquiry to supplier ${planSupplierLabel(supplier)} all the same?`,
       confirmLabel: 'Send anyway',
       cancelLabel: 'Not yet',
       tone: 'danger',
@@ -571,7 +579,7 @@ export class RfqSuppliers {
     let stopped = false;
     for (const code of codes) {
       if (stopped) {
-        this.mark(code, 'skipped', 'Not tried: your mail is not ready.');
+        this.mark(code, 'skipped', NOT_TRIED_WORDS);
         continue;
       }
 
@@ -592,10 +600,10 @@ export class RfqSuppliers {
         sent++;
       } catch (error) {
         const failure = enquiryFailure(error);
-        this.mark(code, 'failed', failure.text);
-        if (failure.setup) {
+        this.mark(code, mayHaveGone(ApiError.from(error)) ? 'unknown' : 'failed', failure.text);
+        if (failure.stops) {
           stopped = true;
-          await this.loadMail();
+          await this.loadSender();
         } else if (failure.reload) {
           await this.reload();
         }
@@ -611,7 +619,7 @@ export class RfqSuppliers {
   }
 
   private mark(code: string, state: BulkRow['state'], text: string): void {
-    this.bulk.update((rows) => rows.map((row) => (row.code === code ? { code, state, text } : row)));
+    this.bulk.update((rows) => rows.map((row) => (row.code === code ? { ...row, state, text } : row)));
   }
 
   // --- what the server says -----------------------------------------------------------------------------------------------------------
@@ -664,20 +672,20 @@ export class RfqSuppliers {
   }
 
   private fail(key: string, error: unknown): void {
-    const failure = enquiryFailure(error);
-    this.failures.update((held) => ({ ...held, [key]: { text: failure.text, setup: failure.setup } }));
+    const { text } = enquiryFailure(error);
+    this.failures.update((held) => ({ ...held, [key]: { text } }));
   }
 
-  /** Says what was refused, where it belongs, and reads the tab again when it was out of date or the mail needs looking at. */
+  /** Says what was refused, where it belongs, and reads the tab again when it was out of date, or the mailbox when that cannot send. */
   private async refuse(key: string, error: unknown): Promise<void> {
     const failure = enquiryFailure(error);
-    if (failure.setup) {
-      await this.loadMail();
+    if (failure.stops) {
+      await this.loadSender();
     }
     if (failure.reload) {
       await this.reload();
     }
     // After the reading, which clears what was said before.
-    this.failures.update((held) => ({ ...held, [key]: { text: failure.text, setup: failure.setup } }));
+    this.failures.update((held) => ({ ...held, [key]: { text: failure.text } }));
   }
 }

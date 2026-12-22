@@ -12,8 +12,6 @@ namespace CompanyERP.Administration.Infrastructure.Documents;
 /// </summary>
 internal sealed class TableDocumentWriter : ITableDocumentWriter
 {
-    private const double PageWidthCentimeters = 26.7;
-
     public byte[] Xlsx(TableDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -141,12 +139,11 @@ internal sealed class TableDocumentWriter : ITableDocumentWriter
         prepared.Format.Font.Color = Colors.DimGray;
         PdfText.Add(prepared, $"Prepared by {document.PreparedBy} on {document.PreparedOn.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}");
 
-        var total = document.Columns.Sum(column => column.Weight);
-        var widths = document.Columns.Select(column => PageWidthCentimeters * column.Weight / total).ToArray();
+        var widths = PdfText.ColumnWidths([.. document.Columns.Select(column => (column.Heading, column.Weight))]);
         var table = section.AddTable();
         table.Borders.Width = 0.4;
         table.Borders.Color = Colors.Gray;
-        table.Format.Font.Size = 8;
+        table.Format.Font.Size = PdfText.TableFontSize;
         foreach (var width in widths)
         {
             table.AddColumn(Unit.FromCentimeter(width));
@@ -158,7 +155,7 @@ internal sealed class TableDocumentWriter : ITableDocumentWriter
         headings.VerticalAlignment = VerticalAlignment.Center;
         for (var column = 0; column < document.Columns.Count; column++)
         {
-            PdfText.Add(headings.Cells[column].AddParagraph(), document.Columns[column].Heading, bold: true, wrapAt: PdfText.WrapAt(widths[column]));
+            PdfText.Add(headings.Cells[column].AddParagraph(), document.Columns[column].Heading, bold: true, cellWidth: widths[column]);
         }
 
         foreach (var values in document.Rows)
@@ -173,7 +170,7 @@ internal sealed class TableDocumentWriter : ITableDocumentWriter
                     paragraph.Format.Alignment = ParagraphAlignment.Right;
                 }
 
-                PdfText.Add(paragraph, column < values.Count ? values[column] : string.Empty, wrapAt: PdfText.WrapAt(widths[column]));
+                PdfText.Add(paragraph, column < values.Count ? values[column] : string.Empty, cellWidth: widths[column]);
             }
         }
 

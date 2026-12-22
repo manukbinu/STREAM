@@ -79,9 +79,13 @@ describe('MailAccountPage', () => {
   }
 
   const toasts = () => TestBed.inject(NotificationService).toasts().map((toast) => toast.message);
-  const alerts = (element: HTMLElement) => [...element.querySelectorAll('erp-alert')].map((alert) => textOf(alert));
+  /** What always stands first on the page: enquiries go out from the company's mailbox and not from here (docs/adr/0066). */
+  const STANDING_NOTE = 'Enquiries to suppliers do not use this account';
+  const alertElements = (element: HTMLElement) => [...element.querySelectorAll('erp-alert')].filter((alert) => !textOf(alert).startsWith(STANDING_NOTE));
+  /** What the page says about this account: its status first. */
+  const alerts = (element: HTMLElement) => alertElements(element).map((alert) => textOf(alert));
   /** The tone of the status at the top of the page. */
-  const tone = (element: HTMLElement) => element.querySelector('erp-alert .alert')?.getAttribute('data-tone');
+  const tone = (element: HTMLElement) => alertElements(element)[0]?.querySelector('.alert')?.getAttribute('data-tone');
   const press = async (element: HTMLElement, name: string) => {
     buttonByName(element, name).click();
     await settle();
@@ -96,13 +100,16 @@ describe('MailAccountPage', () => {
   });
 
   describe('the page', () => {
-    it('is the page of the person\'s own mail configuration, which says that mail to suppliers goes out from their own address', async () => {
+    it('is the page of the person\'s own mail configuration, which says that mail in their name goes out from their own address, and that enquiries do not', async () => {
       const { element } = await open();
 
       expect(headingText(element)).toBe('Mail configuration');
       expect(textOf(element)).toContain('every person has their own');
       expect(textOf(element)).toContain('Sending');
-      expect(textOf(element)).toContain('Mail to suppliers goes out from your own address');
+      expect(textOf(element)).toContain('Mail in your name goes out from your own address');
+      // Nobody has to set this up for what suppliers are sent.
+      expect(textOf(element)).toContain(STANDING_NOTE);
+      expect(textOf(element)).toContain('Enquiries and revisions go out from the company\'s mailbox');
     });
 
     it('says it is loading, and says why it could not load, with a way to try again', async () => {

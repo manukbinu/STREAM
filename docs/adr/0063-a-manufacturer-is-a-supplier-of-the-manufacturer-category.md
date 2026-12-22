@@ -1,6 +1,6 @@
 # 0063. A manufacturer is a supplier of the Manufacturer category
 
-Status: Accepted (2026-12-16). Supersedes what 0043, 0057, 0058, 0060 and 0061 say about manufacturers being records of their own (their own table, page, permissions, ID and name rules and CRUD), and amends the order in which 0056 finds the suppliers an item is asked of. What those records say about the approvals, the item's list of manufacturers and its numbers, the label and the dropdowns' search still holds, now with a supplier at the other end.
+Status: Accepted (2026-12-16). Supersedes what 0043, 0057, 0058, 0060 and 0061 say about manufacturers being records of their own (their own table, page, permissions, ID and name rules and CRUD), and amends the order in which 0056 finds the suppliers an item is asked of. What those records say about the approvals, the item's list of manufacturers and its numbers, the label and the dropdowns' search still holds, now with a supplier at the other end. Changed since by [`0068`](0068-rfqs-and-supplier-quotations-name-a-supplier-by-id-and-name.md): in RFQs and supplier quotations every supplier is named as a manufacturer is.
 
 ## Decision
 

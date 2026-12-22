@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Mail;
 using System.Text;
-using System.Text.Json;
 using CompanyERP.Identity.Application.Abstractions;
 using CompanyERP.Identity.Domain.Mail;
 
@@ -12,8 +11,6 @@ namespace CompanyERP.Identity.Infrastructure.Email;
 /// <summary>Sends by SMTP, or through Microsoft Graph for Microsoft 365 (an application sign-in, no mailbox password).</summary>
 internal sealed class MailDelivery(IHttpClientFactory clients, TimeProvider time, OwnMailServerGuard ownServers) : IMailDelivery
 {
-    public const string HttpClientName = "microsoft-graph";
-
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     public async Task DeliverAsync(MailRoute route, EmailMessage message, CancellationToken cancellationToken)
@@ -116,27 +113,15 @@ internal sealed class MailDelivery(IHttpClientFactory clients, TimeProvider time
 
     private async Task SendByGraphAsync(MailRoute route, EmailMessage message, CancellationToken cancellationToken)
     {
-        using var http = clients.CreateClient(HttpClientName);
+        using var http = clients.CreateClient(MicrosoftGraph.HttpClientName);
 
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var (token, refusal) = await MicrosoftGraph.SignInAsync(http, route, cancellationToken);
+        if (refusal is not null)
         {
-            ["grant_type"] = "client_credentials",
-            ["client_id"] = route.ClientId ?? string.Empty,
-            ["client_secret"] = route.ClientSecret ?? string.Empty,
-            ["scope"] = "https://graph.microsoft.com/.default",
-        });
-        using var signIn = await http.PostAsync(
-            new Uri($"https://login.microsoftonline.com/{Uri.EscapeDataString(route.TenantId ?? string.Empty)}/oauth2/v2.0/token"),
-            form,
-            cancellationToken);
-        if (!signIn.IsSuccessStatusCode)
-        {
-            throw new MailDeliveryException($"Microsoft refused the sign-in. Check the tenant ID, client ID and client secret. {await ReasonAsync(signIn, cancellationToken)}");
+            throw new MailDeliveryException(refusal);
         }
 
-        var token = (await signIn.Content.ReadFromJsonAsync<JsonElement>(cancellationToken)).GetProperty("access_token").GetString();
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(route.SenderAddress)}/sendMail"));
+        using var request = new HttpRequestMessage(HttpMethod.Post, MicrosoftGraph.Of(route.SenderAddress, "sendMail"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = JsonContent.Create(new Dictionary<string, object>
         {
@@ -162,34 +147,7 @@ internal sealed class MailDelivery(IHttpClientFactory clients, TimeProvider time
         using var sent = await http.SendAsync(request, cancellationToken);
         if (!sent.IsSuccessStatusCode)
         {
-            throw new MailDeliveryException($"Microsoft 365 did not accept the email. Check the sender address and the Mail.Send permission. {await ReasonAsync(sent, cancellationToken)}");
+            throw new MailDeliveryException($"Microsoft 365 did not accept the email. Check the sender address and the Mail.Send permission. {await MicrosoftGraph.ReasonAsync(sent, cancellationToken)}");
         }
-    }
-
-    /// <summary>Microsoft's own words, shortened. Neither answer repeats the secret that was sent.</summary>
-    private static async Task<string> ReasonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        var text = await response.Content.ReadAsStringAsync(cancellationToken);
-        try
-        {
-            using var document = JsonDocument.Parse(text);
-            var root = document.RootElement;
-            if (root.TryGetProperty("error_description", out var description))
-            {
-                text = description.GetString() ?? string.Empty;
-            }
-            else if (root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var detail))
-            {
-                text = detail.GetString() ?? string.Empty;
-            }
-        }
-        catch (JsonException)
-        {
-            // Not JSON: say the status only.
-            text = string.Empty;
-        }
-
-        var line = text.Split('\n')[0].Trim();
-        return $"({(int)response.StatusCode}) {(line.Length > 300 ? line[..300] : line)}";
     }
 }

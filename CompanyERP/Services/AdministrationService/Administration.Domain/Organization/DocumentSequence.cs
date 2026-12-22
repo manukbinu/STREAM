@@ -8,6 +8,9 @@ public static class DocumentKinds
     /// <summary>A request for quotation that a customer sent the company (<c>RFQ-26-00001</c>).</summary>
     public const string Rfq = "rfq";
 
+    /// <summary>What a supplier quotes for an RFQ (<c>SQ-26-00001</c>).</summary>
+    public const string SupplierQuotation = "supplier_quotation";
+
     public const int MaxKind = 20;
 }
 
@@ -48,11 +51,19 @@ public static class DocumentNumbers
     /// <summary>The widest a number of an RFQ can be written: <c>RFQ-26-</c> and the digits of the largest number.</summary>
     public const int MaxRfqNumberLength = 20;
 
+    /// <summary>The widest a number of a supplier's quotation can be written.</summary>
+    public const int MaxSupplierQuotationNumberLength = 20;
+
     /// <summary>The number of an RFQ: the prefix, the last two digits of the year, and the running number to at least five digits (<c>RFQ-26-00001</c>).</summary>
-    public static string Rfq(int year, int number)
+    public static string Rfq(int year, int number) => Of("RFQ", year, number);
+
+    /// <summary>The number of a supplier's quotation, written the same way (<c>SQ-26-00001</c>).</summary>
+    public static string SupplierQuotation(int year, int number) => Of("SQ", year, number);
+
+    private static string Of(string prefix, int year, int number)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(number, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(year, 2000);
-        return $"RFQ-{year % 100:D2}-{number:D5}";
+        return $"{prefix}-{year % 100:D2}-{number:D5}";
     }
 }

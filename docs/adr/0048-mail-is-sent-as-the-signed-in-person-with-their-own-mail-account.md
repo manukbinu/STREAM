@@ -1,6 +1,6 @@
 # 0048. Mail to suppliers is sent as the signed-in person, with their own mail account
 
-Status: Accepted (2026-12-12).
+Status: Accepted (2026-12-12). Changed since by [`0066`](0066-one-mailbox-sends-to-suppliers-and-is-read-for-what-they-answer.md): mail to suppliers goes out from the organization's mailbox and not from the person's own. The personal account stays, and nothing uses it at present but its own test email.
 
 ## Decision
 

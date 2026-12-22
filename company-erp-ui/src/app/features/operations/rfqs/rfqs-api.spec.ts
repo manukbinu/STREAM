@@ -123,6 +123,17 @@ describe('RfqsApi', () => {
       request.flush({});
     });
 
+    it('asks for the certificates of an item, of a group, or all of them, under Procurement', () => {
+      const address = '/api/v1/procurement/product-certificates/options';
+      api.certificates({ itemId: 4 }).subscribe();
+      api.certificates({ productGroupId: 7 }).subscribe();
+      api.certificates().subscribe();
+
+      expect(http.expectOne(`${address}?itemId=4`).request.method).toBe('GET');
+      expect(http.expectOne(`${address}?productGroupId=7`).request.method).toBe('GET');
+      expect(http.expectOne(address).request.method).toBe('GET');
+    });
+
     it('approves it with nothing but who and which', () => {
       api.approve(7).subscribe();
 
@@ -200,6 +211,16 @@ describe('RfqsApi', () => {
       expect(request.request.method).toBe('PUT');
       expect(request.request.body).toEqual(input);
       request.flush({});
+    });
+
+    it('asks which mailbox enquiries leave from', () => {
+      let address: string | null | undefined;
+      api.enquirySender().subscribe((sender) => (address = sender.address));
+
+      const call = http.expectOne(`${BASE}/enquiry-sender`);
+      expect(call.request.method).toBe('GET');
+      call.flush({ address: 'quotes@example.test', name: 'Example Trading', canSend: true, problem: null });
+      expect(address).toBe('quotes@example.test');
     });
 
     it('sends one supplier\'s enquiry, and says whether the warnings were read', () => {
@@ -377,9 +398,9 @@ describe('RfqsApi', () => {
       const answer = vi.fn();
       api.suppliersOfItem(4).subscribe(answer);
 
-      http.expectOne('/api/v1/procurement/items/4/suppliers').flush({ basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003' }] });
+      http.expectOne('/api/v1/operations/rfqs/item-suppliers/4').flush({ basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] });
 
-      expect(answer).toHaveBeenCalledWith({ basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003' }] });
+      expect(answer).toHaveBeenCalledWith({ basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] });
     });
   });
 });

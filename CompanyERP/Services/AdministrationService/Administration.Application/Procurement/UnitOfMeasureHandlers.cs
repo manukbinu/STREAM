@@ -83,7 +83,7 @@ internal static class UnitOfMeasureSupport
     public static Error AliasTaken() =>
         CommonErrors.ConflictOnField("unit_of_measure.alias_taken", "aliases", "Another unit of measure already has, or goes by, one of these names.");
 
-    public static readonly Error InUse = Error.Conflict("unit_of_measure.in_use", "Items or RFQs use this unit of measure. Make it inactive instead of deleting it.");
+    public static readonly Error InUse = Error.Conflict("unit_of_measure.in_use", "Items, RFQs or supplier quotations use this unit of measure. Make it inactive instead of deleting it.");
 
     public static async Task<UnitOfMeasureDetail> DetailAsync(IAdministrationDb db, UnitOfMeasure unit, CancellationToken cancellationToken)
     {

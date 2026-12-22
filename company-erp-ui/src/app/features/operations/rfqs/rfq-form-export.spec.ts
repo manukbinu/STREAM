@@ -40,6 +40,7 @@ describe('RfqForm: printing and exporting the RFQ', () => {
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,
             units: () => of([]),
             productGroups: () => of([]),
+            certificates: () => of([]),
             nextItemCode: () => of(null),
             ...bidApi(),
           },

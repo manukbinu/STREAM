@@ -9,6 +9,7 @@ import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
 import { chooseOption } from '../../../../testing/financial';
 import { chooseFromLookup } from '../../../../testing/lookup';
+import { chipsOf, chooseMany, optionsOf } from '../../../../testing/multi-select';
 import { MAKE_ITEMS_PERMISSION, RfqLineDialog, nextFree, quantity, type RfqLineDialogData } from './rfq-line-dialog';
 import type { ItemChoice, RfqLineRow, SupplierResolution } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
@@ -19,8 +20,8 @@ const OTHER_ITEM: ItemChoice = { id: 5, code: 'SED-I005', name: 'Hex nut M8', un
 const SUPPLIERS: SupplierResolution = {
   basis: 'manufacturer',
   suppliers: [
-    { id: 3, code: 'SED-S003' },
-    { id: 8, code: 'SED-S008' },
+    { id: 3, code: 'SED-S003', name: 'Example Supplies LLC' },
+    { id: 8, code: 'SED-S008', name: 'Sample Trading FZE' },
   ],
 };
 
@@ -41,8 +42,13 @@ const LINE: RfqLineRow = {
   manufacturerName: 'Acme Fasteners',
   partNumber: 'AF-100',
   details: [{ label: 'Tag no.', value: 'P-101' }],
+  certificates: [],
   suppliers: SUPPLIERS,
 };
+
+const CE = { id: 1, code: 'CE', name: 'CE marking', description: null };
+const BREATHING = { id: 2, code: 'BRE', name: 'Breathing test', description: null };
+const VALVE = { id: 3, code: 'VLV', name: 'Valve test', description: 'Pressure test.' };
 
 const MAKING: RfqLineRow = {
   ...LINE,
@@ -102,6 +108,7 @@ describe('RfqLineDialog', () => {
   const nextItemCode = vi.fn();
   const units = vi.fn();
   const productGroups = vi.fn();
+  const certificates = vi.fn();
   /** What `ManufacturerSearch` does for the new item's Manufacturer: what the server finds for what was typed, and the label of the one the line holds. */
   const findManufacturers = vi.fn();
   const manufacturerByIds = vi.fn();
@@ -141,6 +148,10 @@ describe('RfqLineDialog', () => {
       { value: 6, label: '29010420 · Acme Fasteners', description: 'DE' },
       { value: 9, label: 'Seal Co' },
     ];
+    // Every certificate until the line has an item; then those of the item (4: CE and BRE, 5: CE and VLV) or of the new item's group.
+    certificates.mockReset().mockImplementation((scope: { itemId?: number; productGroupId?: number }) =>
+      of(scope.itemId === 4 ? [BREATHING, CE] : scope.itemId === 5 ? [CE, VALVE] : scope.productGroupId === 7 ? [CE] : [BREATHING, CE, VALVE]),
+    );
     findManufacturers.mockReset().mockImplementation((term: string) => of(MAKERS.filter((maker) => maker.label.toLowerCase().includes(term.toLowerCase()))));
     manufacturerByIds.mockReset().mockImplementation((id: number) => of(MAKERS.find((maker) => maker.value === id) ?? null));
     TestBed.configureTestingModule({
@@ -153,6 +164,7 @@ describe('RfqLineDialog', () => {
             nextItemCode,
             units,
             productGroups,
+            certificates,
           },
         },
         { provide: ManufacturerSearch, useValue: { lookupSearch: findManufacturers, lookupResolve: manufacturerByIds } },
@@ -255,6 +267,7 @@ describe('RfqLineDialog', () => {
         manufacturerName: null,
         partNumber: null,
         details: [],
+        certificates: [],
         suppliers: null,
       });
     });
@@ -309,12 +322,12 @@ describe('RfqLineDialog', () => {
       await vi.waitFor(() => expect(options().map((option) => textOf(option))).toEqual(['SED-I004 — Hex bolt M8', 'SED-I005 — Hex nut M8']));
     });
 
-    it('says who is asked about the item that is chosen, by their IDs, and where they were found', async () => {
+    it('says who is asked about the item that is chosen, by their IDs and names, and where they were found', async () => {
       await open();
 
       await chooseItem('bolt', 'SED-I004');
 
-      await vi.waitFor(() => expect(asked()).toBe("Asked of: SED-S003, SED-S008 — through the item's manufacturer"));
+      await vi.waitFor(() => expect(asked()).toBe("Asked of: SED-S003 · Example Supplies LLC; SED-S008 · Sample Trading FZE — through the item's manufacturer"));
       expect(suppliersOfItem).toHaveBeenCalledWith(4);
     });
 
@@ -324,12 +337,12 @@ describe('RfqLineDialog', () => {
       ['sub_group', "through the item's sub group"],
       ['main_group', "through the item's main group"],
     ] as const)('says when they are found %s', async (basis, words) => {
-      suppliersOfItem.mockReturnValue(of({ basis, suppliers: [{ id: 3, code: 'SED-S003' }] }));
+      suppliersOfItem.mockReturnValue(of({ basis, suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] }));
       await open();
 
       await chooseItem('bolt', 'SED-I004');
 
-      await vi.waitFor(() => expect(asked()).toBe(`Asked of: SED-S003 — ${words}`));
+      await vi.waitFor(() => expect(asked()).toBe(`Asked of: SED-S003 · Example Supplies LLC — ${words}`));
     });
 
     it('says when no supplier is found for the item', async () => {
@@ -341,7 +354,7 @@ describe('RfqLineDialog', () => {
       await vi.waitFor(() => expect(asked()).toBe('No supplier found for this item'));
     });
 
-    it('never says who a supplier is, only its ID, whatever the server sends with it', async () => {
+    it('says a supplier by its ID and name, and never how to reach it, whatever the server sends with it', async () => {
       suppliersOfItem.mockReturnValue(
         of({ basis: 'item', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC', email: 'sales@example-supplies.test', phone: '02 555 0100' }] }),
       );
@@ -353,11 +366,11 @@ describe('RfqLineDialog', () => {
       save();
       const saved = await lastValueFrom(ref.closed);
 
-      for (const hidden of ['Example Supplies', 'sales@example-supplies.test', '02 555 0100']) {
+      for (const hidden of ['sales@example-supplies.test', '02 555 0100']) {
         expect(dialog()?.textContent ?? '').not.toContain(hidden);
         expect(JSON.stringify(saved)).not.toContain(hidden);
       }
-      expect(saved?.suppliers).toEqual({ basis: 'item', suppliers: [{ id: 3, code: 'SED-S003' }] });
+      expect(saved?.suppliers).toEqual({ basis: 'item', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] });
     });
 
     it('says nothing, and keeps no suppliers, when they cannot be looked at', async () => {
@@ -395,7 +408,7 @@ describe('RfqLineDialog', () => {
       expect(selectText('Unit of measure')).toContain('KG');
     });
 
-    it('saves the line with the item it names, and the IDs of its suppliers', async () => {
+    it('saves the line with the item it names, and its suppliers by ID and name', async () => {
       const ref = await open();
       await fillInTheBasics('Bolts', '40');
 
@@ -426,7 +439,7 @@ describe('RfqLineDialog', () => {
     it('lets the answer for the item chosen last count, not one that arrives late for an earlier one', async () => {
       const first = new Subject<SupplierResolution>();
       suppliersOfItem.mockImplementation((id: number) =>
-        id === 4 ? first : of({ basis: 'sub_group', suppliers: [{ id: 9, code: 'SED-S009' }] }),
+        id === 4 ? first : of({ basis: 'sub_group', suppliers: [{ id: 9, code: 'SED-S009', name: 'Ninth Supplies LLC' }] }),
       );
       await open();
       await chooseItem('bolt', 'SED-I004');
@@ -434,19 +447,19 @@ describe('RfqLineDialog', () => {
 
       await chooseItem('nut', 'SED-I005');
       await vi.waitFor(() =>
-        expect(asked()).toBe("Asked of: SED-S009 — through the item's sub group"),
+        expect(asked()).toBe("Asked of: SED-S009 · Ninth Supplies LLC — through the item's sub group"),
       );
       first.next(SUPPLIERS);
       first.complete();
 
-      expect(asked()).toBe("Asked of: SED-S009 — through the item's sub group");
+      expect(asked()).toBe("Asked of: SED-S009 · Ninth Supplies LLC — through the item's sub group");
     });
 
     it('shows the item a line already has, and the suppliers it knows, without asking for them again', async () => {
       await open(LINE);
 
       expect(lookup().value).toBe('SED-I004 — Hex bolt M8');
-      expect(asked()).toBe("Asked of: SED-S003, SED-S008 — through the item's manufacturer");
+      expect(asked()).toBe("Asked of: SED-S003 · Example Supplies LLC; SED-S008 · Sample Trading FZE — through the item's manufacturer");
       expect(suppliersOfItem).not.toHaveBeenCalled();
     });
 
@@ -628,6 +641,65 @@ describe('RfqLineDialog', () => {
       save();
       const saved = await lastValueFrom(ref.closed);
       expect(saved?.newItem?.code).toBe('SED-I011');
+    });
+  });
+
+  describe('the certificates', () => {
+    const chips = () => chipsOf(dialog(), 'Certificates');
+
+    it('offers every certificate until the line has an item, and says so', async () => {
+      await open();
+
+      expect(certificates).toHaveBeenCalledWith({});
+      expect(hasText('Every certificate, until the line has an item.')).toBe(true);
+      expect(await optionsOf(dialog(), 'Certificates')).toEqual(['BRE — Breathing test', 'CE — CE marking', 'VLV — Valve testPressure test.']);
+    });
+
+    it('offers those of the item that is chosen, and keeps the chosen ones on the line by code', async () => {
+      const ref = await open();
+      await fillInTheBasics();
+
+      await chooseItem('bolt', 'SED-I004');
+      await vi.waitFor(() => expect(certificates).toHaveBeenCalledWith({ itemId: 4 }));
+      await chooseMany(dialog(), 'Certificates', 'CE — CE marking');
+      await chooseMany(dialog(), 'Certificates', 'BRE — Breathing test');
+      save();
+
+      const saved = await lastValueFrom(ref.closed);
+      expect(saved?.certificates).toEqual([
+        { id: 2, code: 'BRE', name: 'Breathing test' },
+        { id: 1, code: 'CE', name: 'CE marking' },
+      ]);
+    });
+
+    it('takes off what is not for the new item when the item changes, and says which', async () => {
+      const ref = await open({ ...LINE, certificates: [{ id: 2, code: 'BRE', name: 'Breathing test' }, { id: 1, code: 'CE', name: 'CE marking' }] });
+      await vi.waitFor(() => expect(certificates).toHaveBeenCalledWith({ itemId: 4 }));
+
+      await chooseItem('nut', 'SED-I005');
+
+      await vi.waitFor(() => expect(hasText('Taken off, because they are not for this product: BRE.')).toBe(true));
+      await vi.waitFor(() => expect(chips()).toEqual(['CE — CE marking']));
+      save();
+      const saved = await lastValueFrom(ref.closed);
+      expect(saved?.certificates).toEqual([{ id: 1, code: 'CE', name: 'CE marking' }]);
+    });
+
+    it('keeps what the line already asks for while its item stays, even when it is no longer offered', async () => {
+      const ref = await open({ ...LINE, certificates: [{ id: 9, code: 'OLD', name: 'Old test' }] });
+
+      await vi.waitFor(() => expect(chips()).toEqual(['OLD — Old test']));
+      save();
+      const saved = await lastValueFrom(ref.closed);
+
+      expect(saved?.certificates).toEqual([{ id: 9, code: 'OLD', name: 'Old test' }]);
+    });
+
+    it('asks for those of the group of an item that is about to be made', async () => {
+      await open(MAKING);
+
+      await vi.waitFor(() => expect(certificates).toHaveBeenCalledWith({ productGroupId: 7 }));
+      expect(await optionsOf(dialog(), 'Certificates')).toEqual(['CE — CE marking']);
     });
   });
 

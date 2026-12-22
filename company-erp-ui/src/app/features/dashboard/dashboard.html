@@ -6,7 +6,8 @@
   </erp-page-header>
 
   @if (place() === 'finding') {
-    <div aria-busy="true" aria-label="Loading the dashboard">
+    <div aria-busy="true">
+      <span class="visually-hidden">Loading the dashboard</span>
       <erp-skeleton height="7rem" shape="block" />
     </div>
   } @else if (place() === 'none') {
@@ -133,7 +134,8 @@
         }
       </div>
     } @else if (loading()) {
-      <div class="pair" aria-busy="true" aria-label="Loading the figures">
+      <div class="pair" aria-busy="true">
+        <span class="visually-hidden">Loading the figures</span>
         <erp-skeleton height="16rem" shape="block" />
         <erp-skeleton height="16rem" shape="block" />
       </div>

@@ -9,6 +9,7 @@ describe('the records of Procurement that can be brought back', () => {
     ['items', 'Items', 'item', 'Item', 'procurement.basic.items.item'],
     ['product-groups', 'Item groups', 'item group', 'ProductGroup', 'procurement.basic.product-groups.product-group'],
     ['units-of-measure', 'Units of measure', 'unit of measure', 'UnitOfMeasure', 'procurement.basic.units-of-measure.unit-of-measure'],
+    ['product-certificates', 'Product certificates', 'product certificate', 'ProductCertificate', 'procurement.basic.product-certificates.product-certificate'],
   ])('%s are asked of the Procurement module, by the name the activity log knows them by, under their own permissions', (key, plural, noun, entity, page) => {
     const type = typeOf(key);
 
@@ -23,8 +24,8 @@ describe('the records of Procurement that can be brought back', () => {
   it('come after those of Operations and before the themes', () => {
     const keys = DELETED_TYPES.map((type) => type.key);
 
-    // The RFQs are the last of Operations' own.
-    expect(keys.slice(keys.indexOf('rfqs'), keys.indexOf('themes') + 1)).toEqual(['rfqs', 'items', 'product-groups', 'units-of-measure', 'themes']);
+    // The RFQs and what suppliers answer to them are the last of Operations' own.
+    expect(keys.slice(keys.indexOf('rfqs'), keys.indexOf('themes') + 1)).toEqual(['rfqs', 'supplier-quotations', 'items', 'product-groups', 'units-of-measure', 'product-certificates', 'themes']);
   });
 
   it('are offered to a person for each kind they may view, and only those', () => {
@@ -245,5 +246,73 @@ describe('the RFQs that can be brought back', () => {
     for (const hidden of ['Example Supplies', 'sales@example-supplies.test', 'SED-S003']) {
       expect(shown).not.toContain(hidden);
     }
+  });
+});
+
+describe('the supplier quotations that can be brought back', () => {
+  const quotation = {
+    number: 'SQ-26-00001',
+    rfqNumber: 'RFQ-26-00001',
+    supplierCode: 'SED-S003',
+    supplierName: 'Example Supplies LLC',
+    status: 'revision_asked',
+    latestRevision: 2,
+    receivedAt: '2026-12-14T08:15:00Z',
+    itemCount: 4,
+    createdAt: '2026-12-14T08:16:00Z',
+    createdByName: null,
+    branchName: 'Stream Energy',
+  };
+
+  it('are asked of the Operations module, by the name the activity log knows them by, under the permissions of their own page', () => {
+    const type = typeOf('supplier-quotations');
+
+    expect(type).toMatchObject({ module: 'operations', plural: 'Supplier quotations', noun: 'supplier quotation', entity: 'SupplierQuotation', needsCompany: true, changesContext: false });
+    expect(type.permissions).toEqual({
+      view: 'operations.activity.supplier-quotations.supplier-quotation.view',
+      restore: 'operations.activity.supplier-quotations.supplier-quotation.restore',
+    });
+    expect(deletedTypesFor((code) => code === type.permissions.view).map((each) => each.key)).toEqual(['supplier-quotations', 'themes']);
+  });
+
+  it('are listed by their number, with the RFQ and the supplier beside it', () => {
+    const type = typeOf('supplier-quotations');
+
+    expect(type.codeOf(quotation as unknown as DeletedRow)).toBe('SQ-26-00001');
+    expect(type.nameOf(quotation as unknown as DeletedRow)).toBe('SQ-26-00001');
+    expect(type.columns).toMatchObject({ first: 'Quotation number', second: 'RFQ and supplier' });
+    expect(type.columns?.secondOf(quotation as unknown as DeletedRow)).toBe('RFQ-26-00001 — SED-S003 · Example Supplies LLC');
+    expect(type.columns?.secondOf({ ...quotation, supplierCode: null, supplierName: null } as unknown as DeletedRow)).toBe('RFQ-26-00001 — To be chosen');
+  });
+
+  it('say what one was when it was deleted, in the words of its own screen', () => {
+    const fields = fieldsOf('supplier-quotations', {
+      ...quotation,
+      versions: [{ lines: [{}, {}, {}, {}] }, { lines: [{}, {}, {}] }],
+      mails: [{ fromAddress: 'sales@example-supplies.test' }],
+      files: [{ fileName: 'quotation.xlsx' }, { fileName: 'terms.pdf' }],
+    });
+
+    expect(fields).toMatchObject({
+      'Quotation number': 'SQ-26-00001',
+      RFQ: 'RFQ-26-00001',
+      Supplier: 'SED-S003 · Example Supplies LLC',
+      Status: 'Revision asked',
+      Version: 'Revision 2',
+      Items: 3,
+      Mails: 1,
+      Files: 'quotation.xlsx, terms.pdf',
+      'Created by': 'From a mail',
+      Branch: 'Stream Energy',
+    });
+    expect(fields['Received']).toContain('14 December 2026');
+    // The address a mail came from is on the quotation's own window and nowhere else.
+    expect(JSON.stringify(Object.entries(fields))).not.toContain('sales@example-supplies.test');
+  });
+
+  it('say how many items a row of the list has, and who added one by hand', () => {
+    const fields = fieldsOf('supplier-quotations', { ...quotation, status: 'new', latestRevision: 0, receivedAt: null, createdByName: 'Aisha Khan' });
+
+    expect(fields).toMatchObject({ Status: 'New', Version: 'Original', Items: 4, 'Created by': 'Aisha Khan', Received: null });
   });
 });

@@ -1,4 +1,4 @@
-<erp-card [heading]="supplier().supplierCode" [headingLevel]="3" variant="flat">
+<erp-card [heading]="label()" [headingLevel]="3" variant="flat">
   <erp-status-badge erpCardActions [tone]="status().tone" [label]="status().label" />
 
   <div class="body" [formGroup]="group()">
@@ -8,13 +8,25 @@
       </p>
     }
 
+    @if (quotation(); as answer) {
+      <p class="fact">
+        Quotation
+        @if (quotationLinked()) {
+          <erp-record-link list="/operations/supplier-quotations" [view]="answer.id">{{ answer.number }}</erp-record-link>
+        } @else {
+          {{ answer.number }}
+        }
+        ({{ answer.version }}) <erp-status-badge [tone]="answer.standing.tone" [label]="answer.standing.label" />
+      </p>
+    }
+
     @if (supplier().cannotBeSentBecause; as why) {
       <erp-alert tone="warning">{{ why }}</erp-alert>
     }
 
     @if (supplier().lastError; as problem) {
       @if (!sent()) {
-        <erp-alert tone="danger" heading="The last try did not go through">
+        <erp-alert tone="danger" [heading]="cameBack() ? 'Could not be delivered' : 'The last try did not go through'">
           {{ problem }}
           @if (supplier().attempts > 1) {
             <span class="note">Tried {{ supplier().attempts }} times.</span>
@@ -24,12 +36,7 @@
     }
 
     @if (failure(); as refused) {
-      <erp-alert tone="danger">
-        {{ refused.text }}
-        @if (refused.setup) {
-          <a class="note" erpMailPage>Set up your mail</a>
-        }
-      </erp-alert>
+      <erp-alert tone="danger">{{ refused.text }}</erp-alert>
     }
 
     @if (supplier().warnings.length > 0) {
@@ -43,7 +50,7 @@
       </erp-alert>
     }
 
-    <erp-data-table [label]="'Lines to ask supplier ' + supplier().supplierCode + ' about'" [rows]="rows()" [rowKey]="rowKey" emptyTitle="No lines">
+    <erp-data-table [label]="'Lines to ask supplier ' + label() + ' about'" [rows]="rows()" [rowKey]="rowKey" emptyTitle="No lines">
       <erp-column id="ask" header="Ask" width="fit">
         <ng-template erpCell let-row>
           <erp-checkbox [ariaLabel]="lineName(row)" [formControl]="lineControl(row.index)" [readonly]="frozen()" />
@@ -64,6 +71,17 @@
       <erp-column id="description" header="Description" primary>
         <ng-template erpCell let-row>{{ row.description }}</ng-template>
       </erp-column>
+      @if (certified()) {
+        <erp-column id="certificates" header="Certificates" hideBelow="md">
+          <ng-template erpCell let-row>
+            @if (row.certificateCodes.length > 0) {
+              {{ row.certificateCodes.join(', ') }}
+            } @else {
+              <span aria-hidden="true">—</span><span class="visually-hidden">No certificates</span>
+            }
+          </ng-template>
+        </erp-column>
+      }
       <erp-column id="quantity" header="Quantity" align="end">
         <ng-template erpCell let-row>{{ row.quantityText }}</ng-template>
       </erp-column>
@@ -96,7 +114,7 @@
       <erp-menu-button
         variant="ghost"
         placement="bottom-start"
-        [label]="'Preview the sheet of ' + supplier().supplierCode"
+        [label]="'Preview the sheet of ' + label()"
         [items]="previewItems()"
         (itemSelected)="onPreview($event)"
       >
@@ -108,7 +126,7 @@
           icon="mail"
           [loading]="working() === 'send'"
           [disabled]="!editable() || !sendable() || busy() || !mailReady()"
-          [label]="sendLabel() + ' to supplier ' + supplier().supplierCode"
+          [label]="sendLabel() + ' to supplier ' + label()"
           (action)="send.emit()"
         >
           {{ sendLabel() }}

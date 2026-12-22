@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace CompanyERP.Identity.API.Security;
 
 /// <summary>
-/// Sends one email as a person, with the mail account they set up (<c>POST /internal/v1/mail/send</c>), for the services that send something on a person's behalf. Internal port and internal
-/// API key only; never routed by the gateway. A repeated request id sends nothing again.
+/// Sends one email as a person, with the mail account they set up, or from the organization's mailbox (<c>POST /internal/v1/mail/send</c>), for the services that send something on a person's behalf.
+/// Internal port and internal API key only; never routed by the gateway. A repeated request id sends nothing again.
 /// </summary>
 [ApiVersion("1.0")]
 [ApiExplorerSettings(IgnoreApi = true)]

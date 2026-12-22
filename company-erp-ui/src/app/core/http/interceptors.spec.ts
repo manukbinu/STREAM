@@ -23,10 +23,14 @@ describe('HTTP interceptors', () => {
   const observedByContext = vi.fn();
   const refusedByContext = vi.fn();
   let contextHeaders: Record<string, string> = {};
+  /** It is still being looked up where the person works; `known` is what ends it. */
+  let resolving = false;
+  let known: () => void = () => undefined;
 
   beforeEach(() => {
     localStorage.clear();
     contextHeaders = {};
+    resolving = false;
     observedByPermissions.mockClear();
     observedByNavigation.mockClear();
     observedByContext.mockClear();
@@ -39,7 +43,16 @@ describe('HTTP interceptors', () => {
         { provide: AUTH_CHANNEL, useValue: silentChannel() },
         { provide: PermissionStore, useValue: { observe: observedByPermissions } },
         { provide: NavigationService, useValue: { observe: observedByNavigation } },
-        { provide: WorkingContextStore, useValue: { headers: () => contextHeaders, observeAuthz: observedByContext, refused: refusedByContext } },
+        {
+          provide: WorkingContextStore,
+          useValue: {
+            headers: () => contextHeaders,
+            observeAuthz: observedByContext,
+            refused: refusedByContext,
+            resolving: () => resolving,
+            resolved: () => new Promise<void>((resolve) => (known = resolve)),
+          },
+        },
       ],
     });
   });
@@ -271,6 +284,56 @@ describe('HTTP interceptors', () => {
     (await request('/api/v1/administration/branches')).flush(problem(403, 'auth.permission_denied', 'No.'), { status: 403, statusText: 'Forbidden' });
     await other;
     expect(refusedByContext).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a call that leaves before it is known where the person works', () => {
+    const record = '/api/v1/operations/rfqs/5';
+    const refuse = (sent: TestRequest, code = 'context.company_required') => sent.flush(problem(400, code, 'Select the company you are working in to continue.'), { status: 400, statusText: 'Bad Request' });
+
+    it('is made again once it is known, when the server refused it for naming no company: a link that is opened in a new tab opens what it names', async () => {
+      resolving = true;
+      const call = firstValueFrom(client().get(record));
+      const early = await request(record);
+      refuse(early);
+      await new Promise((resolve) => setTimeout(resolve));
+      http().expectNone(record);
+
+      [contextHeaders, resolving] = [{ 'X-Company-Id': '7' }, false];
+      known();
+      const again = await request(record);
+      again.flush({ id: 5 });
+
+      expect(await call).toEqual({ id: 5 });
+      expect(early.request.headers.has('X-Company-Id')).toBe(false);
+      expect(again.request.headers.get('X-Company-Id')).toBe('7');
+      expect(again.request.headers.get('X-Correlation-Id')).toBe(early.request.headers.get('X-Correlation-Id'));
+      expect(refusedByContext).not.toHaveBeenCalled();
+    });
+
+    it('is made again only once: when there is no company to name even then, the person is asked for one', async () => {
+      resolving = true;
+      const call = firstValueFrom(client().get(record)).catch((error: unknown) => error);
+      refuse(await request(record));
+      await new Promise((resolve) => setTimeout(resolve));
+      known();
+      refuse(await request(record));
+
+      expect(await call).toEqual(expect.objectContaining({ code: 'context.company_required' }));
+      expect(refusedByContext).toHaveBeenCalledExactlyOnceWith('context.company_required');
+    });
+
+    it('is not made again for another refusal, nor when it left with everything there was to say', async () => {
+      resolving = true;
+      const early = firstValueFrom(client().get(record)).catch((error: unknown) => error);
+      refuse(await request(record), 'context.company_not_authorized');
+      expect(await early).toEqual(expect.objectContaining({ code: 'context.company_not_authorized' }));
+
+      resolving = false;
+      const late = firstValueFrom(client().get(record)).catch((error: unknown) => error);
+      refuse(await request(record), 'context.branch_required');
+      expect(await late).toEqual(expect.objectContaining({ code: 'context.branch_required' }));
+      expect(refusedByContext.mock.calls).toEqual([['context.company_not_authorized'], ['context.branch_required']]);
+    });
   });
 
   it('hears about a newer version on a refusal too, and ignores a header that is not a number', async () => {

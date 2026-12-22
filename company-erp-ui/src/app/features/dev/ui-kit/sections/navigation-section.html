@@ -88,7 +88,7 @@
   <div class="stack">
     <div class="group">
       <p class="group__title">A row of tabs, with an icon, a badge, an error and a tab that is disabled (<code>[(selected)]</code> holds the choice, so it can live in the address)</p>
-      <erp-tabs label="Record sections" [(selected)]="tab">
+      <erp-tabs label="Record sections" [height]="tabsHeight()" [(selected)]="tab">
         @for (demo of demoTabs; track demo.id) {
           <erp-tab
             [id]="demo.id"
@@ -113,6 +113,7 @@
         <erp-button size="sm" [pressed]="tab() === 'profile'" (action)="tab.set('profile')">Choose Profile</erp-button>
         <erp-button size="sm" [pressed]="tab() === 'access'" (action)="tab.set('access')">Choose Access</erp-button>
         <erp-button size="sm" [pressed]="tab() === 'later'" (action)="tab.set('later')">Choose a tab that is not there</erp-button>
+        <erp-button size="sm" [pressed]="tabsHeight() === 'shown'" (action)="tabsHeight.set(tabsHeight() === 'shown' ? 'tallest' : 'shown')">Only as tall as the tab that is shown</erp-button>
       </div>
       <p class="note" aria-live="polite">Chosen: {{ tab() }}. Shown for the first time, in order: {{ firstShown().join(', ') || 'none yet' }}.</p>
     </div>

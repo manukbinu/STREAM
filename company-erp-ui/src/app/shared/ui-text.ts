@@ -126,6 +126,9 @@ export interface UiText {
   readonly multiSelectCount: string;
   /** The mark for the chips that did not fit: "+{count} more". */
   readonly multiSelectMore: string;
+  /** A record that is only looked at and holds very many: the button that draws them all ("Show all {count}"), and the one that folds them again. */
+  readonly multiSelectShowAll: string;
+  readonly multiSelectShowFewer: string;
   /** The accessible name of the list of chips. */
   readonly multiSelectChips: string;
   /** The two buttons at the top of the list of a multi-select (input `showSelectAll`), and the name of the group they are in. */
@@ -471,6 +474,8 @@ export const DEFAULT_UI_TEXT: UiText = {
   multiSelectRemove: 'Remove {label}',
   multiSelectCount: '{count} selected',
   multiSelectMore: '+{count} more',
+  multiSelectShowAll: 'Show all {count}',
+  multiSelectShowFewer: 'Show fewer',
   multiSelectChips: 'Selected',
   multiSelectSelectAll: 'Select all',
   multiSelectSelectShown: 'Select all shown',

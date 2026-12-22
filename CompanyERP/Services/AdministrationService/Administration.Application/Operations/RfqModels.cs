@@ -1,13 +1,14 @@
 using CompanyERP.Administration.Application.Common;
 using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Domain.Operations;
+using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.SharedKernel.Paging;
 using CompanyERP.SharedKernel.Results;
 
 namespace CompanyERP.Administration.Application.Operations;
 
-/// <summary>An RFQ as a row of the list. A customer is shown by its ID and name; whatever suppliers an RFQ is to go to are only ever shown by their IDs.</summary>
+/// <summary>An RFQ as a row of the list. A customer is shown by its ID and name.</summary>
 /// <param name="Status">One of <c>draft</c>, <c>submitted</c> (waiting for approval), <c>returned</c>, <c>approved</c>, <c>sent</c>.</param>
 public sealed record RfqSummary(
     long Id,
@@ -27,9 +28,25 @@ public sealed record RfqSummary(
     bool IsDeleted,
     uint Version);
 
+/// <summary>A certificate a line asks for, as the screens name it (docs/adr/0065). Its description and remarks are not part of an RFQ: the certificate's own record holds them.</summary>
+public sealed record RfqLineCertificateDetail(long Id, string Code, string Name);
+
+/// <summary>A supplier as an RFQ and its quotations show it: its ID and its name, and nothing else of it: no address, telephone number or contact (docs/adr/0068).</summary>
+public sealed record RfqSupplierDetail(long Id, string Code, string Name)
+{
+    /// <summary>"SED-V921 · COMEM S.p.A.": the one form a supplier is written in where a single text is wanted.</summary>
+    internal string Label => ManufacturerLabel.Of(Code, Name);
+}
+
+/// <summary>
+/// The suppliers an enquiry for a line's item goes to, and where they were found (<see cref="ItemSupplierResolution"/> says how). It is what the item's own window is told, with the names of the suppliers
+/// beside their IDs: an RFQ shows both, the Item window only the ID.
+/// </summary>
+public sealed record RfqLineSupply(string? Basis, IReadOnlyList<RfqSupplierDetail> Suppliers, IReadOnlyList<long> ManufacturerSupplierIds);
+
 /// <summary>One line of an RFQ as the window shows it: what the customer asked for, the item it has been matched to (if it has), and the suppliers that item is asked of.</summary>
 /// <param name="LineNumber">Its place among the lines, from 1.</param>
-/// <param name="Suppliers">The suppliers an enquiry for the line's item goes to, by their IDs and nothing else; null when the line has no item yet.</param>
+/// <param name="Suppliers">The suppliers an enquiry for the line's item goes to, by their IDs and names; null when the line has no item yet.</param>
 /// <param name="ManufacturerId">
 /// Only for a line that has no item yet: the company's own manufacturer that goes by the name the line gives (its own name or another name of it, compared exactly, among those switched on), so that the
 /// item made for the line can start with it. Null when the line has an item, names no manufacturer, or the name finds none (nothing is guessed).
@@ -52,7 +69,8 @@ public sealed record RfqLineDetail(
     string? ManufacturerName,
     string? PartNumber,
     IReadOnlyList<RfqLineExtra> Details,
-    ItemSupplierResolution? Suppliers,
+    RfqLineSupply? Suppliers,
+    IReadOnlyList<RfqLineCertificateDetail> Certificates,
     long? ManufacturerId = null);
 
 public sealed record RfqFileDetail(long Id, string FileName, string ContentType, long Size);
@@ -149,6 +167,9 @@ public sealed record RfqLineInput
 
     public IReadOnlyList<RfqLineExtra>? Details { get; init; }
 
+    /// <summary>The product certificates the supplier is asked for with this line (docs/adr/0065). Left out, the line keeps the ones it has; an empty list asks for none.</summary>
+    public IReadOnlyList<long>? CertificateIds { get; init; }
+
     /// <summary>The line as it would be kept, with the item it ends up naming decided by the caller.</summary>
     public RfqLineProfile ToProfile(long? itemId) => new(
         Description ?? string.Empty,
@@ -210,6 +231,9 @@ public sealed record UpdateRfqInput : RfqInput
 public sealed record ListRfqsQuery(PageRequest Page, string? Status, long? CustomerId) : IQuery<PagedResult<RfqSummary>>;
 
 public sealed record GetRfqQuery(long Id, bool IncludeDeleted = false) : IQuery<RfqDetail>;
+
+/// <summary>The suppliers an enquiry for an item goes to, by ID and name, for a line whose item has just been chosen and not saved.</summary>
+public sealed record GetRfqItemSuppliersQuery(long ItemId) : IQuery<RfqLineSupply>;
 
 public sealed record CreateRfqCommand : RfqInput, ICommand<RfqDetail>
 {

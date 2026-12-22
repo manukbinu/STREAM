@@ -10,7 +10,7 @@ namespace CompanyERP.Services.IntegrationTests;
 
 /// <summary>
 /// <c>/api/v1/operations/rfqs</c> and <c>rfq-files</c> through real HTTP, on the real database: an RFQ is made in a branch with the company's own number, keeps its lines and its
-/// customer's files, finds its items and the suppliers that supply them (by ID only), and cannot be changed once others rely on it.
+/// customer's files, finds its items and the suppliers that supply them (by ID and name), and cannot be changed once others rely on it.
 /// </summary>
 [Collection(SharedPlatform.Name)]
 public sealed class RfqsTests(PlatformFixture platform)
@@ -679,10 +679,10 @@ public sealed class RfqsTests(PlatformFixture platform)
         Rows(await ReadAsync(world, At(Items, third.Id())), "customerCodes").ShouldBeEmpty();
     }
 
-    // ---- the suppliers of a line, by ID only -----------------------------------------------------------------------------------
+    // ---- the suppliers of a line, by ID and name -------------------------------------------------------------------------------
 
     [Fact]
-    public async Task A_line_shows_the_suppliers_of_its_item_by_their_IDs_and_never_by_a_name_or_an_address()
+    public async Task A_line_shows_the_suppliers_of_its_item_by_their_IDs_and_names_and_never_by_an_address()
     {
         var world = await SetUpAsync();
         var manufacturer = await MakerAsync(world, "COMEM");
@@ -716,12 +716,26 @@ public sealed class RfqsTests(PlatformFixture platform)
         Rows(lines[2].GetProperty("suppliers"), "suppliers").ShouldBeEmpty();
         Nothing(lines[3], "suppliers").ShouldBeTrue();
 
-        // Each supplier is its ID and nothing else, in the RFQ and in the list.
-        Rows(lines[0].GetProperty("suppliers"), "suppliers").Single().PropertyNames().ShouldBe(["id", "code"], ignoreOrder: true);
+        // Each supplier is its ID and its name and nothing else, in the RFQ and in the list.
+        Rows(lines[0].GetProperty("suppliers"), "suppliers").Single().PropertyNames().ShouldBe(["id", "code", "name"], ignoreOrder: true);
+        Rows(lines[0].GetProperty("suppliers"), "suppliers").Single().Text("name").ShouldBe("Secret Trading LLC");
+        Rows(lines[1].GetProperty("suppliers"), "suppliers").Single().Text("name").ShouldBe("Hidden Supplies FZE");
         var everything = rfq.GetRawText() + (await ReadAsync(world, Rfqs)).GetRawText() + (await GetRfqAsync(world, rfq.Id())).GetRawText();
-        foreach (var secret in new[] { "Secret Trading", "secret-trading", "Hidden Supplies", "555 0100" })
+        foreach (var secret in new[] { "secret-trading", "555 0100" })
         {
             everything.ShouldNotContain(secret, Case.Insensitive);
+        }
+
+        // A line whose item has only just been chosen is told the same, before the RFQ is saved; the item's own window is told the IDs only.
+        var chosen = await ReadAsync(world, At($"{Rfqs}/item-suppliers", byManufacturer.Id()));
+        chosen.Text("basis").ShouldBe("manufacturer");
+        Rows(chosen, "suppliers").Select(supplier => (supplier.Text("code"), supplier.Text("name"))).ShouldBe([("SED-S001", "Secret Trading LLC")]);
+        chosen.GetRawText().ShouldNotContain("secret-trading", Case.Insensitive);
+        Nothing(await ReadAsync(world, At($"{Rfqs}/item-suppliers", nobody.Id())), "basis").ShouldBeTrue();
+        (await ReadAsync(world, $"{At(Items, byManufacturer.Id())}/suppliers")).GetRawText().ShouldNotContain("Secret Trading", Case.Insensitive);
+        using (var missing = await world.Person.GetAsync(At($"{Rfqs}/item-suppliers", 1), world.Company, world.First))
+        {
+            await missing.ProblemAsync(HttpStatusCode.NotFound, "item.not_found");
         }
 
         // A supplier that is switched off is not one an enquiry would go to.

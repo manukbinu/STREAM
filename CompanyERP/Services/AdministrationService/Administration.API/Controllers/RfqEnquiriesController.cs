@@ -10,7 +10,7 @@ namespace CompanyERP.Administration.API.Controllers;
 
 /// <summary>
 /// The enquiries of an approved RFQ to its suppliers (<c>/api/v1/operations/rfqs/{id}/enquiries</c>): who it can be sent to and what each is sent, what has been saved and sent, and the sending itself,
-/// done as the signed-in person with their own mail account (docs/adr/0048, 0049). A supplier appears here only by its ID: no answer carries a supplier's name, email address or telephone number.
+/// from the organization's mailbox (docs/adr/0049, 0066). A supplier appears here by its ID and name (docs/adr/0068): no answer carries its email address, telephone number or contacts.
 /// </summary>
 [ApiVersion("1.0")]
 [RequireOrgContext]
@@ -33,7 +33,7 @@ public sealed class RfqEnquiriesController(
     public async Task<IActionResult> Save(long rfqId, [FromBody] SaveEnquiryPlanInput input, CancellationToken cancellationToken) =>
         FromResult(await save.HandleAsync(new SaveEnquiryPlanCommand(rfqId, input), cancellationToken));
 
-    /// <summary>Sends one supplier's enquiry, as the signed-in person. Answers the plan as it then is; a refusal by the mail service is an error with its words (no address in them).</summary>
+    /// <summary>Sends one supplier's enquiry, from the organization's mailbox. Answers the plan as it then is; a refusal by the mail service is an error with its words (no address in them).</summary>
     [HttpPost("{enquiryId:long}/send")]
     [HasPermission(PermissionCodes.Operations.Activity.Rfqs.Rfq.Send)]
     public async Task<IActionResult> Send(long rfqId, long enquiryId, [FromBody] SendEnquiryInput? input, CancellationToken cancellationToken) =>

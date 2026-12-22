@@ -1,14 +1,36 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Alert, Button, Card, Checkbox, DataCell, DataColumn, DataTable, MenuButton, StatusBadge, Switch, TextInput, Textarea, Tooltip, formatInstant, toInstant, type MenuItem } from '@erp/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  DataCell,
+  DataColumn,
+  DataTable,
+  MenuButton,
+  ModalRef,
+  PERMISSION_CHECKER,
+  RecordLink,
+  StatusBadge,
+  Switch,
+  TextInput,
+  Textarea,
+  Tooltip,
+  formatInstant,
+  toInstant,
+  type MenuItem,
+} from '@erp/ui';
 import { startWith, switchMap } from 'rxjs';
-import { MailPageLink } from '../mail-configuration/mail-page-link';
+import { OPERATIONS_PERMISSIONS } from '../permissions';
+import { QUOTATION_STATUSES, versionName } from '../supplier-quotations/quotation-models';
 import {
   BASIS_EXPLAINED,
   BASIS_LABELS,
   enquiryStatus,
   isLocked,
+  planSupplierLabel,
   quantityWords,
   type EnquiryLinePlan,
   type EnquirySupplierPlan,
@@ -24,10 +46,9 @@ export interface SupplierControls {
 
 export type SupplierGroup = FormGroup<SupplierControls>;
 
-/** What a card says went wrong with what the person asked of it, and whether the way on is the person's own mail. */
+/** What a card says went wrong with what the person asked of it. */
 export interface CardFailure {
   readonly text: string;
-  readonly setup: boolean;
 }
 
 /** One line of the table: what the plan says of it, and where it is in the card. */
@@ -46,19 +67,24 @@ const FORMATS: readonly MenuItem[] = [
 ];
 
 /**
- * One supplier of the Suppliers tab, shown by its ID and by nothing else: where its enquiry stands, the lines it is asked about (the person can leave
- * lines out, not put others in), the words it is told (the RFQ's, or its own), what could be wrong with them, the sheet it will get, and Send.
+ * One supplier of the Suppliers tab, shown by its ID and name: where its enquiry stands, the lines it is asked about (the person can leave
+ * lines out, not put others in), the words it is told (the RFQ's, or its own), what could be wrong with them, the sheet it will get, and Send. Once the supplier has
+ * a quotation for the RFQ, the card names it, and it opens from there.
  *
  * It decides nothing and keeps nothing: the tab gives it the supplier as the server described it and the controls the person's choices are in, and hears
- * what the person asked for (`preview`, `send`). Once an enquiry has gone, or is going, nothing in it can be changed.
+ * what the person asked for (`preview`, `send`). Once an enquiry has gone, or is going, nothing in it can be changed; one that came back can be sent again as it is.
  */
 @Component({
   selector: 'erp-rfq-supplier-card',
-  imports: [ReactiveFormsModule, MailPageLink, Alert, Button, Card, Checkbox, DataCell, DataColumn, DataTable, MenuButton, StatusBadge, Switch, TextInput, Textarea, Tooltip],
+  imports: [ReactiveFormsModule, Alert, Button, Card, Checkbox, DataCell, DataColumn, DataTable, MenuButton, RecordLink, StatusBadge, Switch, TextInput, Textarea, Tooltip],
   templateUrl: './rfq-supplier-card.html',
   styleUrl: './rfq-supplier-card.scss',
 })
 export class RfqSupplierCard {
+  private readonly permissions = inject(PERMISSION_CHECKER);
+  /** The window the card is in, which knows whether anything in it is unsaved. */
+  private readonly window = inject(ModalRef, { optional: true });
+
   readonly supplier = input.required<EnquirySupplierPlan>();
   readonly group = input.required<SupplierGroup>();
   /** The person may change the plan. Without it the card is only looked at. */
@@ -69,7 +95,7 @@ export class RfqSupplierCard {
   readonly busy = input(false);
   /** What is being done for this supplier: the sheet is being made, or the enquiry is being sent. */
   readonly working = input<'preview' | 'send' | null>(null);
-  /** Mail can be sent as the person; where it cannot, Send says so and waits. */
+  /** The company's mailbox can send; where it cannot, Send says so and waits. */
   readonly mailReady = input(true);
   readonly failure = input<CardFailure | null>(null);
 
@@ -82,14 +108,19 @@ export class RfqSupplierCard {
   protected readonly ownSubjectMax = OWN_SUBJECT_MAX;
   protected readonly ownBodyMax = OWN_BODY_MAX;
 
+  protected readonly label = computed(() => planSupplierLabel(this.supplier()));
   protected readonly status = computed(() => enquiryStatus(this.supplier().status));
   /** It has gone or is going: nothing in it can be changed. */
   protected readonly locked = computed(() => isLocked(this.supplier()));
   protected readonly sent = computed(() => this.supplier().status === 'sent');
+  /** It went, and came back: it is with nobody. */
+  protected readonly cameBack = computed(() => this.supplier().status === 'undelivered');
   protected readonly frozen = computed(() => !this.editable() || this.locked());
   protected readonly rows = computed<readonly Row[]>(() =>
     this.supplier().lines.map((line, index) => ({ ...line, index, quantityText: quantityWords(line.quantity, line.unitCode) })),
   );
+  /** Some line asks for a certificate, so the table has a column for them. */
+  protected readonly certified = computed(() => this.supplier().lines.some((line) => line.certificateCodes.length > 0));
   protected readonly sentOn = computed(() => {
     const moment = toInstant(this.supplier().sentAt);
     return moment === null ? null : formatInstant(moment);
@@ -101,8 +132,8 @@ export class RfqSupplierCard {
   );
   /** The lines it is asked about is more than none, so there is something to send. */
   protected readonly sendable = computed(() => this.supplier().canBeSent && !this.sent() && this.asked() > 0);
-  protected readonly sendLabel = computed(() => (this.supplier().status === 'failed' ? 'Send again' : 'Send'));
-  /** Why Send waits, when it does and the person could not otherwise tell. */
+  protected readonly sendLabel = computed(() => (['failed', 'undelivered', 'sending'].includes(this.supplier().status) ? 'Send again' : 'Send'));
+  /** Why Send waits, when it does and the person could not otherwise tell; and what it does for one that is on its way. */
   protected readonly sendNote = computed(() => {
     if (this.sent() || !this.supplier().canBeSent) {
       return null;
@@ -110,8 +141,18 @@ export class RfqSupplierCard {
     if (this.asked() === 0) {
       return 'Choose at least one line to ask about.';
     }
-    return this.mailReady() ? null : 'Mail cannot be sent as you yet.';
+    if (!this.mailReady()) {
+      return 'Nothing can be sent yet. Why is said at the top.';
+    }
+    return this.supplier().status === 'sending' && this.failure() === null ? 'It is on its way. If it still is in a few minutes, send it again: one that has gone does not go twice.' : null;
   });
+  /** What the supplier answered, in words: "SQ-26-00001, Revision 1". */
+  protected readonly quotation = computed(() => {
+    const quotation = this.supplier().quotation;
+    return quotation === null ? null : { ...quotation, version: versionName(quotation.latestRevision), standing: QUOTATION_STATUSES[quotation.status] };
+  });
+  /** It can be opened from here: by a person who may see quotations, and while a way out of the window would lose nothing. */
+  protected readonly quotationLinked = computed(() => this.permissions.can(OPERATIONS_PERMISSIONS.supplierQuotation.view) && !this.busy() && !(this.window?.dirty() ?? false));
   /** The sheet can be had only for an enquiry that has been saved; saving it is what the tab does first, for a person who may. */
   protected readonly previewItems = computed<readonly MenuItem[]>(() => {
     const unsaved = this.supplier().enquiryId === null && !this.editable();
@@ -123,7 +164,7 @@ export class RfqSupplierCard {
   }
 
   protected lineName(row: Row): string {
-    return `Ask supplier ${this.supplier().supplierCode} about line ${row.lineNumber}`;
+    return `Ask supplier ${this.label()} about line ${row.lineNumber}`;
   }
 
   protected rowKey = (row: Row): number => row.rfqLineId;

@@ -1,0 +1,30 @@
+<erp-form-modal
+  [form]="form"
+  [save]="save"
+  [successMessage]="successMessage"
+  [canEdit]="canEdit()"
+  (editRequested)="context.requestEdit()"
+>
+  <erp-form-section heading="Product certificate">
+    <erp-text-input label="Code" formControlName="code" required maxlength="30" autocomplete="off" hint="Such as CE or ISO-9001." />
+    <erp-text-input label="Name" formControlName="name" required maxlength="150" hint="Such as CE marking." />
+    <erp-textarea
+      label="Description"
+      formControlName="description"
+      [rows]="3"
+      [maxlength]="1000"
+      hint="What the supplier is asked for. The supplier sees it with the code and name."
+      erpFormSpan="full"
+    />
+    <erp-switch label="Status" onText="Active" offText="Inactive" formControlName="isActive" />
+  </erp-form-section>
+
+  <erp-form-section heading="Products" description="The groups of products it is for. Leave both empty to offer it for every product.">
+    <erp-multi-select label="Main groups" formControlName="mainGroupIds" [options]="mainGroupOptions()" [loading]="mainLoading()" hint="Covers every sub group under them." erpFormSpan="full" />
+    <erp-multi-select label="Sub groups" formControlName="subGroupIds" [options]="subGroupOptions()" [loading]="subLoading()" erpFormSpan="full" />
+  </erp-form-section>
+
+  <erp-form-section heading="Notes">
+    <erp-textarea label="Remarks" formControlName="remarks" [rows]="3" [maxlength]="1000" hint="Your own note. It is never sent to a supplier." erpFormSpan="full" />
+  </erp-form-section>
+</erp-form-modal>

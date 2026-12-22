@@ -3,9 +3,6 @@ import { Service, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { API_PREFIX } from '../http/api-paths';
 
-/** Where a person sets up their own mail (Settings, Mail): what a screen links to when mail cannot be sent as them. */
-export const MAIL_SETTINGS_ROUTE = '/settings/mail';
-
 /**
  * How the system sends mail as a person, which decides what they have to do: `own` (through a mail server they named themselves: they give its name and the
  * password of their mailbox there), `smtp` (the company's mail server: they give the password of their mailbox), `microsoft365` (prove the address is theirs),

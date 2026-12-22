@@ -31,8 +31,16 @@ internal static class AdministrationResidue
         await AdminDb.ExecuteAsync($"DELETE FROM administration.rfq_enquiry_lines WHERE enquiry_id IN (SELECT e.id FROM administration.rfq_enquiries e WHERE e.rfq_id IN ({OldTestRfqs}))", limit);
         await AdminDb.ExecuteAsync($"DELETE FROM administration.rfq_enquiries WHERE rfq_id IN ({OldTestRfqs})", limit);
 
+        // A supplier's quotation is made by a person of the tests or, when a reply is read from the mailbox, by the system itself: it is found through its RFQ as well, and what belongs to it through it.
+        const string OldTestQuotations = $"SELECT q.id FROM administration.supplier_quotations q WHERE q.rfq_id IN ({OldTestRfqs})";
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.supplier_quotation_files WHERE quotation_id IN ({OldTestQuotations})", limit);
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.supplier_quotation_mails WHERE quotation_id IN ({OldTestQuotations})", limit);
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.supplier_quotation_lines WHERE revision_id IN (SELECT v.id FROM administration.supplier_quotation_revisions v WHERE v.quotation_id IN ({OldTestQuotations}))", limit);
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.supplier_quotation_revisions WHERE quotation_id IN ({OldTestQuotations})", limit);
+        await AdminDb.ExecuteAsync($"DELETE FROM administration.supplier_quotations WHERE rfq_id IN ({OldTestRfqs})", limit);
+
         // What was added in a branch of the tests refers to that branch, so it goes before the branches.
-        foreach (var table in new[] { "notification_reads", "notifications", "rfq_imports", "rfq_settings", "rfq_bid_documents", "rfq_principals", "rfq_bids", "rfq_lines", "rfq_files", "rfqs", "document_sequences", "item_customer_codes", "item_supplier_approvals", "item_suppliers", "item_manufacturers", "supplier_manufacturers", "supplier_product_groups", "items", "unit_aliases", "units_of_measure", "manufacturer_aliases", "supplier_documents", "supplier_terms", "supplier_contacts", "supplier_bank_accounts", "supplier_files", "suppliers", "supplier_categories", "customer_documents", "customer_terms", "customer_contacts", "customer_files", "customers", "payment_schedules", "terms_and_conditions", "document_types", "operations_settings" })
+        foreach (var table in new[] { "supplier_quotation_files", "notification_reads", "notifications", "rfq_imports", "rfq_settings", "rfq_bid_documents", "rfq_principals", "rfq_bids", "rfq_line_certificates", "product_certificate_groups", "product_certificates", "rfq_lines", "rfq_files", "rfqs", "document_sequences", "item_customer_codes", "item_supplier_approvals", "item_suppliers", "item_manufacturers", "supplier_manufacturers", "supplier_product_groups", "items", "unit_aliases", "units_of_measure", "manufacturer_aliases", "supplier_documents", "supplier_terms", "supplier_contacts", "supplier_bank_accounts", "supplier_files", "suppliers", "supplier_categories", "customer_documents", "customer_terms", "customer_contacts", "customer_files", "customers", "payment_schedules", "terms_and_conditions", "document_types", "operations_settings" })
         {
             await AdminDb.ExecuteAsync($"DELETE FROM administration.{table} WHERE created_by >= @first AND {OldEnough}", limit);
         }

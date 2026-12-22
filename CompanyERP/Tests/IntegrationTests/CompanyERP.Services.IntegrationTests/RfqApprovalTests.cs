@@ -183,6 +183,55 @@ public sealed class RfqApprovalTests(PlatformFixture platform)
     }
 
     [Fact]
+    public async Task The_company_chooses_the_roles_that_are_told_of_a_supplier_quotation_and_the_other_settings_do_not_touch_them()
+    {
+        var world = await SetUpAsync(chooseRole: false);
+        var (second, secondName) = await NewRoleAsync();
+
+        async Task<JsonElement> SaveAsync(object body)
+        {
+            using var response = await world.Creator.PutAsync(Settings, body, world.Company, world.Branch);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+            return await response.ReadJsonAsync();
+        }
+
+        static (long, string?)[] ToldOf(JsonElement settings) => [.. settings.GetProperty("quotationRoles").EnumerateArray().Select(role => (role.Id(), role.Text("name")))];
+
+        var none = await ReadAsync(world.Creator, world, Settings);
+        ToldOf(none).ShouldBeEmpty();
+
+        // Twice the same role is that role; the log says which they are.
+        JsonElement saved = default;
+        var entries = await ActivityWatch.DuringAsync(platform, async () => saved = await SaveAsync(new { quotationRoleIds = new[] { world.Role, second, world.Role }, version = none.Version() }));
+        ToldOf(saved).ShouldBe([(world.Role, world.RoleName), (second, secondName)], ignoreOrder: true);
+        var entry = entries.ShouldHaveSingleItem();
+        entry.Type.ShouldBe("ModifySettings");
+        entry.Description.ShouldStartWith("Chose the roles that are told when a supplier quotation arrives: ");
+        entry.Description.ShouldContain(world.RoleName);
+        entry.Description.ShouldContain(secondName);
+
+        // The cards of the page save one after another: what one does not speak of stays as it is.
+        saved = await SaveAsync(new { approverRoleId = world.Role, version = saved.Version() });
+        ToldOf(saved).Length.ShouldBe(2);
+        saved = await SaveAsync(new { approverRoleId = world.Role, enquirySubject = "Our request {number}", version = saved.Version() });
+        ToldOf(await ReadAsync(world.Creator, world, Settings)).Length.ShouldBe(2);
+
+        // Saving what is there already changes nothing, and is no entry.
+        (await ActivityWatch.DuringAsync(platform, async () => saved = await SaveAsync(new { approverRoleId = world.Role, enquirySubject = "Our request {number}", quotationRoleIds = new[] { second, world.Role }, version = saved.Version() }))).ShouldBeEmpty();
+
+        using (var unknown = await world.Creator.PutAsync(Settings, new { approverRoleId = world.Role, quotationRoleIds = new[] { world.Role, 999_999_999_999 }, version = saved.Version() }, world.Company, world.Branch))
+        {
+            await unknown.ProblemAsync(HttpStatusCode.BadRequest, "rfq_settings.role_unavailable");
+            (await unknown.Content.ReadAsStringAsync(Ct)).ShouldContain("quotationRoleIds");
+        }
+
+        // Empty: nobody is told.
+        entries = await ActivityWatch.DuringAsync(platform, async () => saved = await SaveAsync(new { approverRoleId = world.Role, enquirySubject = "Our request {number}", quotationRoleIds = Array.Empty<long>(), version = saved.Version() }));
+        ToldOf(saved).ShouldBeEmpty();
+        entries.ShouldHaveSingleItem().Description.ShouldBe("Chose that no role is told when a supplier quotation arrives");
+    }
+
+    [Fact]
     public async Task What_a_person_may_do_with_the_settings_is_what_they_were_given()
     {
         var world = await SetUpAsync();

@@ -21,7 +21,7 @@ const NAME = 'Add the missing items';
 const lacking = (id: number) => rfqLineDetail(id, { itemId: null, itemCode: null, itemName: null, suppliers: null });
 
 /** The same line once its item has been made and named on it. */
-const named = (id: number) => rfqLineDetail(id, { itemId: 9, itemCode: 'ITM-00009', itemName: 'Gasket 80 mm', suppliers: { basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003' }] } });
+const named = (id: number) => rfqLineDetail(id, { itemId: 9, itemCode: 'ITM-00009', itemName: 'Gasket 80 mm', suppliers: { basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] } });
 
 /** A draft whose second line has no item. */
 const draft = (overrides: Partial<RfqDetail> = {}): RfqDetail => rfqDetail({ lines: [rfqLineDetail(1), lacking(2)], ...overrides });
@@ -59,6 +59,7 @@ describe('RfqForm: adding the missing items', () => {
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,
             units: () => of([]),
             productGroups: () => of([]),
+            certificates: () => of([]),
             nextItemCode: () => of(null),
             ...bidApi(),
           },

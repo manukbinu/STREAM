@@ -189,6 +189,40 @@ interface DeletedRfq extends DeletedRow {
   readonly modifiedAt?: string | null;
 }
 
+const QUOTATION_STATUS_WORDS: Readonly<Record<string, string>> = {
+  new: 'New',
+  checked: 'Checked',
+  revision_asked: 'Revision asked',
+  supplier_to_choose: 'Supplier to choose',
+};
+
+/**
+ * A deleted supplier quotation: a row of the list, or the whole of it (`GET .../supplier-quotations/{id}?includeDeleted=true`), which also has its versions, mails and files. Its supplier is
+ * named by ID and name, as on its own screen (docs/adr/0068), and never by an address.
+ */
+interface DeletedQuotation extends DeletedRow {
+  readonly number: string;
+  readonly rfqNumber: string;
+  readonly supplierCode: string | null;
+  readonly supplierName: string | null;
+  readonly status: string;
+  /** The number of its latest version: 0 for the original. */
+  readonly latestRevision: number;
+  readonly receivedAt: string | null;
+  readonly itemCount?: number;
+  /** From the original on. */
+  readonly versions?: readonly { readonly lines: readonly unknown[] }[];
+  readonly mails?: readonly unknown[];
+  readonly files?: readonly { readonly fileName: string }[];
+  readonly createdAt: string;
+  /** Null when it was made from a mail. */
+  readonly createdByName: string | null;
+  readonly branchName: string;
+}
+
+const quotationSupplier = (quotation: DeletedQuotation): string =>
+  quotation.supplierCode === null ? 'To be chosen' : [quotation.supplierCode, quotation.supplierName].filter((part) => part !== null).join(' · ');
+
 const OPERATIONS_TYPES: readonly DeletedType[] = [
   define<DeletedCustomer>({
     key: 'customers',
@@ -330,6 +364,33 @@ const OPERATIONS_TYPES: readonly DeletedType[] = [
       ...history({ createdAt: rfq.createdAt, modifiedAt: rfq.modifiedAt ?? null }),
     ],
   }),
+  define<DeletedQuotation>({
+    key: 'supplier-quotations',
+    module: 'operations',
+    plural: 'Supplier quotations',
+    noun: 'supplier quotation',
+    entity: 'SupplierQuotation',
+    permissions: activityRecords('supplier-quotations.supplier-quotation'),
+    needsCompany: true,
+    changesContext: false,
+    columns: { first: 'Quotation number', second: 'RFQ and supplier', secondOf: (quotation) => `${quotation.rfqNumber} — ${quotationSupplier(quotation)}` },
+    codeOf: (quotation) => quotation.number,
+    nameOf: (quotation) => quotation.number,
+    fieldsOf: (quotation) => [
+      ['Quotation number', quotation.number],
+      ['RFQ', quotation.rfqNumber],
+      ['Supplier', quotationSupplier(quotation)],
+      ['Status', QUOTATION_STATUS_WORDS[quotation.status] ?? humanize(quotation.status)],
+      ['Version', quotation.latestRevision === 0 ? 'Original' : `Revision ${quotation.latestRevision}`],
+      ['Received', instant(quotation.receivedAt)],
+      ['Items', quotation.versions?.at(-1)?.lines.length ?? quotation.itemCount],
+      ['Mails', quotation.mails?.length],
+      ['Files', quotation.files?.map((file) => file.fileName).join(', ')],
+      ['Created', instant(quotation.createdAt)],
+      ['Created by', quotation.createdByName ?? 'From a mail'],
+      ['Branch', quotation.branchName],
+    ],
+  }),
 ];
 
 // The records of Procurement. This screen may not import their feature either, so it states the little of each that it shows. They belong to the
@@ -362,6 +423,20 @@ const PRODUCT_GROUP_TYPES: Readonly<Record<DeletedProductGroup['level'], string>
 
 /** A group another group sat under, as a person reads it: its number and what it is called. */
 const groupWords = (group: { readonly number: string; readonly description: string } | null): string | null => (group === null ? null : `${group.number} — ${group.description}`);
+
+interface DeletedCertificate extends DeletedRow {
+  readonly code: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly remarks: string | null;
+  readonly mainGroups: readonly { readonly number: string; readonly description: string }[];
+  readonly subGroups: readonly { readonly number: string; readonly description: string }[];
+  readonly isActive: boolean;
+}
+
+/** The groups a certificate was for, on one line; "Every product" for one that named none. */
+const certificateGroups = (certificate: DeletedCertificate, groups: DeletedCertificate['mainGroups']): string | null =>
+  certificate.mainGroups.length === 0 && certificate.subGroups.length === 0 ? 'Every product' : otherNames(groups.map((group) => groupWords(group) ?? ''));
 
 /** The numbers a manufacturer gives an item, as the record of the item says them. (This screen may not import the Procurement feature, so it states what it shows.) */
 const MANUFACTURER_NUMBERS = [
@@ -477,6 +552,27 @@ const PROCUREMENT_TYPES: readonly DeletedType[] = [
       ['Name', unit.name],
       ['Other names', otherNames(unit.aliases)],
       ['Was active', yesNo(unit.isActive)],
+    ],
+  }),
+  define<DeletedCertificate>({
+    key: 'product-certificates',
+    module: 'procurement',
+    plural: 'Product certificates',
+    noun: 'product certificate',
+    entity: 'ProductCertificate',
+    permissions: procurementRecords('product-certificates.product-certificate'),
+    needsCompany: true,
+    changesContext: false,
+    codeOf: (certificate) => certificate.code,
+    nameOf: (certificate) => certificate.name,
+    fieldsOf: (certificate) => [
+      ['Code', certificate.code],
+      ['Name', certificate.name],
+      ['Description', certificate.description],
+      ['Main groups', certificateGroups(certificate, certificate.mainGroups)],
+      ['Sub groups', certificateGroups(certificate, certificate.subGroups)],
+      ['Remarks', certificate.remarks],
+      ['Was active', yesNo(certificate.isActive)],
     ],
   }),
 ];

@@ -249,7 +249,7 @@ internal static class ItemErrors
 
     public static Error CodeTaken() => CommonErrors.ConflictOnField("item.code_taken", "code", "Another item already has this ID.");
 
-    public static readonly Error InUse = Error.Conflict("item.in_use", "RFQs use this item. Make it inactive instead of deleting it.");
+    public static readonly Error InUse = Error.Conflict("item.in_use", "RFQs or supplier quotations use this item. Make it inactive instead of deleting it.");
 
     /// <summary>Two items would have the same part number of one customer, which is how an RFQ line finds its item.</summary>
     public static Error CustomerCodeTaken() =>

@@ -63,6 +63,10 @@ internal abstract class RfqInputValidator<TCommand> : AbstractValidator<TCommand
                 .Must(value => (OrgText.Clean(value)?.Length ?? 0) <= RfqLine.MaxPartNumber)
                 .WithMessage($"The part number can have at most {RfqLine.MaxPartNumber} characters.");
 
+            line.RuleFor(row => row.CertificateIds)
+                .Must(ids => ids is null || ids.Count <= RfqLineCertificate.MaxPerLine)
+                .WithMessage($"A line can ask for at most {RfqLineCertificate.MaxPerLine} certificates.");
+
             line.RuleFor(row => row.Details)
                 .Must(details => details is null || details.Count <= RfqLine.MaxDetails)
                 .WithMessage($"A line can have at most {RfqLine.MaxDetails} more details.");

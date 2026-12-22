@@ -1,12 +1,14 @@
 import type { StatusTone } from '@erp/ui';
+import { supplierLabel } from '../record-parts/supplier-name';
+import type { QuotationStatus } from '../supplier-quotations/quotation-models';
 
 /**
- * What the Suppliers tab of an RFQ holds, as `GET /api/v1/operations/rfqs/{id}/enquiries` describes it. A supplier is known by its code (its ID) and by
- * nothing else: no answer carries a supplier's name, email address or telephone number, and nothing here asks for one.
+ * What the Suppliers tab of an RFQ holds, as `GET /api/v1/operations/rfqs/{id}/enquiries` describes it. A supplier is known by its code (its ID) and its name
+ * (docs/adr/0068) and by nothing else: no answer carries a supplier's email address, telephone number or contacts, and nothing here asks for one.
  */
 
-/** Where one supplier's enquiry stands: offered and not saved, saved, on its way, gone, or tried and not gone. */
-export type EnquiryStatus = 'not_planned' | 'not_sent' | 'sending' | 'sent' | 'failed';
+/** Where one supplier's enquiry stands: offered and not saved, saved, on its way, gone, tried and not gone, or gone and come back because it could not be delivered. */
+export type EnquiryStatus = 'not_planned' | 'not_sent' | 'sending' | 'sent' | 'failed' | 'undelivered';
 
 /**
  * How the supplier came to be offered for a line: named on the item, one that deals in the item's manufacturers (`manufacturer`), the item's own manufacturer, asked directly
@@ -28,6 +30,8 @@ export interface EnquiryLinePlan {
   readonly included: boolean;
   /** Null when the supplier is only there because it was saved. */
   readonly basis: EnquiryBasis | null;
+  /** The codes of the certificates the line asks the supplier for. */
+  readonly certificateCodes: readonly string[];
 }
 
 /** A remark about what would be sent: `customer_named` says the customer is named in the words (or a line) that go to the supplier. */
@@ -38,9 +42,27 @@ export interface EnquiryWarning {
   readonly message: string;
 }
 
+/** What the supplier answered to the RFQ, as its card names it: the quotation, its latest version (0 is the original) and where it stands. The prices are behind the quotation's own right. */
+export interface EnquiryQuotation {
+  readonly id: number;
+  readonly number: string;
+  readonly latestRevision: number;
+  readonly status: QuotationStatus;
+}
+
+/** The mailbox enquiries leave from, the company's own, and whether anything can be sent from it now (docs/adr/0066). */
+export interface EnquirySender {
+  readonly address: string | null;
+  readonly name: string | null;
+  readonly canSend: boolean;
+  /** Why not, in words to act on. */
+  readonly problem: string | null;
+}
+
 export interface EnquirySupplierPlan {
   readonly supplierId: number;
   readonly supplierCode: string;
+  readonly supplierName: string;
   /** Null until the enquiry has been saved. */
   readonly enquiryId: number | null;
   readonly status: EnquiryStatus;
@@ -57,7 +79,13 @@ export interface EnquirySupplierPlan {
   readonly hasSheet: boolean;
   readonly lines: readonly EnquiryLinePlan[];
   readonly warnings: readonly EnquiryWarning[];
+  /** Null until the supplier has a quotation for the RFQ. */
+  readonly quotation: EnquiryQuotation | null;
 }
+
+/** How a supplier of the plan is called to a person: "SED-V921 · COMEM S.p.A.". Its code alone is what the tab tells one supplier from another by. */
+export const planSupplierLabel = (supplier: Pick<EnquirySupplierPlan, 'supplierCode' | 'supplierName'>): string =>
+  supplierLabel({ code: supplier.supplierCode, name: supplier.supplierName });
 
 export interface EnquiryUncoveredLine {
   readonly rfqLineId: number;
@@ -111,6 +139,7 @@ const STATUSES: Readonly<Record<EnquiryStatus, { readonly label: string; readonl
   sending: { label: 'Sending', tone: 'warning' },
   sent: { label: 'Sent', tone: 'success' },
   failed: { label: 'Failed', tone: 'danger' },
+  undelivered: { label: 'Could not be delivered', tone: 'danger' },
 };
 
 /** What a chip says of where an enquiry stands: in words and a tone, never colour alone. A status that is not known is shown as the server wrote it. */
@@ -172,8 +201,8 @@ export interface PlanDraft {
   readonly suppliers: readonly SupplierDraft[];
 }
 
-/** An enquiry that has gone or is going cannot be changed by anybody. */
-export const isLocked = (supplier: Pick<EnquirySupplierPlan, 'status'>): boolean => supplier.status === 'sent' || supplier.status === 'sending';
+/** An enquiry that has gone (also one that came back) or is going cannot be changed by anybody. */
+export const isLocked = (supplier: Pick<EnquirySupplierPlan, 'status'>): boolean => supplier.status === 'sent' || supplier.status === 'sending' || supplier.status === 'undelivered';
 
 /** The plan as the person decided it: what the form starts from, and what "unchanged" is. */
 export function draftOf(plan: RfqEnquiryPlan): PlanDraft {
@@ -250,7 +279,8 @@ export function planInputOf(plan: RfqEnquiryPlan, draft: PlanDraft): SaveEnquiry
 export const holdsRfqNumber = (subject: string, number: string): boolean => number !== '' && subject.toLowerCase().includes(number.toLowerCase());
 
 /**
- * Whether an enquiry can be sent now (as far as the plan says): it has not gone, it can be sent, and it is asked about at least one line. The words of the
- * supplier that the server judges (the customer named in them) are not part of this: they are what the person is asked to confirm.
+ * Whether an enquiry can go with the rest (as far as the plan says): it has not gone, it can be sent, and it is asked about at least one line. One that came back is left to be sent again
+ * on its own, once somebody has looked at the supplier's address: it would only come back again. The words of the supplier that the server judges (the customer named in them) are not part
+ * of this: they are what the person is asked to confirm.
  */
-export const canSendNow = (supplier: EnquirySupplierPlan, asked: number): boolean => supplier.canBeSent && supplier.status !== 'sent' && asked > 0;
+export const canSendNow = (supplier: EnquirySupplierPlan, asked: number): boolean => supplier.canBeSent && supplier.status !== 'sent' && supplier.status !== 'undelivered' && asked > 0;

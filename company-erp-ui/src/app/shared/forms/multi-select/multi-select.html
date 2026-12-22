@@ -17,12 +17,17 @@
       <!-- Read-only: the chips alone, flat, with no buttons. A record in a view shows them like this. -->
       @if (drawn().length > 0) {
         <ul class="chips" data-readonly data-erp-focus tabindex="-1" role="list" [attr.aria-label]="text.multiSelectChips">
-          @for (chip of drawn(); track chip.key) {
+          @for (chip of viewed(); track chip.key) {
             <li class="chip" [attr.data-unknown]="chip.known ? null : ''">
               <erp-multi-select-chip [label]="chip.label" [unknown]="!chip.known" [wrap]="true" />
             </li>
           }
         </ul>
+        @if (foldable()) {
+          <div class="fold">
+            <erp-button variant="ghost" size="sm" [icon]="expanded() ? 'chevron-up' : 'chevron-down'" (action)="expanded.set(!expanded())">{{ foldText() }}</erp-button>
+          </div>
+        }
       } @else {
         <erp-field-value />
       }

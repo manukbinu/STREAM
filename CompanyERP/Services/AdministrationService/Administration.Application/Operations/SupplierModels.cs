@@ -330,6 +330,11 @@ internal static class SupplierErrors
         "supplier.used_as_manufacturer",
         "This supplier is named as a manufacturer (on an item, a deleted item included, among what another supplier deals in, or in what a supplier is approved for). Make it inactive instead of deleting it or changing its category.");
 
+    /// <summary>A supplier that has quoted for an RFQ is switched off, never deleted.</summary>
+    public static readonly Error HasQuotation = Error.Conflict(
+        "supplier.has_quotation",
+        "This supplier has a quotation for an RFQ. Make it inactive instead of deleting it, or delete the quotation first.");
+
     public static Error OnField(string code, string field, string message) =>
         Error.Validation(code, message, new Dictionary<string, string[]> { [field] = [message] });
 

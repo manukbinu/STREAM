@@ -1,6 +1,6 @@
 # 0054. A person may send through a mail server of their own, and finds their mail in Operations too
 
-Status: Accepted (2026-12-14). Adds to 0048 (mail is sent as the signed-in person): what that decision left to the organization, how the system reaches a mail server, a person may now choose for themselves.
+Status: Accepted (2026-12-14). Adds to 0048 (mail is sent as the signed-in person): what that decision left to the organization, how the system reaches a mail server, a person may now choose for themselves. Changed since by [`0066`](0066-one-mailbox-sends-to-suppliers-and-is-read-for-what-they-answer.md): enquiries no longer go out from a person's own account, and the link to this page in the RFQ window (`MailPageLink`) is gone.
 
 ## Decision
 

@@ -7,8 +7,9 @@ import { beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, headingText, textOf, typeInto } from '../../../../testing/dom';
 import { chooseOption } from '../../../../testing/financial';
+import { chipsOf, chooseMany, clearAll, optionsOf } from '../../../../testing/multi-select';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
-import { RfqSettingsApi, type RfqSettings, type RoleChoice } from './rfq-settings-api';
+import { RfqSettingsApi, type ReplyMailbox, type RfqSettings, type RoleChoice } from './rfq-settings-api';
 import { RfqSettingsPage } from './rfq-settings-page';
 
 const ROLES: readonly RoleChoice[] = [
@@ -26,8 +27,23 @@ const SETTINGS: RfqSettings = {
   enquiryBody: null,
   defaultEnquirySubject: DEFAULT_SUBJECT,
   defaultEnquiryBody: DEFAULT_BODY,
+  quotationRoles: [],
   version: 7,
 };
+
+const MAILBOX: ReplyMailbox = {
+  isEnabled: true,
+  address: 'quotes@example.test',
+  isReading: false,
+  lastReadAt: '2026-12-14T08:15:00Z',
+  problem: null,
+  problemSince: null,
+  unfiledCount: 0,
+  lastUnfiledAt: null,
+};
+
+/** The box with the roles that are told. */
+const TOLD = 'Roles told when a supplier quotation arrives';
 
 const OWN: RfqSettings = { ...SETTINGS, enquirySubject: 'Our enquiry {number}', enquiryBody: 'Please reply {replyBy}. Ref {number}.' };
 
@@ -37,6 +53,8 @@ describe('RfqSettingsPage', () => {
   const save = vi.fn<RfqSettingsApi['save']>();
   const success = vi.fn();
   const error = vi.fn();
+  /** The roles that are told as the server has them, which a save that says nothing about them leaves. */
+  let toldOnServer: readonly RoleChoice[] = [];
   const companyId = signal<number | null>(1);
   let allowed: (code: string) => boolean = () => true;
   let current: ComponentFixture<RfqSettingsPage>;
@@ -44,25 +62,28 @@ describe('RfqSettingsPage', () => {
   beforeEach(() => {
     allowed = () => true;
     companyId.set(1);
+    toldOnServer = [];
     get.mockReset().mockReturnValue(of(SETTINGS));
     roles.mockReset().mockReturnValue(of(ROLES));
-    save.mockReset().mockImplementation((input) =>
-      of({
+    save.mockReset().mockImplementation((input) => {
+      toldOnServer = input.quotationRoleIds?.map((id) => ({ id, name: ROLES.find((role) => role.id === id)?.name ?? 'Old buyers' })) ?? toldOnServer;
+      return of({
         ...SETTINGS,
         approverRoleId: input.approverRoleId,
         approverRoleName: ROLES.find((role) => role.id === input.approverRoleId)?.name ?? null,
         enquirySubject: input.enquirySubject,
         enquiryBody: input.enquiryBody,
+        quotationRoles: toldOnServer,
         version: input.version + 1,
-      }),
-    );
+      });
+    });
     success.mockReset();
     error.mockReset();
     TestBed.configureTestingModule({
       providers: [
-        { provide: RfqSettingsApi, useValue: { get, roles, save } },
+        { provide: RfqSettingsApi, useValue: { get, roles, save, mailbox: () => of(MAILBOX) } },
         { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => allowed(code) } },
-        { provide: NotificationService, useValue: { success, error } },
+        { provide: NotificationService, useValue: { success, error, info: vi.fn() } },
         { provide: WorkingContextStore, useValue: { selection: () => ({ companyId: companyId(), branchId: 5, yearId: null, periodId: null }), requestSelection: vi.fn() } },
       ],
     });
@@ -170,6 +191,191 @@ describe('RfqSettingsPage', () => {
       fixture.detectChanges();
 
       await vi.waitFor(() => expect(textOf(element)).not.toContain('switched off or gone'));
+    });
+  });
+
+  describe('the roles that are told of a supplier quotation', () => {
+    const saveRoles = async (element: HTMLElement, times = 1) => {
+      buttonByName(element, 'Save roles').click();
+      await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(times));
+      await settle();
+    };
+    /** What the company has saved, told roles and all. */
+    const having = (quotationRoles: readonly RoleChoice[], more: Partial<RfqSettings> = {}) => {
+      toldOnServer = quotationRoles;
+      get.mockReturnValue(of({ ...SETTINGS, quotationRoles, ...more }));
+    };
+
+    it('are chosen from the roles that are switched on, and it is said who of them is told and what they need', async () => {
+      const { element } = await open();
+
+      expect(textOf(element)).toContain('Supplier quotations');
+      expect(await optionsOf(element, TOLD)).toEqual(['Buyers', 'Operations managers']);
+      expect(textOf(element)).toContain('Everybody in these roles who works in the branch of the RFQ is told by the bell.');
+      expect(textOf(element)).toContain('To open the quotation they also need the right to see Supplier Quotation.');
+      expect(textOf(element)).toContain('No role is chosen: quotations are still made, and nobody is told.');
+    });
+
+    it('stand with the mailbox the quotations come from', async () => {
+      const { element } = await open();
+      await settle();
+
+      expect(textOf(element)).toContain('Suppliers answer to quotes@example.test. It was last read on 14 Dec 2026');
+    });
+
+    it('are shown as they are saved, with nothing to save until one is ticked', async () => {
+      having([ROLES[0]]);
+      const { element, page } = await open();
+      expect(chipsOf(element, TOLD)).toEqual(['Buyers']);
+      expect(buttonByName(element, 'Save roles').disabled).toBe(true);
+      expect(textOf(element)).not.toContain('nobody is told.');
+
+      await chooseMany(element, TOLD, 'Operations managers');
+      await settle();
+
+      expect(chipsOf(element, TOLD)).toEqual(['Buyers', 'Operations managers']);
+      expect(buttonByName(element, 'Save roles').disabled).toBe(false);
+      expect(textOf(element)).toContain('You have changes that are not saved yet.');
+      expect(page.hasUnsavedChanges()).toBe(true);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('have nothing to save when one is ticked and taken away again', async () => {
+      having([ROLES[0]]);
+      const { element, page } = await open();
+      await chooseMany(element, TOLD, 'Operations managers');
+      await chooseMany(element, TOLD, 'Operations managers');
+      await settle();
+
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(buttonByName(element, 'Save roles').disabled).toBe(true);
+    });
+
+    it('are saved as the whole list, with the rest as it is saved and the version it was read at', async () => {
+      having([ROLES[0]], { enquirySubject: 'Our enquiry {number}' });
+      const { element, page } = await open();
+      await chooseMany(element, TOLD, 'Operations managers');
+      await settle();
+
+      await saveRoles(element);
+
+      expect(save).toHaveBeenCalledWith({ approverRoleId: 4, enquirySubject: 'Our enquiry {number}', enquiryBody: null, quotationRoleIds: [4, 9], version: 7 });
+      expect(success).toHaveBeenCalledWith('The roles that are told of supplier quotations are saved.');
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(chipsOf(element, TOLD)).toEqual(['Buyers', 'Operations managers']);
+    });
+
+    it('can be none: the empty list is saved, and it is said that nobody is told', async () => {
+      having([ROLES[0]]);
+      const { element } = await open();
+      await clearAll(element, TOLD);
+      await settle();
+
+      await saveRoles(element);
+
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ quotationRoleIds: [] }));
+      expect(textOf(element)).toContain('No role is chosen: quotations are still made, and nobody is told.');
+    });
+
+    it('are left out when something else is saved, and what is ticked and not saved stays ticked', async () => {
+      having([ROLES[0]]);
+      const { element, page } = await open();
+      await chooseMany(element, TOLD, 'Operations managers');
+      await settle();
+
+      await chooseOption(element, 'Role that approves RFQs', 'Operations managers');
+      await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+      typeInto(fieldByLabel(element, 'Subject'), 'Enquiry {number}');
+      await settle();
+      buttonByName(element, 'Save').click();
+      await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+      await settle();
+
+      expect(save.mock.calls.map(([input]) => 'quotationRoleIds' in input)).toEqual([false, false]);
+      expect(chipsOf(element, TOLD)).toEqual(['Buyers', 'Operations managers']);
+      expect(page.hasUnsavedChanges()).toBe(true);
+
+      // Saved now, they go with what the other saves left.
+      await saveRoles(element, 3);
+      expect(save).toHaveBeenLastCalledWith({ approverRoleId: 9, enquirySubject: 'Enquiry {number}', enquiryBody: null, quotationRoleIds: [4, 9], version: 9 });
+      expect(page.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('keep one that is switched off or gone in sight, say that nobody is told through it, and let it be taken away', async () => {
+      having([ROLES[0], { id: 12, name: 'Old buyers' }]);
+      const { element } = await open();
+
+      expect(textOf(element)).toContain('Old buyers: switched off or gone, so nobody is told through it.');
+      expect(chipsOf(element, TOLD)).toEqual(['Buyers', 'Old buyers']);
+      await expectNoAxeViolations(element);
+
+      buttonByName(element, 'Remove Old buyers').click();
+      await settle();
+      await saveRoles(element);
+
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ quotationRoleIds: [4] }));
+      expect(textOf(element)).not.toContain('switched off or gone');
+      expect(await optionsOf(element, TOLD)).toEqual(['Buyers', 'Operations managers']);
+    });
+
+    it('say beside the box what the server says about them, and in an alert what it says about something else', async () => {
+      save.mockReturnValueOnce(throwError(() => new ApiError(400, 'rfq_settings.role_unavailable', 'Check the form.', { quotationRoleIds: ['One of these roles cannot be chosen.'] })));
+      const { element, page } = await open();
+      await chooseMany(element, TOLD, 'Buyers');
+      await settle();
+
+      await saveRoles(element);
+      expect(textOf(element)).toContain('One of these roles cannot be chosen.');
+      expect(page.hasUnsavedChanges()).toBe(true);
+      expect(chipsOf(element, TOLD)).toEqual(['Buyers']);
+
+      save.mockReturnValueOnce(throwError(() => new ApiError(400, 'rfq_settings.role_unavailable', 'Check the form.', { approverRoleId: ['This role cannot be chosen.'] })));
+      await saveRoles(element, 2);
+      expect(textOf(element)).toContain('The roles were not saved');
+      expect(textOf(element)).toContain('This role cannot be chosen.');
+      expect(textOf(element)).not.toContain('One of these roles cannot be chosen.');
+      await expectNoAxeViolations(element);
+    });
+
+    it('stay ticked when somebody saved the settings meanwhile, and are saved against what is there now', async () => {
+      const { element } = await open();
+      await chooseMany(element, TOLD, 'Buyers');
+      await settle();
+      save.mockReturnValueOnce(throwError(() => new ApiError(409, 'conflict.stale_record', 'The record was changed by someone else.')));
+      having([ROLES[1]], { approverRoleId: 9, approverRoleName: 'Operations managers', version: 11 });
+
+      await saveRoles(element);
+      await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+      await settle();
+      expect(error).toHaveBeenCalledWith('The record was changed by someone else.');
+      expect(chipsOf(element, TOLD)).toEqual(['Buyers']);
+
+      await saveRoles(element, 2);
+      expect(save).toHaveBeenLastCalledWith({ approverRoleId: 9, enquirySubject: null, enquiryBody: null, quotationRoleIds: [4], version: 11 });
+    });
+
+    it('follow what somebody else saved when they were not touched here', async () => {
+      const { element, page } = await open();
+      save.mockReturnValueOnce(throwError(() => new ApiError(409, 'conflict.stale_record', 'The record was changed by someone else.')));
+      having([ROLES[1]], { enquirySubject: 'Their words {number}', version: 11 });
+
+      await chooseOption(element, 'Role that approves RFQs', 'Operations managers');
+      await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+      await settle();
+
+      expect(chipsOf(element, TOLD)).toEqual(['Operations managers']);
+      expect(fieldByLabel(element, 'Subject').value).toBe('Their words {number}');
+      expect(page.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('are read only for a person who may not edit', async () => {
+      allowed = (code) => code === OPERATIONS_PERMISSIONS.rfqSettings.view;
+      having([ROLES[0]]);
+      const { element } = await open();
+
+      expect(chipsOf(element, TOLD)).toEqual(['Buyers']);
+      expect([...element.querySelectorAll('button')].some((button) => ['Save roles', 'Check now'].includes(textOf(button)) || (button.getAttribute('aria-label') ?? '').startsWith('Remove'))).toBe(false);
+      await expectNoAxeViolations(element);
     });
   });
 

@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { FileDownloads, MailAccountApi } from '@erp/core';
+import { FileDownloads } from '@erp/core';
 import { ConfirmService, ModalService, NotificationService, PERMISSION_CHECKER, type RecordModalData } from '@erp/ui';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
-import { bidApi, enquiryPlan, enquirySupplier, rfqDetail } from '../../../../testing/rfq';
+import { bidApi, enquiryPlan, enquirySender, enquirySupplier, rfqDetail } from '../../../../testing/rfq';
 import { RfqForm } from './rfq-form';
 import type { RfqDetail } from './rfq-models';
 import { RfqsApi } from './rfqs-api';
@@ -38,6 +38,7 @@ describe('RfqForm: the Suppliers tab', () => {
             get,
             upload: vi.fn(),
             enquiryPlan: enquiryPlanCall,
+            enquirySender: () => of(enquirySender()),
             saveEnquiryPlan,
             sendEnquiry,
             enquirySheetUrl: (rfqId: number, enquiryId: number) => `/api/v1/operations/rfqs/${rfqId}/enquiries/${enquiryId}/sheet`,
@@ -48,11 +49,11 @@ describe('RfqForm: the Suppliers tab', () => {
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,
             units: () => of([]),
             productGroups: () => of([]),
+            certificates: () => of([]),
             nextItemCode: () => of(null),
             ...bidApi(),
           },
         },
-        { provide: MailAccountApi, useValue: { get: () => of({ mode: 'smtp', address: 'ada@example.test', canSend: true, problem: null }) } },
         { provide: PERMISSION_CHECKER, useValue: { can: () => true } },
         { provide: FileDownloads, useValue: { save: vi.fn(), download: vi.fn() } },
         { provide: ConfirmService, useValue: { ask, askReason: vi.fn() } },
@@ -119,7 +120,7 @@ describe('RfqForm: the Suppliers tab', () => {
     await showSuppliers();
 
     expect(enquiryPlanCall).toHaveBeenCalledExactlyOnceWith(7);
-    expect([...dialog().querySelectorAll('erp-rfq-supplier-card .title')].map((title) => textOf(title))).toEqual(['SED-S003', 'SED-S008']);
+    expect([...dialog().querySelectorAll('erp-rfq-supplier-card .title')].map((title) => textOf(title))).toEqual(['SED-S003 · Example Supplies LLC', 'SED-S008 · Sample Trading FZE']);
   });
 
   it('is there in a window that was asked for editing and cannot be changed, which reads it', async () => {
@@ -136,13 +137,13 @@ describe('RfqForm: the Suppliers tab', () => {
     const { saved } = await open('view', approved());
     await showSuppliers();
 
-    buttonByName(dialog(), 'Send to supplier SED-S003').click();
+    buttonByName(dialog(), 'Send to supplier SED-S003 · Example Supplies LLC').click();
 
     await vi.waitFor(() => expect(sendEnquiry).toHaveBeenCalled());
     await vi.waitFor(() => expect(get).toHaveBeenCalledWith(7));
     await vi.waitFor(() => expect(textOf(dialog().querySelector('.facts') as HTMLElement)).toContain('Sent'));
     expect(saved).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent', version: 48 }));
-    expect(toasts()).toContain('The enquiry was sent to supplier SED-S003.');
+    expect(toasts()).toContain('The enquiry was sent to supplier SED-S003 · Example Supplies LLC.');
   });
 
   it('does not read the RFQ again when what was done to the suppliers did not move it', async () => {

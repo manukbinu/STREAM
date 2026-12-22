@@ -280,8 +280,9 @@ public sealed class RfqTests
         var request = Notification.ForRole(41, 3, 5, NotificationKinds.RfqSubmitted, "RFQ-26-00001 is waiting for your approval", "From Gulf Gas.", "/operations/rfqs?view=12", "Rfq", 12);
         var notice = Notification.ForUser(9, 3, 5, NotificationKinds.RfqApproved, "RFQ-26-00001 was approved", null, "/operations/rfqs?view=12", "Rfq", 12);
 
-        (request.RoleId, request.UserId, request.TargetCompanyId, request.TargetBranchId, request.ResolvedAt).ShouldBe((41, null, 3, 5, null));
-        (notice.UserId, notice.RoleId).ShouldBe((9, null));
+        request.RoleIds.ShouldBe([41]);
+        (request.UserId, request.TargetCompanyId, request.TargetBranchId, request.ResolvedAt).ShouldBe((null, 3, 5, null));
+        (notice.UserId, notice.RoleIds).ShouldBe((9, null));
 
         var at = new DateTimeOffset(2027, 2, 3, 9, 0, 0, TimeSpan.Zero);
         request.Resolve(at).ShouldBeTrue();

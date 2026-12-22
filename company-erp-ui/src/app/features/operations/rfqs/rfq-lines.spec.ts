@@ -26,11 +26,12 @@ const line = (overrides: Partial<RfqLineRow> = {}): RfqLineRow => ({
   manufacturerName: null,
   partNumber: null,
   details: [],
+  certificates: [],
   suppliers: {
     basis: 'manufacturer',
     suppliers: [
-      { id: 3, code: 'SED-S003' },
-      { id: 8, code: 'SED-S008' },
+      { id: 3, code: 'SED-S003', name: 'Example Supplies LLC' },
+      { id: 8, code: 'SED-S008', name: 'Sample Trading FZE' },
     ],
   },
   ...overrides,
@@ -48,6 +49,7 @@ describe('RfqLines', () => {
           useValue: {
             units: () => of([{ id: 2, code: 'PCS', name: 'Pieces' }]),
             productGroups: () => of([]),
+            certificates: () => of([]),
             findItems: () => of([]),
             nextItemCode: () => of(null),
             suppliersOfItem: () => of({ basis: null, suppliers: [] }),
@@ -91,6 +93,7 @@ describe('RfqLines', () => {
         "Customer's material no.",
         'Description',
         'Item',
+        'Certificates',
         'Quantity',
         'Needed by',
         'Suppliers',
@@ -102,7 +105,7 @@ describe('RfqLines', () => {
       const { element } = render([line()]);
 
       // The last cell is the row's buttons, which have names and no text.
-      expect(cells(rows(element)[0])).toEqual(['1', '10', 'AE-100', 'Hex bolt M8 x 40', 'SED-I004 — Hex bolt M8', '12.5 PCS', '15 Dec 2026', 'SED-S003SED-S008', '']);
+      expect(cells(rows(element)[0])).toEqual(['1', '10', 'AE-100', 'Hex bolt M8 x 40', 'SED-I004 — Hex bolt M8', '—No certificates', '12.5 PCS', '15 Dec 2026', 'SED-S003 · Example Supplies LLCSED-S008 · Sample Trading FZE', '']);
       expect(buttonByName(element, 'Edit, Line 1')).toBeTruthy();
       expect(buttonByName(element, 'Delete, Line 1')).toBeTruthy();
     });
@@ -111,9 +114,16 @@ describe('RfqLines', () => {
       const { element } = render([line({ quantity: 1500, unitCode: 'KG' }), line({ id: 2, quantity: 0.125, unitId: null, unitCode: null, requiredDate: null })]);
 
       const [first, second] = rows(element).map(cells);
-      expect(first[5]).toBe('1,500 KG');
-      expect(second[5]).toBe('0.125');
-      expect(second[6]).toBe('');
+      expect(first[6]).toBe('1,500 KG');
+      expect(second[6]).toBe('0.125');
+      expect(second[7]).toBe('');
+    });
+
+    it('shows the certificates a line asks for by their codes, with their names for a screen reader', () => {
+      const { element } = render([line({ certificates: [{ id: 1, code: 'CE', name: 'CE marking' }, { id: 2, code: 'ISO', name: 'ISO 9001' }] })]);
+
+      expect(cells(rows(element)[0])[5]).toBe('CECE markingISOISO 9001');
+      expect([...element.querySelectorAll('[aria-label="Certificates"] li')]).toHaveLength(2);
     });
 
     it('says what to add when there are no lines', () => {
@@ -281,10 +291,10 @@ describe('RfqLines', () => {
   describe('the suppliers of a line', () => {
     const suppliersOf = (element: HTMLElement) => [...rows(element)[0].querySelectorAll('td')].at(-2) as HTMLElement;
 
-    it('shows them by their IDs, in the order they come', () => {
+    it('shows them by their IDs and names, in the order they come', () => {
       const { element } = render([line()]);
 
-      expect([...suppliersOf(element).querySelectorAll('li')].map((chip) => textOf(chip))).toEqual(['SED-S003', 'SED-S008']);
+      expect([...suppliersOf(element).querySelectorAll('li')].map((chip) => textOf(chip))).toEqual(['SED-S003 · Example Supplies LLC', 'SED-S008 · Sample Trading FZE']);
     });
 
     it('says where they were found, to the eye and to a screen reader', () => {
@@ -295,13 +305,13 @@ describe('RfqLines', () => {
         ['sub_group', "Suppliers found through the item's sub group"],
         ['main_group', "Suppliers found through the item's main group"],
       ] as const) {
-        const { element } = render([line({ suppliers: { basis, suppliers: [{ id: 3, code: 'SED-S003' }] } })]);
+        const { element } = render([line({ suppliers: { basis, suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] } })]);
 
         expect(suppliersOf(element).querySelector('ul')?.getAttribute('aria-label'), basis).toBe(words);
       }
     });
 
-    it('never shows a supplier by its name, its e-mail or its phone, whatever the answer carries', () => {
+    it('never shows how to reach a supplier, its e-mail or its phone, whatever the answer carries', () => {
       const answer = {
         basis: 'item',
         suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC', email: 'sales@example-supplies.test', phone: '02 555 0100' }],
@@ -309,7 +319,7 @@ describe('RfqLines', () => {
       const { element } = render([line({ suppliers: answer })]);
 
       expect(textOf(element)).toContain('SED-S003');
-      for (const hidden of ['Example Supplies', 'sales@example-supplies.test', '02 555 0100']) {
+      for (const hidden of ['sales@example-supplies.test', '02 555 0100']) {
         expect(textOf(element)).not.toContain(hidden);
         expect(element.innerHTML).not.toContain(hidden);
       }

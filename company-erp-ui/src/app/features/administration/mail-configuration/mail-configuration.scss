@@ -13,3 +13,15 @@
   color: var(--erp-color-text-muted);
   font-size: var(--erp-font-size-sm);
 }
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

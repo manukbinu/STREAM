@@ -376,6 +376,47 @@ describe('RecordRouting', () => {
       expect(modalsOpened[1].request).toEqual({ mode: 'view', id: 6 });
     });
 
+    it('leaves the address to the next record when the first one closes for it, whichever way the address got there', async () => {
+      routing();
+      address({ view: '5' });
+      await settle();
+      // As the real window does: a close that is agreed to also ends it.
+      modalsOpened[0].requestClose.mockImplementationOnce(() => {
+        modalsOpened[0].finish(undefined);
+        return Promise.resolve(true);
+      });
+      navigate.mockClear();
+
+      address({ view: '6' });
+      await settle();
+
+      expect(modalsOpened).toHaveLength(2);
+      expect(modalsOpened[1].request).toEqual({ mode: 'view', id: 6 });
+      expect(back).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('still takes the last record out of the address when it closes, after the address moved from one to another', async () => {
+      const records = routing();
+      records.view(5);
+      address({ view: '5' });
+      await settle();
+      modalsOpened[0].requestClose.mockImplementationOnce(() => {
+        modalsOpened[0].finish(undefined);
+        return Promise.resolve(true);
+      });
+      records.view(6);
+      expect(lastNavigation()).toMatchObject({ queryParams: { view: 6, edit: null }, replaceUrl: true });
+      address({ view: '6' });
+      await settle();
+      expect(back).not.toHaveBeenCalled();
+
+      modalsOpened[1].finish(undefined);
+      await settle();
+
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
     it('stays on the record it has when the person will not leave it', async () => {
       routing();
       address({ edit: '5' });
@@ -387,6 +428,35 @@ describe('RecordRouting', () => {
 
       expect(modalsOpened).toHaveLength(1);
       expect(lastNavigation()).toMatchObject({ queryParams: { edit: 5, view: null } });
+    });
+
+    it('leaves the window of a new record for a record that a link in it names', async () => {
+      const records = routing();
+      records.create();
+      modalsOpened[0].requestClose.mockImplementationOnce(() => {
+        modalsOpened[0].finish(undefined);
+        return Promise.resolve(true);
+      });
+
+      address({ view: '5' });
+      await settle();
+
+      expect(modalsOpened).toHaveLength(2);
+      expect(modalsOpened[1].request).toEqual({ mode: 'view', id: 5 });
+      expect(navigate).not.toHaveBeenCalled();
+      expect(back).not.toHaveBeenCalled();
+    });
+
+    it('takes the record out of the address again when the person stays with the new one they are making, so that the same link works a second time', async () => {
+      const records = routing();
+      records.create();
+      modalsOpened[0].requestClose.mockResolvedValueOnce(false);
+
+      address({ view: '5', page: '2' });
+      await settle();
+
+      expect(modalsOpened).toHaveLength(1);
+      expect(lastNavigation()).toMatchObject({ queryParams: { view: null, edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
     });
   });
 

@@ -5,8 +5,10 @@ import { RecordsApi } from '@erp/core/records';
 import { map, type Observable } from 'rxjs';
 import type { DocumentTypeChoice, StoredFile } from '../record-parts/record-rows';
 import type { AdditionalDocumentKind, RfqBid, RfqBidDocument, RfqBidDocumentKind, RfqBidInput, RfqPrincipal, RfqPrincipalInput } from './rfq-bid-models';
-import type { RfqEnquiryPlan, SaveEnquiryPlanInput } from './rfq-enquiry-models';
+import type { EnquirySender, RfqEnquiryPlan, SaveEnquiryPlanInput } from './rfq-enquiry-models';
 import type {
+  CertificateChoice,
+  CertificateScope,
   CustomerChoice,
   RfqTypeChoice,
   ImportOptions,
@@ -170,6 +172,17 @@ export class RfqsApi extends RecordsApi<RfqSummary, RfqDetail, RfqInput> {
     );
   }
 
+  /** The product certificates a line can ask for: with an item (or the group one about to be made will have), only those for that product; with neither, every active one. */
+  certificates(scope: CertificateScope = {}): Observable<readonly CertificateChoice[]> {
+    let params = new HttpParams();
+    if (scope.itemId !== undefined) {
+      params = params.set('itemId', scope.itemId);
+    } else if (scope.productGroupId !== undefined) {
+      params = params.set('productGroupId', scope.productGroupId);
+    }
+    return this.http.get<readonly CertificateChoice[]>(`${API_PREFIX}/procurement/product-certificates/options`, { params });
+  }
+
   /** The active items that go with what was typed (an ID, a name, a part number or a customer's part number), by ID. */
   findItems(search: string, take = ITEMS_AT_A_TIME): Observable<readonly ItemChoice[]> {
     let params = new HttpParams().set('take', take);
@@ -200,9 +213,14 @@ export class RfqsApi extends RecordsApi<RfqSummary, RfqDetail, RfqInput> {
     return this.http.put<RfqEnquiryPlan>(this.enquiriesOf(rfqId), input);
   }
 
+  /** The mailbox every enquiry and revision leaves from, and whether anything can be sent from it now. */
+  enquirySender(): Observable<EnquirySender> {
+    return this.http.get<EnquirySender>(`${this.base}/enquiry-sender`);
+  }
+
   /**
-   * Sends one supplier's enquiry as the signed-in person, from their own mail account. Answers the plan as it then is. A refusal that is about the customer
-   * being named in the words (`rfq_enquiry.needs_acknowledgement`) is sent again with `acknowledgeWarnings` once the person has read them.
+   * Sends one supplier's enquiry from the company's mailbox. Answers the plan as it then is. A refusal that is about the customer being named in the words
+   * (`rfq_enquiry.needs_acknowledgement`) is sent again with `acknowledgeWarnings` once the person has read them.
    */
   sendEnquiry(rfqId: number, enquiryId: number, acknowledgeWarnings: boolean): Observable<RfqEnquiryPlan> {
     return this.http.post<RfqEnquiryPlan>(`${this.enquiriesOf(rfqId)}/${enquiryId}/send`, { acknowledgeWarnings });
@@ -217,8 +235,8 @@ export class RfqsApi extends RecordsApi<RfqSummary, RfqDetail, RfqInput> {
     return `${this.base}/${rfqId}/enquiries`;
   }
 
-  /** Who an enquiry for the item goes to, by supplier ID and nothing else, and where they were found. */
+  /** Who an enquiry for the item goes to, by supplier ID and name, and where they were found. (The Item window asks a question of its own, which is answered by IDs only.) */
   suppliersOfItem(itemId: number): Observable<SupplierResolution> {
-    return this.http.get<SupplierResolution>(`${API_PREFIX}/procurement/items/${itemId}/suppliers`);
+    return this.http.get<SupplierResolution>(`${this.base}/item-suppliers/${itemId}`);
   }
 }

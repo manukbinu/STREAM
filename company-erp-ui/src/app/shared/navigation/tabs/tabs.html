@@ -54,8 +54,9 @@
     }
   </div>
 
-  <!-- The panels share one grid cell, so the group is as tall as the tallest of them whichever is shown. What is not shown is inert. -->
-  <div class="panels">
+  <!-- The panels share one grid cell, so the group is as tall as the tallest of them whichever is shown (unless it is asked to be as tall as the one that is). What is not
+       shown is inert. -->
+  <div class="panels" [attr.data-height]="height()">
     @for (tab of tabs(); track tab) {
       <div
         #panel

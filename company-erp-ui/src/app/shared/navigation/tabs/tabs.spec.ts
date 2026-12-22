@@ -7,7 +7,7 @@ import { ModalService } from '../../modal/modal-service';
 import { ModalSizing } from '../../modal/modal-sizing';
 import { DEFAULT_UI_TEXT } from '../../ui-text';
 import { Tab, TabContent } from './tab';
-import { Tabs } from './tabs';
+import { Tabs, type TabsHeight } from './tabs';
 import type { TabsOrientation } from './tab-keys';
 
 /** What a panel holds that has a life of its own: it counts how often it is made, and keeps what is typed into it. */
@@ -28,7 +28,7 @@ class TestBody {
 @Component({
   imports: [Tabs, Tab, TabContent, TestBody],
   template: `
-    <erp-tabs label="Record sections" [(selected)]="selected" [orientation]="orientation()" [eager]="eager()">
+    <erp-tabs label="Record sections" [(selected)]="selected" [orientation]="orientation()" [eager]="eager()" [height]="height()">
       <erp-tab id="profile" label="Profile" icon="user" (firstShown)="shown.push('profile')">
         <ng-template erpTabContent><p class="body">Profile body</p></ng-template>
       </erp-tab>
@@ -56,6 +56,7 @@ class TabsHost {
   readonly selected = signal<string | null>(null);
   readonly orientation = signal<TabsOrientation>('horizontal');
   readonly eager = signal(false);
+  readonly height = signal<TabsHeight>('tallest');
   readonly badge = signal<string | number | undefined>(undefined);
   readonly error = signal(false);
   readonly accessDisabled = signal(false);
@@ -190,6 +191,25 @@ describe('Tabs', () => {
       tab('Notes').click();
       await settle();
       expect(holder.querySelectorAll('[role="tabpanel"]')).toHaveLength(4);
+    });
+
+    it('is as tall as the tab that is shown when it is asked to be, and still keeps every panel in the page, so that a wrong field in one is found', async () => {
+      const { host, fixture } = await render();
+      const holder = document.querySelector('.panels') as HTMLElement;
+      expect(holder.dataset['height']).toBe('tallest');
+
+      host.eager.set(true);
+      host.height.set('shown');
+      fixture.detectChanges();
+      await settle();
+      const heights = () => panels().map((panel) => getComputedStyle(panel).height === '0px');
+      expect(heights()).toEqual([false, true, true, true]);
+      expect(panels().map((panel) => panel.querySelector('.body')?.textContent)).toEqual(['Profile body', 'Address body', 'Access body', 'Notes body']);
+
+      tab('Notes').click();
+      await settle();
+      expect(heights()).toEqual([true, true, true, false]);
+      await expectNoAxeViolations(fixture.nativeElement);
     });
 
     it('has no row or panels, and says nothing, when there are no tabs', async () => {

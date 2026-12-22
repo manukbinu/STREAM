@@ -15,8 +15,12 @@ public sealed class CapturedDelivery : IMailDelivery
     private readonly ConcurrentQueue<DeliveredMail> _delivered = new();
     private volatile string? _refusal;
     private volatile int _delayMilliseconds;
+    private int _begun;
 
     public IReadOnlyList<DeliveredMail> All => [.. _delivered];
+
+    /// <summary>How many mails the mail service has been asked to take since the last <see cref="Reset"/>, whatever came of it.</summary>
+    public int Begun => Volatile.Read(ref _begun);
 
     /// <summary>What was delivered by <paramref name="address"/>, as the message's sender.</summary>
     public IReadOnlyList<DeliveredMail> From(string address) => [.. _delivered.Where(mail => string.Equals(mail.Route.SenderAddress, address, StringComparison.OrdinalIgnoreCase))];
@@ -31,11 +35,13 @@ public sealed class CapturedDelivery : IMailDelivery
     {
         _refusal = null;
         _delayMilliseconds = 0;
+        Volatile.Write(ref _begun, 0);
         _delivered.Clear();
     }
 
     public async Task DeliverAsync(MailRoute route, EmailMessage message, CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref _begun);
         if (_delayMilliseconds > 0)
         {
             await Task.Delay(_delayMilliseconds, cancellationToken);

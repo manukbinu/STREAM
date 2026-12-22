@@ -1,6 +1,6 @@
 # 0047. Notifications are addressed to a person or a role, decided when they are read, and answered once
 
-Status: Accepted (2026-12-12).
+Status: Accepted (2026-12-12). Changed since by [`0066`](0066-one-mailbox-sends-to-suppliers-and-is-read-for-what-they-answer.md): one notification may be addressed to several roles, and only a request for approval is resolved by whoever answers it; and by [`0068`](0068-rfqs-and-supplier-quotations-name-a-supplier-by-id-and-name.md): a notice about a quotation names its supplier.
 
 ## Decision
 

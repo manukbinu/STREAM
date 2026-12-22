@@ -163,10 +163,28 @@ Email is normally set up on the screen **Administration → Settings → Mail Co
 | `Email:FromAddress` / `FromName` | the user name / `Company ERP` | Who the email is from |
 | `Email:OwnServer:AllowLocal` | `false` | A person may name a mail server of their own on this machine or in a private network, on any port and without a secure connection ([`adr/0054`](adr/0054-a-person-may-send-through-a-mail-server-of-their-own-and-finds-their-mail-in-operations-too.md)). For a developer's machine that tests with a mail server of its own. **Ignored on a production server**; leave it unset elsewhere |
 | `Email:OwnServer:Ports` | `25`, `587`, `2525` | The ports a person may name for a mail server of their own |
-| `Email:PickupDirectory` | `.run/mail` in Development | Where emails are written when there is no server. Ignored in Production. An email with attachments, such as an RFQ enquiry sent to a supplier from the RFQ window ([`adr/0049`](adr/0049-an-rfq-is-sent-to-its-suppliers-as-one-enquiry-each-by-id-only.md)), is a `.txt` file with its attachments in a folder of the same name ending in `-files`. The sender is the signed-in person's own address, so that person needs a mail account on Settings → Mail first |
+| `Email:PickupDirectory` | `.run/mail` in Development | Where emails are written when there is no server. Ignored in Production. An email with attachments, such as an RFQ enquiry sent to a supplier from the RFQ window ([`adr/0049`](adr/0049-an-rfq-is-sent-to-its-suppliers-as-one-enquiry-each-by-id-only.md)), is a `.txt` file with its attachments in a folder of the same name ending in `-files`. It is from `Email:FromAddress`, or from a made-up address when that is empty |
 | `Auth:ApplicationUrl` | `https://localhost:7100` (Development `http://localhost:4200`) | What links in emails start with |
 | `Auth:PasswordResetLifetime` / `PasswordResetCooldown` | 30 min / 2 min | How long a link works; the least time between two emails to one person |
 | `Auth:RateLimits:PasswordReset:PermitLimit` / `WindowSeconds` | `10` / `60` | Per client address |
+
+## The mailbox suppliers answer to (Administration and Identity)
+
+Enquiries and revisions go out from the sender address of **Administration → Settings → Mail Configuration**, and what suppliers answer there is read and put on their quotations ([`adr/0066`](adr/0066-one-mailbox-sends-to-suppliers-and-is-read-for-what-they-answer.md)). It can be read only when that screen is set to **Microsoft 365**; through a mail server (SMTP) everything is sent, and quotations are added by hand. How the reading stands, and what is wrong when it cannot be done, is on **Operations → Settings → RFQ Settings**.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `SupplierReplies:Enabled` | `true` | Whether this installation reads the mailbox. **Set it to `false` on every installation but one**: a copy of a production database holds the same mail settings, would read the same mailbox, and may have an RFQ of the same number. The settings page then says that another installation reads it |
+| `SupplierReplies:PollSeconds` | `120` | How often it is read (10 seconds to a day). "Check now" on the settings page reads at once |
+
+What to set up in Microsoft 365, once, by an administrator of the tenant:
+
+1. In the app registration that Mail Configuration names: the **application** permissions `Mail.Send` and `Mail.Read` of Microsoft Graph, with admin consent. Given in Entra they reach every mailbox of the tenant. To limit them to this one mailbox, assign the roles *Application Mail.Send* and *Application Mail.Read* with a scope in Exchange Online instead ([RBAC for Applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)) and take the two away in Entra: a grant there would override the limit.
+2. A client secret, typed into Mail Configuration by the person who made it. It expires: when it has, nothing is sent or read, and the settings page says so.
+3. The display name of the mailbox: it is what suppliers see as the sender.
+4. If people also write to suppliers by hand from this mailbox and it is a *shared* mailbox they send from with "Send As", the copies go to their own Sent Items and are not seen here, unless Exchange Online keeps them in the shared mailbox too: `Set-Mailbox <address> -MessageCopyForSentAsEnabled $true`.
+
+An answer that went to a person instead of the mailbox is handed in by forwarding it **to the mailbox alone**, with the reference (`[Ref 10482]`) left in the subject or our sheet attached. What colleagues write to each other about an RFQ is not kept.
 
 ## The AI reader of RFQ files, and printing (Administration)
 

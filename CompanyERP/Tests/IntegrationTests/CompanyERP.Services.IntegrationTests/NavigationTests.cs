@@ -104,6 +104,7 @@ public sealed class NavigationTests(PlatformFixture platform)
             "    operations.basic.rfq-types [menu] icon=tags route=/operations/rfq-types",
             "  operations.activity [section] icon=clock route=-",
             "    operations.activity.rfqs [menu] icon=file-question route=/operations/rfqs",
+            "    operations.activity.supplier-quotations [menu] icon=inbox route=/operations/supplier-quotations",
             "  operations.report [section] icon=table route=-",
             "  operations.settings [section] icon=wrench route=-",
             "    operations.settings.branch-settings [menu] icon=sliders-horizontal route=/operations/branch-settings",
@@ -114,6 +115,7 @@ public sealed class NavigationTests(PlatformFixture platform)
             "    procurement.basic.items [menu] icon=package route=/procurement/items",
             "    procurement.basic.product-groups [menu] icon=folder-tree route=/procurement/product-groups",
             "    procurement.basic.units-of-measure [menu] icon=ruler route=/procurement/units-of-measure",
+            "    procurement.basic.product-certificates [menu] icon=shield-check route=/procurement/product-certificates",
             "  procurement.activity [section] icon=clock route=-",
             "  procurement.report [section] icon=table route=-",
             "  procurement.settings [section] icon=wrench route=-",
@@ -311,7 +313,7 @@ public sealed class NavigationTests(PlatformFixture platform)
 
         Collect(body.GetProperty("modules"));
 
-        items.Count.ShouldBe(60, "the dashboard, 6 modules, 20 sections (Administration's Report, Operations' Report, Procurement's Activity, Report and Settings, and all those of HR and Finance have no menus yet and show as to be defined), 31 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
+        items.Count.ShouldBe(62, "the dashboard, 6 modules, 20 sections (Administration's Report, Operations' Report, Procurement's Activity, Report and Settings, and all those of HR and Finance have no menus yet and show as to be defined), 33 menus and the 2 pages of the one menu that has two to show: the access and permissions pages are tabs of a record, not entries");
         items.ShouldAllBe(item => item.PropertyNames().SequenceEqual(new[] { "code", "name", "kind", "icon", "route", "items" }));
         items.Select(item => item.StringProperty("kind")).Distinct().Order().ShouldBe(["menu", "module", "page", "section"]);
         items.Where(item => item.StringProperty("kind") == "page").Select(item => item.StringProperty("route")).ShouldBe(["/administration/financial-years", "/administration/financial-periods"], "a menu with several pages shows them as its children");

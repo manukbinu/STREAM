@@ -17,6 +17,12 @@ export const OPERATIONS_ROUTES: Routes = [
     loadComponent: () => import('./rfqs/rfq-list').then((module) => module.RfqList),
   },
   {
+    path: 'supplier-quotations',
+    title: 'Supplier quotations',
+    canActivate: [permissionGuard(permissions.supplierQuotation.view)],
+    loadComponent: () => import('./supplier-quotations/quotation-list').then((module) => module.QuotationList),
+  },
+  {
     path: 'customers',
     title: 'Customers',
     canActivate: [permissionGuard(permissions.customer.view)],

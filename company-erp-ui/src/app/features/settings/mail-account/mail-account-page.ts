@@ -92,8 +92,9 @@ const portNumber = (control: { readonly value: unknown }): ValidationErrors | nu
 
 /**
  * The person's own mail configuration (Settings, Mail, and Operations, Settings, Mail Configuration: the same page, docs/adr/0054): the address that mail goes out from
- * when they send something themselves (an enquiry to a supplier), so that replies come to them, and the way it goes. It is about the person and not about a company, so
- * what it saves is theirs alone and Settings' entry is open to everybody who is signed in.
+ * when something is sent in their name, so that replies come to them, and the way it goes. It is about the person and not about a company, so
+ * what it saves is theirs alone and Settings' entry is open to everybody who is signed in. Enquiries to suppliers go out from the organization's mailbox since docs/adr/0066, and
+ * the page says so: what is left to send from here is the test email.
  *
  *  - **Send with** the company's way or a mail server of their own, as the company's own Mail Configuration screen lets an administrator choose.
  *    - **A mail server of their own** (`own`): its name, port and security, and the user name and password of their mailbox there. It needs nothing from an administrator.

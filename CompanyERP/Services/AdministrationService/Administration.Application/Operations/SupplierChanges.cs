@@ -172,6 +172,12 @@ internal sealed class DeleteSupplierHandler(IAdministrationDb db, BranchReach re
                     return SupplierErrors.UsedAsManufacturer;
                 }
 
+                // What it quoted has to go on naming it.
+                if (await db.HasQuotationAsync(supplier.Id, cancellationToken))
+                {
+                    return SupplierErrors.HasQuotation;
+                }
+
                 await reach.PrepareWriteAsync<Supplier>(cancellationToken);
                 db.Suppliers.Remove(supplier);
                 await db.SaveChangesAsync(cancellationToken);

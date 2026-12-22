@@ -124,6 +124,9 @@
 }
 
 .body {
+  // What scrolls also holds what is placed absolutely in it: the words a control keeps for a screen reader, far down a long form, would
+  // otherwise make the panel round it scroll too, and its header go out of sight.
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   padding: var(--erp-modal-padding-y) var(--erp-modal-padding-x);

@@ -1,7 +1,6 @@
 using System.Net.Mail;
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Procurement;
-using CompanyERP.Administration.Application.WorkingContexts;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Contracts.Authorization;
 using CompanyERP.Contracts.Security;
@@ -10,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CompanyERP.Administration.Application.Operations;
 
 /// <summary>What the enquiries of an RFQ need to know about a supplier. The addresses are read here and go no further than the mail that is sent: they are never part of an answer.</summary>
-internal sealed record SupplierFacts(long Id, string Code, bool IsActive, IReadOnlyList<string> Recipients);
+internal sealed record SupplierFacts(long Id, string Code, string Name, bool IsActive, IReadOnlyList<string> Recipients);
 
 /// <summary>Everything about an RFQ that its enquiries are made from, read once.</summary>
 internal sealed record EnquiryContext(
@@ -18,11 +17,13 @@ internal sealed record EnquiryContext(
     IReadOnlyList<RfqLine> Lines,
     IReadOnlyDictionary<long, string> ItemCodes,
     IReadOnlyDictionary<long, string> UnitCodes,
+    IReadOnlyDictionary<long, IReadOnlyList<EnquirySheetCertificate>> Certificates,
     IReadOnlyDictionary<long, ItemSupplierResolution> Resolved,
     List<RfqEnquiry> Enquiries,
     List<RfqEnquiryLine> EnquiryLines,
     List<RfqEnquiryFile> EnquiryFiles,
     IReadOnlyDictionary<long, SupplierFacts> Suppliers,
+    IReadOnlyDictionary<long, EnquiryQuotation> Quotations,
     RfqSettings? Settings,
     string CustomerName,
     string CustomerCode)
@@ -31,13 +32,16 @@ internal sealed record EnquiryContext(
     public int NumberOf(RfqLine line) => Lines.ToList().FindIndex(candidate => candidate.Id == line.Id) + 1;
 
     public IEnumerable<long> LineIdsOf(RfqEnquiry enquiry) => EnquiryLines.Where(line => line.EnquiryId == enquiry.Id).Select(line => line.RfqLineId);
+
+    /// <summary>The certificates a line asks for, by code; none for a line that asks for none.</summary>
+    public IReadOnlyList<EnquirySheetCertificate> CertificatesOf(RfqLine line) => Certificates.GetValueOrDefault(line.Id, []);
 }
 
 /// <summary>
 /// Works out who an RFQ can be sent to and what each is sent: for every line, the suppliers that supply its item (the item's own manufacturers that can be written to, with the suppliers the item names,
 /// else the ones that deal in its manufacturers; only when that leaves nobody its sub group's, else its main group's, see <see cref="SupplierResolution"/>), grouped by supplier; merged with what has been saved, so that the person can leave items out, give a supplier its own words, and see what has been sent.
 /// </summary>
-internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver resolver, BranchReach reach, ICallerSecurity caller, TimeProvider time)
+internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver resolver, BranchReach reach, EnquiryLetterhead letterhead, ICallerSecurity caller)
 {
     public async Task<EnquiryContext> LoadAsync(Rfq rfq, CancellationToken cancellationToken)
     {
@@ -56,6 +60,7 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
             ? new Dictionary<long, string>()
             : await db.UnitsOfMeasureIncludingDeleted().AsNoTracking().Where(unit => unitIds.Contains(unit.Id)).ToDictionaryAsync(unit => unit.Id, unit => unit.Code, cancellationToken);
         var resolved = await resolver.ResolveAsync(itemIds, cancellationToken);
+        var certificates = await CertificatesAsync([.. lines.Select(line => line.Id)], cancellationToken);
 
         var enquiries = await db.RfqEnquiries.Where(enquiry => enquiry.RfqId == rfq.Id).OrderBy(enquiry => enquiry.Id).ToListAsync(cancellationToken);
         var enquiryIds = enquiries.Select(enquiry => enquiry.Id).ToList();
@@ -65,22 +70,72 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
         var supplierIds = resolved.Values.SelectMany(resolution => resolution.Suppliers.Select(supplier => supplier.Id)).Concat(enquiries.Select(enquiry => enquiry.SupplierId)).Distinct().ToList();
         var suppliers = await SuppliersAsync(supplierIds, cancellationToken);
 
+        var quotations = await QuotationsAsync(rfq.Id, cancellationToken);
         var settings = await db.RfqSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
         var customer = (await RfqReads.CustomersAsync(db, [rfq.CustomerId], cancellationToken)).GetValueOrDefault(rfq.CustomerId);
 
-        return new EnquiryContext(rfq, lines, items, units, resolved, enquiries, enquiryLines, enquiryFiles, suppliers, settings, customer?.Name ?? string.Empty, customer?.Code ?? string.Empty);
+        return new EnquiryContext(
+            rfq, lines, items, units, certificates, resolved, enquiries, enquiryLines, enquiryFiles, suppliers, quotations, settings, customer?.Name ?? string.Empty, customer?.Code ?? string.Empty);
     }
 
-    private async Task<Dictionary<long, SupplierFacts>> SuppliersAsync(List<long> ids, CancellationToken cancellationToken)
+    /// <summary>The quotation each supplier has for the RFQ, by supplier. Nobody is told of them here who may not read them there.</summary>
+    private async Task<IReadOnlyDictionary<long, EnquiryQuotation>> QuotationsAsync(long rfqId, CancellationToken cancellationToken)
+    {
+        if (!caller.Allows(PermissionCodes.Operations.Activity.SupplierQuotations.SupplierQuotation.View))
+        {
+            return new Dictionary<long, EnquiryQuotation>();
+        }
+
+        return await db.SupplierQuotations.AsNoTracking()
+            .Where(quotation => quotation.RfqId == rfqId && quotation.SupplierId != null)
+            .Select(quotation => new { SupplierId = quotation.SupplierId!.Value, quotation.Id, quotation.Number, quotation.LatestRevision, quotation.Status })
+            .ToDictionaryAsync(
+                quotation => quotation.SupplierId,
+                quotation => new EnquiryQuotation(quotation.Id, quotation.Number, quotation.LatestRevision, QuotationWire.Of(quotation.Status)),
+                cancellationToken);
+    }
+
+    /// <summary>What each line asks for, by line: a certificate is named whether or not it is still offered. Its remarks are not read, so they cannot reach a supplier.</summary>
+    public async Task<IReadOnlyDictionary<long, IReadOnlyList<EnquirySheetCertificate>>> CertificatesAsync(List<long> lineIds, CancellationToken cancellationToken)
+    {
+        if (lineIds.Count == 0)
+        {
+            return new Dictionary<long, IReadOnlyList<EnquirySheetCertificate>>();
+        }
+
+        var links = await db.RfqLineCertificates.AsNoTracking()
+            .Where(link => lineIds.Contains(link.RfqLineId))
+            .Select(link => new { link.RfqLineId, link.CertificateId })
+            .ToListAsync(cancellationToken);
+        if (links.Count == 0)
+        {
+            return new Dictionary<long, IReadOnlyList<EnquirySheetCertificate>>();
+        }
+
+        var wanted = links.Select(link => link.CertificateId).Distinct().ToList();
+        var named = await db.ProductCertificatesIncludingDeleted().AsNoTracking()
+            .Where(certificate => wanted.Contains(certificate.Id))
+            .Select(certificate => new { certificate.Id, certificate.Code, certificate.Name, certificate.Description })
+            .ToDictionaryAsync(certificate => certificate.Id, certificate => new EnquirySheetCertificate(certificate.Code, certificate.Name, certificate.Description), cancellationToken);
+
+        return links.GroupBy(link => link.RfqLineId).ToDictionary(
+            group => group.Key,
+            group => (IReadOnlyList<EnquirySheetCertificate>)[.. group.Select(link => named.GetValueOrDefault(link.CertificateId))
+                .OfType<EnquirySheetCertificate>()
+                .OrderBy(certificate => certificate.Code, StringComparer.OrdinalIgnoreCase)]);
+    }
+
+    /// <summary>These suppliers with the addresses they are written to, of the ones the person may see; one that is switched off or deleted is there and says so.</summary>
+    public async Task<IReadOnlyDictionary<long, SupplierFacts>> SuppliersAsync(List<long> ids, CancellationToken cancellationToken)
     {
         if (ids.Count == 0)
         {
-            return [];
+            return new Dictionary<long, SupplierFacts>();
         }
 
         var rows = await (await reach.VisibleAsync<Supplier>(true, cancellationToken)).AsNoTracking()
             .Where(supplier => ids.Contains(supplier.Id))
-            .Select(supplier => new { supplier.Id, supplier.Code, supplier.IsActive, supplier.IsDeleted, supplier.Email })
+            .Select(supplier => new { supplier.Id, supplier.Code, supplier.Name, supplier.IsActive, supplier.IsDeleted, supplier.Email })
             .ToListAsync(cancellationToken);
         var contacts = await db.SupplierContacts.AsNoTracking()
             .Where(contact => ids.Contains(contact.SupplierId) && contact.Email != null)
@@ -93,6 +148,7 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
             row => new SupplierFacts(
                 row.Id,
                 row.Code,
+                row.Name,
                 row.IsActive && !row.IsDeleted,
                 Recipients(row.Email, contacts.Where(contact => contact.SupplierId == row.Id).Select(contact => contact.Email))));
     }
@@ -116,11 +172,13 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
 
     // ---- The words ---------------------------------------------------------------------------------------------------------------
 
-    public static string DefaultSubject(EnquiryContext context) =>
-        EnquiryTexts.Fill(context.Settings?.EnquirySubject ?? EnquiryTexts.DefaultSubject, context.Rfq.Number, context.Rfq.ReplyBy);
+    public static string DefaultSubject(EnquiryContext context) => DefaultSubject(context.Rfq, context.Settings);
 
-    public static string DefaultBody(EnquiryContext context) =>
-        EnquiryTexts.Fill(context.Settings?.EnquiryBody ?? EnquiryTexts.DefaultBody, context.Rfq.Number, context.Rfq.ReplyBy);
+    public static string DefaultSubject(Rfq rfq, RfqSettings? settings) => EnquiryTexts.Fill(settings?.EnquirySubject ?? EnquiryTexts.DefaultSubject, rfq.Number, rfq.ReplyBy);
+
+    public static string DefaultBody(EnquiryContext context) => DefaultBody(context.Rfq, context.Settings);
+
+    public static string DefaultBody(Rfq rfq, RfqSettings? settings) => EnquiryTexts.Fill(settings?.EnquiryBody ?? EnquiryTexts.DefaultBody, rfq.Number, rfq.ReplyBy);
 
     /// <summary>What every supplier is told, unless it has its own words: what was saved on the RFQ, else what the company's default makes.</summary>
     public static string CommonSubject(EnquiryContext context) => context.Rfq.EnquirySubject ?? DefaultSubject(context);
@@ -230,22 +288,22 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
                 line.Quantity,
                 line.UnitId is { } unit ? context.UnitCodes.GetValueOrDefault(unit) : null,
                 saved is null || saved.Contains(line.Id),
-                basis));
+                basis,
+                [.. context.CertificatesOf(line).Select(certificate => certificate.Code)]));
         }
 
         var subject = enquiry is null ? CommonSubject(context) : SubjectOf(context, enquiry);
         var body = enquiry is null ? CommonBody(context) : BodyOf(context, enquiry);
-        string? cannot = enquiry?.Status == RfqEnquiryStatus.Sent ? null
-            : !supplier.IsActive ? "This supplier is switched off."
-            : supplier.Recipients.Count == 0 ? "This supplier has no email address on record."
-            : null;
+        var done = enquiry is { IsDone: true };
+        var cannot = done ? null : WhyItCannotBeAsked(supplier);
 
         return new EnquirySupplierPlan(
             supplierId,
             supplier.Code,
+            supplier.Name,
             enquiry?.Id,
-            enquiry is null ? "not_planned" : Wire(enquiry.Status),
-            cannot is null && enquiry?.Status != RfqEnquiryStatus.Sent,
+            enquiry is null ? "not_planned" : Wire(enquiry),
+            cannot is null && !done,
             cannot,
             enquiry?.SentAt,
             enquiry?.SentByName,
@@ -253,21 +311,35 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
             enquiry?.LastError,
             subject,
             body,
-            enquiry is not null && (enquiry.Subject is not null || enquiry.Body is not null),
+            enquiry is not null && HasOwnText(context, enquiry),
             enquiry is not null && context.EnquiryFiles.Any(file => file.EnquiryId == enquiry.Id),
             lines,
-            Warnings(context, subject, body, [.. shown.Where(line => lines.First(plan => plan.RfqLineId == line.Id).Included)]));
+            Warnings(context, subject, body, [.. shown.Where(line => lines.First(plan => plan.RfqLineId == line.Id).Included)]),
+            context.Quotations.GetValueOrDefault(supplierId));
     }
 
-    public static string Wire(RfqEnquiryStatus status) => status switch
+    /// <summary>One that went out keeps the words it went with, whoever wrote them: they are its own only where they are not what every supplier is told.</summary>
+    private static bool HasOwnText(EnquiryContext context, RfqEnquiry enquiry) =>
+        enquiry.IsLocked
+            ? (enquiry.Subject is { } subject && subject != CommonSubject(context)) || (enquiry.Body is { } body && body != CommonBody(context))
+            : enquiry.Subject is not null || enquiry.Body is not null;
+
+    /// <summary>Why a supplier cannot be written to, in the words the screens show; null when it can.</summary>
+    public static string? WhyItCannotBeAsked(SupplierFacts? supplier) =>
+        supplier is not { IsActive: true } ? "This supplier is switched off."
+        : supplier.Recipients.Count == 0 ? "This supplier has no email address on record."
+        : null;
+
+    /// <summary>Where an enquiry stands. One that was sent and came back is <c>undelivered</c>, and can be sent again; it stays that while sending it again does not succeed.</summary>
+    public static string Wire(RfqEnquiry enquiry) => enquiry.Status switch
     {
         RfqEnquiryStatus.Sending => "sending",
-        RfqEnquiryStatus.Sent => "sent",
-        RfqEnquiryStatus.Failed => "failed",
+        RfqEnquiryStatus.Sent => enquiry.DeliveryFailedAt is null ? "sent" : "undelivered",
+        RfqEnquiryStatus.Failed => enquiry.IsLocked ? "undelivered" : "failed",
         _ => "not_sent",
     };
 
-    /// <summary>Whether the customer is named anywhere in what would go to a supplier: the subject, the message and the wording of the lines it is asked about.</summary>
+    /// <summary>Whether the customer is named anywhere in what would go to a supplier: the subject, the message, the delivery terms and the wording of the lines it is asked about.</summary>
     public static List<EnquiryWarning> Warnings(EnquiryContext context, string subject, string body, IReadOnlyList<RfqLine> included)
     {
         var rfq = context.Rfq;
@@ -277,7 +349,7 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
             return [];
         }
 
-        var texts = new List<(string Where, string? Text)> { ("The subject", subject), ("The message", body) };
+        var texts = new List<(string Where, string? Text)> { ("The subject", subject), ("The message", body), (EnquiryWarning.DeliveryTerms, rfq.Incoterm) };
         foreach (var line in included)
         {
             var number = context.NumberOf(line);
@@ -285,40 +357,28 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
             texts.Add(($"Line {number}, specification", line.Specification));
             texts.Add(($"Line {number}, manufacturer", line.ManufacturerName));
             texts.Add(($"Line {number}, part number", line.PartNumber));
+            foreach (var certificate in context.CertificatesOf(line))
+            {
+                texts.Add(($"Line {number}, certificate {certificate.Code}", $"{certificate.Name}\n{certificate.Description}"));
+            }
         }
 
-        return [.. EnquiryScreening.Find(needles, texts).Select(mention => new EnquiryWarning("customer_named", mention.Where, $"{mention.Where} names the customer."))];
+        return [.. EnquiryScreening.Find(needles, texts).Select(mention => EnquiryWarning.CustomerNamed(mention.Where))];
     }
 
     // ---- The sheet ---------------------------------------------------------------------------------------------------------------
 
-    /// <summary>What a supplier receives as the sheet: the company's letterhead, the RFQ number, the supplier's ID, and the lines it is asked about. Nothing about the customer.</summary>
+    /// <summary>What a supplier receives as the sheet: the company's letterhead, the RFQ number, the supplier's own ID and name, and the lines it is asked about. Nothing about the customer.</summary>
     public async Task<EnquirySheet> SheetAsync(EnquiryContext context, SupplierFacts supplier, IReadOnlyCollection<long> lineIds, CancellationToken cancellationToken)
     {
         var rfq = context.Rfq;
-        var company = await db.Companies.AsNoTracking().FirstOrDefaultAsync(candidate => candidate.Id == rfq.CompanyId, cancellationToken);
-        string? country = null;
-        if (company?.CountryCode is { Length: > 0 } countryCode)
-        {
-            country = await db.Countries.AsNoTracking().Where(candidate => candidate.Code == countryCode).Select(candidate => candidate.Name).FirstOrDefaultAsync(cancellationToken);
-        }
-
-        var letterhead = new List<string>();
-        AddIfAny(letterhead, company?.AddressLine1);
-        AddIfAny(letterhead, company?.AddressLine2);
-        AddIfAny(letterhead, string.Join(", ", new[] { company?.City, company?.State, company?.PostalCode }.Where(part => !string.IsNullOrWhiteSpace(part))));
-        AddIfAny(letterhead, country);
-        AddIfAny(letterhead, company?.Phone is { } phone ? $"Tel: {phone}" : null);
-        AddIfAny(letterhead, company?.Email is { } email ? $"Email: {email}" : null);
-        AddIfAny(letterhead, company?.Website is { } website ? $"Web: {website}" : null);
-        AddIfAny(letterhead, company?.TaxNumber is { } tax ? $"Tax number: {tax}" : null);
-
-        var today = await WorkingContextSupport.TodayAsync(db, rfq.CompanyId, time, cancellationToken);
+        var head = await letterhead.ReadAsync(rfq.CompanyId, cancellationToken);
+        var numbers = await NumbersInQuotationAsync(rfq.Id, supplier.Id, cancellationToken);
         var sheetLines = new List<EnquirySheetLine>();
         foreach (var line in context.Lines.Where(candidate => lineIds.Contains(candidate.Id)))
         {
             sheetLines.Add(new EnquirySheetLine(
-                sheetLines.Count + 1,
+                numbers.GetValueOrDefault(line.Id, sheetLines.Count + 1),
                 line.ItemId is { } itemId ? context.ItemCodes.GetValueOrDefault(itemId) : null,
                 line.Description,
                 line.Specification,
@@ -326,27 +386,26 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
                 line.PartNumber,
                 line.Quantity,
                 line.UnitId is { } unitId ? context.UnitCodes.GetValueOrDefault(unitId) : null,
-                line.RequiredDate));
+                line.RequiredDate,
+                context.CertificatesOf(line)));
         }
 
-        return new EnquirySheet(
-            string.IsNullOrWhiteSpace(company?.LegalName) ? company?.Name ?? string.Empty : company.LegalName,
-            letterhead,
-            rfq.Number,
-            today,
-            supplier.Code,
-            rfq.ReplyBy,
-            rfq.Currency,
-            rfq.Incoterm,
-            sheetLines);
+        return new EnquirySheet(head.CompanyName, head.Lines, rfq.Number, head.Today, supplier.Code, supplier.Name, rfq.ReplyBy, rfq.Currency, rfq.Incoterm, sheetLines);
     }
 
-    private static void AddIfAny(List<string> lines, string? text)
+    /// <summary>
+    /// The numbers the RFQ's lines have in the quotation this supplier already has for the RFQ (somebody put in what it said on the telephone, before it was written to). The sheet then uses the same numbers,
+    /// so that what comes back in it falls on the right items. A supplier with no quotation gets its lines numbered from 1.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<long, int>> NumbersInQuotationAsync(long rfqId, long supplierId, CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(text))
-        {
-            lines.Add(text.Trim());
-        }
+        var numbered = await (
+            from quotation in db.SupplierQuotations.AsNoTracking()
+            join revision in db.SupplierQuotationRevisions.AsNoTracking() on quotation.Id equals revision.QuotationId
+            join line in db.SupplierQuotationLines.AsNoTracking() on revision.Id equals line.RevisionId
+            where quotation.RfqId == rfqId && quotation.SupplierId == supplierId && revision.Number == SupplierQuotationRevision.Original && line.RfqLineId != null
+            select new { LineId = line.RfqLineId!.Value, line.Number }).ToListAsync(cancellationToken);
+        return numbered.ToDictionary(line => line.LineId, line => line.Number);
     }
 
     /// <summary>The name a sheet is given: the RFQ's number and the supplier's ID, nothing else, so that a file name never says who the supplier is.</summary>

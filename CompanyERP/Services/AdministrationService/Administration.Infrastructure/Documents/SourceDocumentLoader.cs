@@ -149,7 +149,8 @@ internal sealed class SourceDocumentLoader : ISourceDocumentLoader
                 var row = new SourceCell[columns];
                 for (var column = 0; column < columns; column++)
                 {
-                    row[column] = CellOf(reader.GetValue(column));
+                    var cell = CellOf(reader.GetValue(column));
+                    row[column] = cell.Number is null ? cell : cell with { Sign = SignOf(reader, column) };
                 }
 
                 cells += columns;
@@ -166,6 +167,23 @@ internal sealed class SourceDocumentLoader : ISourceDocumentLoader
         while (reader.NextResult());
 
         return SourceDocument.Workbook(fileName, sheets);
+    }
+
+    /// <summary>
+    /// What the cell shows beside its number. Excel's own formats 41 to 44 are two pairs, one without and one with the currency (ECMA-376, 18.8.30). A file that Excel saves writes them out; where one does
+    /// not, the library has each pair the wrong way round, and the comma style would be taken for dollars.
+    /// </summary>
+    private static string? SignOf(IExcelDataReader reader, int column)
+    {
+#pragma warning disable CA1305 // Asked for a culture, the library would put that culture's currency into Excel's own formats. It is the file's that counts.
+        var sign = NumberFormatSign.Of(reader.GetNumberFormatString(column));
+#pragma warning restore CA1305
+        return reader.GetNumberFormatIndex(column) switch
+        {
+            41 or 43 => null,
+            42 or 44 => sign ?? "$",
+            _ => sign,
+        };
     }
 
     private static SourceCell CellOf(object? value)

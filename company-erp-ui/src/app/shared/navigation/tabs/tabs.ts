@@ -26,6 +26,9 @@ import { tabMove, type TabsOrientation } from './tab-keys';
 
 let nextId = 0;
 
+/** How tall a group of tabs is: as its tallest panel, whichever is shown, or as the panel that is shown. */
+export type TabsHeight = 'tallest' | 'shown';
+
 /**
  * A row of tabs over the panels they choose between: the WAI-ARIA tabs pattern.
  *
@@ -54,6 +57,8 @@ let nextId = 0;
  *   as its tallest panel (of those that exist) and switching tabs does not move what is below it, which a record modal, whose size is
  *   worked out from its content, depends on. With `eager` the height is known from the start; without it, it can grow the first time a
  *   taller tab is shown.
+ * - **`height="shown"`** makes the group as tall as the panel that is shown instead, for a window that fills the screen (its size does not
+ *   depend on what is in it) and whose tabs are of very different lengths: under a short one the rest would be empty room to scroll through.
  * - **A field that is wrong** in a tab that is not shown gets its tab selected when Save moves the focus to it (`focusFirstInvalid`).
  *   The panel has to exist to be found, so a form with required fields in its tabs uses `eager`.
  * - **In a modal** it asks for an extra large one (docs/adr/0015: a tab group is `xl`), unless the modal was opened with a size of its own.
@@ -79,6 +84,8 @@ export class Tabs {
   readonly orientation = input<TabsOrientation>('horizontal');
   /** Creates every panel at once, instead of when its tab is first shown. */
   readonly eager = input(false, { transform: booleanAttribute });
+  /** As tall as the tallest panel, so that switching moves nothing; or as the one that is shown (see above). */
+  readonly height = input<TabsHeight>('tallest');
 
   protected readonly tabs = contentChildren(Tab);
 

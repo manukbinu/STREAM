@@ -236,10 +236,22 @@ internal sealed class SaveEnquiryPlanCommandValidator : AbstractValidator<SaveEn
     private static bool OneLine(string? value) => value is null || value.IndexOfAny(['\r', '\n']) < 0;
 }
 
+/// <summary>Which mailbox enquiries leave from, and whether anything can be sent from it now. That it cannot be found out is an answer too: the Suppliers tab still shows everything else.</summary>
+internal sealed class GetEnquirySenderHandler(IMailboxGateway mailbox) : IHandler<GetEnquirySenderQuery, EnquirySender>
+{
+    public async Task<Result<EnquirySender>> HandleAsync(GetEnquirySenderQuery query, CancellationToken cancellationToken)
+    {
+        var described = await mailbox.DescribeAsync(cancellationToken);
+        return described.IsFailure
+            ? new EnquirySender(null, null, false, described.Error.Message)
+            : new EnquirySender(described.Value.Address, described.Value.Name, described.Value.CanSend, described.Value.SendProblem?.Message);
+    }
+}
+
 /// <summary>
-/// Sends one supplier's enquiry as the signed-in person. It is judged first (the RFQ is approved, the supplier can be asked and has an address, the subject holds the RFQ's number, the customer is not
-/// named unless the person has said so), the sheets are made and kept, and the enquiry is marked as on its way; then, with no database work open, the mail is sent through the person's own mail account; and
-/// last what came of it is kept. If the answer is lost on the way, asking again is safe: the mail service has the request id and sends nothing twice.
+/// Sends one supplier's enquiry from the organization's mailbox. It is judged first (the RFQ is approved, the supplier can be asked and has an address, the subject holds the RFQ's number, the customer is not
+/// named unless the person has said so), the sheets are made and kept, and the enquiry is marked as on its way; then, with no database work open, the mail is sent; and last what came of it is kept. The
+/// subject ends with a short reference, by which the reply is found (docs/adr/0066). If the answer is lost on the way, asking again is safe: the mail service has the request id and sends nothing twice.
 /// </summary>
 internal sealed class SendEnquiryHandler(
     IAdministrationDb db,
@@ -250,9 +262,7 @@ internal sealed class SendEnquiryHandler(
     ICallerSecurity caller,
     TimeProvider time) : IHandler<SendEnquiryCommand, RfqEnquiryPlan>
 {
-    private static readonly TimeSpan OnItsWay = TimeSpan.FromMinutes(2);
-
-    private sealed record Prepared(OutgoingMail Mail, string SupplierCode);
+    private sealed record Prepared(OutgoingMail Mail, string SupplierCode, string Subject);
 
     public async Task<Result<RfqEnquiryPlan>> HandleAsync(SendEnquiryCommand command, CancellationToken cancellationToken)
     {
@@ -267,8 +277,8 @@ internal sealed class SendEnquiryHandler(
             return prepared.Error;
         }
 
-        // Nothing of the database is open while the mail service is asked.
-        var sent = await mail.SendAsync(prepared.Value.Mail, cancellationToken);
+        // Nothing of the database is open while the mail service is asked. From here on it is finished whether or not the person stays to see it: the mail is on its way.
+        var sent = await mail.SendAsync(prepared.Value.Mail, CancellationToken.None);
 
         // What came of it is kept even if the person has gone away: the mail either left or it did not.
         var recorded = await Attempts.OfAsync<RfqEnquiryPlan>(db, async () =>
@@ -283,14 +293,15 @@ internal sealed class SendEnquiryHandler(
             if (sent.IsSuccess)
             {
                 var by = FinancialSupport.ChangeBy(me, time);
-                enquiry.MarkSent(by);
+                enquiry.MarkSent(by, prepared.Value.Subject, prepared.Value.Mail.Body);
+                await KeepOnQuotationAsync(enquiry);
                 var noted = rfq.RecordEnquirySent(prepared.Value.SupplierCode, by);
                 if (noted.IsFailure)
                 {
                     return noted.Error;
                 }
             }
-            else
+            else if (!sent.Error.MayHaveGone())
             {
                 enquiry.MarkFailed(sent.Error.Message);
             }
@@ -300,6 +311,23 @@ internal sealed class SendEnquiryHandler(
         });
 
         return sent.IsFailure ? sent.Error : recorded;
+    }
+
+    /// <summary>
+    /// A supplier that already has a quotation for the RFQ (somebody put in what it said on the telephone, or this mail came back the first time) gets the mail among that quotation's mails. Any other gets its
+    /// quotation when it answers, with this mail as the first.
+    /// </summary>
+    private async Task KeepOnQuotationAsync(RfqEnquiry enquiry)
+    {
+        var original = await (
+            from quotation in db.SupplierQuotations
+            join revision in db.SupplierQuotationRevisions on quotation.Id equals revision.QuotationId
+            where quotation.RfqId == enquiry.RfqId && quotation.SupplierId == enquiry.SupplierId && revision.Number == SupplierQuotationRevision.Original
+            select revision).AsNoTracking().FirstOrDefaultAsync(CancellationToken.None);
+        if (original is not null && SupplierQuotationMaker.SentMailOf(original, enquiry) is { } mail)
+        {
+            db.SupplierQuotationMails.Add(mail);
+        }
     }
 
     private async Task<Result<Prepared>> PrepareAsync(SendEnquiryCommand command, SecuritySnapshot me, CancellationToken cancellationToken)
@@ -321,12 +349,12 @@ internal sealed class SendEnquiryHandler(
             return EnquiryErrors.NotFound;
         }
 
-        if (enquiry.Status == RfqEnquiryStatus.Sent)
+        if (enquiry.IsDone)
         {
             return RfqEnquiryErrors.AlreadySent;
         }
 
-        if (enquiry.Status == RfqEnquiryStatus.Sending && enquiry.ModifiedAt is { } touched && time.GetUtcNow() - touched < OnItsWay)
+        if (enquiry.Status == RfqEnquiryStatus.Sending && enquiry.ModifiedAt is { } touched && time.GetUtcNow() - touched < RevisionSending.OnItsWay)
         {
             return EnquiryErrors.BeingSent;
         }
@@ -421,10 +449,10 @@ internal sealed class SendEnquiryHandler(
             enquiry.RequestId,
             supplier.Recipients[0],
             [.. supplier.Recipients.Skip(1).Take(MailLimits.MaxRecipients - 1)],
-            subject,
+            MailReferences.Append(subject, enquiry.Id, SupplierQuotationRevision.Original),
             body,
             attachments);
-        return new Prepared(outgoing, supplier.Code);
+        return new Prepared(outgoing, supplier.Code, subject);
     }
 }
 
@@ -455,7 +483,7 @@ internal sealed class GetEnquirySheetHandler(IAdministrationDb db, EnquiryPlanne
 
         var type = format == "xlsx" ? EnquiryContentTypes.Xlsx : EnquiryContentTypes.Pdf;
         var kept = await db.RfqEnquiryFiles.AsNoTracking().Where(file => file.EnquiryId == enquiry.Id && file.ContentType == type).OrderByDescending(file => file.Id).FirstOrDefaultAsync(cancellationToken);
-        if (kept is not null && enquiry.Status == RfqEnquiryStatus.Sent)
+        if (kept is not null && enquiry.IsLocked)
         {
             var opened = await store.OpenReadAsync(kept.StorageName, cancellationToken);
             if (opened.IsSuccess)

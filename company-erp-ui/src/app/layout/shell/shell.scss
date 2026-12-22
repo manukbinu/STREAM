@@ -109,6 +109,9 @@
 }
 
 .content {
+  // What scrolls also holds what is placed absolutely in it: the words a control keeps for a screen reader would otherwise be measured from the
+  // window, and one far down a long page made the window scroll as well.
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -123,6 +126,7 @@
 // A top bar that scrolls away: the whole page side is what scrolls, the bar with the content, and not the content alone beneath a bar that stays.
 .shell[data-navbar='scrolling'] {
   .main {
+    position: relative;
     overflow: auto;
     overscroll-behavior: contain;
   }

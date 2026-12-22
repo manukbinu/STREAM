@@ -8,7 +8,8 @@
   } @else {
     @switch (status()) {
       @case ('loading') {
-        <div aria-busy="true" aria-label="Loading the settings">
+        <div aria-busy="true">
+          <span class="visually-hidden">Loading the settings</span>
           <erp-skeleton height="14rem" shape="block" />
         </div>
       }

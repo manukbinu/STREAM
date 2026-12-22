@@ -13,21 +13,16 @@
     </erp-alert>
   }
   @case ('ready') {
-    @if (mail(); as account) {
-      <erp-alert [tone]="account.canSend ? 'success' : 'warning'" heading="Email from you">
-        @if (account.canSend) {
-          Enquiries are sent from {{ account.address }}, as you.
-        } @else {
-          {{ account.problem ?? 'Mail cannot be sent as you yet.' }}
-          @if (account.mode !== 'none') {
-            <a class="note" erpMailPage>Set up your mail</a>
-          }
-        }
-      </erp-alert>
-    } @else if (mailProblem(); as problem) {
-      <erp-alert tone="warning" heading="Email from you">
-        Your mail could not be looked at: {{ problem }}
-        <erp-button size="sm" icon="refresh-cw" (action)="loadMail()">Try again</erp-button>
+    @if (sender(); as mailbox) {
+      @if (mailbox.canSend) {
+        <erp-alert tone="info">Emails go out from {{ mailbox.address }}, the company's mailbox. What suppliers answer comes back there.</erp-alert>
+      } @else {
+        <erp-alert tone="warning" heading="Nothing can be sent yet">{{ mailbox.problem ?? 'The mailbox enquiries go out from is not set up.' }}</erp-alert>
+      }
+    } @else if (senderProblem(); as problem) {
+      <erp-alert tone="warning">
+        The mailbox enquiries go out from could not be looked at: {{ problem }}
+        <erp-button size="sm" icon="refresh-cw" (action)="loadSender()">Try again</erp-button>
       </erp-alert>
     }
 
@@ -40,12 +35,7 @@
         }
 
         @if (planFailure(); as refused) {
-          <erp-alert tone="danger" heading="That did not go through">
-            {{ refused.text }}
-            @if (refused.setup) {
-              <a class="note" erpMailPage>Set up your mail</a>
-            }
-          </erp-alert>
+          <erp-alert tone="danger" heading="That did not go through">{{ refused.text }}</erp-alert>
         }
 
         <erp-card
@@ -101,7 +91,7 @@
               <ul class="bulk">
                 @for (row of bulk(); track row.code) {
                   <li class="bulk-row">
-                    <span class="code">{{ row.code }}</span>&ngsp;
+                    <span class="code">{{ row.name }}</span>&ngsp;
                     <erp-status-badge [tone]="bulkTones[row.state]" [label]="bulkLabel(row.state)" />&ngsp;
                     <span class="text">{{ row.text }}</span>
                   </li>

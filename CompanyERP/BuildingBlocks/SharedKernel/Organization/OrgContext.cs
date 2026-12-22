@@ -135,6 +135,12 @@ public static class SystemScopeReasons
     /// <summary>The worker that has the AI service read a customer's file for an RFQ import, across companies and branches (docs/adr/0051).</summary>
     public const string RfqAiReading = "rfq-ai-reading";
 
+    /// <summary>
+    /// The worker that files the suppliers' replies from the organization's one mailbox: only the search for the RFQ a mail belongs to runs across companies; what is then written is written in that RFQ's
+    /// own company and branch (docs/adr/0066).
+    /// </summary>
+    public const string SupplierReplies = "supplier-replies";
+
     public static IReadOnlySet<string> Allowed { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         OutboxDispatcher,
@@ -144,6 +150,7 @@ public static class SystemScopeReasons
         HealthCheck,
         Maintenance,
         RfqAiReading,
+        SupplierReplies,
     };
 }
 

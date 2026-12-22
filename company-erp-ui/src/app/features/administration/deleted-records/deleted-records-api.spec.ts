@@ -34,6 +34,7 @@ describe('DeletedRecordsApi', () => {
       ['items', 3],
       ['product-groups', 7],
       ['units-of-measure', 6],
+      ['product-certificates', 8],
     ] as const) {
       api.list(typeOf(key), { page: 1 }).subscribe();
       api.get(typeOf(key), id).subscribe();
@@ -53,6 +54,16 @@ describe('DeletedRecordsApi', () => {
     http.expectOne('/api/v1/operations/rfqs?page=1&status=deleted');
     http.expectOne('/api/v1/operations/rfqs/7?includeDeleted=true');
     expect(http.expectOne('/api/v1/operations/rfqs/7/restore').request.method).toBe('POST');
+  });
+
+  it("asks the supplier quotations' own API for the deleted ones, for one of them, and to restore it", () => {
+    api.list(typeOf('supplier-quotations'), { page: 1 }).subscribe();
+    api.get(typeOf('supplier-quotations'), 5).subscribe();
+    api.restore(typeOf('supplier-quotations'), 5).subscribe();
+
+    http.expectOne('/api/v1/operations/supplier-quotations?page=1&status=deleted');
+    http.expectOne('/api/v1/operations/supplier-quotations/5?includeDeleted=true');
+    expect(http.expectOne('/api/v1/operations/supplier-quotations/5/restore').request.method).toBe('POST');
   });
 
   it('asks the themes for their deleted ones where they are kept', () => {

@@ -34,7 +34,8 @@ public static class DependencyInjection
         services.AddSingleton<OwnMailServerGuard>(provider => new OwnMailServerGuard(provider.GetRequiredService<IOwnMailServerPolicy>()));
         services.AddSingleton<IMailDelivery, MailDelivery>();
         services.AddSingleton<IServerMailSettings, ServerMailSettings>();
-        services.AddHttpClient(MailDelivery.HttpClientName);
+        services.AddSingleton<IMailboxReader, GraphMailboxReader>();
+        services.AddHttpClient(MicrosoftGraph.HttpClientName);
 
         // The keys that encrypt the saved mail password. By default they are kept in the profile of the account the service runs as; a server names a folder.
         var protection = services.AddDataProtection().SetApplicationName("CompanyERP.Identity");

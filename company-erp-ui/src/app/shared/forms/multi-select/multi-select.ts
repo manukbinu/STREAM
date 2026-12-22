@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Subject, catchError, concat, debounce, defer, map, of, switchMap, timer, type Observable } from 'rxjs';
+import { Button } from '../../components/button/button';
 import { Icon } from '../../components/icon/icon';
 import type { IconName } from '../../components/icon/icons';
 import { formatText } from '../../overlays/internal/format';
@@ -31,6 +32,9 @@ import { FormField } from '../field/form-field';
 import { chipsThatFit } from './chips-fit';
 import { MultiSelectChip } from './multi-select-chip';
 import { MultiSelectList, multiOptionId, type MultiSelectActions, type MultiSelectRow } from './multi-select-list';
+
+/** Read-only, this many chips are drawn until the person asks for all of them: a record can hold hundreds, and a view must stay a view. */
+const VIEW_CHIPS = 12;
 
 /** `field` is the inset well of a form, with its chips; `chip` is the small raised pill of a bar of filters, which says how many. */
 export type MultiSelectVariant = 'field' | 'chip';
@@ -120,7 +124,7 @@ const isCharacter = (event: KeyboardEvent): boolean => event.key.length === 1 &&
  */
 @Component({
   selector: 'erp-multi-select',
-  imports: [NgTemplateOutlet, FormField, FieldValue, Icon, MultiSelectChip, MultiSelectList],
+  imports: [NgTemplateOutlet, Button, FormField, FieldValue, Icon, MultiSelectChip, MultiSelectList],
   templateUrl: './multi-select.html',
   styleUrl: './multi-select.scss',
   host: { '[attr.data-variant]': 'variant()' },
@@ -363,6 +367,15 @@ export class MultiSelect<T = unknown> extends ErpControl<readonly T[]> {
   protected readonly labelledBy = computed(() => (this.variant() === 'field' && this.label() ? this.labelId : null));
   /** The name of the list, which is the name of the control. */
   protected readonly listName = computed(() => this.ariaLabel() ?? (this.label() ? null : this.shownPlaceholder()));
+
+  // --- read-only, when there are very many --------------------------------------------------------------------------------------
+
+  /** The person asked for all of them. */
+  protected readonly expanded = signal(false);
+  /** One over the limit is still drawn, so that nothing is ever folded away just to hide one. */
+  protected readonly foldable = computed(() => this.drawn().length > VIEW_CHIPS + 1);
+  protected readonly viewed = computed(() => (this.foldable() && !this.expanded() ? this.drawn().slice(0, VIEW_CHIPS) : this.drawn()));
+  protected readonly foldText = computed(() => (this.expanded() ? this.text.multiSelectShowFewer : formatText(this.text.multiSelectShowAll, { count: this.drawn().length })));
 
   // --- how many chips fit ------------------------------------------------------------------------------------------------------
 

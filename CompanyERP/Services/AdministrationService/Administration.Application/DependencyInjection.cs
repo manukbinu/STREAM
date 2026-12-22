@@ -1,3 +1,4 @@
+using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Application.Operations;
 using CompanyERP.Administration.Application.Organization;
 using CompanyERP.Administration.Application.Procurement;
@@ -25,10 +26,24 @@ public static class DependencyInjection
             .AddScoped<Notifier>()
             .AddScoped<RfqLineMatcher>()
             .AddScoped<EnquiryPlanner>()
+            .AddScoped<EnquiryLetterhead>()
+            .AddScoped<QuotationLoader>()
+            .AddScoped<QuotationSheets>()
+            .AddScoped<QuotationAnswers>()
+            .AddScoped<SupplierQuotationMaker>()
+            .AddScoped<SupplierQuotationDetails>()
+            .AddScoped<SheetPrices>()
+            .AddScoped<ReplyFactsLoader>()
+            .AddScoped<SupplierReplyFiling>()
+            .AddScoped<SupplierReplyIntake>()
+            .AddScoped<SupplierReplyStatusReader>()
+            .AddSingleton<ISupplierReplyReader, SupplierReplyReader>()
             .AddScoped<Exports.ExportLetterhead>()
             .AddScoped<Exports.IListExportSource, Exports.UnitsExportSource>()
             .AddScoped<Exports.IListExportSource, Exports.ProductGroupsExportSource>()
+            .AddScoped<Exports.IListExportSource, Exports.ProductCertificatesExportSource>()
             .AddScoped<Exports.IListExportSource, Exports.ItemsExportSource>()
             .AddScoped<Exports.IListExportSource, Exports.RfqsExportSource>()
-            .AddScoped<Exports.IListExportSource, Exports.SuppliersExportSource>();
+            .AddScoped<Exports.IListExportSource, Exports.SuppliersExportSource>()
+            .AddScoped<Exports.IListExportSource, Exports.SupplierQuotationsExportSource>();
 }

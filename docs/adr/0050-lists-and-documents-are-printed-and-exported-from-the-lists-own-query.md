@@ -1,6 +1,6 @@
 # 0050. Lists and documents are printed and exported from the list's own query, as Excel and PDF
 
-Status: Accepted (2026-12-13).
+Status: Accepted (2026-12-13). Changed since by [`0068`](0068-rfqs-and-supplier-quotations-name-a-supplier-by-id-and-name.md): the printed RFQ and the list of supplier quotations name a supplier by its ID and name.
 
 ## Decision
 
@@ -8,7 +8,7 @@ Status: Accepted (2026-12-13).
 
 **What comes out is the list, not a second reading of the data.** The export asks the list's own handler for page after page of 200 (`ExportListHandler` over one `IListExportSource` per list), so the filter, the search, the sort and the person's reach over branches are exactly the screen's, and nothing is permitted or hidden differently. A list with more rows than the limit (`Exports:MaxRows`, 10,000 unless configuration says otherwise; it was 5,000 until the Manufacturer list passed that with an approved vendor list, and 5,700 manufacturers print in two seconds) is refused with `export.too_many_rows` and the number; it is never cut short, because a printout that quietly leaves rows out is worse than none. Every cell is the text the screen shows (dates and statuses in words, names and not ids); a supplier is shown by its ID only, as everywhere in an RFQ.
 
-**One model, two writers.** A `TableDocument` (the company's letterhead, a title, facts, notes, the columns, the rows, who prepared it and when) is written by `TableDocumentWriter` as a workbook (numbers as numbers, text always written as text so nothing typed can be taken for a formula, headings kept in view, landscape and one page wide when printed) and as a landscape A4 PDF (headings on every page, the page count in the footer; a word longer than its column is cut into pieces on lines of its own, because a table cell does not break a word). The enquiry sheet of ADR 0049 uses the same helpers (`ExcelSheet`, `PdfText`, `PdfFonts`). The writers and their packages are those of ADR 0049; PDFsharp-MigraDoc stays at 6.2.4.
+**One model, two writers.** A `TableDocument` (the company's letterhead, a title, facts, notes, the columns, the rows, who prepared it and when) is written by `TableDocumentWriter` as a workbook (numbers as numbers, text always written as text so nothing typed can be taken for a formula, headings kept in view, landscape and one page wide when printed) and as a landscape A4 PDF (headings on every page, the page count in the footer; a word wider than its column, measured in the letters it is drawn with, is cut into pieces on lines of its own, because a table cell does not break a word; no column is narrower than the longest word of its heading). The enquiry sheet of ADR 0049 uses the same helpers (`ExcelSheet`, `PdfText`, `PdfFonts`). The writers and their packages are those of ADR 0049; PDFsharp-MigraDoc stays at 6.2.4.
 
 **Print is a PDF opened in a new tab.** The application fetches it with its own session (a header cannot be added to a navigation) and opens it as a blob. The API says `Content-Security-Policy: frame-ancestors 'none'` on a document that is to be shown, because the policy every API answer gets (`default-src 'none'`) would shut out the browser's PDF viewer; downloads keep the default. Whether the production page's own policy lets the browser show a blob PDF is checked against the production build (docs/deployment.md).
 

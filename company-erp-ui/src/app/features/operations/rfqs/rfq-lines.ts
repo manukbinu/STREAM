@@ -1,6 +1,7 @@
 import { Component, LOCALE_ID, computed, inject, input, output } from '@angular/core';
 import { AddButton, Button, DataCell, DataColumn, DataTable, ModalService, PERMISSION_CHECKER, RowActions, StatusBadge, Tooltip, formatDate, type RowAction } from '@erp/ui';
 import { lastValueFrom } from 'rxjs';
+import { supplierLabel } from '../record-parts/supplier-name';
 import { MAKE_ITEMS_PERMISSION, RfqLineDialog, type RfqLineDialogData } from './rfq-line-dialog';
 import { BASIS_TITLES, MAX_LINES, formatQuantity, needsItem, withNewItems, type RfqLineRow, type SupplierResolution } from './rfq-models';
 
@@ -14,12 +15,12 @@ interface Row extends RfqLineRow {
   readonly actions: readonly RowAction[];
 }
 
-/** The IDs of the suppliers of a line, as a title for them: where they were found. */
+/** The suppliers of a line, as a title for them: where they were found. */
 export const suppliersTitle = (found: SupplierResolution): string => (found.basis === null ? 'Suppliers' : BASIS_TITLES[found.basis]);
 
 /**
  * The lines of an RFQ: a table with a row for each, added and changed in a small window and moved or removed from here. The lines belong to
- * the form, which keeps them and sends them with the RFQ; nothing here is saved by itself. A supplier is shown by its ID and by nothing else.
+ * the form, which keeps them and sends them with the RFQ; nothing here is saved by itself. A supplier is shown by its ID and name.
  */
 @Component({
   selector: 'erp-rfq-lines',
@@ -61,6 +62,21 @@ export const suppliersTitle = (found: SupplierResolution): string => (found.basi
           }
         </ng-template>
       </erp-column>
+      <erp-column id="certificates" header="Certificates" hideBelow="md">
+        <ng-template erpCell let-row>
+          @if (row.certificates.length > 0) {
+            <ul class="ids" role="list" aria-label="Certificates">
+              @for (certificate of row.certificates; track certificate.id) {
+                <li [erpTooltip]="certificate.name" [erpTooltipDescribes]="false">
+                  <erp-status-badge tone="neutral" [label]="certificate.code" /><span class="visually-hidden">{{ certificate.name }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <span aria-hidden="true">—</span><span class="visually-hidden">No certificates</span>
+          }
+        </ng-template>
+      </erp-column>
       <erp-column id="quantity" header="Quantity" align="end">
         <ng-template erpCell let-row>{{ row.quantityText }}</ng-template>
       </erp-column>
@@ -71,9 +87,9 @@ export const suppliersTitle = (found: SupplierResolution): string => (found.basi
         <ng-template erpCell let-row>
           @if (row.suppliers; as found) {
             @if (found.suppliers.length > 0) {
-              <ul class="ids" role="list" [attr.aria-label]="title(found)" [erpTooltip]="title(found)" [erpTooltipDescribes]="false">
+              <ul class="named" role="list" [attr.aria-label]="title(found)" [erpTooltip]="title(found)" [erpTooltipDescribes]="false">
                 @for (supplier of found.suppliers; track supplier.id) {
-                  <li><erp-status-badge tone="info" [label]="supplier.code" /></li>
+                  <li>{{ label(supplier) }}</li>
                 }
               </ul>
             } @else {
@@ -113,10 +129,9 @@ export const suppliersTitle = (found: SupplierResolution): string => (found.basi
       gap: var(--erp-space-2);
     }
 
-    .ids {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--erp-space-2);
+    .named {
+      display: grid;
+      gap: var(--erp-space-1);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -164,6 +179,7 @@ export class RfqLines {
   /** Some line has no item and has not asked for one, and the person may make items: the one press that asks for all of them. */
   protected readonly canMakeItems = computed(() => this.checker.can(MAKE_ITEMS_PERMISSION) && this.lines().some(needsItem));
   protected readonly title = suppliersTitle;
+  protected readonly label = supplierLabel;
   protected readonly rows = computed<readonly Row[]>(() => {
     const last = this.lines().length - 1;
     return this.lines().map((line, index) => ({

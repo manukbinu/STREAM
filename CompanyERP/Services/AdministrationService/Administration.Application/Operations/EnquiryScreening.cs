@@ -37,10 +37,13 @@ public static class EnquiryScreening
         ArgumentNullException.ThrowIfNull(needles);
         ArgumentNullException.ThrowIfNull(texts);
 
-        return needles.Count == 0
-            ? []
-            : [.. texts
-                .Where(text => text.Text is { Length: > 0 } && needles.Any(needle => text.Text.Contains(needle, StringComparison.OrdinalIgnoreCase)))
-                .Select(text => new EnquiryMention(text.Where))];
+        return needles.Count == 0 ? [] : [.. texts.Where(text => Names(needles, text.Text)).Select(text => new EnquiryMention(text.Where))];
+    }
+
+    /// <summary>Whether a text holds one of the needles, whatever the case.</summary>
+    public static bool Names(IReadOnlyList<string> needles, string? text)
+    {
+        ArgumentNullException.ThrowIfNull(needles);
+        return text is { Length: > 0 } && needles.Any(needle => text.Contains(needle, StringComparison.OrdinalIgnoreCase));
     }
 }

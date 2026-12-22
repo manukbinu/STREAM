@@ -129,6 +129,9 @@ const proposalsOf = (years: readonly ContextRef[], periods: readonly PeriodRef[]
 const COMPANY_OR_BRANCH_GONE = 'The company or branch you were working in is no longer available to you, so your working context was reset.';
 const PERIOD_GONE = 'The financial period you were working in can no longer be worked in, so another was chosen.';
 
+/** What the server says to a call that did not name the company, the branch or the period it is about: nothing was done. */
+export const CONTEXT_NOT_NAMED: ReadonlySet<string> = new Set(['context.company_required', 'context.branch_required', 'context.period_required']);
+
 /** Re-reads at most this often when the tab comes back to the front or a response says access changed: a check, not a poll. */
 const MIN_VALIDATE_INTERVAL_MS = 15_000;
 
@@ -160,6 +163,8 @@ export class WorkingContextStore {
 
   /** Bumped by every load and every change: an answer that comes back for an older one is dropped. */
   private generation = 0;
+  /** The load that is under way, or the last one there was. */
+  private loading: Promise<void> = Promise.resolve();
   private validatedAt = 0;
   /** The newest version of the person's permissions a response has shown; a different one means their access may have changed. */
   private authzVersion: number | null = null;
@@ -220,6 +225,9 @@ export class WorkingContextStore {
 
   /** Something the person has to choose before most screens can work. */
   readonly needsChoice = computed(() => this.state().load === 'ready' && this.state().missing.length > 0);
+
+  /** It is still being looked up where the person works, so a call that is made now cannot name the company it is about (see `resolved`). */
+  readonly resolving = computed(() => this.state().load === 'loading');
 
   /** A change is on its way to the server. */
   readonly pending = this.pendingState.asReadonly();
@@ -300,7 +308,7 @@ export class WorkingContextStore {
       return;
     }
 
-    if (code === 'context.company_required' || code === 'context.branch_required' || code === 'context.period_required') {
+    if (CONTEXT_NOT_NAMED.has(code)) {
       this.requestSelection();
       return;
     }
@@ -345,7 +353,21 @@ export class WorkingContextStore {
   }
 
   /** Reads what the server remembers (and what this tab remembers), and resolves the context. Called after sign-in, and to start over. */
-  async load(): Promise<void> {
+  load(): Promise<void> {
+    this.loading = this.resolveContext();
+    return this.loading;
+  }
+
+  /** Waits until it has been found out where the person works, or that it cannot be: until no load is under way. It never fails; `selection` says what came of it. */
+  async resolved(): Promise<void> {
+    let seen: Promise<void> | null = null;
+    while (this.loading !== seen) {
+      seen = this.loading;
+      await seen;
+    }
+  }
+
+  private async resolveContext(): Promise<void> {
     const user = this.auth.user();
     if (!this.auth.isReady() || user === null) {
       return;

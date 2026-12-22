@@ -213,6 +213,17 @@ internal sealed class AdminPerson
 
     public Task<HttpResponseMessage> DeleteAsync(string path, long? company = null, long? branch = null) => SendAsync(HttpMethod.Delete, path, null, company, branch);
 
+    /// <summary>Asks for something and goes away as soon as <paramref name="when"/> is so, before there is an answer: the window is closed, or the connection breaks off.</summary>
+    public async Task PostAndLeaveAsync(string path, object? body, Func<bool> when, long? company = null, long? branch = null)
+    {
+        using var leaving = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var asking = SendAsync(HttpMethod.Post, path, body, company, branch, until: leaving.Token);
+        await Soon.TrueAsync(() => asking.IsCompleted || when(), "it never came to the moment to leave");
+        asking.IsCompleted.ShouldBeFalse("it was answered before the person could leave");
+        await leaving.CancelAsync();
+        await Should.ThrowAsync<OperationCanceledException>(() => asking);
+    }
+
     /// <summary>
     /// A request to the Administration service with this person's token and, if given, the working-context headers. A body that is a string is sent as it is
     /// (so a test can send what is not valid JSON); anything else is serialised the way the application does.
@@ -224,7 +235,8 @@ internal sealed class AdminPerson
         long? company = null,
         long? branch = null,
         string? bearer = null,
-        IReadOnlyDictionary<string, string>? headers = null)
+        IReadOnlyDictionary<string, string>? headers = null,
+        CancellationToken? until = null)
     {
         using var client = _platform.Administration.CreateClient();
         using var request = new HttpRequestMessage(method, path);
@@ -252,7 +264,7 @@ internal sealed class AdminPerson
             _ => JsonContent.Create(body),
         };
 
-        return await client.SendAsync(request, Ct);
+        return await client.SendAsync(request, until ?? Ct);
     }
 
     // ---- making what a test needs -------------------------------------------------------------------------------------------------

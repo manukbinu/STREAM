@@ -199,8 +199,48 @@ internal sealed class GetRfqHandler(IAdministrationDb db, RfqDetails details) : 
 
 internal sealed record CustomerRef(string Code, string Name);
 
+/// <summary>The suppliers an enquiry for an item goes to, for a line whose item has just been chosen: by ID and name, as the lines that are saved show them.</summary>
+internal sealed class GetRfqItemSuppliersHandler(IAdministrationDb db, SupplierResolver resolver) : IHandler<GetRfqItemSuppliersQuery, RfqLineSupply>
+{
+    public async Task<Result<RfqLineSupply>> HandleAsync(GetRfqItemSuppliersQuery query, CancellationToken cancellationToken)
+    {
+        if (!await db.Items.AnyAsync(item => item.Id == query.ItemId, cancellationToken))
+        {
+            return ItemErrors.NotFound;
+        }
+
+        var supply = await RfqReads.SupplyAsync(db, resolver, [query.ItemId], cancellationToken);
+        return supply.TryGetValue(query.ItemId, out var found) ? found : new RfqLineSupply(null, [], []);
+    }
+}
+
 internal static class RfqReads
 {
+    /// <summary>The suppliers each of these items is asked of, by item, with their names. Who they are is <see cref="SupplierResolver"/>'s question; this only names them.</summary>
+    public static async Task<IReadOnlyDictionary<long, RfqLineSupply>> SupplyAsync(IAdministrationDb db, SupplierResolver resolver, IReadOnlyCollection<long> itemIds, CancellationToken cancellationToken)
+    {
+        var resolved = await resolver.ResolveAsync(itemIds, cancellationToken);
+        var suppliers = await SuppliersAsync(db, resolved.Values.SelectMany(resolution => resolution.Suppliers.Select(supplier => supplier.Id)), cancellationToken);
+        return resolved.ToDictionary(
+            entry => entry.Key,
+            entry => new RfqLineSupply(
+                entry.Value.Basis,
+                [.. entry.Value.Suppliers.Select(supplier => suppliers.GetValueOrDefault(supplier.Id) ?? new RfqSupplierDetail(supplier.Id, supplier.Code, string.Empty))],
+                entry.Value.ManufacturerSupplierIds));
+    }
+
+    /// <summary>The ID and name of these suppliers, whichever branch added them and deleted ones included: what names a supplier once goes on naming it. Nothing else of a supplier is read here.</summary>
+    public static async Task<IReadOnlyDictionary<long, RfqSupplierDetail>> SuppliersAsync(IAdministrationDb db, IEnumerable<long> ids, CancellationToken cancellationToken)
+    {
+        var wanted = ids.Distinct().ToList();
+        return wanted.Count == 0
+            ? new Dictionary<long, RfqSupplierDetail>()
+            : await db.AcrossBranches<Supplier>(includeDeleted: true).AsNoTracking()
+                .Where(supplier => wanted.Contains(supplier.Id))
+                .Select(supplier => new RfqSupplierDetail(supplier.Id, supplier.Code, supplier.Name))
+                .ToDictionaryAsync(supplier => supplier.Id, cancellationToken);
+    }
+
     /// <summary>The ID and name of these customers, whichever branch added them and deleted ones included: an RFQ shows the customer it has.</summary>
     public static async Task<IReadOnlyDictionary<long, CustomerRef>> CustomersAsync(IAdministrationDb db, IEnumerable<long> ids, CancellationToken cancellationToken)
     {
@@ -208,6 +248,36 @@ internal static class RfqReads
         return await db.AcrossBranches<Customer>(includeDeleted: true).AsNoTracking()
             .Where(customer => wanted.Contains(customer.Id))
             .ToDictionaryAsync(customer => customer.Id, customer => new CustomerRef(customer.Code, customer.Name), cancellationToken);
+    }
+
+    /// <summary>The certificates each of these lines asks for, by line, by code. A certificate is named whether or not it is still offered.</summary>
+    public static async Task<IReadOnlyDictionary<long, IReadOnlyList<RfqLineCertificateDetail>>> LineCertificatesAsync(IAdministrationDb db, List<long> lineIds, CancellationToken cancellationToken)
+    {
+        if (lineIds.Count == 0)
+        {
+            return new Dictionary<long, IReadOnlyList<RfqLineCertificateDetail>>();
+        }
+
+        var links = await db.RfqLineCertificates.AsNoTracking()
+            .Where(link => lineIds.Contains(link.RfqLineId))
+            .Select(link => new { link.RfqLineId, link.CertificateId })
+            .ToListAsync(cancellationToken);
+        if (links.Count == 0)
+        {
+            return new Dictionary<long, IReadOnlyList<RfqLineCertificateDetail>>();
+        }
+
+        var wanted = links.Select(link => link.CertificateId).Distinct().ToList();
+        var named = await db.ProductCertificatesIncludingDeleted().AsNoTracking()
+            .Where(certificate => wanted.Contains(certificate.Id))
+            .Select(certificate => new RfqLineCertificateDetail(certificate.Id, certificate.Code, certificate.Name))
+            .ToDictionaryAsync(certificate => certificate.Id, cancellationToken);
+
+        return links.GroupBy(link => link.RfqLineId).ToDictionary(
+            group => group.Key,
+            group => (IReadOnlyList<RfqLineCertificateDetail>)[.. group.Select(link => named.GetValueOrDefault(link.CertificateId))
+                .OfType<RfqLineCertificateDetail>()
+                .OrderBy(certificate => certificate.Code, StringComparer.OrdinalIgnoreCase)]);
     }
 
     public static async Task<RfqDetail> DetailAsync(IAdministrationDb db, SupplierResolver suppliers, CompanyERP.Contracts.Security.SecuritySnapshot? caller, Rfq rfq, uint version, CancellationToken cancellationToken)
@@ -232,7 +302,8 @@ internal static class RfqReads
             : await db.UnitsOfMeasureIncludingDeleted().AsNoTracking()
                 .Where(unit => unitIds.Contains(unit.Id))
                 .ToDictionaryAsync(unit => unit.Id, unit => (unit.Code, unit.Name), cancellationToken);
-        var resolved = await suppliers.ResolveAsync(itemIds, cancellationToken);
+        var resolved = await SupplyAsync(db, suppliers, itemIds, cancellationToken);
+        var certificates = await LineCertificatesAsync(db, [.. lines.Select(line => line.Id)], cancellationToken);
 
         // A line that has no item yet is going to be given one, and the manufacturer its file names for it is what the item starts with: found here, in the words the company knows its
         // manufacturers by, exactly as the lines that ask for a new item find it (an RFQ that has all its items reads nothing more).
@@ -297,6 +368,7 @@ internal static class RfqReads
                 line.PartNumber,
                 line.Extras(),
                 line.ItemId is { } resolvedItem ? resolved.GetValueOrDefault(resolvedItem) : null,
+                certificates.GetValueOrDefault(line.Id, []),
                 line.ItemId is null ? makers.Single(line.ManufacturerName, line.Extras()) : null))],
             files,
             import is null ? null : RfqImportErrors.Detail(import),

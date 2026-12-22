@@ -1,0 +1,194 @@
+<erp-form-modal [form]="form" [save]="save" [canEdit]="mayEdit() && !toChoose()" (editRequested)="context.requestEdit()">
+  @if (problem().length > 0) {
+    <erp-alert class="notice" tone="danger" dismissible (dismissed)="problem.set([])">
+      @for (message of problem(); track $index) {
+        <span class="message">{{ message }}</span>
+      }
+    </erp-alert>
+  }
+
+  @if (sent().length > 0) {
+    <erp-quotation-sending class="notice" [rows]="sent()" [running]="acting() === 'send'" [ownId]="record()?.id ?? null" [linked]="linked()" (dismissed)="sent.set([])" />
+  }
+
+  @if (record(); as quotation) {
+    @if (toChoose()) {
+      <erp-alert class="notice" tone="warning" heading="Which supplier is this from?">
+        <span class="message">It came by mail, and the mail does not say for certain which supplier sent it. Read it, then choose the supplier.</span>
+        @if (mayEdit()) {
+          <erp-button class="answer" size="sm" icon="truck" [disabled]="acting() !== null" (action)="chooseSupplier()">Choose the supplier</erp-button>
+        }
+      </erp-alert>
+    }
+
+    <!-- What it is, read and not typed: it stays above the tabs, whichever version is shown. -->
+    <erp-description-list class="facts">
+      <erp-description-item label="RFQ">
+        @if (rfqLinked()) {
+          <erp-record-link list="/operations/rfqs" [view]="quotation.rfqId">{{ quotation.rfqNumber }}</erp-record-link>
+        } @else {
+          {{ quotation.rfqNumber }}
+        }
+        @if (quotation.rfqTitle) {
+          &ngsp;<span class="muted">{{ quotation.rfqTitle }}</span>
+        }
+      </erp-description-item>
+      <erp-description-item label="Supplier" [value]="supplier()" />
+      @if (status(); as current) {
+        <erp-description-item label="Status"><erp-status-badge [tone]="current.tone" [label]="current.label" /></erp-description-item>
+      }
+      <erp-description-item label="Received" [value]="received()" />
+      <erp-description-item label="Created" [value]="made()" />
+      @if (checked(); as words) {
+        <erp-description-item label="Checked" [value]="words" />
+      }
+      <erp-description-item label="Branch" [value]="quotation.branchName" />
+    </erp-description-list>
+
+    @if (toChoose() ? null : shown(); as version) {
+      <div class="version">
+        @if (versionOptions().length > 1) {
+          <erp-select variant="chip" size="md" icon="layers" ariaLabel="Version" [options]="versionOptions()" [formControl]="versionChoice" />
+        }
+        <erp-quotation-version
+          class="standing"
+          [quotation]="quotation"
+          [version]="version"
+          [mayRemove]="mayRevise()"
+          [linked]="rfqLinked()"
+          [busy]="acting() !== null"
+          [working]="versionWorking()"
+          (send)="send()"
+          (remove)="remove()"
+          (sheet)="sheet($event)"
+        />
+      </div>
+    }
+
+    @if (notice(); as why) {
+      <erp-alert class="notice" tone="info">{{ why }}</erp-alert>
+    }
+  } @else {
+    <p class="muted number-note">The quotation number is given when you save.</p>
+    <erp-form-grid class="notice" [formGroup]="form">
+      <erp-lookup label="RFQ" formControlName="rfqId" icon="scroll-text" placeholder="Search by number or title" hint="An RFQ that is approved or has been sent" [search]="findRfqs" [resolve]="rfqById" />
+      <erp-lookup
+        label="Supplier"
+        formControlName="supplierId"
+        icon="truck"
+        placeholder="Search by ID or name"
+        hint="The suppliers that were asked come first"
+        [search]="findSuppliers()"
+        [resolve]="supplierById"
+      />
+    </erp-form-grid>
+
+    @if (existing(); as other) {
+      <erp-alert class="notice" tone="info">
+        {{ other.supplier }} already has a quotation for {{ other.rfq }}. Open <erp-record-link [view]="other.id">{{ other.number }}</erp-record-link> to put in what the supplier says now, or to make a
+        revision.
+      </erp-alert>
+    }
+    @switch (draft().kind) {
+      @case ('loading') {
+        <div class="notice" aria-busy="true">
+          <span class="visually-hidden">Loading what the supplier was asked</span>
+          <erp-skeleton shape="block" height="12rem" />
+        </div>
+      }
+      @case ('failed') {
+        <erp-alert class="notice" tone="danger" heading="What the supplier was asked could not be read">
+          <span class="message">{{ draftFailure() }}</span>
+          <erp-button class="answer" size="sm" icon="refresh-cw" (action)="draftAgain.next()">Try again</erp-button>
+        </erp-alert>
+      }
+    }
+  }
+
+  @if (record() !== null || draftReady() !== null) {
+    <!-- As tall as the tab that is shown: a supplier's mails can be many pages, and the window fills the screen whatever is in it. -->
+    <erp-tabs label="Quotation" [(selected)]="tab" eager height="shown" [formGroup]="form">
+      <!-- Until the supplier is chosen nobody can say what it was asked, so there is nothing to answer either: its mails and files are all there is. -->
+      @if (!toChoose()) {
+        <erp-tab id="quotation" label="Quotation" icon="tags" [error]="answersInvalid()">
+          <ng-template erpTabContent>
+            <ng-container [formGroup]="form">
+              <div class="part">
+                @if (answered(); as words) {
+                  <p class="muted">{{ words }}</p>
+                }
+                @if (shown()?.notes; as notes) {
+                  @if (notes.length > 0) {
+                    <erp-alert tone="warning" heading="Look at this">
+                      <ul class="points">
+                        @for (note of notes; track $index) {
+                          <li>{{ note.message }}</li>
+                        }
+                      </ul>
+                    </erp-alert>
+                  }
+                }
+
+                <erp-form-grid>
+                  <erp-text-input label="Supplier's quotation number" formControlName="supplierReference" [maxlength]="maxReference" autocomplete="off" [readonly]="!editable()" />
+                  <erp-date-picker label="Valid until" formControlName="validUntil" [readonly]="!editable()" />
+                  <erp-textarea label="Remarks" formControlName="remarks" [rows]="2" [maxlength]="maxRemarks" counter erpFormSpan="full" [readonly]="!editable()" />
+                </erp-form-grid>
+
+                <erp-quotation-lines [rows]="rows()" [editable]="editable()" [currency]="askedCurrency()" emptyText="This version asks for no items." />
+              </div>
+            </ng-container>
+          </ng-template>
+        </erp-tab>
+
+        @if (shown(); as version) {
+          <erp-tab id="asked" label="What was asked" icon="scroll-text">
+            <ng-template erpTabContent><erp-quotation-asked [version]="version" /></ng-template>
+          </erp-tab>
+        }
+      }
+
+      @if (record(); as quotation) {
+        <erp-tab id="mails" label="Mails" icon="mail" [badge]="quotation.mails.length || undefined">
+          <ng-template erpTabContent>
+            <erp-quotation-mails
+              [mails]="quotation.mails"
+              [mayEdit]="mayEdit()"
+              [busy]="acting() !== null"
+              (download)="download($event)"
+              (usePrices)="usePrices($event)"
+              (recordRevision)="recordRevision($event)"
+            />
+          </ng-template>
+        </erp-tab>
+      }
+
+      <erp-tab id="files" label="Files" icon="file-text" [badge]="fileCount() || undefined">
+        <ng-template erpTabContent>
+          <erp-quotation-files
+            [saved]="record()?.files ?? []"
+            [attached]="files()"
+            [versionNumber]="shown()?.number ?? null"
+            [pricesOf]="pricesOf()"
+            [editable]="editable()"
+            [mayEdit]="mayEdit()"
+            [busy]="acting() !== null"
+            [upload]="upload"
+            (attachedChange)="setFiles($event)"
+            (download)="download($event)"
+            (usePrices)="usePrices($event)"
+            (recordRevision)="recordRevision($event)"
+          />
+        </ng-template>
+      </erp-tab>
+    </erp-tabs>
+  }
+
+  <!-- The window's own actions, raised beside Save (which stays the one filled action). Each is one element, which is how the form modal finds it. -->
+  @if (mayRevise()) {
+    <erp-button erpFormModalActions icon="copy-plus" [loading]="acting() === 'revision'" [disabled]="acting() !== null" (action)="revise()">New revision</erp-button>
+  }
+  @if (canCheck()) {
+    <erp-button erpFormModalActions icon="check" [loading]="acting() === 'check'" [disabled]="acting() !== null" (action)="check()">Mark as checked</erp-button>
+  }
+</erp-form-modal>

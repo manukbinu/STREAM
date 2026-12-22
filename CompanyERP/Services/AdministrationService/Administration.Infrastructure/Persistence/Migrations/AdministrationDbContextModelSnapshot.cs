@@ -909,9 +909,9 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
 
-                    b.Property<long?>("RoleId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("role_id");
+                    b.PrimitiveCollection<long[]>("RoleIds")
+                        .HasColumnType("bigint[]")
+                        .HasColumnName("role_ids");
 
                     b.Property<long?>("TargetBranchId")
                         .HasColumnType("bigint")
@@ -940,18 +940,22 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_notifications");
 
+                    b.HasIndex("RoleIds")
+                        .HasDatabaseName("ix_notifications_role_ids");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("RoleIds"), "gin");
+
                     b.HasIndex("RecordType", "RecordId")
                         .HasDatabaseName("ix_notifications_record");
-
-                    b.HasIndex("RoleId", "TargetCompanyId")
-                        .HasDatabaseName("ix_notifications_role_company");
 
                     b.HasIndex("UserId", "TargetCompanyId")
                         .HasDatabaseName("ix_notifications_user_company");
 
                     b.ToTable("notifications", "administration", t =>
                         {
-                            t.HasCheckConstraint("ck_notifications_one_addressee", "(user_id IS NULL) <> (role_id IS NULL)");
+                            t.HasCheckConstraint("ck_notifications_one_addressee", "(user_id IS NULL) <> (role_ids IS NULL)");
+
+                            t.HasCheckConstraint("ck_notifications_role_ids", "role_ids IS NULL OR cardinality(role_ids) > 0");
                         });
                 });
 
@@ -2429,6 +2433,10 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("deleted_by");
 
+                    b.Property<DateTimeOffset?>("DeliveryFailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivery_failed_at");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -2447,6 +2455,16 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                     b.Property<long?>("ModifiedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("modified_by");
+
+                    b.Property<int>("Resends")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("resends");
+
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
 
                     b.Property<long>("RfqId")
                         .HasColumnType("bigint")
@@ -2511,7 +2529,9 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
 
                     b.ToTable("rfq_enquiries", "administration", t =>
                         {
-                            t.HasCheckConstraint("ck_rfq_enquiries_attempts", "attempts >= 0");
+                            t.HasCheckConstraint("ck_rfq_enquiries_attempts", "attempts >= 0 AND resends >= 0");
+
+                            t.HasCheckConstraint("ck_rfq_enquiries_delivery_failed", "delivery_failed_at IS NULL OR status = 'Sent'");
 
                             t.HasCheckConstraint("ck_rfq_enquiries_sent", "(status = 'Sent') = (sent_at IS NOT NULL)");
 
@@ -3108,6 +3128,86 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqLineCertificate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<long>("CertificateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("certificate_id");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<long>("RfqLineId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rfq_line_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rfq_line_certificates");
+
+                    b.HasIndex("CertificateId")
+                        .HasDatabaseName("ix_rfq_line_certificates_certificate");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_rfq_line_certificates_company_id");
+
+                    b.HasIndex("CertificateId", "CompanyId")
+                        .HasDatabaseName("ix_rfq_line_certificates_certificate_id_company_id");
+
+                    b.HasIndex("RfqLineId", "CertificateId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_rfq_line_certificates_line_certificate")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("RfqLineId", "CompanyId")
+                        .HasDatabaseName("ix_rfq_line_certificates_rfq_line_id_company_id");
+
+                    b.ToTable("rfq_line_certificates", "administration");
+                });
+
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqPrincipal", b =>
                 {
                     b.Property<long>("Id")
@@ -3265,6 +3365,13 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("modified_by");
 
+                    b.Property<string>("QuotationRolesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("quotation_roles")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -3279,7 +3386,10 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_rfq_settings_company_id")
                         .HasFilter("is_deleted = false");
 
-                    b.ToTable("rfq_settings", "administration");
+                    b.ToTable("rfq_settings", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_rfq_settings_quotation_roles_is_array", "jsonb_typeof(quotation_roles) = 'array'");
+                        });
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqType", b =>
@@ -4110,6 +4220,915 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_supplier_files_size", "size_bytes > 0");
 
                             t.HasCheckConstraint("ck_supplier_files_storage_name", "storage_name ~ '^[0-9a-f]{32}$'");
+                        });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<long>("BranchId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("branch_id");
+
+                    b.Property<int>("Changes")
+                        .HasColumnType("integer")
+                        .HasColumnName("changes");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<long?>("CheckedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("checked_by");
+
+                    b.Property<string>("CheckedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("checked_by_name");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("created_by_name");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<int>("LatestRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("latest_revision");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("number");
+
+                    b.Property<DateTimeOffset?>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<long>("RfqId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rfq_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<long?>("SupplierId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_quotations");
+
+                    b.HasAlternateKey("Id", "CompanyId")
+                        .HasName("ak_supplier_quotations_id_company_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_supplier_quotations_company_id");
+
+                    b.HasIndex("BranchId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotations_branch_id_company_id");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_quotations_company_number")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("RfqId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotations_rfq_id_company_id");
+
+                    b.HasIndex("RfqId", "SupplierId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_quotations_rfq_supplier")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("SupplierId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotations_supplier_id_company_id");
+
+                    b.ToTable("supplier_quotations", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_quotations_latest_revision", "latest_revision BETWEEN 0 AND 99");
+
+                            t.HasCheckConstraint("ck_supplier_quotations_source", "source IN ('Mail', 'Person')");
+
+                            t.HasCheckConstraint("ck_supplier_quotations_status", "status IN ('New', 'Checked', 'RevisionAsked', 'SupplierToChoose')");
+
+                            t.HasCheckConstraint("ck_supplier_quotations_supplier", "(status = 'SupplierToChoose') = (supplier_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotationFile", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<int?>("AnswersRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("answers_revision");
+
+                    b.Property<string>("Checksum")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("checksum");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("file_name");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<long?>("MailId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("mail_id");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<long?>("QuotationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("quotation_id");
+
+                    b.Property<long?>("RevisionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision_id");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageName")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("storage_name");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_quotation_files");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_files_company_id");
+
+                    b.HasIndex("StorageName")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_quotation_files_storage_name");
+
+                    b.HasIndex("MailId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_files_mail_id_company_id");
+
+                    b.HasIndex("QuotationId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_files_quotation_id_company_id");
+
+                    b.HasIndex("RevisionId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_files_revision_id_company_id");
+
+                    b.ToTable("supplier_quotation_files", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_quotation_files_checksum", "checksum ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_files_kind", "kind IN ('Mail', 'Person', 'Sheet')");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_files_mail", "(kind = 'Mail') = (mail_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_files_owner", "(quotation_id IS NULL) = (revision_id IS NULL) AND (quotation_id IS NOT NULL OR kind = 'Person')");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_files_size", "size_bytes > 0");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_files_storage_name", "storage_name ~ '^[0-9a-f]{32}$'");
+                        });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotationLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("CountryOfOrigin")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("country_of_origin");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<int?>("DeliveryDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("delivery_days");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("ItemCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("item_code");
+
+                    b.Property<long?>("ItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("ManufacturerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("manufacturer_name");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("OfferedManufacturer")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("offered_manufacturer");
+
+                    b.Property<string>("OfferedPartNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("offered_part_number");
+
+                    b.Property<string>("PartNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("part_number");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("remarks");
+
+                    b.Property<DateOnly?>("RequiredDate")
+                        .HasColumnType("date")
+                        .HasColumnName("required_date");
+
+                    b.Property<long>("RevisionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision_id");
+
+                    b.Property<long?>("RfqLineId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rfq_line_id");
+
+                    b.Property<string>("Specification")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("specification");
+
+                    b.Property<string>("UnitCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("unit_code");
+
+                    b.Property<long?>("UnitId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unit_id");
+
+                    b.Property<decimal?>("UnitPrice")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_quotation_lines");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_lines_company_id");
+
+                    b.HasIndex("ItemId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_lines_item_id_company_id");
+
+                    b.HasIndex("RevisionId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_lines_revision_id_company_id");
+
+                    b.HasIndex("RevisionId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_quotation_lines_revision_number")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("RfqLineId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_lines_rfq_line_id_company_id");
+
+                    b.HasIndex("UnitId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_lines_unit_id_company_id");
+
+                    b.ToTable("supplier_quotation_lines", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_quotation_lines_currency", "currency IS NULL OR currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_lines_delivery_days", "delivery_days IS NULL OR delivery_days >= 0");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_lines_number", "number >= 1");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_lines_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_lines_unit_price", "unit_price IS NULL OR unit_price >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotationMail", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direction");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("MessageId")
+                        .HasMaxLength(998)
+                        .HasColumnType("character varying(998)")
+                        .HasColumnName("message_id");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("NotesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("notes");
+
+                    b.Property<long>("QuotationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("quotation_id");
+
+                    b.Property<long>("RevisionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision_id");
+
+                    b.Property<string>("SenderAddress")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("sender_address");
+
+                    b.Property<bool>("SenderCheckFailed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sender_check_failed");
+
+                    b.Property<bool>("SenderIsUnknown")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sender_is_unknown");
+
+                    b.Property<string>("SenderName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("sender_name");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.Property<bool>("TextIsCut")
+                        .HasColumnType("boolean")
+                        .HasColumnName("text_is_cut");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_quotation_mails");
+
+                    b.HasAlternateKey("Id", "CompanyId")
+                        .HasName("ak_supplier_quotation_mails_id_company_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_mails_company_id");
+
+                    b.HasIndex("MessageId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_quotation_mails_message_id")
+                        .HasFilter("is_deleted = false AND message_id IS NOT NULL");
+
+                    b.HasIndex("QuotationId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_mails_quotation_id_company_id");
+
+                    b.HasIndex("RevisionId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_mails_revision_id_company_id");
+
+                    b.ToTable("supplier_quotation_mails", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_quotation_mails_direction", "direction IN ('Received', 'Sent')");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_mails_message_id", "direction = 'Sent' OR message_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_mails_notes_is_array", "jsonb_typeof(notes) = 'array'");
+                        });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotationRevision", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<DateTimeOffset?>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("answered_at");
+
+                    b.Property<string>("AnsweredByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("answered_by_name");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("body");
+
+                    b.Property<int>("Changes")
+                        .HasColumnType("integer")
+                        .HasColumnName("changes");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("DeliveryTerms")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("delivery_terms");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("MadeByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("made_by_name");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("NotesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("notes");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<long?>("PricesFileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("prices_file_id");
+
+                    b.Property<long>("QuotationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("quotation_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("remarks");
+
+                    b.Property<DateOnly?>("ReplyBy")
+                        .HasColumnType("date")
+                        .HasColumnName("reply_by");
+
+                    b.Property<int>("Resends")
+                        .HasColumnType("integer")
+                        .HasColumnName("resends");
+
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
+
+                    b.Property<string>("Sending")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("sending");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<long?>("SentBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sent_by");
+
+                    b.Property<string>("SentByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("sent_by_name");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("SupplierReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("supplier_reference");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_quotation_revisions");
+
+                    b.HasAlternateKey("Id", "CompanyId")
+                        .HasName("ak_supplier_quotation_revisions_id_company_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_revisions_company_id");
+
+                    b.HasIndex("QuotationId", "CompanyId")
+                        .HasDatabaseName("ix_supplier_quotation_revisions_quotation_id_company_id");
+
+                    b.HasIndex("QuotationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_quotation_revisions_quotation_number")
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("supplier_quotation_revisions", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_quotation_revisions_attempts", "attempts >= 0 AND resends >= 0");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_revisions_currency", "currency IS NULL OR currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_revisions_notes_is_array", "jsonb_typeof(notes) = 'array'");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_revisions_number", "number BETWEEN 0 AND 99");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_revisions_original", "number > 0 OR sending = 'Recorded'");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_revisions_sending", "sending IN ('Recorded', 'NotSent', 'Sending', 'Sent', 'Failed', 'Undelivered')");
+
+                            t.HasCheckConstraint("ck_supplier_quotation_revisions_sent", "(sending IN ('Sent', 'Undelivered')) = (sent_at IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierReplyInbox", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("address");
+
+                    b.PrimitiveCollection<string[]>("CountedMails")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("counted_mails");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset?>("LastReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_read_at");
+
+                    b.Property<DateTimeOffset?>("LastUnfiledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_unfiled_at");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_until");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("ProblemCode")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("problem_code");
+
+                    b.Property<string>("ProblemMessage")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("problem_message");
+
+                    b.Property<DateTimeOffset?>("ProblemSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("problem_since");
+
+                    b.Property<DateTimeOffset?>("ReadUpTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_up_to");
+
+                    b.Property<DateTimeOffset?>("ToldAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("told_at");
+
+                    b.Property<int>("UnfiledCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("unfiled_count");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_reply_inboxes");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_reply_inboxes_key")
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("supplier_reply_inboxes", "administration", t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_reply_inboxes_problem", "(problem_code IS NULL) = (problem_since IS NULL)");
+
+                            t.HasCheckConstraint("ck_supplier_reply_inboxes_unfiled", "unfiled_count >= 0");
                         });
                 });
 
@@ -5102,6 +6121,199 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasFilter("is_deleted = false");
 
                     b.ToTable("manufacturer_aliases", "administration");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ProductCertificate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("normalized_code");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("remarks");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_certificates");
+
+                    b.HasAlternateKey("Id", "CompanyId")
+                        .HasName("ak_product_certificates_id_company_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_product_certificates_company_id");
+
+                    b.HasIndex("CompanyId", "NormalizedCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_product_certificates_company_code")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("CompanyId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ux_product_certificates_company_name")
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("product_certificates", "administration");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ProductCertificateGroup", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseHiLo(b.Property<long>("Id"), "id_hilo", "administration");
+
+                    b.Property<long>("CertificateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("certificate_id");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<long?>("ModifiedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modified_by");
+
+                    b.Property<long>("ProductGroupId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("product_group_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_certificate_groups");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_product_certificate_groups_company_id");
+
+                    b.HasIndex("ProductGroupId")
+                        .HasDatabaseName("ix_product_certificate_groups_group");
+
+                    b.HasIndex("CertificateId", "CompanyId")
+                        .HasDatabaseName("ix_product_certificate_groups_certificate_id_company_id");
+
+                    b.HasIndex("CertificateId", "ProductGroupId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_product_certificate_groups_certificate_group")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("ProductGroupId", "CompanyId")
+                        .HasDatabaseName("ix_product_certificate_groups_product_group_id_company_id");
+
+                    b.ToTable("product_certificate_groups", "administration");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ProductGroup", b =>
@@ -6147,6 +7359,25 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_rfq_lines_units_of_measure_unit_id_company_id");
                 });
 
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqLineCertificate", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Procurement.ProductCertificate", null)
+                        .WithMany()
+                        .HasForeignKey("CertificateId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rfq_line_certificates_product_certificates_certificate_id_c");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.RfqLine", null)
+                        .WithMany()
+                        .HasForeignKey("RfqLineId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rfq_line_certificates_rfq_lines_rfq_line_id_company_id");
+                });
+
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.RfqPrincipal", b =>
                 {
                     b.HasOne("CompanyERP.Administration.Domain.Operations.Rfq", null)
@@ -6240,6 +7471,118 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Id", "CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_supplier_files_suppliers_supplier_id_company_id");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotation", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Branches.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotations_branches_branch_id_company_id");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.Rfq", null)
+                        .WithMany()
+                        .HasForeignKey("RfqId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotations_rfqs_rfq_id_company_id");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotations_suppliers_supplier_id_company_id");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotationFile", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.SupplierQuotationMail", null)
+                        .WithMany()
+                        .HasForeignKey("MailId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotation_files_supplier_quotation_mails_mail_id_c");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.SupplierQuotation", null)
+                        .WithMany()
+                        .HasForeignKey("QuotationId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotation_files_supplier_quotations_quotation_id_c");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.SupplierQuotationRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotation_files_supplier_quotation_revisions_revis");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotationLine", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Procurement.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotation_lines_items_item_id_company_id");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.SupplierQuotationRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotation_lines_supplier_quotation_revisions_revis");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.RfqLine", null)
+                        .WithMany()
+                        .HasForeignKey("RfqLineId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotation_lines_rfq_lines_rfq_line_id_company_id");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Procurement.UnitOfMeasure", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotation_lines_units_of_measure_unit_id_company_id");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotationMail", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.SupplierQuotation", null)
+                        .WithMany()
+                        .HasForeignKey("QuotationId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotation_mails_supplier_quotations_quotation_id_c");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.SupplierQuotationRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotation_mails_supplier_quotation_revisions_revis");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierQuotationRevision", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Operations.SupplierQuotation", null)
+                        .WithMany()
+                        .HasForeignKey("QuotationId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotation_revisions_supplier_quotations_quotation_");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Operations.SupplierTerm", b =>
@@ -6373,6 +7716,25 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_manufacturer_aliases_suppliers_manufacturer_id_company_id");
+                });
+
+            modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ProductCertificateGroup", b =>
+                {
+                    b.HasOne("CompanyERP.Administration.Domain.Procurement.ProductCertificate", null)
+                        .WithMany()
+                        .HasForeignKey("CertificateId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_certificate_groups_product_certificates_certificate");
+
+                    b.HasOne("CompanyERP.Administration.Domain.Procurement.ProductGroup", null)
+                        .WithMany()
+                        .HasForeignKey("ProductGroupId", "CompanyId")
+                        .HasPrincipalKey("Id", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_certificate_groups_product_groups_product_group_id_");
                 });
 
             modelBuilder.Entity("CompanyERP.Administration.Domain.Procurement.ProductGroup", b =>

@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddSingleton<ISourceDocumentLoader, SourceDocumentLoader>();
         services.AddScoped<IRoleDirectory, IdentityRoleDirectory>();
         services.AddScoped<IMailGateway, IdentityMailGateway>();
+        services.AddScoped<IMailboxGateway, IdentityMailboxGateway>();
         services.AddSingleton<IEnquirySheetWriter, EnquirySheetWriter>();
         services.AddSingleton<ITableDocumentWriter, TableDocumentWriter>();
 
@@ -42,6 +43,11 @@ public static class DependencyInjection
         services.AddSingleton<IAiRfqReader, AnthropicRfqReader>();
         services.AddHostedService<RfqAiReadingWorker>();
         services.AddSingleton<IExportLimits, ExportLimits>();
+
+        // What suppliers answer by mail (docs/adr/0066): read from the organization's mailbox every few minutes, unless another installation is the one that reads it.
+        services.Configure<SupplierReplyOptions>(configuration.GetSection(SupplierReplyOptions.SectionName));
+        services.AddSingleton<ISupplierReplySettings, SupplierReplySettings>();
+        services.AddHostedService<SupplierReplyWorker>();
 
         services.Configure<ExchangeRateOptions>(configuration.GetSection(ExchangeRateOptions.SectionName));
         services.AddHttpClient(OnlineExchangeRates.ClientName, client => client.Timeout = TimeSpan.FromSeconds(5));

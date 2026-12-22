@@ -76,9 +76,11 @@ export function pageOf<T>(items: T[], totalCount = items.length): PagedResult<T>
   return { items, page: 1, pageSize: 25, totalCount, totalPages: Math.max(1, Math.ceil(totalCount / 25)), hasPrevious: false, hasNext: false };
 }
 
-/** Chooses `option` in the `erp-select` whose label starts with `label`, inside `root`: opens its list in the overlay and presses the option. */
+/** Chooses `option` in the `erp-select` whose label starts with `label` (a pill has it as its name only), inside `root`: opens its list in the overlay and presses the option. */
 export async function chooseOption(root: ParentNode, label: string, option: string): Promise<void> {
-  const trigger = [...root.querySelectorAll<HTMLButtonElement>('button[role="combobox"]')].find((candidate) => textOf(candidate.closest('erp-select') as HTMLElement).startsWith(label));
+  const trigger = [...root.querySelectorAll<HTMLButtonElement>('button[role="combobox"]')].find((candidate) =>
+    [candidate.getAttribute('aria-label') ?? '', textOf(candidate.closest('erp-select') as HTMLElement)].some((name) => name.startsWith(label)),
+  );
   if (trigger === undefined) {
     throw new Error(`No select labelled "${label}".`);
   }

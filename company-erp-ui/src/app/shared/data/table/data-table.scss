@@ -21,8 +21,10 @@
 }
 
 // The box that scrolls. It has a height of its own so that the header can stay in view over the rows; its own layer, so that the header
-// is over the rows of this table and over nothing else on the page.
+// is over the rows of this table and over nothing else on the page. It also holds what is placed absolutely in a cell: the words kept
+// for a screen reader in a column that is out of sight would otherwise make the page, or the window the table is in, scroll sideways.
 .scroll {
+  position: relative;
   overflow: auto;
   max-block-size: var(--erp-data-table-max-height);
   isolation: isolate;

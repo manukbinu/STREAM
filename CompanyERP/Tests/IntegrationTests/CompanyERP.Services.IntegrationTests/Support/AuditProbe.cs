@@ -61,7 +61,10 @@ internal static class AuditProbe
     public const string BasePath = "/api/v1/administration/activity-logs";
 
     /// <summary>A name that cannot be anyone else's, for the entity a test's entries are about: a test narrows what it reads to it, because the log is shared and only grows.</summary>
-    public static string NewEntity(string prefix = "Probe") => $"{prefix}{Guid.NewGuid():N}"[..20];
+    public static string NewEntity(string prefix = "Probe") => $"{prefix}{string.Concat($"{Guid.NewGuid():N}".Select(Letter))}"[..20];
+
+    /// <summary>A hexadecimal digit as a letter from g to v: the log's search looks at the name of the entity too, and digits would hold a short word that a test searches for ("b1") now and then.</summary>
+    private static char Letter(char digit) => (char)(char.IsAsciiDigit(digit) ? 'g' + (digit - '0') : 'q' + (digit - 'a'));
 
     /// <summary>A user id no real person has, for entries a test attributes to somebody.</summary>
     public static long NewUserId() => Random.Shared.NextInt64(1_000_000_000_000, 9_000_000_000_000);

@@ -18,6 +18,9 @@ internal static class ExcelStyle
     public const uint Answer = 7;
     public const uint Note = 8;
     public const uint Small = 9;
+
+    /// <summary>A cell that says what has changed: bold, on the colour of the headings.</summary>
+    public const uint Changed = 10;
 }
 
 /// <summary>
@@ -280,7 +283,8 @@ internal static class ExcelSheets
                 Format(border: 1, numberFormat: 164, horizontal: HorizontalAlignmentValues.Left),                             // 6 date
                 Format(fill: 3, border: 1, wrap: true),                                                                       // 7 answer
                 Format(wrap: true),                                                                                           // 8 note
-                Format(font: 3)),                                                                                             // 9 small grey
+                Format(font: 3),                                                                                              // 9 small grey
+                Format(font: 1, fill: 2, border: 1, wrap: true)),                                                             // 10 changed
             new CellStyles(new CellStyle { Name = "Normal", FormatId = 0, BuiltinId = 0 }));
     }
 }

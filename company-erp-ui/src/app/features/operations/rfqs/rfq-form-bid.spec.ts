@@ -123,6 +123,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,
             units: () => of([]),
             productGroups: () => of([]),
+            certificates: () => of([]),
             nextItemCode: () => of(null),
           },
         },
@@ -893,7 +894,7 @@ describe('RfqForm: the technical details, the bidder ICV and the principal docum
       tab('Suppliers').click();
       await vi.waitFor(() => expect(dialog().querySelector('erp-rfq-supplier-card')).not.toBeNull());
 
-      buttonByName(dialog(), 'Send to supplier SED-S003').click();
+      buttonByName(dialog(), 'Send to supplier SED-S003 · Example Supplies LLC').click();
       await vi.waitFor(() => expect(sendEnquiry).toHaveBeenCalled());
       await vi.waitFor(() => expect(get).toHaveBeenCalledWith(7));
       await vi.waitFor(() => expect(textOf(dialog().querySelector('.facts') as HTMLElement)).toContain('Sent'));

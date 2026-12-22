@@ -12,8 +12,9 @@ using Microsoft.Extensions.Logging;
 namespace CompanyERP.Identity.Application.Mail;
 
 /// <summary>
-/// Sends one email as a person, with the mail account they set up (<see cref="UserMailRoutes"/>), for the service that asks on the internal port. The request id is what makes a repeat harmless: an
-/// earlier request with the same id that was accepted is answered "already sent" and sends nothing; one that failed is tried again; one that is on its way is not started a second time.
+/// Sends one email as a person, with the mail account they set up (<see cref="UserMailRoutes"/>), or from the organization's mailbox (docs/adr/0066), for the service that asks on the internal port. The
+/// request id is what makes a repeat harmless: an earlier request with the same id that was accepted is answered "already sent" and sends nothing; one that failed is tried again; one that is on its way is
+/// not started a second time.
 /// </summary>
 public sealed record SendMailAsUserCommand(SendMailRequest Request) : IRequest<SendMailResponse>
 {
@@ -79,17 +80,22 @@ internal sealed partial class SendMailAsUserHandler(
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(candidate => candidate.Id == request.SenderUserId, cancellationToken);
         if (user is null || !user.CanSignIn)
         {
-            return MailErrors.NoAccount;
+            return request.AsOrganization ? UserMailErrors.NotSignedIn : MailErrors.NoAccount;
         }
 
-        // The rows this writes are the sender's: it is their mail.
+        // The rows this writes are the sender's: it is their mail, or the organization's that they send.
         acting.ActAs(user.Id, user.Username);
 
-        var status = await UserMailRoutes.ResolveAsync(db, protector, server, user.Id, cancellationToken);
-        if (status.Problem is { } problem)
+        var route = request.AsOrganization
+            ? await MailRoutes.OrganizationAsync(db, protector, server, cancellationToken)
+            : Own(await UserMailRoutes.ResolveAsync(db, protector, server, user.Id, cancellationToken));
+        if (route.IsFailure)
         {
-            return problem;
+            return route.Error;
         }
+
+        // A mail of the organization is remembered as the organization's, so that a second person who tries again what a first one began does not send it twice.
+        var keptUnder = request.AsOrganization ? SystemIdentity.SystemUserId : user.Id;
 
         var attachments = Decode(request.Attachments);
         if (attachments.IsFailure)
@@ -97,7 +103,7 @@ internal sealed partial class SendMailAsUserHandler(
             return attachments.Error;
         }
 
-        var dispatch = await db.MailDispatches.FirstOrDefaultAsync(candidate => candidate.SenderUserId == user.Id && candidate.RequestId == request.RequestId, cancellationToken);
+        var dispatch = await db.MailDispatches.FirstOrDefaultAsync(candidate => candidate.SenderUserId == keptUnder && candidate.RequestId == request.RequestId, cancellationToken);
         var now = time.GetUtcNow();
         if (dispatch is not null)
         {
@@ -115,7 +121,7 @@ internal sealed partial class SendMailAsUserHandler(
         }
         else
         {
-            dispatch = MailDispatch.Start(user.Id, request.RequestId, now);
+            dispatch = MailDispatch.Start(keptUnder, request.RequestId, now);
             db.MailDispatches.Add(dispatch);
         }
 
@@ -135,9 +141,10 @@ internal sealed partial class SendMailAsUserHandler(
             Attachments = attachments.Value,
         };
 
+        // Whoever asked may go away now: the mail is on its way, and breaking off would leave nobody knowing whether it went. The delivery has a limit of its own.
         try
         {
-            await delivery.DeliverAsync(status.Route!, message, cancellationToken);
+            await delivery.DeliverAsync(route.Value, message, CancellationToken.None);
         }
         catch (MailDeliveryException exception)
         {
@@ -158,6 +165,8 @@ internal sealed partial class SendMailAsUserHandler(
         return MailReplies.Sent;
     }
 
+    private static Result<MailRoute> Own(UserMailStatus status) => status.Problem is { } problem ? problem : status.Route!;
+
     /// <summary>What came of the try, kept even if the caller has gone away: the mail either left or it did not, and the next request must be told which.</summary>
     private async Task RecordAsync(MailDispatch dispatch, string? failure)
     {
@@ -174,9 +183,9 @@ internal sealed partial class SendMailAsUserHandler(
         {
             await db.SaveChangesAsync(CancellationToken.None);
         }
-        catch (DbUpdateException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // Said once, without the message: the mail has gone or has not, and the row will be taken as lost after a few minutes.
+            // Said once, without the message: the mail has gone or has not, which is what is answered, and the row will be taken as lost after a few minutes.
             LogNotRecorded(logger, exception.GetType().Name);
         }
     }

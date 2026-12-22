@@ -30,7 +30,7 @@ internal static class NotificationErrors
 }
 
 /// <summary>
-/// What a person may be told. A notification is read through the person and where they may work: what is addressed to them, or to a role they hold, in a company they may use, and in a branch
+/// What a person may be told. A notification is read through the person and where they may work: what is addressed to them, or to any role they hold, in a company they may use, and in a branch
 /// they may use if it names one, that has not been answered. What a person does not see is not there for them, never "forbidden".
 /// </summary>
 internal static class NotificationScope
@@ -47,7 +47,7 @@ internal static class NotificationScope
 
         return db.Notifications.Where(notification =>
             notification.ResolvedAt == null
-            && (notification.UserId == user || (notification.RoleId != null && roles.Contains(notification.RoleId.Value)))
+            && (notification.UserId == user || (notification.RoleIds != null && notification.RoleIds.Any(role => roles.Contains(role))))
             && (everywhere.Contains(notification.TargetCompanyId)
                 || (restrictedCompanies.Contains(notification.TargetCompanyId) && (notification.TargetBranchId == null || restrictedBranches.Contains(notification.TargetBranchId.Value)))));
     }

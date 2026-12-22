@@ -216,10 +216,14 @@ internal sealed class RfqSettingsConfiguration : IEntityTypeConfiguration<RfqSet
 {
     public void Configure(EntityTypeBuilder<RfqSettings> builder)
     {
-        builder.ToTable("rfq_settings");
+        builder.ToTable("rfq_settings", table =>
+        {
+            table.HasCheckConstraint("ck_rfq_settings_quotation_roles_is_array", "jsonb_typeof(quotation_roles) = 'array'");
+        });
 
-        // The role is Identity's: only its id and the name it had are kept, never a foreign key into another service's tables.
+        // The roles are Identity's: only their ids and the names they had are kept, never a foreign key into another service's tables.
         builder.Property(settings => settings.ApproverRoleName).HasMaxLength(RfqSettings.MaxRoleName);
+        builder.Property(settings => settings.QuotationRolesJson).HasColumnName("quotation_roles").HasColumnType("jsonb").IsRequired().HasDefaultValueSql("'[]'::jsonb");
         builder.Property(settings => settings.EnquirySubject).HasMaxLength(Rfq.MaxEnquirySubject);
         builder.Property(settings => settings.EnquiryBody).HasMaxLength(Rfq.MaxEnquiryBody);
 
@@ -238,7 +242,8 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
     {
         builder.ToTable("notifications", table =>
         {
-            table.HasCheckConstraint("ck_notifications_one_addressee", "(user_id IS NULL) <> (role_id IS NULL)");
+            table.HasCheckConstraint("ck_notifications_one_addressee", "(user_id IS NULL) <> (role_ids IS NULL)");
+            table.HasCheckConstraint("ck_notifications_role_ids", "role_ids IS NULL OR cardinality(role_ids) > 0");
         });
 
         builder.Property(notification => notification.TargetCompanyId).IsRequired();
@@ -248,10 +253,11 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.Property(notification => notification.Link).HasMaxLength(Notification.MaxLink);
         builder.Property(notification => notification.RecordType).HasMaxLength(Notification.MaxRecordType);
         builder.Property(notification => notification.ResolvedAt).HasColumnType("timestamp with time zone");
+        builder.Property(notification => notification.RoleIds).HasColumnType("bigint[]");
 
-        // What is read for a person: what is addressed to them, or to a role they hold, in a company they work in, that is not answered.
+        // What is read for a person: what is addressed to them, or to a role they hold, in a company they work in, that is not answered. The roles are a list, searched for any of the person's own.
         builder.HasIndex(notification => new { notification.UserId, notification.TargetCompanyId }).HasDatabaseName("ix_notifications_user_company");
-        builder.HasIndex(notification => new { notification.RoleId, notification.TargetCompanyId }).HasDatabaseName("ix_notifications_role_company");
+        builder.HasIndex(notification => notification.RoleIds).HasMethod("gin").HasDatabaseName("ix_notifications_role_ids");
         builder.HasIndex(notification => new { notification.RecordType, notification.RecordId }).HasDatabaseName("ix_notifications_record");
     }
 }
@@ -286,7 +292,8 @@ internal sealed class RfqEnquiryConfiguration : IEntityTypeConfiguration<RfqEnqu
         {
             table.HasCheckConstraint("ck_rfq_enquiries_status", "status IN ('NotSent', 'Sending', 'Sent', 'Failed')");
             table.HasCheckConstraint("ck_rfq_enquiries_sent", "(status = 'Sent') = (sent_at IS NOT NULL)");
-            table.HasCheckConstraint("ck_rfq_enquiries_attempts", "attempts >= 0");
+            table.HasCheckConstraint("ck_rfq_enquiries_attempts", "attempts >= 0 AND resends >= 0");
+            table.HasCheckConstraint("ck_rfq_enquiries_delivery_failed", "delivery_failed_at IS NULL OR status = 'Sent'");
         });
 
         builder.Property(enquiry => enquiry.RfqId).IsRequired();
@@ -297,7 +304,11 @@ internal sealed class RfqEnquiryConfiguration : IEntityTypeConfiguration<RfqEnqu
         builder.Property(enquiry => enquiry.SentAt).HasColumnType("timestamp with time zone");
         builder.Property(enquiry => enquiry.SentByName).HasMaxLength(Rfq.MaxCreatedByName);
         builder.Property(enquiry => enquiry.LastError).HasMaxLength(RfqEnquiry.MaxError);
+        builder.Property(enquiry => enquiry.DeliveryFailedAt).HasColumnType("timestamp with time zone");
+        builder.Property(enquiry => enquiry.ReturnedAt).HasColumnType("timestamp with time zone");
+        builder.Property(enquiry => enquiry.Resends).IsRequired().HasDefaultValue(0);
         builder.Ignore(enquiry => enquiry.IsLocked);
+        builder.Ignore(enquiry => enquiry.IsDone);
         builder.Ignore(enquiry => enquiry.RequestId);
 
         builder.HasAlternateKey(enquiry => new { enquiry.Id, enquiry.CompanyId });

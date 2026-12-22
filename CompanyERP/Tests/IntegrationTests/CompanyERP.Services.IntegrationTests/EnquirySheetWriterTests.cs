@@ -23,6 +23,7 @@ public sealed class EnquirySheetWriterTests
         "RFQ-26-00001",
         new DateOnly(2026, 12, 12),
         "SED-S001",
+        "Example Trading LLC",
         new DateOnly(2026, 12, 20),
         "USD",
         "DDU",
@@ -42,6 +43,42 @@ public sealed class EnquirySheetWriterTests
     private static List<string> TextOf(SourceSheet sheet) => [.. sheet.Rows.SelectMany(row => row.Select(cell => cell.Text)).Where(text => !string.IsNullOrEmpty(text))];
 
     [Fact]
+    public async Task A_sheet_that_asks_for_certificates_has_a_column_of_their_codes_names_and_descriptions_in_both_files()
+    {
+        var sheet = Sheet(
+        [
+            new EnquirySheetLine(
+                1, "ITM-0001", "BREATHER, OLTC", null, "COMEM", "COM-117", 1m, "EA", null,
+                [new EnquirySheetCertificate("CE", "CE marking", "Conforms to the directive."), new EnquirySheetCertificate("ISO-9001", "ISO 9001", null)]),
+            new EnquirySheetLine(2, "ITM-0002", "VALVE,RLF", null, "Expo", null, 2m, "EA", null),
+        ]);
+
+        var excel = (await LoadAsync("sheet.xlsx", Xlsx, Writer.Xlsx(sheet))).Sheets.ShouldHaveSingleItem();
+        var headerRow = excel.Rows.ToList().FindIndex(row => row.Count > 1 && row[0].Text == "#");
+        excel.Rows[headerRow].Select(cell => cell.Text).Take(17).ShouldBe(
+        [
+            "#", "Our item ID", "Description", "Specification", "Certificates required", "Manufacturer", "Part number", "Quantity", "Unit", "Needed by",
+            "Unit price", "Currency", "Delivery time (days)", "Country of origin", "Manufacturer offered", "Part number offered", "Deviation / remarks",
+        ]);
+        excel.Cell(headerRow + 1, 4).Text.ShouldBe("CE — CE marking: Conforms to the directive.\nISO-9001 — ISO 9001");
+        excel.Cell(headerRow + 2, 4).IsEmpty.ShouldBeTrue();
+        excel.Cell(headerRow + 1, 7).Number.ShouldBe(1m);
+        for (var column = 10; column < 17; column++)
+        {
+            excel.Cell(headerRow + 1, column).IsEmpty.ShouldBeTrue($"the answer column {column} is left for the supplier");
+        }
+
+        var pdf = string.Join(' ', (await LoadAsync("sheet.pdf", Pdf, Writer.Pdf(sheet))).Pages.SelectMany(page => page.Lines));
+        pdf.ShouldContain("Certificates");
+        pdf.ShouldContain("ISO-9001");
+        pdf.ShouldContain("Conforms");
+
+        // A sheet that asks for none reads as it always did.
+        var plain = await LoadAsync("sheet.xlsx", Xlsx, Writer.Xlsx(Sheet()));
+        TextOf(plain.Sheets[0]).ShouldNotContain("Certificates required");
+    }
+
+    [Fact]
     public async Task The_Excel_file_holds_the_letterhead_the_numbers_the_items_and_empty_shaded_columns_for_the_answer()
     {
         var document = await LoadAsync("sheet.xlsx", Xlsx, Writer.Xlsx(Sheet()));
@@ -54,6 +91,7 @@ public sealed class EnquirySheetWriterTests
         text.ShouldContain("REQUEST FOR QUOTATION");
         text.ShouldContain("RFQ-26-00001");
         text.ShouldContain("SED-S001");
+        text.ShouldContain("Example Trading LLC", "the supplier's own name, beside its ID");
         text.ShouldContain("USD");
         text.ShouldContain("DDU");
 
@@ -118,7 +156,7 @@ public sealed class EnquirySheetWriterTests
 
         document.Kind.ShouldBe(SourceKind.Pdf);
         var text = string.Join('\n', document.Pages.SelectMany(page => page.Lines));
-        foreach (var expected in new[] { "Stream Energy FZE", "REQUEST FOR QUOTATION", "RFQ-26-00001", "SED-S001", "20 Dec 2026", "12 Dec 2026", "ITM-0001", "ITM-0002", "COMEM", "15 Jan 2027", "Page 1 of 1", "Our item ID", "Your answer" })
+        foreach (var expected in new[] { "Stream Energy FZE", "REQUEST FOR QUOTATION", "RFQ-26-00001", "SED-S001", "Example Trading LLC", "20 Dec 2026", "12 Dec 2026", "ITM-0001", "ITM-0002", "COMEM", "15 Jan 2027", "Page 1 of 1", "Our item ID", "Your answer" })
         {
             text.ShouldContain(expected);
         }
@@ -140,6 +178,25 @@ public sealed class EnquirySheetWriterTests
         text.ShouldContain("BREATHER", Case.Insensitive, "the description next to a long ID is not overwritten by it");
         text.ShouldContain("OLTC,PWR");
         pdf.Pages[0].Lines.ShouldContain(line => line.Contains("ITM6c58846b", StringComparison.Ordinal), "the long ID starts on its own line, in pieces");
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    public void An_ordinary_ID_a_part_number_and_every_heading_are_whole_in_every_layout(bool certified, int revision)
+    {
+        IReadOnlyList<EnquirySheetCertificate>? certificates = certified ? [new EnquirySheetCertificate("CE", "CE marking", null)] : null;
+        var sheet = Sheet([new EnquirySheetLine(1, "ITM-000123", "Breather for a transformer", "With silica gel", "Manufacturers", "PN-4451-778", 1250m, "SET", new DateOnly(2027, 3, 1)) { Certificates = certificates, Changed = revision > 0 ? "Quantity was 1000" : null }]) with { Revision = revision };
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(Writer.Pdf(sheet));
+        var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToList();
+
+        foreach (var whole in new[] { "ITM-000123", "PN-4451-778", "Specification", "Manufacturer", "Quantity", "transformer", "1250" })
+        {
+            words.ShouldContain(whole);
+        }
     }
 
     [Fact]
@@ -179,8 +236,10 @@ public sealed class EnquirySheetWriterTests
     {
         // The sheet is made from a type that has no field for a customer's name, RFQ number, buyer, plant, ship-to or material number (docs/adr/0049): this keeps it that way.
         typeof(EnquirySheet).GetProperties().Select(property => property.Name).Order().ToList().ShouldBe(
-            ["CompanyLines", "CompanyName", "Currency", "Date", "Incoterm", "Lines", "ReplyBy", "RfqNumber", "SupplierCode"]);
+            ["Changes", "CompanyLines", "CompanyName", "Currency", "Date", "Incoterm", "Lines", "ReplyBy", "Revision", "RfqNumber", "SupplierCode", "SupplierName"]);
         typeof(EnquirySheetLine).GetProperties().Select(property => property.Name).Order().ToList().ShouldBe(
-            ["Description", "ItemCode", "Manufacturer", "NeededBy", "Number", "PartNumber", "Quantity", "Specification", "Unit"]);
+            ["Certificates", "Changed", "Description", "ItemCode", "Manufacturer", "NeededBy", "Number", "PartNumber", "Quantity", "Specification", "Unit"]);
+        // A certificate on the sheet is its code, name and description, and never the company's remarks about it (docs/adr/0065).
+        typeof(EnquirySheetCertificate).GetProperties().Select(property => property.Name).Order().ToList().ShouldBe(["Code", "Description", "Name"]);
     }
 }

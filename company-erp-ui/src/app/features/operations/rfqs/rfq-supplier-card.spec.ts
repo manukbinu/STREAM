@@ -2,10 +2,11 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, FormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
+import { ModalRef, PERMISSION_CHECKER } from '@erp/ui';
 import { afterEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, textOf } from '../../../../testing/dom';
-import { enquiryLine, enquirySupplier } from '../../../../testing/rfq';
+import { CAME_BACK, enquiryLine, enquirySupplier } from '../../../../testing/rfq';
 import type { EnquirySupplierPlan } from './rfq-enquiry-models';
 import { RfqSupplierCard, type CardFailure, type SupplierGroup } from './rfq-supplier-card';
 
@@ -56,8 +57,12 @@ describe('RfqSupplierCard', () => {
     }
   }
 
-  async function render(supplier: EnquirySupplierPlan = enquirySupplier(3), setup: (host: Host) => void = () => undefined) {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  async function render(supplier: EnquirySupplierPlan = enquirySupplier(3), setup: (host: Host) => void = () => undefined, can: (code: string) => boolean = () => true) {
+    /** Something in the window the card is in is not saved. */
+    const dirty = signal(false);
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: PERMISSION_CHECKER, useValue: { can } }, { provide: ModalRef, useValue: { dirty: dirty.asReadonly() } }],
+    });
     const fixture = TestBed.createComponent(Host);
     document.body.append(fixture.nativeElement);
     const host = fixture.componentInstance;
@@ -67,7 +72,7 @@ describe('RfqSupplierCard', () => {
     setup(host);
     fixture.detectChanges();
     await settle();
-    return { fixture, host, element: fixture.nativeElement as HTMLElement };
+    return { fixture, host, dirty, element: fixture.nativeElement as HTMLElement };
   }
 
   afterEach(async () => {
@@ -80,10 +85,10 @@ describe('RfqSupplierCard', () => {
   const checkboxes = (element: HTMLElement) => [...element.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:not([role="switch"])')];
 
   describe('what it says of the supplier', () => {
-    it('is named by the supplier\'s ID, with where its enquiry stands, and by nothing else', async () => {
+    it('is named by the supplier\'s ID and name, with where its enquiry stands', async () => {
       const { element } = await render();
 
-      expect(textOf(element.querySelector('.title') as HTMLElement)).toBe('SED-S003');
+      expect(textOf(element.querySelector('.title') as HTMLElement)).toBe('SED-S003 · Example Supplies LLC');
       expect(textOf(element)).toContain('Not sent yet');
     });
 
@@ -93,6 +98,7 @@ describe('RfqSupplierCard', () => {
       ['sending', 'Sending'],
       ['sent', 'Sent'],
       ['failed', 'Failed'],
+      ['undelivered', 'Could not be delivered'],
     ] as const)('says %s as "%s"', async (status, words) => {
       const { element } = await render(enquirySupplier(3, { status }));
 
@@ -109,7 +115,7 @@ describe('RfqSupplierCard', () => {
       const { element } = await render(enquirySupplier(3, { canBeSent: false, cannotBeSentBecause: 'This supplier has no email address on record.' }));
 
       expect(textOf(element)).toContain('This supplier has no email address on record.');
-      expect(buttonByName(element, 'Send to supplier SED-S003').getAttribute('aria-disabled') ?? String(buttonByName(element, 'Send to supplier SED-S003').disabled)).toBe('true');
+      expect(buttonByName(element, 'Send to supplier SED-S003 · Example Supplies LLC').getAttribute('aria-disabled') ?? String(buttonByName(element, 'Send to supplier SED-S003 · Example Supplies LLC').disabled)).toBe('true');
     });
 
     it('says what the last try did not manage, and how many times it was tried, and offers to send again', async () => {
@@ -118,7 +124,20 @@ describe('RfqSupplierCard', () => {
       expect(textOf(element)).toContain('The last try did not go through');
       expect(textOf(element)).toContain('The mailbox is full.');
       expect(textOf(element)).toContain('Tried 2 times.');
-      expect(textOf(buttonByName(element, 'Send again to supplier SED-S003'))).toBe('Send again');
+      expect(textOf(buttonByName(element, 'Send again to supplier SED-S003 · Example Supplies LLC'))).toBe('Send again');
+    });
+
+    it('says of one that is on its way that it can be sent again later, which does not send it twice, and keeps it as it is', async () => {
+      const { element, host, fixture } = await render(enquirySupplier(3, { status: 'sending', attempts: 1 }));
+
+      expect(textOf(element)).toContain('It is on its way. If it still is in a few minutes, send it again: one that has gone does not go twice.');
+      expect(buttonByName(element, 'Send again to supplier SED-S003 · Example Supplies LLC').disabled).toBe(false);
+      expect(checkboxes(element).every((box) => box.getAttribute('aria-readonly') === 'true' || box.disabled)).toBe(true);
+
+      // What the person has just been told says as much.
+      host.failure.set({ text: 'It is not known whether the email has gone.' });
+      fixture.detectChanges();
+      expect(textOf(element)).not.toContain('If it still is in a few minutes');
     });
 
     it('does not repeat an old failure once the enquiry has gone', async () => {
@@ -143,17 +162,62 @@ describe('RfqSupplierCard', () => {
       expect(textOf(element)).toContain('You can change the words, or confirm when you send it.');
     });
 
-    it('says what it was refused with, and where the way on is when the person\'s own mail is not ready', async () => {
-      const { element } = await render(enquirySupplier(3), (host) => host.failure.set({ text: 'Your own mail is not ready.', setup: true }));
+    it('says what it was refused with', async () => {
+      const { element } = await render(enquirySupplier(3), (host) => host.failure.set({ text: 'This enquiry has been sent.' }));
 
-      expect(textOf(element)).toContain('Your own mail is not ready.');
-      const link = element.querySelector<HTMLAnchorElement>('a[href="/operations/mail-configuration"]');
-      expect(link?.textContent).toContain('Set up your mail');
+      expect(textOf(element)).toContain('This enquiry has been sent.');
+      expect(element.querySelector('a')).toBeNull();
     });
 
-    it('offers no link to the mail configuration for a refusal that is not about the mail', async () => {
-      const { element } = await render(enquirySupplier(3), (host) => host.failure.set({ text: 'This enquiry has been sent.', setup: false }));
+    it('says that it came back and why, keeps it as it was sent, and offers to send it again', async () => {
+      const { element } = await render(
+        enquirySupplier(3, { status: 'undelivered', attempts: 1, sentAt: '2026-12-12T09:41:00+00:00', sentByName: 'Ada Lovelace', lastError: CAME_BACK }),
+      );
 
+      expect(textOf(element)).toContain('Sent on 12 Dec 2026');
+      expect([...element.querySelectorAll('erp-alert')].map((alert) => textOf(alert))).toEqual([`Could not be delivered ${CAME_BACK}`]);
+      expect(checkboxes(element).every((box) => box.getAttribute('aria-readonly') === 'true' || box.disabled)).toBe(true);
+      expect(buttonByName(element, 'Send again to supplier SED-S003 · Example Supplies LLC').disabled).toBe(false);
+    });
+  });
+
+  describe('the quotation of the supplier', () => {
+    const answered = enquirySupplier(3, { status: 'sent', canBeSent: false, quotation: { id: 12, number: 'SQ-26-00001', latestRevision: 1, status: 'new' } });
+
+    it('is not spoken of until there is one', async () => {
+      const { element } = await render();
+
+      expect(textOf(element)).not.toContain('Quotation');
+    });
+
+    it('is named with its latest version and where it stands, and opens over the list of quotations', async () => {
+      const { element } = await render(answered);
+
+      expect(textOf(element)).toContain('Quotation SQ-26-00001 (Revision 1) New');
+      expect(element.querySelector('a')?.getAttribute('href')).toBe('/operations/supplier-quotations?view=12');
+    });
+
+    it('is only named for a person who may not see quotations', async () => {
+      const { element } = await render(answered, () => undefined, () => false);
+
+      expect(textOf(element)).toContain('Quotation SQ-26-00001 (Revision 1) New');
+      expect(element.querySelector('a')).toBeNull();
+    });
+
+    it('is only named while something in the window is not saved, which the link would lose, or while something is being done', async () => {
+      const { element, dirty, host, fixture } = await render(answered);
+
+      dirty.set(true);
+      fixture.detectChanges();
+      expect(element.querySelector('a')).toBeNull();
+      expect(textOf(element)).toContain('Quotation SQ-26-00001 (Revision 1) New');
+
+      dirty.set(false);
+      fixture.detectChanges();
+      expect(element.querySelector('a')).not.toBeNull();
+
+      host.busy.set(true);
+      fixture.detectChanges();
       expect(element.querySelector('a')).toBeNull();
     });
   });
@@ -162,7 +226,7 @@ describe('RfqSupplierCard', () => {
     it('are a table with a box for each, that says which supplier and which line, and the item, the words, the quantity and how the supplier was found', async () => {
       const { element } = await render(enquirySupplier(3, { lines: [enquiryLine(1), enquiryLine(2, { basis: 'manufacturer', itemCode: null, unitCode: null, quantity: 3 })] }));
 
-      expect(checkboxes(element).map((box) => box.getAttribute('aria-label'))).toEqual(['Ask supplier SED-S003 about line 1', 'Ask supplier SED-S003 about line 2']);
+      expect(checkboxes(element).map((box) => box.getAttribute('aria-label'))).toEqual(['Ask supplier SED-S003 · Example Supplies LLC about line 1', 'Ask supplier SED-S003 · Example Supplies LLC about line 2']);
       expect(checkboxes(element).every((box) => box.checked)).toBe(true);
       const rows = [...element.querySelectorAll('tbody tr')].map((row) => textOf(row));
       expect(rows[0]).toContain('SED-I001');
@@ -172,6 +236,20 @@ describe('RfqSupplierCard', () => {
       expect(rows[1]).toContain('No item yet');
       expect(rows[1]).toContain('3');
       expect(rows[1]).toContain('Manufacturer');
+    });
+
+    it('have a column of the certificates they ask for, only when some line asks for one', async () => {
+      const without = await render(enquirySupplier(3, { lines: [enquiryLine(1)] }));
+      const headings = (element: HTMLElement) => [...element.querySelectorAll('thead th')].map((heading) => textOf(heading));
+      expect(headings(without.element)).not.toContain('Certificates');
+      TestBed.resetTestingModule();
+      document.body.innerHTML = '';
+
+      const { element } = await render(enquirySupplier(3, { lines: [enquiryLine(1, { certificateCodes: ['CE', 'ISO-9001'] }), enquiryLine(2)] }));
+      expect(headings(element)).toContain('Certificates');
+      const rows = [...element.querySelectorAll('tbody tr')].map((row) => textOf(row));
+      expect(rows[0]).toContain('CE, ISO-9001');
+      expect(rows[1]).toContain('No certificates');
     });
 
     it('say that a supplier is the item\'s own manufacturer, in words, for a line it is asked directly about', async () => {
@@ -247,7 +325,7 @@ describe('RfqSupplierCard', () => {
 
   describe('the sheet and Send', () => {
     const openPreview = async (element: HTMLElement) => {
-      buttonByName(element, 'Preview the sheet of SED-S003').click();
+      buttonByName(element, 'Preview the sheet of SED-S003 · Example Supplies LLC').click();
       await settle();
     };
     const choose = async (name: string) => {
@@ -286,7 +364,7 @@ describe('RfqSupplierCard', () => {
     it('sends when Send is pressed', async () => {
       const { element, host } = await render();
 
-      buttonByName(element, 'Send to supplier SED-S003').click();
+      buttonByName(element, 'Send to supplier SED-S003 · Example Supplies LLC').click();
 
       expect(host.sends).toBe(1);
     });
@@ -299,14 +377,14 @@ describe('RfqSupplierCard', () => {
     ])('does not send for %s', async (_why, setup) => {
       const { element, host } = await render(enquirySupplier(3), setup);
 
-      buttonByName(element, 'Send to supplier SED-S003').click();
+      buttonByName(element, 'Send to supplier SED-S003 · Example Supplies LLC').click();
 
       expect(host.sends).toBe(0);
     });
 
     it('says why Send waits when the person could not otherwise tell', async () => {
       const mail = await render(enquirySupplier(3), (host) => host.mailReady.set(false));
-      expect(textOf(mail.element)).toContain('Mail cannot be sent as you yet.');
+      expect(textOf(mail.element)).toContain('Nothing can be sent yet. Why is said at the top.');
       mail.fixture.destroy();
       document.body.innerHTML = '';
       TestBed.resetTestingModule();
@@ -317,7 +395,7 @@ describe('RfqSupplierCard', () => {
 
     it('is busy while the enquiry goes, and has no Send once it has gone', async () => {
       const going = await render(enquirySupplier(3), (host) => host.working.set('send'));
-      expect(buttonByName(going.element, 'Send to supplier SED-S003').getAttribute('aria-busy')).toBe('true');
+      expect(buttonByName(going.element, 'Send to supplier SED-S003 · Example Supplies LLC').getAttribute('aria-busy')).toBe('true');
       going.fixture.destroy();
       document.body.innerHTML = '';
       TestBed.resetTestingModule();
@@ -333,7 +411,8 @@ describe('RfqSupplierCard', () => {
       ['with its own words', enquirySupplier(3, { hasOwnText: true, subject: 'Own RFQ-26-00001', body: 'Own words' }), undefined],
       ['sent', enquirySupplier(3, { status: 'sent', canBeSent: false, sentAt: '2026-12-12T09:41:00+00:00', sentByName: 'Ada Lovelace' }), undefined],
       ['failed, with a warning', enquirySupplier(3, { status: 'failed', attempts: 2, lastError: 'It failed.', warnings: [{ code: 'customer_named', where: 'The subject', message: 'The subject names the customer.' }] }), undefined],
-      ['refused for its mail', enquirySupplier(3), { text: 'Your own mail is not ready.', setup: true }],
+      ['refused', enquirySupplier(3), { text: 'The system has no mail service set up.' }],
+      ['came back, with a quotation', enquirySupplier(3, { status: 'undelivered', attempts: 1, lastError: CAME_BACK, quotation: { id: 12, number: 'SQ-26-00001', latestRevision: 0, status: 'checked' } }), undefined],
     ] as const)('has nothing an accessibility check can fault: %s', async (_name, supplier, failure) => {
       const { element } = await render(supplier, (host) => host.failure.set(failure ?? null));
 
@@ -342,7 +421,7 @@ describe('RfqSupplierCard', () => {
 
     it('has nothing an accessibility check can fault with its menu open', async () => {
       const { element } = await render();
-      buttonByName(element, 'Preview the sheet of SED-S003').click();
+      buttonByName(element, 'Preview the sheet of SED-S003 · Example Supplies LLC').click();
       await settle();
 
       await expectNoAxeViolations(document.body);

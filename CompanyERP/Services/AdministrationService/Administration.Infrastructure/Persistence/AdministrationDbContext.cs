@@ -126,6 +126,14 @@ public sealed class AdministrationDbContext(
 
     public DbSet<UnitAlias> UnitAliases => Set<UnitAlias>();
 
+    public DbSet<ProductCertificate> ProductCertificates => Set<ProductCertificate>();
+
+    public IQueryable<ProductCertificate> ProductCertificatesIncludingDeleted() => ProductCertificates.IncludeDeleted();
+
+    public DbSet<ProductCertificateGroup> ProductCertificateGroups => Set<ProductCertificateGroup>();
+
+    public DbSet<RfqLineCertificate> RfqLineCertificates => Set<RfqLineCertificate>();
+
     public DbSet<ProductGroup> ProductGroups => Set<ProductGroup>();
 
     public IQueryable<ProductGroup> ProductGroupsIncludingDeleted() => ProductGroups.IncludeDeleted();
@@ -165,6 +173,20 @@ public sealed class AdministrationDbContext(
     public DbSet<RfqEnquiryFile> RfqEnquiryFiles => Set<RfqEnquiryFile>();
 
     public DbSet<RfqImport> RfqImports => Set<RfqImport>();
+
+    public DbSet<SupplierQuotation> SupplierQuotations => Set<SupplierQuotation>();
+
+    public IQueryable<SupplierQuotation> SupplierQuotationsIncludingDeleted() => SupplierQuotations.IncludeDeleted();
+
+    public DbSet<SupplierQuotationRevision> SupplierQuotationRevisions => Set<SupplierQuotationRevision>();
+
+    public DbSet<SupplierQuotationLine> SupplierQuotationLines => Set<SupplierQuotationLine>();
+
+    public DbSet<SupplierQuotationMail> SupplierQuotationMails => Set<SupplierQuotationMail>();
+
+    public DbSet<SupplierQuotationFile> SupplierQuotationFiles => Set<SupplierQuotationFile>();
+
+    public DbSet<SupplierReplyInbox> SupplierReplyInboxes => Set<SupplierReplyInbox>();
 
     public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
 

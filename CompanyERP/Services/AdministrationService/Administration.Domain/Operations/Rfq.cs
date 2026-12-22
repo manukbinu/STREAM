@@ -334,6 +334,14 @@ public sealed class Rfq : BranchEntity, IHasAuditLabel
         return Result.Success();
     }
 
+    /// <summary>Says in the log that an enquiry came back, and changes nothing on the RFQ: whoever has it open is not disturbed. The RFQ must be tracked by the save for the entry to be written.</summary>
+    public void RecordEnquiryUndelivered(string supplierCode) =>
+        Raise(
+            ActivityNames.Update,
+            $"The enquiry of RFQ '{Number}' to supplier '{supplierCode}' could not be delivered",
+            oldValues: null,
+            newValues: new { supplier = supplierCode, delivered = false });
+
     private void Stamp(StatusChange by)
     {
         StatusChangedAt = by.At;

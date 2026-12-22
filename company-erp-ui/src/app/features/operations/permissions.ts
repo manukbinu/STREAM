@@ -12,6 +12,7 @@ const records = (page: string) => ({
 
 const RFQ = 'operations.activity.rfqs.rfq';
 const PRINCIPAL_DOCUMENTS = 'operations.activity.rfqs.principal-documents';
+const SUPPLIER_QUOTATION = 'operations.activity.supplier-quotations.supplier-quotation';
 
 export const OPERATIONS_PERMISSIONS = {
   /** An RFQ has the actions of a record and three more: sending its enquiries, and making it (and the list of RFQs) into a file to print or to keep. */
@@ -21,6 +22,11 @@ export const OPERATIONS_PERMISSIONS = {
    * change what is in it; the screen still opens an RFQ for changing only for a person who may edit RFQs.
    */
   principalDocuments: { view: `${PRINCIPAL_DOCUMENTS}.view`, edit: `${PRINCIPAL_DOCUMENTS}.edit` },
+  /**
+   * What suppliers quote (docs/adr/0067): the actions of a record, and making the list into a file to print or to keep. It is the right to see prices, mails and files; sending a revision to a
+   * supplier is the RFQ's `send`, whichever window it is done from.
+   */
+  supplierQuotation: { ...records(SUPPLIER_QUOTATION), export: `${SUPPLIER_QUOTATION}.export`, print: `${SUPPLIER_QUOTATION}.print` },
   customer: records('operations.basic.customers.customer'),
   supplier: { ...records('operations.basic.suppliers.supplier'), export: 'operations.basic.suppliers.supplier.export', print: 'operations.basic.suppliers.supplier.print' },
   paymentSchedule: records('operations.basic.payment-schedules.payment-schedule'),

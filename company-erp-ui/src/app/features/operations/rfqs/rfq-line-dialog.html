@@ -48,6 +48,18 @@
         />
       </erp-form-grid>
     }
+
+    <erp-multi-select
+      label="Certificates"
+      formControlName="certificateIds"
+      [options]="certificateOptions()"
+      [loading]="certificatesLoading()"
+      [hint]="certificateHint()"
+      emptyText="No certificate for this product. Add one under Procurement, Basic, Product Certificate."
+    />
+    @if (takenOff().length > 0) {
+      <erp-alert tone="warning">Taken off, because they are not for this product: {{ takenOff().join(', ') }}.</erp-alert>
+    }
   </erp-form-section>
 
   <erp-form-section heading="What the customer wrote" columns="1">

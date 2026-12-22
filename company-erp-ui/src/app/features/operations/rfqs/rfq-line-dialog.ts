@@ -14,6 +14,7 @@ import {
   FormSpan,
   IconButton,
   Lookup,
+  MultiSelect,
   PERMISSION_CHECKER,
   Select,
   TextInput,
@@ -26,12 +27,16 @@ import {
   type LookupSearch,
   type SelectOption,
 } from '@erp/ui';
-import { catchError, firstValueFrom, map, of } from 'rxjs';
+import { catchError, firstValueFrom, map, merge, of } from 'rxjs';
+import { supplierLabel } from '../record-parts/supplier-name';
 import {
   BASIS_WORDS,
   MAX_DETAILS,
-  idsOnly,
+  namesOnly,
+  type CertificateChoice,
+  type CertificateScope,
   type ItemChoice,
+  type LineCertificate,
   type ProductGroupChoice,
   type RfqLineRow,
   type SupplierResolution,
@@ -69,6 +74,11 @@ export const quantity: ValidatorFn = (control): ValidationErrors | null => {
   }
   return Number(text) > 0 ? null : { quantityZero: true };
 };
+
+/** Two scopes ask for the same certificates. */
+const sameScope = (one: CertificateScope, other: CertificateScope): boolean => one.itemId === other.itemId && one.productGroupId === other.productGroupId;
+
+const byCode = (one: LineCertificate, other: LineCertificate): number => one.code.localeCompare(other.code, undefined, { sensitivity: 'base' });
 
 const itemCode: ValidatorFn = (control): ValidationErrors | null => {
   const text = typeof control.value === 'string' ? control.value.trim() : '';
@@ -124,7 +134,7 @@ type Asked = { readonly status: 'idle' | 'loading' | 'failed' } | { readonly sta
  */
 @Component({
   selector: 'erp-rfq-line-dialog',
-  imports: [ReactiveFormsModule, Alert, Button, Checkbox, DatePicker, FormGrid, FormModal, FormSection, FormSpan, IconButton, Lookup, Select, TextInput, Textarea],
+  imports: [ReactiveFormsModule, Alert, Button, Checkbox, DatePicker, FormGrid, FormModal, FormSection, FormSpan, IconButton, Lookup, MultiSelect, Select, TextInput, Textarea],
   providers: [
     provideValidationMessages({
       quantityFormat: () => 'Enter the quantity as a number with at most three decimals, such as 12.5.',
@@ -163,6 +173,7 @@ export class RfqLineDialog {
     newItemManufacturerId: new FormControl<number | null>(
       this.line?.newItem?.manufacturerId ?? null,
     ),
+    certificateIds: new FormControl<readonly number[]>((this.line?.certificates ?? []).map((certificate) => certificate.id), { nonNullable: true }),
     specification: new FormControl(this.line?.specification ?? '', {
       nonNullable: true,
       validators: [Validators.maxLength(4000)],
@@ -228,6 +239,88 @@ export class RfqLineDialog {
   protected readonly findManufacturers = this.manufacturerSearch.lookupSearch;
   protected readonly manufacturerName = this.manufacturerSearch.lookupResolve;
 
+  // --- the certificates --------------------------------------------------------------------------------------------------------
+
+  /** Every certificate the window has been told of, by id, so that a chip is never a bare number and the line can name what it asks for. */
+  private readonly knownCertificates = new Map<number, LineCertificate>((this.line?.certificates ?? []).map((certificate) => [certificate.id, certificate]));
+  /** What the line is about when it is opened, and what it is about now: while they are the same, what the line already asks for is offered again. */
+  private readonly firstScope = this.scopeNow();
+  private readonly scope = signal<CertificateScope>(this.firstScope);
+  /** Null until they have come. */
+  private readonly offeredCertificates = signal<readonly CertificateChoice[] | null>(null);
+  private certificateRequests = 0;
+  private certificatesPending: Promise<void> = Promise.resolve();
+  private readonly chosenCertificates = toSignal(this.form.controls.certificateIds.valueChanges, { initialValue: this.form.controls.certificateIds.value });
+  /** The codes of certificates taken off the line because the person changed what it is about and they are not for that. */
+  protected readonly takenOff = signal<readonly string[]>([]);
+  protected readonly certificatesLoading = computed(() => this.offeredCertificates() === null);
+  protected readonly certificateOptions = computed<readonly SelectOption<number>[]>(() => {
+    const offered = this.offeredCertificates() ?? [];
+    const listed = new Set(offered.map((certificate) => certificate.id));
+    // What is chosen is listed even when it is not offered (switched off, or for another product), so that it can be seen and taken off.
+    const held = sameScope(this.scope(), this.firstScope) ? (this.line?.certificates ?? []) : [];
+    const chosen = this.chosenCertificates().flatMap((id) => this.knownCertificates.get(id) ?? []);
+    const extra = new Map([...held, ...chosen].filter((certificate) => !listed.has(certificate.id)).map((certificate) => [certificate.id, certificate]));
+    return [
+      ...offered.map((certificate) => ({ value: certificate.id, label: `${certificate.code} — ${certificate.name}`, description: certificate.description ?? undefined })),
+      ...[...extra.values()].map((certificate) => ({
+        value: certificate.id,
+        label: `${certificate.code} — ${certificate.name}`,
+        description: this.offeredCertificates() === null ? undefined : 'No longer offered for this product',
+      })),
+    ];
+  });
+  protected readonly certificateHint = computed(() => {
+    const scope = this.scope();
+    return scope.itemId === undefined && scope.productGroupId === undefined
+      ? 'Every certificate, until the line has an item.'
+      : 'Those for the groups of this item, and those for every product.';
+  });
+
+  /** What the certificates are asked for: the item being made (its group, if it has one), the item chosen, or neither. */
+  private scopeNow(): CertificateScope {
+    const { itemId, makeNewItem, newItemProductGroupId } = this.form.getRawValue();
+    if (makeNewItem) {
+      return newItemProductGroupId === null ? {} : { productGroupId: newItemProductGroupId };
+    }
+    return itemId === null ? {} : { itemId };
+  }
+
+  /** Asks for the certificates of a scope. A newer question makes an older answer count for nothing; a change of product takes off what is not for it. */
+  private loadCertificates(scope: CertificateScope, changed: boolean): void {
+    const request = ++this.certificateRequests;
+    this.certificatesPending = firstValueFrom(this.api.certificates(scope)).then(
+      (offered) => {
+        if (request !== this.certificateRequests) {
+          return;
+        }
+        for (const certificate of offered) {
+          this.knownCertificates.set(certificate.id, { id: certificate.id, code: certificate.code, name: certificate.name });
+        }
+        this.offeredCertificates.set(offered);
+        if (changed) {
+          this.takeOffWhatIsNotFor(offered);
+        }
+      },
+      () => {
+        if (request === this.certificateRequests) {
+          this.offeredCertificates.set([]);
+        }
+      },
+    );
+  }
+
+  private takeOffWhatIsNotFor(offered: readonly CertificateChoice[]): void {
+    const listed = new Set(offered.map((certificate) => certificate.id));
+    const control = this.form.controls.certificateIds;
+    const gone = control.value.filter((id) => !listed.has(id));
+    this.takenOff.set(gone.map((id) => this.knownCertificates.get(id)?.code ?? String(id)).sort());
+    if (gone.length > 0) {
+      control.setValue(control.value.filter((id) => listed.has(id)));
+      control.markAsDirty();
+    }
+  }
+
   // --- the item ----------------------------------------------------------------------------------------------------------------
 
   /** The items the lookup has offered, by id: what is chosen is known by more than its label (its name, its unit). */
@@ -253,7 +346,7 @@ export class RfqLineDialog {
     return of(held === undefined ? null : { value: id, label: `${held.code} — ${held.name}` });
   };
 
-  /** Who is asked about the item that is chosen, in words: IDs only, and where they were found. */
+  /** Who is asked about the item that is chosen, in words: by ID and name, and where they were found. */
   protected readonly askedOf = computed(() => {
     const state = this.asked();
     if (state.status === 'loading') {
@@ -265,7 +358,7 @@ export class RfqLineDialog {
     const { basis, suppliers } = state.found;
     return suppliers.length === 0
       ? 'No supplier found for this item'
-      : `Asked of: ${suppliers.map((supplier) => supplier.code).join(', ')}${basis === null ? '' : ` — ${BASIS_WORDS[basis]}`}`;
+      : `Asked of: ${suppliers.map(supplierLabel).join('; ')}${basis === null ? '' : ` — ${BASIS_WORDS[basis]}`}`;
   });
 
   /** Whether the ID in the box is the one the application proposed. */
@@ -293,6 +386,19 @@ export class RfqLineDialog {
     if (this.form.controls.makeNewItem.value) {
       this.newItemAsked(true, false);
     }
+
+    // The certificates on offer follow what the line is about: its item, or the group of the item it makes.
+    this.loadCertificates(this.firstScope, false);
+    merge(this.form.controls.itemId.valueChanges, this.form.controls.makeNewItem.valueChanges, this.form.controls.newItemProductGroupId.valueChanges)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        const scope = this.scopeNow();
+        if (!sameScope(scope, this.scope())) {
+          this.scope.set(scope);
+          this.takenOff.set([]);
+          this.loadCertificates(scope, true);
+        }
+      });
   }
 
   // --- what happens when ------------------------------------------------------------------------------------------------------
@@ -358,7 +464,7 @@ export class RfqLineDialog {
     this.pending = firstValueFrom(this.api.suppliersOfItem(itemId)).then(
       (found) => {
         if (request === this.requests) {
-          this.asked.set({ status: 'ready', found: idsOnly(found) });
+          this.asked.set({ status: 'ready', found: namesOnly(found) });
         }
       },
       () => {
@@ -430,6 +536,9 @@ export class RfqLineDialog {
 
     // What the item's suppliers are, as far as they are known by now, goes with the line, for the table to show.
     await this.pending;
+    // Changing what the line is about can take certificates off it: what is saved is what is chosen once that is done.
+    await this.certificatesPending;
+    const certificates = this.form.controls.certificateIds.value.map((id) => this.knownCertificates.get(id) ?? { id, code: String(id), name: '' }).sort(byCode);
     const state = this.asked();
     const itemId = making ? null : value.itemId;
     const item = itemId === null ? undefined : this.known.get(itemId);
@@ -463,6 +572,7 @@ export class RfqLineDialog {
         details: value.details
           .map((detail) => ({ label: detail.label.trim(), value: detail.value.trim() }))
           .filter((detail) => detail.label !== '' || detail.value !== ''),
+        certificates,
         suppliers: itemId !== null && state.status === 'ready' ? state.found : null,
       },
     };

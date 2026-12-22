@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach } from 'vitest';
-import { MAIL_SETTINGS_ROUTE, MailAccountApi, type MailAccount } from './mail-account-api';
+import { MailAccountApi, type MailAccount } from './mail-account-api';
 
 const URL = '/api/v1/me/mail-account';
 
@@ -35,10 +35,6 @@ describe('MailAccountApi', () => {
 
   const http = () => TestBed.inject(HttpTestingController);
   const api = () => TestBed.inject(MailAccountApi);
-
-  it('is a screen of Settings, at /settings/mail', () => {
-    expect(MAIL_SETTINGS_ROUTE).toBe('/settings/mail');
-  });
 
   it('reads the person\'s own account', () => {
     let held: MailAccount | undefined;

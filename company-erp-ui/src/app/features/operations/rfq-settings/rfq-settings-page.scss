@@ -3,6 +3,32 @@
   gap: var(--erp-space-3);
 }
 
+// Who is told, and under it how the mailbox stands that the quotations come from.
+.told {
+  display: grid;
+  gap: var(--erp-space-4);
+  min-width: 0;
+}
+
+.roles {
+  display: grid;
+  gap: var(--erp-space-3);
+  min-width: 0;
+}
+
+.told-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--erp-space-3);
+}
+
+.mailbox {
+  padding-block-start: var(--erp-space-4);
+  border-block-start: var(--erp-border-width) solid var(--erp-color-border);
+}
+
 .mail {
   display: flex;
   flex-direction: column;
@@ -39,4 +65,16 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }

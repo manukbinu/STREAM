@@ -58,6 +58,11 @@ public static class ActivityTypes
     /// <summary>An enquiry of an approved RFQ was sent to one supplier, named by its code only. The first one makes the RFQ Sent.</summary>
     public const string SendRfq = "SendRfq";
 
+    // What suppliers quote for an RFQ: a reply was read in the mailbox and filed, somebody looked at it, a revision went out. A supplier is named by its code only, and no price is.
+    public const string ReceiveSupplierQuotation = "ReceiveSupplierQuotation";
+    public const string CheckSupplierQuotation = "CheckSupplierQuotation";
+    public const string SendSupplierRevision = "SendSupplierRevision";
+
     /// <summary>A company, branch, financial year or period, user or role was switched on or off.</summary>
     public const string ChangeStatus = "ChangeStatus";
 
@@ -126,6 +131,15 @@ public static class InternalRoutes
 
     /// <summary>Identity's endpoint that sends one email as a person, with the mail account that person set up (<see cref="Mail.SendMailRequest"/>).</summary>
     public const string MailSend = "/internal/v1/mail/send";
+
+    /// <summary>Which mailbox is the organization's, and whether it can be sent from and read (<see cref="Mail.OrganizationMailbox"/>).</summary>
+    public const string OrganizationMailbox = "/internal/v1/mail/organization";
+
+    /// <summary>Reads what has come to the organization's mailbox (<see cref="Mail.ReadMailboxRequest"/>).</summary>
+    public const string OrganizationMessages = "/internal/v1/mail/organization/messages";
+
+    /// <summary>The bytes of one file of one mail (<see cref="Mail.MailboxAttachmentRequest"/>).</summary>
+    public const string OrganizationAttachment = "/internal/v1/mail/organization/attachment";
 }
 
 /// <summary>The names of the HTTP clients a service asks the factory for, so that the one that registers a client and the one that uses it cannot disagree.</summary>

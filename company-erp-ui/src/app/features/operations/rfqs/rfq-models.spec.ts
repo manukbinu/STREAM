@@ -9,7 +9,7 @@ import {
   canChange,
   formatQuantity,
   groupRemarks,
-  idsOnly,
+  namesOnly,
   isChangeableStatus,
   lineInputOf,
   lineRowOf,
@@ -44,7 +44,8 @@ const DETAIL: RfqLineDetail = {
   manufacturerName: 'Acme Fasteners',
   partNumber: 'AF-100',
   details: [{ label: 'Tag no.', value: 'P-101' }],
-  suppliers: { basis: 'item', suppliers: [{ id: 3, code: 'SED-S003' }] },
+  certificates: [{ id: 1, code: 'CE', name: 'CE marking' }],
+  suppliers: { basis: 'item', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies' }] },
 };
 
 const ROW: RfqLineRow = lineRowOf(DETAIL);
@@ -85,14 +86,14 @@ describe('what can be changed', () => {
 });
 
 describe('the lines', () => {
-  it('holds a saved line as it is, with its item named, and its suppliers as IDs and nothing else', () => {
+  it('holds a saved line as it is, with its item named, and its suppliers by ID and name and nothing else', () => {
     const named = { ...DETAIL, suppliers: { basis: 'item', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies', email: 'x@example.test' }] } } as unknown as RfqLineDetail;
 
     const row = lineRowOf(named);
 
     expect(row).toMatchObject({ id: 31, itemId: 4, itemCode: 'SED-I004', itemName: 'Hex bolt M8', newItem: null, unitCode: 'PCS', details: [{ label: 'Tag no.', value: 'P-101' }] });
-    expect(row.suppliers).toEqual({ basis: 'item', suppliers: [{ id: 3, code: 'SED-S003' }] });
-    expect(JSON.stringify(row)).not.toContain('Example Supplies');
+    expect(row.suppliers).toEqual({ basis: 'item', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies' }] });
+    expect(JSON.stringify(row)).not.toContain('x@example.test');
     // The line's place is where it is in the list, so there is no number of its own.
     expect(Object.keys(row)).not.toContain('lineNumber');
   });
@@ -117,8 +118,9 @@ describe('the lines', () => {
       manufacturerName: 'Acme Fasteners',
       partNumber: 'AF-100',
       details: [{ label: 'Tag no.', value: 'P-101' }],
+      certificateIds: [1],
     });
-    for (const shown of ['itemCode', 'itemName', 'unitCode', 'suppliers', 'lineNumber']) {
+    for (const shown of ['itemCode', 'itemName', 'unitCode', 'suppliers', 'certificates', 'lineNumber']) {
       expect(Object.keys(input)).not.toContain(shown);
     }
   });
@@ -145,17 +147,17 @@ describe('the lines', () => {
     expect(input.details).not.toBe(ROW.details);
   });
 
-  it('does not keep which of the suppliers are the item\'s own manufacturers: the screens only say who is asked, by ID', () => {
-    const found = { basis: 'manufacturer_self', suppliers: [{ id: 5, code: 'SED-V921' }], manufacturerSupplierIds: [5] } as SupplierResolution;
+  it('does not keep which of the suppliers are the item\'s own manufacturers: the screens only say who is asked', () => {
+    const found: SupplierResolution = { basis: 'manufacturer_self', suppliers: [{ id: 5, code: 'SED-V921', name: 'Northwind Controls' }], manufacturerSupplierIds: [5] };
 
-    expect(idsOnly(found)).toEqual({ basis: 'manufacturer_self', suppliers: [{ id: 5, code: 'SED-V921' }] });
-    expect(idsOnly(found)).not.toHaveProperty('manufacturerSupplierIds');
+    expect(namesOnly(found)).toEqual({ basis: 'manufacturer_self', suppliers: [{ id: 5, code: 'SED-V921', name: 'Northwind Controls' }] });
+    expect(namesOnly(found)).not.toHaveProperty('manufacturerSupplierIds');
   });
 
-  it('keeps only the IDs of suppliers', () => {
-    const found = { basis: 'sub_group', suppliers: [{ id: 1, code: 'A', name: 'x' }] } as unknown as SupplierResolution;
+  it('keeps only the IDs and names of suppliers', () => {
+    const found = { basis: 'sub_group', suppliers: [{ id: 1, code: 'A', name: 'x', email: 'x@example.test', phone: '02 555 0100' }] } as unknown as SupplierResolution;
 
-    expect(idsOnly(found)).toEqual({ basis: 'sub_group', suppliers: [{ id: 1, code: 'A' }] });
+    expect(namesOnly(found)).toEqual({ basis: 'sub_group', suppliers: [{ id: 1, code: 'A', name: 'x' }] });
   });
 });
 

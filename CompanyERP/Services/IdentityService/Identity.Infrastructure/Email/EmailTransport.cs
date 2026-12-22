@@ -1,7 +1,6 @@
 using CompanyERP.Common.Infrastructure.Persistence;
 using CompanyERP.Identity.Application.Abstractions;
 using CompanyERP.Identity.Application.Mail;
-using CompanyERP.Identity.Domain.Mail;
 using CompanyERP.SharedKernel.Organization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -26,24 +25,7 @@ internal sealed partial class EmailTransport(
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         var settings = options.Value;
-        var route = await SavedRouteAsync(cancellationToken);
-
-        if (route is null && !string.IsNullOrWhiteSpace(settings.Host))
-        {
-            route = new MailRoute(
-                MailMethods.Smtp,
-                settings.FromAddress ?? settings.Username ?? string.Empty,
-                settings.FromName,
-                settings.Host,
-                settings.Port,
-                settings.EnableSsl,
-                settings.Username,
-                settings.Password,
-                TenantId: null,
-                ClientId: null,
-                ClientSecret: null);
-        }
-
+        var route = await SavedRouteAsync(cancellationToken) ?? settings.ServerRoute();
         if (route is not null)
         {
             await delivery.DeliverAsync(route, message, cancellationToken);

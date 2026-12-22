@@ -9,6 +9,14 @@ import { OPERATIONS_PERMISSIONS } from './permissions';
 class Handed {}
 
 describe('Operations routes', () => {
+  it('has the suppliers\' quotations as a list behind a right of their own, and no page that makes or changes one', () => {
+    const quotations = OPERATIONS_ROUTES.filter((each) => each.path?.startsWith('supplier-quotations'));
+
+    expect(quotations.map((each) => each.path)).toEqual(['supplier-quotations']);
+    expect(quotations[0].title).toBe('Supplier quotations');
+    expect(quotations[0].canActivate).toHaveLength(1);
+  });
+
   const route = () => OPERATIONS_ROUTES.find((each) => each.path === 'mail-configuration');
 
   it('has the page of a person\'s own mail under Settings, Mail Configuration, behind its own permission, and asks before it is left with changes', () => {

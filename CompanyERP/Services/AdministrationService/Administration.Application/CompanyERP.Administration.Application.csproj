@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="CompanyERP.Administration.Tests" />
+    <InternalsVisibleTo Include="CompanyERP.Services.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>

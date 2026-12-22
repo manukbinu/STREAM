@@ -26,4 +26,10 @@ export const PROCUREMENT_ROUTES: Routes = [
     canActivate: [permissionGuard(permissions.unitOfMeasure.view)],
     loadComponent: () => import('./units-of-measure/unit-of-measure-list').then((module) => module.UnitOfMeasureList),
   },
+  {
+    path: 'product-certificates',
+    title: 'Product certificates',
+    canActivate: [permissionGuard(permissions.productCertificate.view)],
+    loadComponent: () => import('./product-certificates/product-certificate-list').then((module) => module.ProductCertificateList),
+  },
 ];

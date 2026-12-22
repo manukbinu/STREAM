@@ -1,6 +1,6 @@
 # 0044. The RFQ is a branch record with the company's own number, and its lines can make the items they ask for
 
-Status: Accepted (2026-12-12).
+Status: Accepted (2026-12-12). Changed since by [`0068`](0068-rfqs-and-supplier-quotations-name-a-supplier-by-id-and-name.md): an RFQ names a supplier by its ID and name (its address, telephone number and contacts still appear nowhere).
 
 ## Decision
 

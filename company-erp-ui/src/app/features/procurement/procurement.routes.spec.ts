@@ -4,6 +4,7 @@ import { PermissionStore } from '@erp/core';
 import { ItemList } from './items/item-list';
 import { PROCUREMENT_PERMISSIONS } from './permissions';
 import { PROCUREMENT_ROUTES } from './procurement.routes';
+import { ProductCertificateList } from './product-certificates/product-certificate-list';
 import { ProductGroupList } from './product-groups/product-group-list';
 import { UnitOfMeasureList } from './units-of-measure/unit-of-measure-list';
 
@@ -14,6 +15,7 @@ describe('the Procurement routes', () => {
     ['items', 'Items', PROCUREMENT_PERMISSIONS.item.view, () => ItemList],
     ['product-groups', 'Item groups', PROCUREMENT_PERMISSIONS.productGroup.view, () => ProductGroupList],
     ['units-of-measure', 'Units of measure', PROCUREMENT_PERMISSIONS.unitOfMeasure.view, () => UnitOfMeasureList],
+    ['product-certificates', 'Product certificates', PROCUREMENT_PERMISSIONS.productCertificate.view, () => ProductCertificateList],
   ] as const)('%s', (path, title, view, screen) => {
     it('is a screen of its own, with a title, loaded when it is opened', async () => {
       const route = routeOf(path);
@@ -65,7 +67,7 @@ describe('the Procurement routes', () => {
     const paths = PROCUREMENT_ROUTES.map((route) => route.path ?? '');
 
     expect(paths.filter((path) => /(^|\/)(new|create|add|edit)$/.test(path))).toEqual([]);
-    expect(paths).toEqual(['items', 'product-groups', 'units-of-measure']);
+    expect(paths).toEqual(['items', 'product-groups', 'units-of-measure', 'product-certificates']);
   });
 
   it('says the permissions as the server writes them: every page of the basic section has its own', () => {

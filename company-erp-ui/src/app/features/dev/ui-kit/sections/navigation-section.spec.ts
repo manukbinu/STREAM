@@ -193,6 +193,16 @@ describe('KitNavigationSection', () => {
       expect(chosen(element, 'Sections, in a column')).toBe('Address');
     });
 
+    it('is as tall as its tallest panel, or only as the tab that is shown when the button says so', async () => {
+      const { fixture, element, button } = await render();
+      const height = () => element.querySelector('.panels[data-height]')?.getAttribute('data-height');
+      expect(height()).toBe('tallest');
+
+      button('Only as tall as the tab that is shown').click();
+      fixture.detectChanges();
+      expect(height()).toBe('shown');
+    });
+
     it('makes a panel when its tab is first shown, and every one at once when the button says so', async () => {
       const { fixture, element, button } = await render();
       await settle();

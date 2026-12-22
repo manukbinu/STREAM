@@ -1,8 +1,12 @@
 <erp-page>
   <erp-page-header
     heading="Mail configuration"
-    description="Where the mail you send yourself comes from, such as an enquiry to a supplier, so that the replies come to you. It is yours: every person has their own."
+    description="Your own address and mailbox, for mail that the application sends in your name. It is yours: every person has their own."
   />
+
+  <erp-alert tone="info" heading="Enquiries to suppliers do not use this account">
+    Enquiries and revisions go out from the company's mailbox, and what suppliers answer comes back there. Nothing else is sent in your name at the moment, so you need not set this up.
+  </erp-alert>
 
   @switch (status()) {
     @case ('loading') {
@@ -34,7 +38,7 @@
             <erp-alert tone="danger" heading="Your mail settings were not saved">{{ message }}</erp-alert>
           }
 
-          <erp-card heading="Sending" subheading="Mail to suppliers goes out from your own address, not from the company's.">
+          <erp-card heading="Sending" subheading="Mail in your name goes out from your own address, not from the company's.">
             <div class="stack">
               <erp-radio-group label="Send with" [options]="ways()" formControlName="way" />
               <erp-form-grid>

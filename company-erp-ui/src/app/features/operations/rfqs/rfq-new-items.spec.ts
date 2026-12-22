@@ -28,6 +28,7 @@ const line = (id: number, overrides: Partial<RfqLineDetail> = {}): RfqLineDetail
   manufacturerName: 'COMEM S.p.A.: ITALY',
   partNumber: `PN-${id}`,
   details: [],
+  certificates: [],
   suppliers: null,
   manufacturerId: 6,
   ...overrides,

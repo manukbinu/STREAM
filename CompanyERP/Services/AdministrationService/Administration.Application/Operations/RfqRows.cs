@@ -148,6 +148,7 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
             .Where(line => line.RfqId == currentId)
             .Select(line => new { line.Id, line.ItemId, line.UnitId })
             .ToListAsync(cancellationToken);
+        var heldIds = held.Select(row => row.Id).ToList();
 
         // An item or a unit that a line already has may stay, even if it has been switched off; one that is new on the line must be offered.
         var newItems = lines
@@ -171,7 +172,92 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
         }
 
         var asked = lines.Where(line => line.NewItem is not null).ToList();
-        return asked.Count == 0 ? null : await NewItemRefusalAsync(asked, customerId, cancellationToken);
+        if (asked.Count > 0 && await NewItemRefusalAsync(asked, customerId, cancellationToken) is { } refusal)
+        {
+            return refusal;
+        }
+
+        return await CertificateRefusalAsync(lines, heldIds, cancellationToken);
+    }
+
+    /// <summary>
+    /// A certificate that a line already asks for may stay, whatever became of it. One that is new on a line must be switched on, and be one for the product the line names: the item's, or the
+    /// group the item that is made for the line will be listed under. A line with neither takes any of them (docs/adr/0065).
+    /// </summary>
+    private async Task<Error?> CertificateRefusalAsync(IReadOnlyList<RfqLineInput> lines, List<long> heldLineIds, CancellationToken cancellationToken)
+    {
+        if (lines.All(line => line.CertificateIds is not { Count: > 0 }))
+        {
+            return null;
+        }
+
+        var held = (await db.RfqLineCertificates.AsNoTracking()
+                .Where(link => heldLineIds.Contains(link.RfqLineId))
+                .Select(link => new { link.RfqLineId, link.CertificateId })
+                .ToListAsync(cancellationToken))
+            .ToLookup(link => link.RfqLineId, link => link.CertificateId);
+        var added = lines
+            .Select((line, position) => (
+                Line: line,
+                Number: position + 1,
+                Ids: (line.CertificateIds ?? []).Distinct().Where(id => !(line.Id is { } lineId && heldLineIds.Contains(lineId) && held[lineId].Contains(id))).ToList()))
+            .Where(asked => asked.Ids.Count > 0)
+            .ToList();
+        if (added.Count == 0)
+        {
+            return null;
+        }
+
+        var wanted = added.SelectMany(asked => asked.Ids).Distinct().ToList();
+        var offered = await db.ProductCertificates.AsNoTracking()
+            .Where(certificate => wanted.Contains(certificate.Id) && certificate.IsActive)
+            .ToDictionaryAsync(certificate => certificate.Id, certificate => certificate.Code, cancellationToken);
+        if (offered.Count != wanted.Count)
+        {
+            return RfqErrorsOf.OnField("rfq.certificate_unavailable", "lines", "One of the certificates cannot be chosen.");
+        }
+
+        // The product each line is about, as the group it is listed under: the named item's, or the one the item being made will have. A line that has neither takes any certificate.
+        var itemIds = added.Where(asked => asked.Line.NewItem is null).Select(asked => asked.Line.ItemId).OfType<long>().Distinct().ToList();
+        var itemGroups = itemIds.Count == 0
+            ? new Dictionary<long, long?>()
+            : await db.ItemsIncludingDeleted().AsNoTracking()
+                .Where(item => itemIds.Contains(item.Id))
+                .ToDictionaryAsync(item => item.Id, item => item.ProductGroupId, cancellationToken);
+        var places = await db.ProductPlacesAsync(added.Select(asked => asked.Line.NewItem is { } made ? made.ProductGroupId : asked.Line.ItemId is { } item ? itemGroups.GetValueOrDefault(item) : null), cancellationToken);
+        var groups = await db.CertificateGroupIdsAsync(wanted, cancellationToken);
+        foreach (var (line, number, ids) in added)
+        {
+            long? groupId;
+            if (line.NewItem is { } made)
+            {
+                if (made.ProductGroupId is null)
+                {
+                    continue;
+                }
+
+                groupId = made.ProductGroupId;
+            }
+            else if (line.ItemId is { } itemId)
+            {
+                groupId = itemGroups.GetValueOrDefault(itemId);
+            }
+            else
+            {
+                continue;
+            }
+
+            var (main, sub) = groupId is { } named ? places.GetValueOrDefault(named) : default;
+            foreach (var id in ids)
+            {
+                if (!CertificateCoverage.Covers([.. groups[id]], main, sub))
+                {
+                    return RfqErrorsOf.OnField("rfq.certificate_not_for_item", "lines", $"Certificate {offered[id]} is not for the product of line {number}.");
+                }
+            }
+        }
+
+        return null;
     }
 
     private async Task<Error?> NewItemRefusalAsync(List<RfqLineInput> asked, long customerId, CancellationToken cancellationToken)
@@ -284,7 +370,10 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
     {
         var id = rfq.Id;
         var held = await db.RfqLines.Where(line => line.RfqId == id).OrderBy(line => line.SortOrder).ThenBy(line => line.Id).ToListAsync(cancellationToken);
-        var before = held.Select(Describe).ToList();
+        var heldIds = held.Select(line => line.Id).ToList();
+        var links = heldIds.Count == 0 ? [] : await db.RfqLineCertificates.Where(link => heldIds.Contains(link.RfqLineId)).ToListAsync(cancellationToken);
+        var codes = await CertificateCodesAsync(links.Select(link => link.CertificateId).Concat(wanted.SelectMany(row => row.CertificateIds ?? [])), cancellationToken);
+        var before = held.Select(line => Describe(line, links.Where(link => link.RfqLineId == line.Id).Select(link => link.CertificateId), codes)).ToList();
 
         // The items the lines ask for are made first, so that every line knows the item it names.
         var made = new Dictionary<int, long>();
@@ -330,11 +419,33 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
                 }
             }
 
-            after.Add(Describe(line));
+            // A list of certificates that is left out leaves the line's as they are; an empty one asks for none.
+            var asks = links.Where(link => link.RfqLineId == line.Id).Select(link => link.CertificateId).ToList();
+            if (row.CertificateIds is { } chosen)
+            {
+                var target = chosen.Distinct().ToList();
+                var dropped = links.Where(link => link.RfqLineId == line.Id && !target.Contains(link.CertificateId)).ToList();
+                var taken = target.Where(certificate => !asks.Contains(certificate)).ToList();
+                if (dropped.Count > 0 || taken.Count > 0)
+                {
+                    db.RfqLineCertificates.RemoveRange(dropped);
+                    foreach (var certificate in taken)
+                    {
+                        db.RfqLineCertificates.Add(RfqLineCertificate.Create(line, certificate));
+                    }
+
+                    changed = true;
+                }
+
+                asks = target;
+            }
+
+            after.Add(Describe(line, asks, codes));
         }
 
         foreach (var removed in held.Where(line => !kept.Contains(line.Id)))
         {
+            db.RfqLineCertificates.RemoveRange(links.Where(link => link.RfqLineId == removed.Id));
             db.RfqLines.Remove(removed);
             changed = true;
         }
@@ -411,5 +522,21 @@ internal sealed class RfqRows(IAdministrationDb db, BranchReach reach, ICurrentU
             held.Where(file => !removed.Contains(file)).Concat(uploaded).Select(file => file.FileName).ToList());
     }
 
-    private static string Describe(RfqLine line) => $"{line.Description} x {line.Quantity:0.###}";
+    /// <summary>The codes of these certificates, deleted ones included: the log names a certificate a line had.</summary>
+    private async Task<IReadOnlyDictionary<long, string>> CertificateCodesAsync(IEnumerable<long> ids, CancellationToken cancellationToken)
+    {
+        var wanted = ids.Distinct().ToList();
+        return wanted.Count == 0
+            ? new Dictionary<long, string>()
+            : await db.ProductCertificatesIncludingDeleted().AsNoTracking()
+                .Where(certificate => wanted.Contains(certificate.Id))
+                .ToDictionaryAsync(certificate => certificate.Id, certificate => certificate.Code, cancellationToken);
+    }
+
+    private static string Describe(RfqLine line, IEnumerable<long> certificates, IReadOnlyDictionary<long, string> codes)
+    {
+        var words = $"{line.Description} x {line.Quantity:0.###}";
+        var asked = certificates.Select(id => codes.GetValueOrDefault(id, "?")).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        return asked.Count == 0 ? words : $"{words} (certificates: {string.Join(", ", asked)})";
+    }
 }

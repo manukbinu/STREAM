@@ -59,7 +59,6 @@ ul {
 .heading {
   font-weight: var(--erp-nav-heading-weight);
   letter-spacing: var(--erp-nav-heading-letter-spacing);
-  text-transform: uppercase;
 }
 
 // --- rows -----------------------------------------------------------------------------------------------------------------------
@@ -109,13 +108,12 @@ ul {
   color: var(--erp-nav-item-color-current);
 }
 
-// A module's heading is a button that opens and closes its group: a row like the others, in the small capitals of a heading.
+// A module's heading is a button that opens and closes its group: a row like the others, larger and bolder than the rows under it.
 .item.heading {
   color: var(--erp-nav-heading-color);
   font-size: var(--erp-nav-heading-size);
   font-weight: var(--erp-nav-heading-weight);
   letter-spacing: var(--erp-nav-heading-letter-spacing);
-  text-transform: uppercase;
 }
 
 .label {
@@ -201,7 +199,7 @@ ul {
 .note {
   padding: var(--erp-space-1) var(--erp-nav-item-padding-x);
   color: var(--erp-nav-heading-color);
-  font-size: var(--erp-nav-heading-size);
+  font-size: var(--erp-font-size-xs);
   font-style: italic;
   line-height: var(--erp-line-height-tight);
   list-style: none;

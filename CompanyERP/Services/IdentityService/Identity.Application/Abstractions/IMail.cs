@@ -68,6 +68,12 @@ public interface IServerMailSettings
 
     /// <summary>The folder, as a full path, when this is not a production server and the file names one; otherwise null.</summary>
     string? PickupFolder { get; }
+
+    /// <summary>
+    /// How the organization itself sends when nothing is turned on on the Mail Configuration screen: the mail server the file names, with the account the file gives it, or the folder; null when the file says
+    /// neither.
+    /// </summary>
+    MailRoute? Organization { get; }
 }
 
 /// <summary>Sends one email by a given route. Throws <see cref="MailDeliveryException"/> when the mail service refuses or cannot be reached.</summary>

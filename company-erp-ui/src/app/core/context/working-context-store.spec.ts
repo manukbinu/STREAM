@@ -162,6 +162,41 @@ describe('WorkingContextStore', () => {
       expect(store.branch()?.name).toBe('Head office');
     });
 
+    it('says that it is still finding out, and when it knows, to a call that was made too early to name a company', async () => {
+      const store = signIn();
+      const waited = vi.fn();
+      expect(store.resolving()).toBe(true);
+      void store.resolved().then(waited);
+
+      (await next('')).flush(resolved(NORTHWIND, HEAD_OFFICE));
+      const options = await next('/options', { companyId: '1' });
+      expect(waited).not.toHaveBeenCalled();
+      options.flush(optionsOf(NORTHWIND, [HEAD_OFFICE]));
+
+      await vi.waitFor(() => expect(waited).toHaveBeenCalledOnce());
+      expect(store.resolving()).toBe(false);
+      expect(store.headers()).toEqual({ 'X-Company-Id': '1', 'X-Branch-Id': '11' });
+    });
+
+    it('waits for the load that took the place of the first, and never fails: what cannot be read is known too', async () => {
+      const store = signIn();
+      const first = await next('');
+      const waited = vi.fn();
+      void store.resolved().then(waited);
+      void store.load();
+      first.flush(resolved(NORTHWIND, HEAD_OFFICE));
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(waited).not.toHaveBeenCalled();
+
+      (await next('')).flush('no', { status: 503, statusText: 'Unavailable' });
+      await vi.waitFor(() => expect(waited).toHaveBeenCalledOnce());
+      expect(store.view().load).toBe('error');
+    });
+
+    it('waits for nothing while nobody is signed in', async () => {
+      await expect(TestBed.inject(WorkingContextStore).resolved()).resolves.toBeUndefined();
+    });
+
     it('sends the company and branch on a request, as the three headers the services check', async () => {
       const store = await startedIn(NORTHWIND, HEAD_OFFICE, [HEAD_OFFICE]);
 

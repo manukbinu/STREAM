@@ -1,4 +1,4 @@
-import type { EnquiryLinePlan, EnquirySupplierPlan, RfqEnquiryPlan } from '../app/features/operations/rfqs/rfq-enquiry-models';
+import type { EnquiryLinePlan, EnquirySender, EnquirySupplierPlan, RfqEnquiryPlan } from '../app/features/operations/rfqs/rfq-enquiry-models';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import {
@@ -12,7 +12,7 @@ import {
 } from '../app/features/operations/rfqs/rfq-bid-models';
 import type { RfqDetail, RfqImportDetail, RfqLineDetail } from '../app/features/operations/rfqs/rfq-models';
 
-/** One line of an RFQ as the API sends it: a bolt with an item, a unit and two suppliers (by ID), unless the test says otherwise. */
+/** One line of an RFQ as the API sends it: a bolt with an item, a unit and two suppliers (by ID and name), unless the test says otherwise. */
 export function rfqLineDetail(id: number, overrides: Partial<RfqLineDetail> = {}): RfqLineDetail {
   return {
     id: 30 + id,
@@ -32,11 +32,12 @@ export function rfqLineDetail(id: number, overrides: Partial<RfqLineDetail> = {}
     manufacturerName: 'Acme Fasteners',
     partNumber: 'AF-100',
     details: [{ label: 'Tag no.', value: 'P-101' }],
+    certificates: [],
     suppliers: {
       basis: 'manufacturer',
       suppliers: [
-        { id: 3, code: 'SED-S003' },
-        { id: 8, code: 'SED-S008' },
+        { id: 3, code: 'SED-S003', name: 'Example Supplies LLC' },
+        { id: 8, code: 'SED-S008', name: 'Sample Trading FZE' },
       ],
     },
     ...overrides,
@@ -174,15 +175,23 @@ export function enquiryLine(id: number, overrides: Partial<EnquiryLinePlan> = {}
     unitCode: 'PCS',
     included: true,
     basis: 'item',
+    certificateCodes: [],
     ...overrides,
   };
 }
 
-/** One supplier of the Suppliers tab, by ID only: offered, saved and not sent, with two lines. */
+/** What the suppliers of the tests are called, by id. */
+const SUPPLIER_NAMES: Readonly<Record<number, string>> = { 3: 'Example Supplies LLC', 8: 'Sample Trading FZE' };
+
+/** What the server says of an enquiry or a revision that came back: the same words wherever it is shown. */
+export const CAME_BACK = "It came back from at least one of the supplier's addresses. Check them in the supplier's record before you send it again.";
+
+/** One supplier of the Suppliers tab, by ID and name: offered, saved and not sent, with two lines. */
 export function enquirySupplier(id: number, overrides: Partial<EnquirySupplierPlan> = {}): EnquirySupplierPlan {
   return {
     supplierId: id,
     supplierCode: `SED-S00${id}`,
+    supplierName: SUPPLIER_NAMES[id] ?? `Supplier ${id} LLC`,
     enquiryId: 60 + id,
     status: 'not_sent',
     canBeSent: true,
@@ -197,8 +206,14 @@ export function enquirySupplier(id: number, overrides: Partial<EnquirySupplierPl
     hasSheet: false,
     lines: [enquiryLine(1), enquiryLine(2)],
     warnings: [],
+    quotation: null,
     ...overrides,
   };
+}
+
+/** The company's mailbox, which enquiries leave from. */
+export function enquirySender(overrides: Partial<EnquirySender> = {}): EnquirySender {
+  return { address: 'quotes@example.test', name: 'Example Trading', canSend: true, problem: null, ...overrides };
 }
 
 /** The Suppliers tab of an approved RFQ numbered RFQ-26-00001: two suppliers, one line nobody can be asked about. */

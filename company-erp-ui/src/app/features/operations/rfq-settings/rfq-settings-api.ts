@@ -4,8 +4,8 @@ import { API_PREFIX } from '@erp/core';
 import type { Observable } from 'rxjs';
 
 /**
- * What the working company has chosen about its RFQs: the role that approves them, and the words of the email that goes to each supplier. `version` is 0
- * while it has never been chosen.
+ * What the working company has chosen about its RFQs: the role that approves them, the words of the email that goes to each supplier, and the roles that are
+ * told when a supplier's quotation arrives. `version` is 0 while it has never been chosen.
  */
 export interface RfqSettings {
   readonly approverRoleId: number | null;
@@ -17,10 +17,12 @@ export interface RfqSettings {
   /** The standard text, which the company's own replaces: both hold `{number}`, and the message `{replyBy}`. */
   readonly defaultEnquirySubject: string;
   readonly defaultEnquiryBody: string;
+  /** The roles that are told when a supplier's quotation arrives, by the names they had when they were chosen. Empty: nobody is told. */
+  readonly quotationRoles: readonly RoleChoice[];
   readonly version: number;
 }
 
-/** A role that can be chosen to approve RFQs: one that is switched on. */
+/** A role that can be chosen, to approve RFQs or to be told of quotations: one that is switched on. */
 export interface RoleChoice {
   readonly id: number;
   readonly name: string;
@@ -28,13 +30,35 @@ export interface RoleChoice {
 
 /**
  * What is saved: the role (or none), the words of the enquiry (null, or blank, is the standard text), and the version the choice was read at. It is all
- * of it at once: a save that leaves the words out puts the standard text back.
+ * of it at once: a save that leaves the words out puts the standard text back. Only the roles that are told may be left out, and then stay as they are.
  */
 export interface SaveRfqSettingsInput {
   readonly approverRoleId: number | null;
   readonly enquirySubject: string | null;
   readonly enquiryBody: string | null;
+  /** The roles to tell when a supplier's quotation arrives: the whole list. Left out: the ones chosen stay. Empty: nobody is told. */
+  readonly quotationRoleIds?: readonly number[];
   readonly version: number;
+}
+
+/**
+ * How the reading of the mailbox stands that enquiries go out from and suppliers answer to. The mailbox is the organization's: this is the same in every
+ * company.
+ */
+export interface ReplyMailbox {
+  /** False where this installation leaves the reading to another one. */
+  readonly isEnabled: boolean;
+  /** The mailbox, or null while none is set up. */
+  readonly address: string | null;
+  readonly isReading: boolean;
+  /** When it was last read without trouble. */
+  readonly lastReadAt: string | null;
+  /** What is wrong, in words to act on. */
+  readonly problem: { readonly code: string; readonly message: string } | null;
+  readonly problemSince: string | null;
+  /** How many mails name an RFQ and could not be put on a quotation, since somebody last said that they had looked. */
+  readonly unfiledCount: number;
+  readonly lastUnfiledAt: string | null;
 }
 
 @Service()
@@ -53,5 +77,19 @@ export class RfqSettingsApi {
 
   save(input: SaveRfqSettingsInput): Observable<RfqSettings> {
     return this.http.put<RfqSettings>(this.url, input);
+  }
+
+  mailbox(): Observable<ReplyMailbox> {
+    return this.http.get<ReplyMailbox>(`${this.url}/mailbox`);
+  }
+
+  /** Has the mailbox read now, and answers how it stands then. It can take most of a minute; a mailbox with much in it is read on after the answer. */
+  checkMailbox(): Observable<ReplyMailbox> {
+    return this.http.post<ReplyMailbox>(`${this.url}/mailbox/check`, {});
+  }
+
+  /** Says that somebody has looked for the mails that could not be put on a quotation: they are counted from none again. */
+  mailboxLooked(): Observable<ReplyMailbox> {
+    return this.http.post<ReplyMailbox>(`${this.url}/mailbox/looked`, {});
   }
 }

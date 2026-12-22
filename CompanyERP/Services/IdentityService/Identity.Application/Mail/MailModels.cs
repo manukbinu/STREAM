@@ -31,6 +31,11 @@ public static class MailErrors
 
     public static readonly Error SecretUnreadable = Error.BusinessRule("mail.secret_unreadable", "The saved password can no longer be read. Enter it again and save.");
 
+    /// <summary>The same for whoever sends from the organization's mailbox: it is an administrator who can enter it again.</summary>
+    public static readonly Error OrganizationSecretUnreadable = Error.BusinessRule(
+        "mail.secret_unreadable",
+        "The saved password of the organization's mail can no longer be read. Ask an administrator to enter it again in Administration, Mail configuration.");
+
     public static Error DeliveryFailed(string reason) => Error.BusinessRule(CompanyERP.Contracts.Mail.MailErrorCodes.DeliveryFailed, $"The email could not be sent. {reason}");
 
     public static readonly Error ServerNotSet = Error.BusinessRule(
@@ -84,6 +89,21 @@ public static class MailRoutes
             saved.TenantId,
             saved.ClientId,
             smtp ? null : secret);
+    }
+
+    /// <summary>
+    /// The way the organization's own mail goes: what the Mail Configuration screen says when sending is turned on there, otherwise what the server's configuration file says. What goes this way is
+    /// correspondence, so the mailbox keeps a copy. A failure says what has to be put right.
+    /// </summary>
+    public static async Task<Result<MailRoute>> OrganizationAsync(IIdentityDb db, IMailSecretProtector protector, IServerMailSettings server, CancellationToken cancellationToken)
+    {
+        var saved = Of(await SavedAsync(db, cancellationToken), protector);
+        if (saved.IsFailure)
+        {
+            return MailErrors.OrganizationSecretUnreadable;
+        }
+
+        return (saved.Value ?? server.Organization) is { SenderAddress.Length: > 0 } route ? route with { KeepCopy = true } : MailErrors.ServerNotSet;
     }
 
     public static Task<MailConfiguration?> SavedAsync(IIdentityDb db, CancellationToken cancellationToken) =>

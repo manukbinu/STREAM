@@ -1,10 +1,10 @@
-import { HttpErrorResponse, HttpEventType, type HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpEventType, type HttpEvent, type HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, from, map, of, switchMap, tap, throwError, type Observable } from 'rxjs';
 import { AuthService } from '../auth/auth-service';
 import { NavigationService } from '../navigation/navigation-service';
 import { PermissionStore } from '../authz/permission-store';
-import { WorkingContextStore } from '../context/working-context-store';
+import { CONTEXT_NOT_NAMED, WorkingContextStore } from '../context/working-context-store';
 import { ApiError } from './api-error';
 import { ErpHeaders, WEB_CLIENT, isApiUrl, isContextFreeUrl, isCookieAuthUrl } from './api-paths';
 import { newCorrelationId } from './correlation-id';
@@ -53,6 +53,10 @@ function readable(error: unknown): Observable<unknown> {
  * It also listens: every response carries the version of the caller's permissions (`X-Authz-Version`), and a newer one than the page has
  * means a menu or a button may have changed, so the permissions and the menu are fetched again while the person keeps working.
  *
+ * A page that was opened by a link or loaded again may ask for its record before this tab knows where the person works. The server refuses such a call for naming no
+ * company, having done nothing; it is made once more when that is known, so that the link opens what it names. (Holding every call back until then would keep
+ * waiting what needs no company, such as the look of the application.)
+ *
  * Renewing the session is the inner interceptor's job (auth-interceptor.ts), so by the time an error reaches this one it is final.
  */
 export const apiInterceptor: HttpInterceptorFn = (request, next) => {
@@ -66,15 +70,7 @@ export const apiInterceptor: HttpInterceptorFn = (request, next) => {
   const context = inject(WorkingContextStore);
 
   const correlationId = newCorrelationId();
-  let headers = request.headers.set(ErpHeaders.correlationId, correlationId);
-  if (isCookieAuthUrl(request.url)) {
-    headers = headers.set(ErpHeaders.client, WEB_CLIENT);
-  }
-  if (!isContextFreeUrl(request.url)) {
-    for (const [name, value] of Object.entries(context.headers())) {
-      headers = headers.set(name, value);
-    }
-  }
+  const namesContext = !isContextFreeUrl(request.url);
 
   const observe = (value: string | null | undefined) => {
     const version = Number(value);
@@ -85,29 +81,47 @@ export const apiInterceptor: HttpInterceptorFn = (request, next) => {
     }
   };
 
-  return next(request.clone({ headers })).pipe(
-    tap((event) => {
-      if (event.type === HttpEventType.Response) {
-        observe(event.headers.get(ErpHeaders.authzVersion));
+  /** `early`: it leaves before it is known where the person works. */
+  const send = (early: boolean): Observable<HttpEvent<unknown>> => {
+    let headers = request.headers.set(ErpHeaders.correlationId, correlationId);
+    if (isCookieAuthUrl(request.url)) {
+      headers = headers.set(ErpHeaders.client, WEB_CLIENT);
+    }
+    if (namesContext) {
+      for (const [name, value] of Object.entries(context.headers())) {
+        headers = headers.set(name, value);
       }
-    }),
-    catchError((failure: unknown) =>
-      readable(failure).pipe(
-        switchMap((error) => {
-          if (error instanceof HttpErrorResponse) {
-            observe(error.headers?.get(ErpHeaders.authzVersion));
-          }
+    }
 
-          const apiError = ApiError.from(error, correlationId);
-          if (apiError.code === 'auth.password_change_required') {
-            auth.requirePasswordChange();
-          }
-          if (apiError.code.startsWith('context.')) {
-            context.refused(apiError.code);
-          }
-          return throwError(() => apiError);
-        }),
+    return next(request.clone({ headers })).pipe(
+      tap((event) => {
+        if (event.type === HttpEventType.Response) {
+          observe(event.headers.get(ErpHeaders.authzVersion));
+        }
+      }),
+      catchError((failure: unknown) =>
+        readable(failure).pipe(
+          switchMap((error) => {
+            if (error instanceof HttpErrorResponse) {
+              observe(error.headers?.get(ErpHeaders.authzVersion));
+            }
+
+            const apiError = ApiError.from(error, correlationId);
+            if (early && CONTEXT_NOT_NAMED.has(apiError.code)) {
+              return from(context.resolved()).pipe(switchMap(() => send(false)));
+            }
+            if (apiError.code === 'auth.password_change_required') {
+              auth.requirePasswordChange();
+            }
+            if (apiError.code.startsWith('context.')) {
+              context.refused(apiError.code);
+            }
+            return throwError(() => apiError);
+          }),
+        ),
       ),
-    ),
-  );
+    );
+  };
+
+  return send(namesContext && context.resolving());
 };

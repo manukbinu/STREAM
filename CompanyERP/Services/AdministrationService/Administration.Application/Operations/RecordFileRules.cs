@@ -60,6 +60,12 @@ public sealed class RecordFileRules
     /// </summary>
     public static RecordFileRules RfqBidDocuments { get; } = new("rfq_bid_file", "the bid of an RFQ", picturesAllowed: false, archivesAllowed: true);
 
+    /// <summary>
+    /// What a supplier's quotation comes with (docs/adr/0067), whether by mail or put in by a person: a PDF, a picture, a Word, Excel or PowerPoint file without macros, or a .zip of such files, judged by
+    /// their bytes like the documents of a bid.
+    /// </summary>
+    public static RecordFileRules SupplierQuotations { get; } = new("supplier_quotation_file", "supplier quotations", picturesAllowed: false, archivesAllowed: true);
+
     /// <summary>What a customer's list of product groups is sent in: an Excel sheet in either format. Nothing of it is kept; it is read, and what it says is saved.</summary>
     public static RecordFileRules ProductGroupLists { get; } = new(
         "product_group_import",

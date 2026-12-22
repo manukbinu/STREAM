@@ -29,4 +29,15 @@ public static class ActivityNames
 
     /// <summary>An enquiry of an approved RFQ was sent to one supplier (named by its code only).</summary>
     public const string SendRfq = "SendRfq";
+
+    // What suppliers quote (docs/adr/0067). A supplier is named by its ID only, and no price, mail or file is.
+
+    /// <summary>A supplier's reply to an RFQ was read in the mailbox and filed.</summary>
+    public const string ReceiveSupplierQuotation = "ReceiveSupplierQuotation";
+
+    /// <summary>Somebody said that they looked at a supplier's quotation.</summary>
+    public const string CheckSupplierQuotation = "CheckSupplierQuotation";
+
+    /// <summary>A revision of an RFQ was sent to one supplier.</summary>
+    public const string SendSupplierRevision = "SendSupplierRevision";
 }

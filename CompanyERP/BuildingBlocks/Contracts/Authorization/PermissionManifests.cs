@@ -363,6 +363,27 @@ public static class PermissionCodes
                     public const string Edit = Page + ".edit";
                 }
             }
+
+            /// <summary>
+            /// What suppliers quote for the RFQs, with their mails, files and prices (docs/adr/0067). Sending a revision to a supplier takes the right to send enquiries as well
+            /// (<see cref="Rfqs.Rfq.Send"/>).
+            /// </summary>
+            public static class SupplierQuotations
+            {
+                public const string Menu = "operations.activity.supplier-quotations";
+
+                public static class SupplierQuotation
+                {
+                    public const string Page = "operations.activity.supplier-quotations.supplier-quotation";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
         }
 
         public static class Settings
@@ -465,6 +486,23 @@ public static class PermissionCodes
                     public const string Print = Page + ".print";
                 }
             }
+
+            public static class ProductCertificates
+            {
+                public const string Menu = "procurement.basic.product-certificates";
+
+                public static class ProductCertificate
+                {
+                    public const string Page = "procurement.basic.product-certificates.product-certificate";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
         }
     }
 
@@ -540,9 +578,9 @@ public static class PermissionManifests
 
     /// <summary>
     /// Operations: Basic holds the customer, the supplier and the three lists their records pick from; Activity holds the RFQ (docs/adr/0044) and, as a right of its own and no page, the principal documents of
-    /// its bid (docs/adr/0059); Settings holds which of those
-    /// lists each branch keeps to itself (docs/adr/0041), the role that approves RFQs (docs/adr/0046) and a page for each person's own mail, the address and mail server their
-    /// enquiries go out from (docs/adr/0048, 0054). Report has no menus yet.
+    /// its bid (docs/adr/0059), and what suppliers quote for it (docs/adr/0067); Settings holds which of those
+    /// lists each branch keeps to itself (docs/adr/0041), the role that approves RFQs and the roles told when a supplier's quotation arrives (docs/adr/0046, 0066) and a page for each person's own mail
+    /// (docs/adr/0048, 0054). Report has no menus yet.
     /// </summary>
     public static PermissionManifest Operations { get; } = new(Node.Module("operations", "Operations",
         Node.Section("basic", "Basic",
@@ -563,7 +601,9 @@ public static class PermissionManifests
         Node.Section("activity", "Activity",
             Node.Menu("rfqs", "RFQ",
                 Node.Page("rfq", "RFQ", PermissionActions.Sendable).Route("/operations/rfqs"),
-                Node.Page("principal-documents", "Principal documents", PermissionActions.Settings)).Icon("file-question")).Icon("clock"),
+                Node.Page("principal-documents", "Principal documents", PermissionActions.Settings)).Icon("file-question"),
+            Node.Menu("supplier-quotations", "Supplier Quotation",
+                Node.Page("supplier-quotation", "Supplier Quotation", PermissionActions.Records).Route("/operations/supplier-quotations")).Icon("inbox")).Icon("clock"),
         Node.Section("report", "Report").Icon("table"),
         Node.Section("settings", "Settings",
             Node.Menu("branch-settings", "Branch-wise Settings",
@@ -575,7 +615,7 @@ public static class PermissionManifests
 
     /// <summary>
     /// Procurement: Basic holds the item and the lists an item picks from (its main group and sub group, from the product groups a customer sorts what it buys into; its unit of
-    /// measure), which belong to the company and not to a branch. A manufacturer is a supplier of the Manufacturer category (docs/adr/0063), so it has no page here: it is added in Operations, Basic, Supplier.
+    /// measure) and the certificates an RFQ line can ask a supplier for (docs/adr/0065), which belong to the company and not to a branch. A manufacturer is a supplier of the Manufacturer category (docs/adr/0063), so it has no page here: it is added in Operations, Basic, Supplier.
     /// Activity, Report and Settings have no menus yet.
     /// </summary>
     public static PermissionManifest Procurement { get; } = new(Node.Module("procurement", "Procurement",
@@ -585,7 +625,9 @@ public static class PermissionManifests
             Node.Menu("product-groups", "Item Group",
                 Node.Page("product-group", "Item Group", PermissionActions.Records).Route("/procurement/product-groups")).Icon("folder-tree"),
             Node.Menu("units-of-measure", "Unit of Measure",
-                Node.Page("unit-of-measure", "Unit of Measure", PermissionActions.Records).Route("/procurement/units-of-measure")).Icon("ruler")).Icon("layers"),
+                Node.Page("unit-of-measure", "Unit of Measure", PermissionActions.Records).Route("/procurement/units-of-measure")).Icon("ruler"),
+            Node.Menu("product-certificates", "Product Certificate",
+                Node.Page("product-certificate", "Product Certificate", PermissionActions.Records).Route("/procurement/product-certificates")).Icon("shield-check")).Icon("layers"),
         Node.Section("activity", "Activity").Icon("clock"),
         Node.Section("report", "Report").Icon("table"),
         Node.Section("settings", "Settings").Icon("wrench")).Icon("shopping-cart"));

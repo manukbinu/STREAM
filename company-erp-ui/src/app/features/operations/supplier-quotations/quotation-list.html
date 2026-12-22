@@ -1,0 +1,116 @@
+@if (hasCompany()) {
+  <erp-list-page heading="Supplier quotations" description="What suppliers answer to your RFQs, with every revision that was asked for.">
+    <erp-export-menu
+      erpListActions
+      [url]="address"
+      subject="supplier quotations"
+      fileName="Supplier quotations"
+      [params]="query.params"
+      [printPermission]="permissions.print"
+      [exportPermission]="permissions.export"
+    />
+    <erp-add-button erpListActions label="Add quotation" [permission]="permissions.create" (action)="records.create()" />
+
+    <erp-filter-bar
+      erpListFilters
+      label="Filter supplier quotations"
+      searchLabel="Search supplier quotations"
+      searchPlaceholder="Quotation, RFQ, supplier or the supplier's own number"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+      <erp-lookup class="chooser" ariaLabel="RFQ" icon="scroll-text" placeholder="Any RFQ" size="sm" [reserve]="false" [search]="findRfqs" [resolve]="rfqById" [value]="rfqId()" (valueChange)="filterBy('rfqId', $event)" />
+      <erp-lookup
+        class="chooser"
+        ariaLabel="Supplier"
+        icon="truck"
+        placeholder="Any supplier"
+        size="sm"
+        [reserve]="false"
+        [search]="findSuppliers"
+        [resolve]="supplierById"
+        [value]="supplierId()"
+        (valueChange)="filterBy('supplierId', $event)"
+      />
+    </erp-filter-bar>
+
+    <erp-data-table
+      label="Supplier quotations"
+      [rows]="list.rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="list.loading()"
+      [error]="list.error()?.message"
+      [sort]="query.sort()"
+      (sortChange)="query.setSort($event)"
+      (retry)="list.reload()"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No quotation matches' : 'No supplier quotations yet'"
+      [emptyDescription]="
+        query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : emptyText('One is made when a supplier answers an RFQ by mail. You can also add one by hand.')
+      "
+    >
+      <erp-column id="number" header="Quotation" sortable primary width="fit">
+        <ng-template erpCell let-row>
+          <erp-record-link [view]="row.id">{{ row.number }}</erp-record-link>
+          <span class="note">{{ versionName(row.latestRevision) }}</span>
+        </ng-template>
+      </erp-column>
+      <erp-column id="rfq" header="RFQ" sortable width="fit">
+        <ng-template erpCell let-row>{{ row.rfqNumber }}</ng-template>
+      </erp-column>
+      <!-- Not sortable: the server sorts by the numbers, the status and when it came, and not by the supplier or the total. -->
+      <erp-column id="supplier" header="Supplier">
+        <ng-template erpCell let-row><span class="supplier">{{ supplier(row) }}</span></ng-template>
+      </erp-column>
+      <erp-column id="receivedAt" header="Received" sortable hideBelow="md" width="fit">
+        <ng-template erpCell let-row>
+          @if (received(row); as came) {
+            <span class="figure">{{ came.day }}</span>
+            <span class="note">{{ came.time }}</span>
+          }
+        </ng-template>
+      </erp-column>
+      <erp-column id="total" header="Total" align="end">
+        <ng-template erpCell let-row>
+          @for (sum of totals(row.totals); track sum) {
+            <span class="figure">{{ sum }}</span>
+          }
+          @if (priced(row); as words) {
+            <span class="note">{{ words }}</span>
+          }
+        </ng-template>
+      </erp-column>
+      <erp-column id="status" header="Status" sortable width="fit">
+        <ng-template erpCell let-row><erp-status-badge [tone]="status(row).tone" [label]="status(row).label" /></ng-template>
+      </erp-column>
+      <erp-column id="createdBy" header="Created by" hideBelow="xl">
+        <ng-template erpCell let-row>{{ row.createdByName ?? 'From a mail' }}</ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.number" (action)="act($event, row)" /></ng-template>
+      </erp-column>
+
+      <erp-add-button erpTableEmpty label="Add quotation" [permission]="permissions.create" (action)="records.create()" />
+    </erp-data-table>
+
+    <erp-paginator
+      erpListFooter
+      label="Supplier quotations"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  </erp-list-page>
+} @else {
+  <erp-list-page heading="Supplier quotations" description="What suppliers answer to your RFQs.">
+    <erp-empty-state icon="inbox" heading="Choose a company first" description="Supplier quotations belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  </erp-list-page>
+}

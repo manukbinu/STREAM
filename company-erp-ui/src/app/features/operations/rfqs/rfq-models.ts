@@ -1,5 +1,6 @@
 import type { MadeItem, NewItemRequest } from '@erp/core';
 import type { StatusTone } from '@erp/ui';
+import type { NamedSupplier } from '../record-parts/supplier-name';
 import type { RfqBid } from './rfq-bid-models';
 
 /** Where an RFQ stands, as the API writes it. */
@@ -65,21 +66,15 @@ export interface RfqSummary {
  */
 export type SupplyBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'sub_group' | 'main_group';
 
-/** A supplier, by its ID and nothing else: whoever works with RFQs sees a supplier only so, never by its name, e-mail or phone. */
-export interface SupplierId {
-  readonly id: number;
-  readonly code: string;
-}
-
 /** Who an enquiry for an item goes to, and where they were found. `basis` is null when nobody was. */
 export interface SupplierResolution {
   readonly basis: SupplyBasis | null;
-  readonly suppliers: readonly SupplierId[];
+  readonly suppliers: readonly NamedSupplier[];
   /** Which of `suppliers` are the item's own manufacturers (they are asked beside the suppliers the item names), by id. The screens do not use it. */
   readonly manufacturerSupplierIds?: readonly number[];
 }
 
-/** What is said of where the suppliers were found, as a short phrase that goes after a dash: "Asked of: SED-S001 — through the item's manufacturer". */
+/** What is said of where the suppliers were found, as a short phrase that goes after a dash: "Asked of: SED-S001 · Example Supplies LLC — through the item's manufacturer". */
 export const BASIS_WORDS: Readonly<Record<SupplyBasis, string>> = {
   item: 'named on the item',
   manufacturer: "through the item's manufacturer",
@@ -88,7 +83,7 @@ export const BASIS_WORDS: Readonly<Record<SupplyBasis, string>> = {
   main_group: "through the item's main group",
 };
 
-/** The same as a title for the suppliers of a line: what a tooltip and a screen reader say of the IDs beside it. */
+/** The same as a title for the suppliers of a line: what a tooltip and a screen reader say of the suppliers beside it. */
 export const BASIS_TITLES: Readonly<Record<SupplyBasis, string>> = {
   item: 'Suppliers named on the item',
   manufacturer: "Suppliers found through the item's manufacturer",
@@ -97,15 +92,33 @@ export const BASIS_TITLES: Readonly<Record<SupplyBasis, string>> = {
   main_group: "Suppliers found through the item's main group",
 };
 
-/** The suppliers as they are kept and shown: by ID and nothing else, whatever more the answer carries. */
-export function idsOnly(found: SupplierResolution): SupplierResolution {
-  return { basis: found.basis, suppliers: found.suppliers.map(({ id, code }) => ({ id, code })) };
+/** The suppliers as they are kept and shown: by ID and name and nothing else, whatever more the answer carries. */
+export function namesOnly(found: SupplierResolution): SupplierResolution {
+  return { basis: found.basis, suppliers: found.suppliers.map(({ id, code, name }) => ({ id, code, name })) };
 }
 
 /** One more detail of a line: a label and its value (a tag number, a drawing number). */
 export interface LineDetail {
   readonly label: string;
   readonly value: string;
+}
+
+/** A product certificate a line asks for, as the screens name it (docs/adr/0065). */
+export interface LineCertificate {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+}
+
+/** A certificate the line's window can offer, with what it certifies. */
+export interface CertificateChoice extends LineCertificate {
+  readonly description: string | null;
+}
+
+/** What the certificates on offer are asked for: an item, the group an item about to be made will have, or neither (every one). */
+export interface CertificateScope {
+  readonly itemId?: number;
+  readonly productGroupId?: number;
 }
 
 /** One line of an RFQ as the API sends it. */
@@ -129,8 +142,10 @@ export interface RfqLineDetail {
   readonly manufacturerName: string | null;
   readonly partNumber: string | null;
   readonly details: readonly LineDetail[];
-  /** The suppliers asked about the line's item, by their IDs. Null when the line has no item. */
+  /** The suppliers asked about the line's item, by their IDs and names. Null when the line has no item. */
   readonly suppliers: SupplierResolution | null;
+  /** The certificates the supplier is asked for with this line. */
+  readonly certificates: readonly LineCertificate[];
   /** Only for a line that has no item: the company's manufacturer (a supplier of the Manufacturer category) that goes by the name the line gives (its own name or another name of it); null when none does. */
   readonly manufacturerId?: number | null;
 }
@@ -401,7 +416,9 @@ export interface RfqLineRow {
   readonly manufacturerName: string | null;
   readonly partNumber: string | null;
   readonly details: readonly LineDetail[];
-  /** Who an enquiry for the item goes to, by ID. Null when the line has no item, or when it could not be worked out. */
+  /** The certificates the supplier is asked for with this line, by code. */
+  readonly certificates: readonly LineCertificate[];
+  /** Who an enquiry for the item goes to, by ID and name. Null when the line has no item, or when it could not be worked out. */
   readonly suppliers: SupplierResolution | null;
 }
 
@@ -424,8 +441,9 @@ export function lineRowOf(line: RfqLineDetail): RfqLineRow {
     manufacturerName: line.manufacturerName,
     partNumber: line.partNumber,
     details: (line.details ?? []).map(({ label, value }) => ({ label, value })),
-    // A supplier is only ever its ID: whatever else the answer carries is dropped here, so that nothing downstream can show it.
-    suppliers: line.suppliers ? idsOnly(line.suppliers) : null,
+    certificates: (line.certificates ?? []).map(({ id, code, name }) => ({ id, code, name })),
+    // A supplier is only ever its ID and name: whatever else the answer carries is dropped here, so that nothing downstream can show it.
+    suppliers: line.suppliers ? namesOnly(line.suppliers) : null,
   };
 }
 
@@ -444,6 +462,8 @@ export interface RfqLineInput {
   readonly manufacturerName: string | null;
   readonly partNumber: string | null;
   readonly details: readonly LineDetail[];
+  /** Left out, the server keeps what the line asks for; the form always sends the whole list. */
+  readonly certificateIds?: readonly number[];
 }
 
 /** What a row sends: only what the server takes. The item's ID and name, the unit's code and the suppliers are for the screen. */
@@ -462,6 +482,7 @@ export function lineInputOf(row: RfqLineRow): RfqLineInput {
     manufacturerName: row.manufacturerName,
     partNumber: row.partNumber,
     details: row.details.map(({ label, value }) => ({ label, value })),
+    certificateIds: row.certificates.map((certificate) => certificate.id),
   };
 }
 

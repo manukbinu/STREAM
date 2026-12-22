@@ -5,6 +5,7 @@ using CompanyERP.Administration.Application.Financial;
 using CompanyERP.Administration.Application.Operations;
 using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Application.WorkingContexts;
+using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Procurement;
 using CompanyERP.Common.Application.Messaging;
 using CompanyERP.Contracts.Security;
@@ -19,10 +20,13 @@ namespace CompanyERP.Administration.Application.Exports;
 public static class ExportLists
 {
     public const string UnitsOfMeasure = "units-of-measure";
+
+    public const string ProductCertificates = "product-certificates";
     public const string ProductGroups = "product-groups";
     public const string Items = "items";
     public const string Rfqs = "rfqs";
     public const string Suppliers = "suppliers";
+    public const string SupplierQuotations = "supplier-quotations";
 }
 
 /// <summary>What a list was filtered by, exactly as its screen sent it: the page is ignored (everything is taken), the sort and the search are kept.</summary>
@@ -35,12 +39,14 @@ public sealed record ListExportFilters(
     string? Level = null,
     long? MainGroupId = null,
     string? CountryCode = null,
-    long? SupplierCategoryId = null);
+    long? SupplierCategoryId = null,
+    long? RfqId = null,
+    long? SupplierId = null);
 
 /// <summary>Every row of a list, as the list itself would show them (same query, same filters, same rights over branches), as a file: <c>xlsx</c> or <c>pdf</c>; or, to print, the PDF shown in the browser.</summary>
 public sealed record ExportListQuery(string List, ListExportFilters Filters, string? Format, bool Inline) : IRequest<RecordFileContent>;
 
-/// <summary>One RFQ, with its lines, as a document: <c>xlsx</c> or <c>pdf</c>; or, to print, the PDF shown in the browser. Suppliers appear by their IDs.</summary>
+/// <summary>One RFQ, with its lines, as a document: <c>xlsx</c> or <c>pdf</c>; or, to print, the PDF shown in the browser. Suppliers appear by their IDs and names.</summary>
 public sealed record ExportRfqQuery(long Id, string? Format, bool Inline) : IRequest<RecordFileContent>;
 
 internal static class ExportErrors
@@ -90,6 +96,17 @@ internal static class ExportText
         _ => "Draft",
     };
 
+    public static string QuotationStatus(string wire, bool isDeleted) => isDeleted ? "Deleted" : wire switch
+    {
+        "checked" => "Checked",
+        "revision_asked" => "Revision asked",
+        "supplier_to_choose" => "Supplier to choose",
+        _ => "New",
+    };
+
+    /// <summary>An amount as the screen writes it: with a comma for every thousand, and as many decimals as it has, at least two.</summary>
+    public static string Amount(decimal value) => value.ToString("#,##0.00##", CultureInfo.InvariantCulture);
+
     public static IReadOnlyList<string> Cells(params string?[] cells) => [.. cells.Select(cell => cell ?? string.Empty)];
 }
 
@@ -107,6 +124,42 @@ internal sealed class UnitsExportSource(IHandler<ListUnitsOfMeasureQuery, PagedR
         return result.IsFailure
             ? result.Error
             : new ExportPage(result.Value.TotalCount, [.. result.Value.Items.Select(unit => ExportText.Cells(unit.Code, unit.Name, string.Join(", ", unit.Aliases), ExportText.Status(unit.IsActive, unit.IsDeleted)))]);
+    }
+}
+
+internal sealed class ProductCertificatesExportSource(IHandler<ListProductCertificatesQuery, PagedResult<ProductCertificateDetail>> list) : IListExportSource
+{
+    public string List => ExportLists.ProductCertificates;
+
+    public string Title => "Product certificates";
+
+    public IReadOnlyList<TableColumn> Columns { get; } = [new("Code", 1), new("Name", 2), new("Description", 3), new("Main groups", 1.5), new("Sub groups", 1.5), new("Status", 1)];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListProductCertificatesQuery(page, filters.Status), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(
+                result.Value.TotalCount,
+                [.. result.Value.Items.Select(certificate => ExportText.Cells(
+                    certificate.Code,
+                    certificate.Name,
+                    certificate.Description,
+                    certificate.MainGroups.Count == 0 && certificate.SubGroups.Count == 0 ? "Every product" : Named(certificate.MainGroups),
+                    Named(certificate.SubGroups),
+                    ExportText.Status(certificate.IsActive, certificate.IsDeleted)))]);
+    }
+
+    /// <summary>
+    /// Groups as a row of the list on screen shows them: the first few by name, then how many more. A certificate can be for hundreds of groups, and a row taller than a page could not be
+    /// printed at all.
+    /// </summary>
+    private static string Named(IReadOnlyList<ProductGroupReference> groups)
+    {
+        const int Shown = 2;
+        var names = groups.Select(group => $"{group.Number} — {group.Description}");
+        return groups.Count <= Shown + 1 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(Shown))} +{groups.Count - Shown} more";
     }
 }
 
@@ -233,6 +286,41 @@ internal sealed class SuppliersExportSource(IHandler<ListSuppliersQuery, PagedRe
     }
 }
 
+/// <summary>The supplier quotations, each supplier by its ID and name (docs/adr/0068). A total says how many of the items have no price, because it is then not the whole.</summary>
+internal sealed class SupplierQuotationsExportSource(IHandler<ListSupplierQuotationsQuery, PagedResult<SupplierQuotationSummary>> list) : IListExportSource
+{
+    public string List => ExportLists.SupplierQuotations;
+
+    public string Title => "Supplier quotations";
+
+    public IReadOnlyList<TableColumn> Columns { get; } =
+    [
+        new("Quotation", 1.2), new("RFQ", 1.2), new("Supplier", 2.4), new("Version", 0.9), new("Received", 1), new("Items", 0.6, IsNumber: true), new("With a price", 0.8, IsNumber: true),
+        new("Total", 1.8), new("Status", 1.1), new("Created by", 1.3), new("Branch", 1.2),
+    ];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListSupplierQuotationsQuery(page, filters.Status, filters.RfqId, filters.SupplierId), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(
+                result.Value.TotalCount,
+                [.. result.Value.Items.Select(quotation => ExportText.Cells(
+                    quotation.Number,
+                    quotation.RfqNumber,
+                    quotation.SupplierId is null ? "To be chosen" : ManufacturerLabel.Of(quotation.SupplierCode ?? string.Empty, quotation.SupplierName ?? string.Empty),
+                    SupplierQuotationRevision.NameOf(quotation.LatestRevision),
+                    quotation.ReceivedAt is { } received ? ExportText.Date(received) : null,
+                    quotation.ItemCount.ToString(CultureInfo.InvariantCulture),
+                    quotation.PricedCount.ToString(CultureInfo.InvariantCulture),
+                    string.Join("; ", quotation.Totals.Select(total => $"{ExportText.Amount(total.Amount)} {total.Currency}".TrimEnd())),
+                    ExportText.QuotationStatus(quotation.Status, quotation.IsDeleted),
+                    quotation.CreatedByName ?? "From a mail",
+                    quotation.BranchName))]);
+    }
+}
+
 /// <summary>What the printed page says about the working company and about who prepared it: the letterhead, the person, the day.</summary>
 internal sealed class ExportLetterhead(IAdministrationDb db, IOrgContext org, ICallerSecurity caller, TimeProvider time)
 {
@@ -327,7 +415,7 @@ internal sealed class ExportListHandler(
 
         if (!string.IsNullOrWhiteSpace(query.Filters.Status) && !string.Equals(query.Filters.Status, "all", StringComparison.OrdinalIgnoreCase))
         {
-            notes.Add($"Status: {query.Filters.Status.Trim()}");
+            notes.Add($"Status: {query.Filters.Status.Trim().Replace('_', ' ')}");
         }
 
         if (query.Filters.ProductGroupId is not null)
@@ -365,6 +453,16 @@ internal sealed class ExportListHandler(
             notes.Add("Filtered by main group");
         }
 
+        if (query.Filters.RfqId is not null)
+        {
+            notes.Add("Filtered by RFQ");
+        }
+
+        if (query.Filters.SupplierId is not null)
+        {
+            notes.Add("Filtered by supplier");
+        }
+
         notes.Add($"{rows.Count.ToString("N0", CultureInfo.InvariantCulture)} row{(rows.Count == 1 ? string.Empty : "s")}");
 
         var document = new TableDocument(source.Title, head.CompanyName, head.Lines, [], notes, source.Columns, rows, head.PreparedBy, head.PreparedOn);
@@ -372,13 +470,13 @@ internal sealed class ExportListHandler(
     }
 }
 
-/// <summary>One RFQ as a document: its head as facts, and its lines as the table, with the suppliers of each line by ID.</summary>
+/// <summary>One RFQ as a document: its head as facts, and its lines as the table, with the suppliers of each line by ID and name.</summary>
 internal sealed class ExportRfqHandler(IHandler<GetRfqQuery, RfqDetail> get, ITableDocumentWriter writer, ExportLetterhead letterhead) : IHandler<ExportRfqQuery, RecordFileContent>
 {
     private static readonly TableColumn[] Columns =
     [
         new("#", 0.4, IsNumber: true), new("Customer ref.", 0.9), new("Customer material no.", 1.3), new("Item ID", 1.1), new("Description", 2.4), new("Specification", 2.6),
-        new("Manufacturer", 1.4), new("Part number", 1.3), new("Quantity", 0.8, IsNumber: true), new("Unit", 0.6), new("Needed by", 1), new("Suppliers (IDs)", 1.6),
+        new("Manufacturer", 1.4), new("Part number", 1.3), new("Quantity", 0.8, IsNumber: true), new("Unit", 0.6), new("Needed by", 1), new("Suppliers", 2.2),
     ];
 
     public async Task<Result<RecordFileContent>> HandleAsync(ExportRfqQuery query, CancellationToken cancellationToken)
@@ -437,7 +535,7 @@ internal sealed class ExportRfqHandler(IHandler<GetRfqQuery, RfqDetail> get, ITa
             ExportText.Number(line.Quantity),
             line.UnitCode,
             ExportText.Date(line.RequiredDate),
-            line.Suppliers is { Suppliers.Count: > 0 } supply ? string.Join(", ", supply.Suppliers.Select(supplier => supplier.Code)) : string.Empty)).ToList();
+            line.Suppliers is { Suppliers.Count: > 0 } supply ? string.Join("; ", supply.Suppliers.Select(supplier => supplier.Label)) : string.Empty)).ToList();
 
         var document = new TableDocument($"RFQ {rfq.Number}", head.CompanyName, head.Lines, facts, [$"{rows.Count.ToString("N0", CultureInfo.InvariantCulture)} line{(rows.Count == 1 ? string.Empty : "s")}"], Columns, rows, head.PreparedBy, head.PreparedOn);
         return ExportFiles.Make(writer, document, format, $"{rfq.Number}");

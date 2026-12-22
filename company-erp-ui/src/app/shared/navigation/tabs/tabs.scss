@@ -220,6 +220,12 @@
   pointer-events: none;
 }
 
+// As tall as the panel that is shown: the others take no height. They keep their width, so that what measures itself in them is right when it comes back.
+.panels[data-height='shown'] > .panel:not([data-selected]) {
+  height: 0;
+  overflow: hidden;
+}
+
 @media (forced-colors: active) {
   .tab[aria-selected='true']::after {
     background: highlight;

@@ -32,6 +32,7 @@ public sealed class PlatformFixture : IAsyncLifetime
             {
                 services.AddSingleton<IEmailTransport>(Email);
                 services.AddSingleton<IMailDelivery>(Delivery);
+                services.AddSingleton<IMailboxReader>(Mailbox);
             },
         };
 
@@ -55,6 +56,9 @@ public sealed class PlatformFixture : IAsyncLifetime
 
                 // The worker that has the AI reader read a file looks for one a second, so that a test need not wait.
                 ["RfqAi:PollSeconds"] = "1",
+
+                // The worker that reads what suppliers answer rests for the whole run: a test has the mailbox read when it is ready for it, as a person does with Check now.
+                ["SupplierReplies:PollSeconds"] = "86400",
             },
             ConfigureTestHost = services =>
             {
@@ -82,6 +86,9 @@ public sealed class PlatformFixture : IAsyncLifetime
 
     /// <summary>What Identity would have handed to a mail service when sending as a person (an enquiry to a supplier, a test email from their own settings).</summary>
     public CapturedDelivery Delivery { get; } = new();
+
+    /// <summary>The organization's mailbox, where suppliers answer. It is empty until a test puts mails into it.</summary>
+    public FakeMailbox Mailbox { get; } = new();
 
     /// <summary>The people who exist only in the tests of the Administration service, with the permissions and scope a test gives them.</summary>
     public AdministrationPeople People { get; } = new();

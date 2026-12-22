@@ -99,6 +99,8 @@ internal static class ProductGroupSupport
 
     public static readonly Error UsedByItems = Error.Conflict("product_group.used_by_items", "Items or suppliers are listed under this group. Make it inactive instead of deleting it.");
 
+    public static readonly Error UsedByCertificates = Error.Conflict("product_group.used_by_certificates", "Product certificates are for this group. Take the group off them first, or make it inactive instead of deleting it.");
+
     public static readonly Error ParentDeleted = Error.Conflict("product_group.parent_deleted", "The group this one sat under was deleted. Bring that back first.");
 
     public static Error NumberTaken() => CommonErrors.ConflictOnField("product_group.number_taken", "number", "Another product group already has this number.");
@@ -437,6 +439,12 @@ internal sealed class DeleteProductGroupHandler(IAdministrationDb db) : IHandler
                     || await db.SupplierProductGroups.AnyAsync(link => link.ProductGroupId == id, cancellationToken))
                 {
                     return ProductGroupSupport.UsedByItems;
+                }
+
+                // A certificate that lost its only group would be offered for every product, so a group that certificates are for stays (docs/adr/0065).
+                if (await db.ProductCertificateGroups.AnyAsync(link => link.ProductGroupId == id && db.ProductCertificates.Any(certificate => certificate.Id == link.CertificateId), cancellationToken))
+                {
+                    return ProductGroupSupport.UsedByCertificates;
                 }
 
                 db.ProductGroups.Remove(group);

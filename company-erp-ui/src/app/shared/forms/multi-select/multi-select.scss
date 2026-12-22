@@ -216,7 +216,7 @@
   visibility: hidden;
 }
 
-// Read-only: the chips alone, as many lines as it takes.
+// Read-only: the chips alone, as many lines as it takes. A record with very many shows the first of them and a button for the rest.
 .chips[data-readonly] {
   flex-wrap: wrap;
   overflow: visible;
@@ -226,4 +226,8 @@
 
 .chips[data-readonly] .chip {
   max-width: 100%;
+}
+
+.fold {
+  display: flex;
 }

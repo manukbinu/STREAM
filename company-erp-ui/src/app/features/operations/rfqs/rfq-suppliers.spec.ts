@@ -1,43 +1,22 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ApiError, FileDownloads, MailAccountApi, type MailAccount } from '@erp/core';
+import { ApiError, FileDownloads } from '@erp/core';
 import { ConfirmService, NotificationService } from '@erp/ui';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
-import { enquiryLine, enquiryPlan, enquirySupplier } from '../../../../testing/rfq';
+import { CAME_BACK, enquiryLine, enquiryPlan, enquirySender, enquirySupplier } from '../../../../testing/rfq';
 import type { RfqEnquiryPlan } from './rfq-enquiry-models';
-import { RfqSuppliers, joinCodes } from './rfq-suppliers';
+import { RfqSuppliers } from './rfq-suppliers';
 import { RfqsApi } from './rfqs-api';
 
 const RFQ = { id: 7, number: 'RFQ-26-00001' };
 const SEND_OK = { status: 'sent', canBeSent: false, sentAt: '2026-12-13T09:41:00+00:00', sentByName: 'Ada Lovelace' } as const;
 
-const mailAccount = (overrides: Partial<MailAccount> = {}): MailAccount => ({
-  mode: 'smtp',
-  organizationMode: 'smtp',
-  address: 'ada@example.test',
-  senderName: 'Ada Lovelace',
-  username: null,
-  ownServer: false,
-  host: null,
-  port: 587,
-  useTls: true,
-  hasPassword: true,
-  needsPassword: true,
-  needsConfirmation: false,
-  isConfirmed: false,
-  canSend: true,
-  problem: null,
-  codeSentAt: null,
-  codeExpiresAt: null,
-  suggestedAddress: 'ada@example.test',
-  suggestedName: 'Ada Lovelace',
-  version: 2,
-  ...overrides,
-});
+/** How the suppliers of the plan are called on screen, by their IDs. */
+const NAMES: Readonly<Record<string, string>> = { 'SED-S003': 'SED-S003 · Example Supplies LLC', 'SED-S008': 'SED-S008 · Sample Trading FZE' };
 
 const refusal = (status: number, code: string, message = 'The server says so.', errors: Record<string, string[]> = {}) => throwError(() => new ApiError(status, code, message, errors));
 
@@ -56,7 +35,7 @@ describe('RfqSuppliers', () => {
   const enquiryPlanCall = vi.fn<RfqsApi['enquiryPlan']>();
   const saveEnquiryPlan = vi.fn<RfqsApi['saveEnquiryPlan']>();
   const sendEnquiry = vi.fn<RfqsApi['sendEnquiry']>();
-  const mailGet = vi.fn<MailAccountApi['get']>();
+  const senderCall = vi.fn<RfqsApi['enquirySender']>();
   const download = vi.fn<FileDownloads['download']>();
   const ask = vi.fn<ConfirmService['ask']>();
 
@@ -64,7 +43,7 @@ describe('RfqSuppliers', () => {
     enquiryPlanCall.mockReset().mockReturnValue(of(enquiryPlan()));
     saveEnquiryPlan.mockReset().mockImplementation((_id, input) => of(enquiryPlan({ subject: input.subject, body: input.body, replyBy: input.replyBy, version: input.version + 1 })));
     sendEnquiry.mockReset();
-    mailGet.mockReset().mockReturnValue(of(mailAccount()));
+    senderCall.mockReset().mockReturnValue(of(enquirySender()));
     download.mockReset().mockResolvedValue('RFQ-26-00001 enquiry SED-S003.pdf');
     ask.mockReset().mockResolvedValue(true);
     TestBed.configureTestingModule({
@@ -72,9 +51,14 @@ describe('RfqSuppliers', () => {
         provideRouter([]),
         {
           provide: RfqsApi,
-          useValue: { enquiryPlan: enquiryPlanCall, saveEnquiryPlan, sendEnquiry, enquirySheetUrl: (rfq: number, enquiry: number) => `/api/v1/operations/rfqs/${rfq}/enquiries/${enquiry}/sheet` },
+          useValue: {
+            enquiryPlan: enquiryPlanCall,
+            enquirySender: senderCall,
+            saveEnquiryPlan,
+            sendEnquiry,
+            enquirySheetUrl: (rfq: number, enquiry: number) => `/api/v1/operations/rfqs/${rfq}/enquiries/${enquiry}/sheet`,
+          },
         },
-        { provide: MailAccountApi, useValue: { get: mailGet } },
         { provide: FileDownloads, useValue: { download } },
         { provide: ConfirmService, useValue: { ask } },
       ],
@@ -119,7 +103,7 @@ describe('RfqSuppliers', () => {
     it('does not ask the server for anything until the tab is the one that is shown, and asks once when it is', async () => {
       const { fixture, host } = await open(false);
       expect(enquiryPlanCall).not.toHaveBeenCalled();
-      expect(mailGet).not.toHaveBeenCalled();
+      expect(senderCall).not.toHaveBeenCalled();
 
       host.active.set(true);
       fixture.detectChanges();
@@ -131,7 +115,7 @@ describe('RfqSuppliers', () => {
       await settle();
 
       expect(enquiryPlanCall).toHaveBeenCalledExactlyOnceWith(7);
-      expect(mailGet).toHaveBeenCalledTimes(1);
+      expect(senderCall).toHaveBeenCalledTimes(1);
     });
 
     it('says why it could not, and asks again', async () => {
@@ -142,7 +126,7 @@ describe('RfqSuppliers', () => {
       expect(textOf(element)).toContain('Something went wrong on our side.');
 
       await press(element, 'Try again');
-      expect(codes(element)).toEqual(['SED-S003', 'SED-S008']);
+      expect(codes(element)).toEqual(['SED-S003 · Example Supplies LLC', 'SED-S008 · Sample Trading FZE']);
     });
 
     it('says the suppliers cannot be asked yet when the RFQ is not open for enquiries', async () => {
@@ -154,41 +138,40 @@ describe('RfqSuppliers', () => {
     });
   });
 
-  describe('the person\'s own mail', () => {
-    it('says the enquiries go from their own address, as them', async () => {
+  describe('the company\'s mailbox', () => {
+    it('is named as where the emails go out from, whoever sends them', async () => {
       const { element } = await open();
 
-      expect(alerts(element)[0]).toContain('Email from you');
-      expect(alerts(element)[0]).toContain('Enquiries are sent from ada@example.test, as you.');
+      expect(alerts(element)[0]).toBe("Emails go out from quotes@example.test, the company's mailbox. What suppliers answer comes back there.");
     });
 
-    it('says why mail cannot be sent, with the way to the mail configuration, and keeps Send waiting', async () => {
-      mailGet.mockReturnValue(of(mailAccount({ canSend: false, problem: 'Enter the password of your mailbox in Settings, Mail.' })));
+    it('says why nothing can be sent, in the server\'s words, and keeps Send waiting', async () => {
+      senderCall.mockReturnValue(of(enquirySender({ address: null, name: null, canSend: false, problem: 'The system has no mail service set up. Ask an administrator to set it up.' })));
       const { element } = await open();
 
-      expect(alerts(element)[0]).toContain('Enter the password of your mailbox in Settings, Mail.');
-      expect(element.querySelector('a[href="/operations/mail-configuration"]')).not.toBeNull();
-      expect(textOf(element)).toContain('Mail cannot be sent as you yet.');
+      expect(alerts(element)[0]).toContain('Nothing can be sent yet');
+      expect(alerts(element)[0]).toContain('The system has no mail service set up. Ask an administrator to set it up.');
+      expect(textOf(element)).toContain('Nothing can be sent yet. Why is said at the top.');
       expect(buttonByName(element, 'Send to all that are ready (2)').getAttribute('aria-disabled') === 'true' || buttonByName(element, 'Send to all that are ready (2)').disabled).toBe(true);
     });
 
-    it('offers no link where the administrator has set nothing up', async () => {
-      mailGet.mockReturnValue(of(mailAccount({ mode: 'none', canSend: false, needsPassword: false, problem: 'The system has no mail service set up.' })));
+    it('sends nobody to a mail page of their own: enquiries no longer go through it', async () => {
+      senderCall.mockReturnValue(of(enquirySender({ canSend: false, problem: null })));
       const { element } = await open();
 
-      expect(alerts(element)[0]).toContain('The system has no mail service set up.');
-      expect(element.querySelector('a[href="/operations/mail-configuration"]')).toBeNull();
+      expect(alerts(element)[0]).toContain('The mailbox enquiries go out from is not set up.');
+      expect(element.querySelector('a[href*="mail"]')).toBeNull();
     });
 
     it('says when it could not be looked at, asks again, and does not stop anything meanwhile', async () => {
-      mailGet.mockReturnValueOnce(refusal(500, 'internal_error', 'The server is busy.'));
+      senderCall.mockReturnValueOnce(refusal(500, 'internal_error', 'The server is busy.'));
       const { element } = await open();
 
-      expect(alerts(element)[0]).toContain('Your mail could not be looked at: The server is busy.');
-      expect(buttonByName(element, 'Send to supplier SED-S003').disabled).toBe(false);
+      expect(alerts(element)[0]).toContain('The mailbox enquiries go out from could not be looked at: The server is busy.');
+      expect(buttonByName(element, 'Send to supplier SED-S003 · Example Supplies LLC').disabled).toBe(false);
 
       await press(element, 'Try again');
-      expect(alerts(element)[0]).toContain('Enquiries are sent from ada@example.test, as you.');
+      expect(alerts(element)[0]).toContain('Emails go out from quotes@example.test');
     });
   });
 
@@ -200,7 +183,7 @@ describe('RfqSuppliers', () => {
       expect((fieldByLabel(element, 'Message') as HTMLTextAreaElement).value).toBe('Please quote for the items in the attached sheet.');
       expect((fieldByLabel(element, 'Reply by') as HTMLInputElement).value).toBe('2027-01-15');
       expect(textOf(element)).toContain('It must contain the RFQ number, RFQ-26-00001, so that the replies can be found.');
-      expect(codes(element)).toEqual(['SED-S003', 'SED-S008']);
+      expect(codes(element)).toEqual(['SED-S003 · Example Supplies LLC', 'SED-S008 · Sample Trading FZE']);
       expect(textOf(element)).toContain('Lines nobody can be asked about');
       expect(textOf(element)).toContain('Gasket 40 mm');
       expect(textOf(element)).toContain('Nobody supplies it');
@@ -230,7 +213,7 @@ describe('RfqSuppliers', () => {
       expect([...element.querySelectorAll('button')].map((button) => textOf(button))).not.toContain('Save');
       expect(textOf(element)).not.toContain('Send to all that are ready');
       expect([...element.querySelectorAll('button')].some((button) => (button.getAttribute('aria-label') ?? '').startsWith('Send to supplier'))).toBe(true);
-      expect(buttonByName(element, 'Send to supplier SED-S003').disabled || buttonByName(element, 'Send to supplier SED-S003').getAttribute('aria-disabled') === 'true').toBe(true);
+      expect(buttonByName(element, 'Send to supplier SED-S003 · Example Supplies LLC').disabled || buttonByName(element, 'Send to supplier SED-S003 · Example Supplies LLC').getAttribute('aria-disabled') === 'true').toBe(true);
     });
   });
 
@@ -422,7 +405,7 @@ describe('RfqSuppliers', () => {
 
   describe('the sheet', () => {
     const preview = async (element: HTMLElement, code: string, format: 'Excel' | 'PDF') => {
-      buttonByName(element, `Preview the sheet of ${code}`).click();
+      buttonByName(element, `Preview the sheet of ${NAMES[code]}`).click();
       await settle();
       ([...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container [role="menuitem"]')].find((item) => textOf(item).startsWith(format)) as HTMLButtonElement).click();
       await settle();
@@ -492,12 +475,12 @@ describe('RfqSuppliers', () => {
 
   describe('sending one', () => {
     const sendTo = async (element: HTMLElement, code: string) => {
-      buttonByName(element, `Send to supplier ${code}`).click();
+      buttonByName(element, `Send to supplier ${NAMES[code]}`).click();
       await settle();
     };
     const sentPlan = (version = 7) => enquiryPlan({ rfqStatus: 'sent', suppliers: [enquirySupplier(3, SEND_OK), enquirySupplier(8)], version });
 
-    it('asks first, naming the RFQ, the supplier by its ID and the address it goes from, and sends nothing when the person says not yet', async () => {
+    it('asks first, naming the RFQ, the supplier by its ID and name and the address it goes from, and sends nothing when the person says not yet', async () => {
       ask.mockResolvedValue(false);
       const { element } = await open();
 
@@ -506,21 +489,31 @@ describe('RfqSuppliers', () => {
       expect(ask).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'Send this enquiry?',
-          message: 'The enquiry for RFQ-26-00001 will be emailed to supplier SED-S003, from ada@example.test, as you. It goes at once and cannot be called back.',
+          message: 'The enquiry for RFQ-26-00001 will be emailed to supplier SED-S003 · Example Supplies LLC, from quotes@example.test. It goes at once and cannot be called back.',
           confirmLabel: 'Send',
         }),
       );
       expect(sendEnquiry).not.toHaveBeenCalled();
     });
 
-    it('sends it as the person, says so, shows the new standing and tells the window', async () => {
+    it('leaves the address out of the question when it is not known', async () => {
+      senderCall.mockReturnValue(refusal(500, 'internal_error', 'The server is busy.'));
+      ask.mockResolvedValue(false);
+      const { element } = await open();
+
+      await sendTo(element, 'SED-S003');
+
+      expect(ask.mock.calls[0][0].message).toBe('The enquiry for RFQ-26-00001 will be emailed to supplier SED-S003 · Example Supplies LLC. It goes at once and cannot be called back.');
+    });
+
+    it('sends it, says so, shows the new standing and tells the window', async () => {
       sendEnquiry.mockReturnValue(of(sentPlan()));
       const { element, host } = await open();
 
       await sendTo(element, 'SED-S003');
 
       expect(sendEnquiry).toHaveBeenCalledWith(7, 63, false);
-      expect(toasts()).toContain('The enquiry was sent to supplier SED-S003.');
+      expect(toasts()).toContain('The enquiry was sent to supplier SED-S003 · Example Supplies LLC.');
       expect(textOf(cards(element)[0])).toContain('Sent');
       expect(textOf(cards(element)[0])).toContain('by Ada Lovelace');
       expect(host.changed.at(-1)?.rfqStatus).toBe('sent');
@@ -558,7 +551,7 @@ describe('RfqSuppliers', () => {
 
       expect(ask).toHaveBeenCalledTimes(2);
       expect(ask.mock.calls[1][0]).toEqual(
-        expect.objectContaining({ title: 'The customer is named', message: 'The subject names the customer. Send the enquiry to supplier SED-S003 all the same?', confirmLabel: 'Send anyway' }),
+        expect.objectContaining({ title: 'The customer is named', message: 'The subject names the customer. Send the enquiry to supplier SED-S003 · Example Supplies LLC all the same?', confirmLabel: 'Send anyway' }),
       );
       expect(sendEnquiry).toHaveBeenCalledWith(7, 63, true);
     });
@@ -587,18 +580,33 @@ describe('RfqSuppliers', () => {
       expect(sendEnquiry.mock.calls.map((call) => call[2])).toEqual([false, true]);
     });
 
-    it('says the mail is not ready, in words, with the way to the mail configuration, on the card, and looks at the mail again', async () => {
-      sendEnquiry.mockReturnValue(refusal(422, 'mail.sender_not_configured', 'x'));
+    it('says that the mailbox cannot send, in the server\'s words, on the card, and looks at the mailbox again', async () => {
+      sendEnquiry.mockReturnValue(refusal(422, 'mail.not_configured', 'The system has no mail service set up. Ask an administrator to set it up.'));
       const { element } = await open();
-      mailGet.mockClear();
-      mailGet.mockReturnValue(of(mailAccount({ canSend: false, problem: 'Your mail address has not been confirmed yet.' })));
+      senderCall.mockClear();
+      senderCall.mockReturnValue(of(enquirySender({ canSend: false, problem: 'Sending is switched off.' })));
 
       await sendTo(element, 'SED-S003');
 
-      expect(textOf(cards(element)[0])).toContain('Your own mail is not ready.');
-      expect(cards(element)[0].querySelector('a[href="/operations/mail-configuration"]')).not.toBeNull();
-      expect(mailGet).toHaveBeenCalledTimes(1);
-      expect(alerts(element)[0]).toContain('Your mail address has not been confirmed yet.');
+      expect(textOf(cards(element)[0])).toContain('The system has no mail service set up. Ask an administrator to set it up.');
+      expect(senderCall).toHaveBeenCalledTimes(1);
+      expect(alerts(element)[0]).toContain('Sending is switched off.');
+    });
+
+    it('sends an enquiry that came back once more, as it was sent', async () => {
+      const back = enquirySupplier(3, { status: 'undelivered', sentAt: '2026-12-13T09:41:00+00:00', sentByName: 'Ada Lovelace', attempts: 1, lastError: CAME_BACK });
+      enquiryPlanCall.mockReturnValue(of(enquiryPlan({ rfqStatus: 'sent', suppliers: [back, enquirySupplier(8, SEND_OK)] })));
+      sendEnquiry.mockReturnValue(of(sentPlan()));
+      const { element } = await open();
+      expect(textOf(element)).toContain('1 of 2 sent. 1 could not be delivered.');
+      // Whoever sends the rest does not send it by the way: it would only come back again.
+      expect(textOf(element)).toContain('Send to all that are ready (0)');
+
+      buttonByName(element, 'Send again to supplier SED-S003 · Example Supplies LLC').click();
+      await settle();
+
+      expect(sendEnquiry).toHaveBeenCalledWith(7, 63, false);
+      expect(saveEnquiryPlan).not.toHaveBeenCalled();
     });
 
     it('says what the mail service said when the delivery failed, on the card', async () => {
@@ -608,7 +616,7 @@ describe('RfqSuppliers', () => {
       await sendTo(element, 'SED-S003');
 
       expect(textOf(cards(element)[0])).toContain('The email could not be sent. The mailbox is full.');
-      expect(cards(element)[0].querySelector('a[href="/operations/mail-configuration"]')).toBeNull();
+      expect(senderCall).toHaveBeenCalledTimes(1);
     });
 
     it('reads the suppliers again when the enquiry is being sent already', async () => {
@@ -621,11 +629,23 @@ describe('RfqSuppliers', () => {
       expect(enquiryPlanCall).toHaveBeenCalledTimes(2);
     });
 
+    it('says that nobody knows whether it went when the mail service does not answer, and shows it as on its way', async () => {
+      sendEnquiry.mockReturnValue(refusal(422, 'mail.no_answer', 'It is not known whether the email has gone. Try again in a few minutes.'));
+      const { element } = await open();
+      enquiryPlanCall.mockReturnValue(of(enquiryPlan({ rfqStatus: 'sent', suppliers: [enquirySupplier(3, { status: 'sending', attempts: 1 }), enquirySupplier(8)] })));
+
+      await sendTo(element, 'SED-S003');
+
+      expect(textOf(cards(element)[0])).toContain('It is not known whether the email has gone. Try again in a few minutes.');
+      expect(textOf(cards(element)[0].querySelector('erp-status-badge') as HTMLElement)).toBe('Sending');
+      expect(textOf(buttonByName(element, 'Send again to supplier SED-S003 · Example Supplies LLC'))).toBe('Send again');
+    });
+
     it('does nothing for a person who may not send', async () => {
       enquiryPlanCall.mockReturnValue(of(enquiryPlan({ canSend: false })));
       const { element } = await open();
 
-      buttonByName(element, 'Send to supplier SED-S003').click();
+      buttonByName(element, 'Send to supplier SED-S003 · Example Supplies LLC').click();
       await settle();
 
       expect(ask).not.toHaveBeenCalled();
@@ -644,12 +664,12 @@ describe('RfqSuppliers', () => {
       expect(ask).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'Send to all that are ready?',
-          message: 'The enquiry for RFQ-26-00001 will be emailed, one after another, to SED-S003 and SED-S008, from ada@example.test, as you. They go at once and cannot be called back.',
+          message: 'The enquiry for RFQ-26-00001 will be emailed, one after another, to SED-S003 · Example Supplies LLC and SED-S008 · Sample Trading FZE, from quotes@example.test. They go at once and cannot be called back.',
         }),
       );
       expect(sendEnquiry.mock.calls.map((call) => [call[1], call[2]])).toEqual([[63, false], [68, false]]);
       const rows = [...element.querySelectorAll('.bulk-row')].map((row) => textOf(row));
-      expect(rows).toEqual(['SED-S003 Sent Sent', 'SED-S008 Sent Sent']);
+      expect(rows).toEqual(['SED-S003 · Example Supplies LLC Sent Sent', 'SED-S008 · Sample Trading FZE Sent Sent']);
       expect(toasts()).toContain('2 of 2 enquiries sent.');
     });
 
@@ -692,8 +712,20 @@ describe('RfqSuppliers', () => {
       expect(rows[1]).toContain('Sent');
     });
 
-    it('stops when the person\'s own mail is not ready, because nothing would go, and says that the rest were not tried', async () => {
-      sendEnquiry.mockReturnValue(refusal(422, 'mail.sender_not_configured', 'x'));
+    it('does not call one failed that may have gone, and goes on to the next', async () => {
+      sendEnquiry
+        .mockReturnValueOnce(refusal(422, 'mail.no_answer', 'It is not known whether the email has gone.'))
+        .mockReturnValueOnce(of(enquiryPlan({ rfqStatus: 'sent', suppliers: [enquirySupplier(3, { status: 'sending' }), enquirySupplier(8, SEND_OK)] })));
+      const { element } = await open();
+
+      await press(element, 'Send to all that are ready (2)');
+
+      const rows = [...element.querySelectorAll('.bulk-row')].map((row) => textOf(row));
+      expect(rows).toEqual(['SED-S003 · Example Supplies LLC Not known yet It is not known whether the email has gone.', 'SED-S008 · Sample Trading FZE Sent Sent']);
+    });
+
+    it('stops when the mailbox cannot send, because nothing would go, and says that the rest were not tried', async () => {
+      sendEnquiry.mockReturnValue(refusal(422, 'mail.not_configured', 'The system has no mail service set up.'));
       const { element } = await open();
 
       await press(element, 'Send to all that are ready (2)');
@@ -701,7 +733,7 @@ describe('RfqSuppliers', () => {
       expect(sendEnquiry).toHaveBeenCalledTimes(1);
       const rows = [...element.querySelectorAll('.bulk-row')].map((row) => textOf(row));
       expect(rows[0]).toContain('Failed');
-      expect(rows[1]).toContain('Not tried: your mail is not ready.');
+      expect(rows[1]).toContain('Not tried: the company\'s mailbox cannot send now.');
     });
 
     it('saves what was changed first', async () => {
@@ -750,8 +782,8 @@ describe('RfqSuppliers', () => {
       const { element } = await open();
       await expectNoAxeViolations(element);
 
-      sendEnquiry.mockReturnValue(refusal(422, 'mail.sender_not_configured', 'x'));
-      await press(element, 'Send to supplier SED-S003');
+      sendEnquiry.mockReturnValue(refusal(422, 'mail.delivery_failed', 'The email could not be sent.'));
+      await press(element, 'Send to supplier SED-S003 · Example Supplies LLC');
       await expectNoAxeViolations(element);
 
       sendEnquiry.mockReturnValue(of(enquiryPlan({ rfqStatus: 'sent', suppliers: [enquirySupplier(3, SEND_OK), enquirySupplier(8, SEND_OK)] })));
@@ -766,20 +798,11 @@ describe('RfqSuppliers', () => {
       closed.fixture.destroy();
       document.body.innerHTML = '';
       TestBed.resetTestingModule();
-      TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: RfqsApi, useValue: { enquiryPlan: enquiryPlanCall } }, { provide: MailAccountApi, useValue: { get: mailGet } }] });
+      TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: RfqsApi, useValue: { enquiryPlan: enquiryPlanCall, enquirySender: senderCall } }] });
 
       enquiryPlanCall.mockReturnValue(throwError(() => new ApiError(500, 'internal_error', 'Something went wrong on our side.')));
       const failed = await open();
       await expectNoAxeViolations(failed.element);
     });
-  });
-});
-
-describe('joinCodes', () => {
-  it('says codes the way a person would', () => {
-    expect(joinCodes([])).toBe('');
-    expect(joinCodes(['S-1'])).toBe('S-1');
-    expect(joinCodes(['S-1', 'S-2'])).toBe('S-1 and S-2');
-    expect(joinCodes(['S-1', 'S-2', 'S-3'])).toBe('S-1, S-2 and S-3');
   });
 });

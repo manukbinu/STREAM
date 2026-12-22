@@ -44,7 +44,8 @@ const parseId = (value: string | null): number | null => {
  *  - Opening adds a history entry, so Back closes the modal (asking first if there is unsaved work, and staying if the person says so).
  *  - Closing any other way takes that entry away again, so the history does not fill up with the same list.
  *  - A view that goes on to edit replaces its entry (`?view=5` becomes `?edit=5`).
- *  - Add (`create`) has no address.
+ *  - An address that moves on to another record closes the one that is open (asking first about unsaved work) and opens the other.
+ *  - Add (`create`) has no address. A link in its window to a record that is there already closes it in the same way; if the person stays, the link is taken out of the address again.
  *  - When the screen goes away (a link inside the window took the person to another page) the window closes with it and the address is left alone: it is another
  *    page's now, and stepping back in the history to clean it would bring the person straight back.
  *  - Other query parameters (page, sort, filters) are left alone.
@@ -182,10 +183,17 @@ export class RecordRouting<TRecord, TResult> {
         this.options.onSaved?.(result);
       }
       this.options.onClosed?.();
-      if (fromAddress && !this.gone) {
+      if (fromAddress && !this.gone && !this.movedOn(open)) {
         this.clearAddress();
       }
     });
+  }
+
+  /** The address names another record by now, which is why this one closed: it is that record's address, and stepping back would undo the move. */
+  private movedOn(closed: OpenRecord<TResult>): boolean {
+    const params = this.route.snapshot.queryParamMap;
+    const named = parseId(params.get(EDIT)) ?? parseId(params.get(VIEW));
+    return named !== null && named !== closed.id;
   }
 
   /** Takes `view` and `edit` out of the address, if they are still there. */
@@ -205,13 +213,11 @@ export class RecordRouting<TRecord, TResult> {
     }
   }
 
+  /** The person stays with the window they have: the address says so again. One that Add opened has none, so what the address names is taken out of it. */
   private restore(open: OpenRecord<TResult>): void {
-    if (open.id === null) {
-      return;
-    }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: open.mode === EDIT ? { [EDIT]: open.id, [VIEW]: null } : { [VIEW]: open.id, [EDIT]: null },
+      queryParams: open.id === null ? this.ownParameters : open.mode === EDIT ? { [EDIT]: open.id, [VIEW]: null } : { [VIEW]: open.id, [EDIT]: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

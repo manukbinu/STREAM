@@ -26,12 +26,14 @@ const line = (id: number, number: number, overrides: Partial<EnquiryLinePlan> = 
   unitCode: 'PCS',
   included: true,
   basis: 'item',
+  certificateCodes: [],
   ...overrides,
 });
 
 const supplier = (id: number, code: string, overrides: Partial<EnquirySupplierPlan> = {}): EnquirySupplierPlan => ({
   supplierId: id,
   supplierCode: code,
+  supplierName: `Supplier ${id} LLC`,
   enquiryId: null,
   status: 'not_planned',
   canBeSent: true,
@@ -46,6 +48,7 @@ const supplier = (id: number, code: string, overrides: Partial<EnquirySupplierPl
   hasSheet: false,
   lines: [line(1, 1), line(2, 2)],
   warnings: [],
+  quotation: null,
   ...overrides,
 });
 
@@ -71,6 +74,7 @@ describe('enquiryStatus', () => {
     ['sending', 'Sending', 'warning'],
     ['sent', 'Sent', 'success'],
     ['failed', 'Failed', 'danger'],
+    ['undelivered', 'Could not be delivered', 'danger'],
   ])('says %s as "%s", in tone %s', (status, label, tone) => {
     expect(enquiryStatus(status)).toEqual({ label, tone });
   });
@@ -114,6 +118,7 @@ describe('isLocked', () => {
   it('is true for an enquiry that has gone or is going, and false for the others', () => {
     expect(isLocked({ status: 'sent' })).toBe(true);
     expect(isLocked({ status: 'sending' })).toBe(true);
+    expect(isLocked({ status: 'undelivered' })).toBe(true);
     expect(isLocked({ status: 'failed' })).toBe(false);
     expect(isLocked({ status: 'not_sent' })).toBe(false);
     expect(isLocked({ status: 'not_planned' })).toBe(false);
@@ -228,6 +233,8 @@ describe('canSendNow', () => {
     expect(canSendNow(supplier(7, 'S-007'), 2)).toBe(true);
     expect(canSendNow(supplier(7, 'S-007', { status: 'failed' }), 2)).toBe(true);
     expect(canSendNow(supplier(7, 'S-007', { status: 'sent' }), 2)).toBe(false);
+    // One that came back can be sent again, but on its own: with the rest it would only come back again.
+    expect(canSendNow(supplier(7, 'S-007', { status: 'undelivered' }), 2)).toBe(false);
     expect(canSendNow(supplier(7, 'S-007', { canBeSent: false, cannotBeSentBecause: 'This supplier has no email address on record.' }), 2)).toBe(false);
     expect(canSendNow(supplier(7, 'S-007'), 0)).toBe(false);
   });

@@ -33,11 +33,12 @@ const lineDetail = (id: number, overrides: Partial<RfqLineDetail> = {}): RfqLine
   manufacturerName: 'Acme Fasteners',
   partNumber: 'AF-100',
   details: [{ label: 'Tag no.', value: 'P-101' }],
+  certificates: [],
   suppliers: {
     basis: 'manufacturer',
     suppliers: [
-      { id: 3, code: 'SED-S003' },
-      { id: 8, code: 'SED-S008' },
+      { id: 3, code: 'SED-S003', name: 'Example Supplies LLC' },
+      { id: 8, code: 'SED-S008', name: 'Sample Trading FZE' },
     ],
   },
   ...overrides,
@@ -185,6 +186,7 @@ describe('RfqForm', () => {
             fileUrl: (rfqId: number, fileId: number) => `/api/v1/operations/rfqs/${rfqId}/files/${fileId}`,
             units: () => of([{ id: 2, code: 'PCS', name: 'Pieces' }]),
             productGroups: () => of([]),
+            certificates: () => of([]),
             nextItemCode: () => of(null),
             ...bidApi(),
           },
@@ -427,6 +429,7 @@ describe('RfqForm', () => {
         manufacturerName: null,
         partNumber: null,
         details: [],
+        certificateIds: [],
       });
       // A line that is new has no id, and names no item when it has none: the server reads a missing key as "none", and never as "keep".
       expect(Object.keys(sent.lines[0])).not.toContain('id');
@@ -505,6 +508,7 @@ describe('RfqForm', () => {
           manufacturerName: 'Acme Fasteners',
           partNumber: 'AF-100',
           details: [{ label: 'Tag no.', value: 'P-101' }],
+          certificateIds: [],
         },
         expect.objectContaining({ id: 32, itemId: 4, description: 'Hex bolt M8 x 20' }),
       ]);
@@ -520,7 +524,7 @@ describe('RfqForm', () => {
       await lastValueFrom(ref.closed);
 
       const sent = JSON.stringify(update.mock.calls[0][1]);
-      for (const shown of ['itemCode', 'itemName', 'unitCode', 'suppliers', 'SED-S003', 'SED-I004', 'lineNumber', 'fileName', 'enquiry.pdf']) {
+      for (const shown of ['itemCode', 'itemName', 'unitCode', 'suppliers', 'SED-S003', 'Example Supplies', 'SED-I004', 'lineNumber', 'fileName', 'enquiry.pdf']) {
         expect(sent, shown).not.toContain(shown);
       }
     });
@@ -555,15 +559,15 @@ describe('RfqForm', () => {
       expect(update.mock.calls[0][1].customerId).toBe(9);
     });
 
-    it('shows its lines by their items and the IDs of their suppliers, and never a supplier by anything else', async () => {
+    it('shows its lines by their items and their suppliers by ID and name', async () => {
       await open('edit', RFQ);
       tab('Items').click();
       await vi.waitFor(() => expect(lineRows()).toHaveLength(2));
 
       const text = textOf(dialog().querySelector('erp-rfq-lines') as Element);
       expect(text).toContain('SED-I004 — Hex bolt M8');
-      expect(text).toContain('SED-S003');
-      expect(text).toContain('SED-S008');
+      expect(text).toContain('SED-S003 · Example Supplies LLC');
+      expect(text).toContain('SED-S008 · Sample Trading FZE');
     });
   });
 

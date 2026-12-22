@@ -20,6 +20,7 @@ import {
   injectModal,
   type BreadcrumbItem,
   type NavNode,
+  type TabsHeight,
 } from '@erp/ui';
 
 /** How many panels of the lazy tabs have been made, which the demonstration shows. */
@@ -233,6 +234,7 @@ export class KitNavigationSection {
   protected readonly manyTabs = MANY_TABS;
   protected readonly lineNumbers = (count: number): readonly number[] => Array.from({ length: count }, (_, index) => index + 1);
   protected readonly tab = signal<string | null>('profile');
+  protected readonly tabsHeight = signal<TabsHeight>('tallest');
   protected readonly verticalTab = signal<string | null>('profile');
   protected readonly scrollingTab = signal<string | null>('tab-1');
   protected readonly lazyTab = signal<string | null>('one');

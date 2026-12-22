@@ -14,7 +14,7 @@ namespace CompanyERP.Administration.API.Controllers;
 /// <summary>
 /// The RFQs customers sent the working company (<c>/api/v1/operations/rfqs</c>). Every call needs <c>X-Company-Id</c>; making one also needs a branch, which the RFQ then belongs to.
 /// An RFQ is only ever seen in its own branch: with a branch selected, that branch's RFQs; with none, those of the branches the person may use. An RFQ the person may not see is a 404.
-/// A supplier appears here only by its ID, never by its name.
+/// A supplier appears here by its ID and name (docs/adr/0068), and never with an address, a telephone number or a contact.
 /// </summary>
 [ApiVersion("1.0")]
 [RequireOrgContext]
@@ -24,6 +24,8 @@ public sealed class RfqsController(
     IHandler<ExportListQuery, RecordFileContent> export,
     IHandler<ExportRfqQuery, RecordFileContent> exportOne,
     IHandler<GetRfqQuery, RfqDetail> get,
+    IHandler<GetRfqItemSuppliersQuery, RfqLineSupply> itemSuppliers,
+    IHandler<GetEnquirySenderQuery, EnquirySender> enquirySender,
     IHandler<CreateRfqCommand, RfqDetail> create,
     IHandler<UpdateRfqCommand, RfqDetail> update,
     IHandler<DeleteRfqCommand, Unit> delete,
@@ -42,6 +44,18 @@ public sealed class RfqsController(
     [HasPermission(PermissionCodes.Operations.Activity.Rfqs.Rfq.View)]
     public async Task<IActionResult> GetById(long id, [FromQuery] bool includeDeleted, CancellationToken cancellationToken) =>
         FromResult(await get.HandleAsync(new GetRfqQuery(id, includeDeleted), cancellationToken));
+
+    /// <summary>The suppliers an enquiry for an item goes to, by ID and name, for a line whose item has just been chosen.</summary>
+    [HttpGet("item-suppliers/{itemId:long}")]
+    [HasPermission(PermissionCodes.Operations.Activity.Rfqs.Rfq.View)]
+    public async Task<IActionResult> ItemSuppliers(long itemId, CancellationToken cancellationToken) =>
+        FromResult(await itemSuppliers.HandleAsync(new GetRfqItemSuppliersQuery(itemId), cancellationToken));
+
+    /// <summary>The mailbox enquiries and revisions leave from, the organization's own, and whether anything can be sent from it now.</summary>
+    [HttpGet("enquiry-sender")]
+    [HasPermission(PermissionCodes.Operations.Activity.Rfqs.Rfq.View)]
+    public async Task<IActionResult> EnquirySender(CancellationToken cancellationToken) =>
+        FromResult(await enquirySender.HandleAsync(new GetEnquirySenderQuery(), cancellationToken));
 
     /// <summary>One of the RFQ's files (the customer's PDF or Excel sheet), always as a download.</summary>
     [HttpGet("{id:long}/files/{fileId:long}")]
@@ -103,7 +117,7 @@ public sealed class RfqsController(
     public async Task<IActionResult> Print([FromQuery] ListRequest request, [FromQuery] long? customerId, CancellationToken cancellationToken) =>
         FromResult(await export.HandleAsync(new ExportListQuery(ExportLists.Rfqs, new ListExportFilters(request.ToPage(), request.Status, null, null, customerId), "pdf", Inline: true), cancellationToken), content => this.GeneratedDocument(content, inline: true));
 
-    /// <summary>One RFQ with its lines as an Excel file or a PDF (<c>format=xlsx|pdf</c>), always as a download. Suppliers appear by their IDs.</summary>
+    /// <summary>One RFQ with its lines as an Excel file or a PDF (<c>format=xlsx|pdf</c>), always as a download. Suppliers appear by their IDs and names.</summary>
     [HttpGet("{id:long}/export")]
     [HasPermission(PermissionCodes.Operations.Activity.Rfqs.Rfq.Export)]
     public async Task<IActionResult> ExportOne(long id, [FromQuery] string? format, CancellationToken cancellationToken) =>

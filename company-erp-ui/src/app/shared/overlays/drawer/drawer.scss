@@ -134,8 +134,9 @@
   font-size: var(--erp-font-size-sm);
 }
 
-// What scrolls is flat: no depth and no blur on it (docs/adr/0014).
+// What scrolls is flat: no depth and no blur on it (docs/adr/0014). It also holds what is placed absolutely in it, as a window's body does.
 .body {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   padding: var(--erp-drawer-padding-y) var(--erp-drawer-padding-x);

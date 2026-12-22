@@ -1,5 +1,5 @@
 <erp-page>
-  <erp-page-header heading="RFQ settings" description="Choose who decides about the RFQs your company sends to its suppliers, and the words of the email that asks them." />
+  <erp-page-header heading="RFQ settings" description="Choose who approves the RFQs your company sends to its suppliers, who is told when one answers, and the words of the email that asks them." />
 
   @if (!hasCompany()) {
     <erp-empty-state icon="sliders-horizontal" heading="Choose a company first" description="These settings belong to a company. Choose the one you are working in.">
@@ -8,7 +8,8 @@
   } @else {
     @switch (status()) {
       @case ('loading') {
-        <div aria-busy="true" aria-label="Loading the settings">
+        <div aria-busy="true">
+          <span class="visually-hidden">Loading the settings</span>
           <erp-skeleton height="10rem" shape="block" />
         </div>
       }
@@ -30,6 +31,37 @@
         <erp-card heading="Who approves RFQs" subheading="Everybody in this role is told when an RFQ needs approval, and any one of them can approve or return it.">
           <div class="choices">
             <erp-select label="Role that approves RFQs" [formControl]="choice" [options]="options()" [readonly]="!canEdit()" [searchable]="options().length > 8" />
+          </div>
+        </erp-card>
+
+        <erp-card
+          heading="Supplier quotations"
+          subheading="What a supplier answers by mail is put on a quotation by itself, under Activity, Supplier Quotation. Choose who is told that one has arrived."
+        >
+          <div class="told">
+            <form class="roles" novalidate [formGroup]="told" (ngSubmit)="saveTold()">
+              @if (toldFailure(); as message) {
+                <erp-alert tone="danger" heading="The roles were not saved">{{ message }}</erp-alert>
+              }
+              @if (lostTold(); as names) {
+                <erp-alert tone="warning" heading="A role that is told is not available">{{ names }}: switched off or gone, so nobody is told through it.</erp-alert>
+              }
+              <erp-multi-select
+                label="Roles told when a supplier quotation arrives"
+                formControlName="quotationRoleIds"
+                [options]="toldOptions()"
+                [maxSelected]="rolesMax"
+                [readonly]="!canEdit()"
+                hint="Everybody in these roles who works in the branch of the RFQ is told by the bell. To open the quotation they also need the right to see Supplier Quotation."
+              />
+              <div class="told-footer">
+                <p class="status" role="status">{{ toldStatus() }}</p>
+                @if (canEdit()) {
+                  <erp-button type="submit" icon="save" [loading]="savingTold()" [disabled]="!canSaveTold()">Save roles</erp-button>
+                }
+              </div>
+            </form>
+            <erp-reply-mailbox class="mailbox" [canEdit]="canEdit()" />
           </div>
         </erp-card>
 

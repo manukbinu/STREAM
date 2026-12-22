@@ -43,7 +43,11 @@ Browsers talk to the gateway and to nothing else: the application and the API ar
 
 ## Email
 
-After the first start, set up email in **Administration → Settings → Mail Configuration**. Set `DataProtection__KeysPath` to a folder only Identity can read, and back it up. `Auth__ApplicationUrl` is still needed. Alternatively, configure the server instead:
+After the first start, set up email in **Administration → Settings → Mail Configuration**. Set `DataProtection__KeysPath` to a folder only Identity can read, and back it up. `Auth__ApplicationUrl` is still needed.
+
+What suppliers answer is read from the mailbox of that page, with Microsoft 365 only, and **by one installation**: on every other one (a test server, a developer's copy of the database) set `SupplierReplies__Enabled=false` on Administration ([`configuration.md`](configuration.md#the-mailbox-suppliers-answer-to-administration-and-identity)).
+
+Alternatively, configure the server instead:
 
 Identity sends the "reset your password" email. Set `Email__Host`, `Email__Port` (587), `Email__Username`, `Email__Password` (a secret), `Email__FromAddress`, and `Auth__ApplicationUrl=https://erp.example.com` (what the link in the email starts with). Without `Email__Host` no email is sent and Identity logs an error each time one is asked for.
 

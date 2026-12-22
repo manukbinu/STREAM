@@ -103,7 +103,7 @@ public sealed class ManifestTests
 
         nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
         nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier Category", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type", "RFQ Type"]);
-        nodes.Where(node => node.ParentCode == "operations.activity").Select(node => node.Name).ShouldBe(["RFQ"]);
+        nodes.Where(node => node.ParentCode == "operations.activity").Select(node => node.Name).ShouldBe(["RFQ", "Supplier Quotation"]);
         nodes.Where(node => node.ParentCode == "operations.settings").Select(node => node.Name).ShouldBe(["Branch-wise Settings", "RFQ Settings", "Mail Configuration"]);
         nodes.ShouldNotContain(node => node.ParentCode == "operations.report");
 
@@ -120,6 +120,9 @@ public sealed class ManifestTests
         principal.ParentCode.ShouldBe(PermissionCodes.Operations.Activity.Rfqs.Menu);
         principal.Route.ShouldBeNull();
         nodes.Where(node => node.ParentCode == PermissionCodes.Operations.Activity.Rfqs.Menu).Select(node => node.Name).ShouldBe(["RFQ", "Principal documents"]);
+
+        // What suppliers quote is a page of records like any other (docs/adr/0067). Sending a revision takes the RFQ's Send, so there is no second right to write to suppliers.
+        nodes.Single(node => node.Code == PermissionCodes.Operations.Activity.SupplierQuotations.SupplierQuotation.Page).Actions.ShouldBe(PermissionActions.Records);
     }
 
     [Fact]
@@ -129,11 +132,11 @@ public sealed class ManifestTests
 
         nodes[0].Name.ShouldBe("Procurement");
         nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
-        nodes.Where(node => node.ParentCode == "procurement.basic").Select(node => node.Name).ShouldBe(["Item", "Item Group", "Unit of Measure"]);
+        nodes.Where(node => node.ParentCode == "procurement.basic").Select(node => node.Name).ShouldBe(["Item", "Item Group", "Unit of Measure", "Product Certificate"]);
         nodes.ShouldNotContain(node => node.ParentCode == "procurement.activity" || node.ParentCode == "procurement.report" || node.ParentCode == "procurement.settings");
 
-        // Three pages, each with the usual actions of a page of records. A manufacturer is a supplier of the Manufacturer category (docs/adr/0063): it has no page of its own.
-        Manifest("procurement").PermissionCodes().Count.ShouldBe(3 * PermissionActions.Records.Count);
+        // Four pages, each with the usual actions of a page of records. A manufacturer is a supplier of the Manufacturer category (docs/adr/0063): it has no page of its own.
+        Manifest("procurement").PermissionCodes().Count.ShouldBe(4 * PermissionActions.Records.Count);
         nodes.ShouldNotContain(node => node.Code.Contains("manufacturers", StringComparison.Ordinal));
     }
 
@@ -252,6 +255,7 @@ public sealed class ManifestTests
         ["operations.basic.document-types"] = "file-text",
         ["operations.basic.rfq-types"] = "tags",
         ["operations.activity.rfqs"] = "file-question",
+        ["operations.activity.supplier-quotations"] = "inbox",
         ["operations.settings.branch-settings"] = "sliders-horizontal",
         ["operations.settings.rfq-settings"] = "sliders-horizontal",
         ["operations.settings.mail-configuration"] = "mail",
@@ -263,6 +267,7 @@ public sealed class ManifestTests
         ["procurement.basic.items"] = "package",
         ["procurement.basic.product-groups"] = "folder-tree",
         ["procurement.basic.units-of-measure"] = "ruler",
+        ["procurement.basic.product-certificates"] = "shield-check",
         ["finance"] = "wallet",
         ["finance.basic"] = "layers",
         ["finance.activity"] = "clock",
@@ -312,12 +317,14 @@ public sealed class ManifestTests
         ["operations.basic.document-types.document-type"] = "/operations/document-types",
         ["operations.basic.rfq-types.rfq-type"] = "/operations/rfq-types",
         ["operations.activity.rfqs.rfq"] = "/operations/rfqs",
+        ["operations.activity.supplier-quotations.supplier-quotation"] = "/operations/supplier-quotations",
         ["operations.settings.branch-settings.branch-settings"] = "/operations/branch-settings",
         ["operations.settings.rfq-settings.rfq-settings"] = "/operations/rfq-settings",
         ["operations.settings.mail-configuration.mail-configuration"] = "/operations/mail-configuration",
         ["procurement.basic.items.item"] = "/procurement/items",
         ["procurement.basic.product-groups.product-group"] = "/procurement/product-groups",
         ["procurement.basic.units-of-measure.unit-of-measure"] = "/procurement/units-of-measure",
+        ["procurement.basic.product-certificates.product-certificate"] = "/procurement/product-certificates",
         ["settings.typography.typography"] = "/settings/typography",
         ["settings.theme.theme"] = "/settings/theme",
         ["settings.navbar.navbar"] = "/settings/navbar",

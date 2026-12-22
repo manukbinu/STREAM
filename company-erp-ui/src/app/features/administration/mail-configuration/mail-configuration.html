@@ -3,7 +3,8 @@
 
   @switch (status()) {
     @case ('loading') {
-      <div aria-busy="true" aria-label="Loading the mail configuration">
+      <div aria-busy="true">
+        <span class="visually-hidden">Loading the mail configuration</span>
         <erp-skeleton height="16rem" shape="block" />
       </div>
     }

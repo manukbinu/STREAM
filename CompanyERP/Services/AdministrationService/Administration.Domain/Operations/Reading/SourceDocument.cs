@@ -14,11 +14,20 @@ public enum SourceKind
 /// One cell of a workbook as the reading library gave it: the text it shows, and, when it holds one, the number or the date. A cell that holds a date or a time is read as the day
 /// (the time of day is what a time zone did to it, and nobody asked for it).
 /// </summary>
-public readonly record struct SourceCell(string Text, decimal? Number = null, DateOnly? Date = null)
+/// <param name="Sign">
+/// What the cell shows beside its number and the number does not hold: a currency (<c>€</c>, <c>USD</c>), a percent sign (<see cref="Percent"/>), or words. A workbook keeps "€12.50" as 12.5 and "15%" as 0.15,
+/// and only the way it is to be shown tells them from 12.5 and 0.15. Null when there is nothing.
+/// </param>
+public readonly record struct SourceCell(string Text, decimal? Number = null, DateOnly? Date = null, string? Sign = null)
 {
+    public const string Percent = "%";
+
     public static SourceCell Empty { get; } = new(string.Empty);
 
     public bool IsEmpty => Text.Length == 0;
+
+    /// <summary>Nothing in it that can be seen: empty, or only spaces.</summary>
+    public bool IsBlank => string.IsNullOrWhiteSpace(Text);
 }
 
 /// <summary>A sheet of a workbook. A row may be shorter than the sheet is wide; a cell that is not there is empty.</summary>

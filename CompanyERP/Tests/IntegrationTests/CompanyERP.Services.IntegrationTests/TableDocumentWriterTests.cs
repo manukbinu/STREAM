@@ -82,6 +82,53 @@ public sealed class TableDocumentWriterTests
     }
 
     [Fact]
+    public void Numbers_words_and_headings_are_whole_wherever_the_column_has_room_for_them()
+    {
+        // Found on a printed list: words were cut by how many letters they have, so a number was in two pieces ("RFQ-26-0041" and "2") in a column with room to spare.
+        var document = Document() with
+        {
+            Columns =
+            [
+                new("Quotation", 1.2), new("RFQ", 1.2), new("Supplier", 2.4), new("Version", 0.9), new("Received", 1), new("Items", 0.6, IsNumber: true), new("With a price", 0.8, IsNumber: true),
+                new("Total", 1.8), new("Status", 1.1), new("Manufacturer", 0.4), new("Quantity", 0.3, IsNumber: true),
+            ],
+            Rows = [["SQ-26-00001", "RFQ-26-00412", "SUP-2077 · Northwind Valves FZE", "Revision 12", "22 Dec 2026", "3", "2", "1,116,535.00 USD", "Supplier to choose", "WEG", "10"]],
+        };
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(Writer.Pdf(document));
+        var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToList();
+
+        foreach (var whole in new[] { "SQ-26-00001", "RFQ-26-00412", "SUP-2077", "Northwind", "Revision", "1,116,535.00", "Supplier", "choose", "Quotation", "Received", "Manufacturer", "Quantity" })
+        {
+            words.ShouldContain(whole);
+        }
+    }
+
+    [Fact]
+    public void A_word_that_is_wider_than_its_column_is_cut_and_stays_inside_it_and_a_column_is_never_narrower_than_its_heading()
+    {
+        var wide = new string('W', 40);
+        var document = Document() with
+        {
+            Columns = [new("ID", 1), new("Manufacturer", 0.1), new("Title", 3), new("Next", 3)],
+            Rows = [[wide, "", "ITM-" + new string('m', 200), "NEXT"]],
+        };
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(Writer.Pdf(document));
+        var words = pdf.GetPage(1).GetWords().ToList();
+
+        UglyToad.PdfPig.Core.PdfRectangle Heading(string text) => words.First(word => word.Text == text).BoundingBox;
+        var (maker, title, next) = (Heading("Manufacturer"), Heading("Title"), Heading("Next"));
+        var ids = words.Where(word => word.Text.Contains("WW", StringComparison.Ordinal)).ToList();
+        var titles = words.Where(word => word.Text.Contains("mm", StringComparison.Ordinal)).ToList();
+        string.Concat(ids.Select(word => word.Text)).ShouldBe(wide, "nothing of it is lost");
+        string.Concat(titles.Select(word => word.Text)).Count(letter => letter == 'm').ShouldBe(200);
+        ids.ShouldAllBe(word => word.BoundingBox.Right <= maker.Left);
+        titles.ShouldAllBe(word => word.BoundingBox.Right <= next.Left);
+        maker.Right.ShouldBeLessThan(title.Left);
+    }
+
+    [Fact]
     public async Task A_title_that_cannot_be_a_sheet_name_is_made_into_one()
     {
         var document = Document() with { Title = "RFQ: a/b [c] ? * a name that is far too long to be the name of a sheet in Excel" };

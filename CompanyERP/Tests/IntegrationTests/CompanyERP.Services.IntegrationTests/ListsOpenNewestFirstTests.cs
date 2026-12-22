@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using CompanyERP.Contracts.Authorization;
 using CompanyERP.Services.IntegrationTests.Support;
 
@@ -112,6 +113,7 @@ public sealed class ListsOpenNewestFirstTests(PlatformFixture platform)
                 .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
                 .. Records(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
                 .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
+                .. Records(PermissionCodes.Procurement.Basic.ProductCertificates.ProductCertificate.Page),
             ]);
         var token = Token();
         string[] numbers = ["50", "90", "10"];
@@ -121,12 +123,35 @@ public sealed class ListsOpenNewestFirstTests(PlatformFixture platform)
             new("units of measure", "/api/v1/procurement/units-of-measure", (n, t) => new { code = $"U{Marks[n]}", name = $"Unit {Marks[n]} {t}" }),
             new("item groups", "/api/v1/procurement/product-groups", (n, t) => new { level = "main", number = numbers[n], description = $"Group {Marks[n]} {t}" }),
             new("items", "/api/v1/procurement/items", (n, t) => new { code = $"IT-{Marks[n]}", name = $"Item {Marks[n]} {t}" }),
+            new("product certificates", "/api/v1/procurement/product-certificates", (n, t) => new { code = $"PC-{Marks[n]}-{t}", name = $"Certificate {Marks[n]} {t}" }),
         ];
 
         foreach (var list in lists)
         {
             await CheckAsync(person, company, branch, list, token);
         }
+    }
+
+    [Fact]
+    public async Task The_supplier_quotations_open_with_the_one_made_last_and_the_deleted_ones_with_the_one_deleted_last()
+    {
+        var world = await QuotationKit.SetUpAsync(platform);
+        var one = await QuotationKit.ApprovedRfqAsync(world);
+        var two = await QuotationKit.ApprovedRfqAsync(world);
+        (JsonElement Rfq, QuotationSupplier Supplier)[] quoted = [(one, world.One), (two, world.One), (one, world.Two)];
+        var lines = new List<object[]>();
+        foreach (var (rfq, supplier) in quoted)
+        {
+            var draft = await QuotationKit.ReadAsync(world.Buyer, world, $"{QuotationKit.Quotations}/draft?rfqId={rfq.Id()}&supplierId={supplier.Id}");
+            lines.Add([.. draft.GetProperty("lines").EnumerateArray().Select(line => new { rfqLineId = line.GetProperty("rfqLineId").GetInt64() })]);
+        }
+
+        await CheckAsync(
+            world.Buyer,
+            world.Company,
+            world.Branch,
+            new Case("supplier quotations", QuotationKit.Quotations, (n, _) => new { rfqId = quoted[n].Rfq.Id(), supplierId = quoted[n].Supplier.Id, lines = lines[n] }),
+            Token());
     }
 
     [Fact]

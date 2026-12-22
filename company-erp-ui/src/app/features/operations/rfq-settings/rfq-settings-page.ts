@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, untracked, type WritableSignal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, type ValidationErrors } from '@angular/forms';
 import { ApiError, WorkingContextStore } from '@erp/core';
@@ -12,6 +12,7 @@ import {
   FormActions,
   FormGrid,
   FormSpan,
+  MultiSelect,
   NotificationService,
   PERMISSION_CHECKER,
   Page,
@@ -28,6 +29,7 @@ import {
 } from '@erp/ui';
 import { Subject, concatMap, firstValueFrom, forkJoin, map, startWith } from 'rxjs';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
+import { ReplyMailboxState } from './reply-mailbox';
 import { RfqSettingsApi, type RfqSettings, type RoleChoice } from './rfq-settings-api';
 
 type Status = 'loading' | 'ready' | 'error';
@@ -38,6 +40,8 @@ const NO_ROLE = 0;
 /** The server's limits on the words of the enquiry. */
 export const SUBJECT_MAX = 300;
 export const BODY_MAX = 10_000;
+/** The most roles that can be told of a quotation. */
+export const ROLES_MAX = 50;
 
 /** Where the RFQ's number goes, and where the day to reply by goes: the words are filled in when an enquiry is made. */
 const NUMBER = '{number}';
@@ -49,24 +53,31 @@ const holdsNumber = (subject: string): boolean => subject.toLowerCase().includes
 /** What was typed, or nothing when it is only blanks: the server treats a blank as "use the standard text". */
 const blankToNull = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 
+/** The same roles, in whatever order they were ticked. */
+const sameRoles = (first: readonly number[], second: readonly number[]): boolean => first.length === second.length && first.every((id) => second.includes(id));
+
 const subjectNeedsNumber = (control: AbstractControl): ValidationErrors | null => {
   const subject = String(control.value ?? '').trim();
   return subject === '' || holdsNumber(subject) ? null : { subjectNumber: true };
 };
 
 /**
- * Operations, RFQ settings: what the company has chosen about its RFQs, in two cards.
+ * Operations, RFQ settings: what the company has chosen about its RFQs, in three cards.
  *
  *  - **Who approves RFQs**: the role whose members decide. Everybody in the role is told when an RFQ is submitted, and any one of them can approve or return
  *    it; an RFQ keeps the role it was submitted to, so a change affects the RFQs submitted after it. The choice is saved as it is made, like the
  *    branch-wise settings, so there is nothing left unsaved to lose.
+ *  - **Supplier quotations**: the roles whose members are told when a supplier's quotation arrives (docs/adr/0066). They are ticked one after another, so they are saved
+ *    with a button of their own. A role that was chosen and is switched off now is still shown, and stays until it is taken away. Below them stands how the reading of
+ *    the mailbox goes that the quotations come from (`erp-reply-mailbox`).
  *  - **Email to suppliers**: the subject and message the enquiry to each supplier starts from. They are words, so they are saved with Save and not as they are
  *    typed. The subject must hold `{number}`; the message may hold `{number}` and `{replyBy}`. Left empty, the standard text is used (it is shown, as the
  *    placeholder and under "The standard text"), and "Use the standard text" empties both. What an RFQ says can still be changed on the RFQ itself.
  *
  * The server saves everything at once, so every save sends the whole of what is saved with the part that changed: saving the role sends the words as they
- * are saved (never what is typed and not saved yet), and saving the words sends the role as it is saved. Saves wait for each other, each with the version the
- * one before it was given. Leaving with words that were not saved asks first.
+ * are saved (never what is typed and not saved yet), and saving the words sends the role as it is saved. The roles that are told are sent only when it is them
+ * that are saved: left out, they stay. Saves wait for each other, each with the version the one before it was given. After each, a box the person has not
+ * touched shows what is saved, and one they have changed keeps what they put in it. Leaving with something that was not saved asks first.
  */
 @Component({
   selector: 'erp-rfq-settings-page',
@@ -81,8 +92,10 @@ const subjectNeedsNumber = (control: AbstractControl): ValidationErrors | null =
     FormActions,
     FormGrid,
     FormSpan,
+    MultiSelect,
     Page,
     PageHeader,
+    ReplyMailboxState,
     SaveButton,
     Select,
     Skeleton,
@@ -102,6 +115,7 @@ export class RfqSettingsPage {
 
   protected readonly subjectMax = SUBJECT_MAX;
   protected readonly bodyMax = BODY_MAX;
+  protected readonly rolesMax = ROLES_MAX;
   protected readonly number = NUMBER;
   protected readonly replyBy = REPLY_BY;
 
@@ -162,6 +176,40 @@ export class RfqSettingsPage {
     return options;
   });
 
+  /** The roles that are told of a quotation, as they are ticked. */
+  protected readonly told = new FormGroup({ quotationRoleIds: new FormControl<readonly number[]>([], { nonNullable: true }) });
+  private readonly ticked = toSignal(
+    this.told.valueChanges.pipe(
+      map(() => this.told.getRawValue().quotationRoleIds),
+      startWith(this.told.getRawValue().quotationRoleIds),
+    ),
+    { requireSync: true },
+  );
+  /** Which roles were ticked when they were last filled from the server. */
+  private readonly toldBefore = signal<readonly number[]>([]);
+  protected readonly savingTold = signal(false);
+  /** What the server said about the roles that the box could not take. */
+  protected readonly toldFailure = signal<string | null>(null);
+
+  protected readonly toldChanged = computed(() => !sameRoles(this.ticked(), this.toldBefore()));
+  protected readonly canSaveTold = computed(() => this.canEdit() && this.toldChanged() && !this.savingTold());
+  protected readonly toldStatus = computed(() => {
+    if (this.toldChanged()) {
+      return 'You have changes that are not saved yet.';
+    }
+    return this.toldBefore().length === 0 ? 'No role is chosen: quotations are still made, and nobody is told.' : '';
+  });
+
+  /** The roles that are told and cannot be chosen any more: they are switched off or gone. */
+  private readonly lost = computed(() => (this.saved()?.quotationRoles ?? []).filter((chosen) => !this.roles().some((role) => role.id === chosen.id)));
+  /** Their names, or null when every role that is told can be. */
+  protected readonly lostTold = computed(() => (this.lost().length === 0 ? null : this.lost().map((role) => role.name).join(', ')));
+  /** What can be ticked: the roles that are switched on, and after them the chosen ones that are not, so that the box says what is saved and they can be taken away. */
+  protected readonly toldOptions = computed<readonly SelectOption<number>[]>(() => [
+    ...this.roles().map((role) => ({ value: role.id, label: role.name })),
+    ...this.lost().map((role) => ({ value: role.id, label: role.name, description: 'Switched off or gone' })),
+  ]);
+
   /** Saves, one at a time: each starts from what the one before it saved, so its version is the current one. */
   private readonly queue = new Subject<() => Promise<void>>();
 
@@ -181,7 +229,7 @@ export class RfqSettingsPage {
   }
 
   hasUnsavedChanges(): boolean {
-    return this.status() === 'ready' && this.dirty();
+    return this.status() === 'ready' && (this.dirty() || this.toldChanged());
   }
 
   protected async load(): Promise<void> {
@@ -189,7 +237,10 @@ export class RfqSettingsPage {
     try {
       const { settings, roles } = await firstValueFrom(forkJoin({ settings: this.api.get(), roles: this.api.roles() }));
       this.roles.set(roles);
-      this.adopt(settings, true);
+      this.adopt(settings);
+      // These are the settings of the company that is worked in now: nothing that was typed for another one stays.
+      this.adoptText(settings);
+      this.adoptTold(settings);
       this.status.set('ready');
     } catch (error) {
       this.failure.set(ApiError.from(error).message);
@@ -230,6 +281,17 @@ export class RfqSettingsPage {
     this.queue.next(() => this.persistText());
   }
 
+  protected saveTold(): void {
+    if (!this.canSaveTold()) {
+      return;
+    }
+
+    this.savingTold.set(true);
+    this.toldFailure.set(null);
+    applyServerErrors(this.told, {});
+    this.queue.next(() => this.persistTold());
+  }
+
   private async saveRole(role: number): Promise<void> {
     const current = this.saved();
     if (current === null) {
@@ -246,7 +308,7 @@ export class RfqSettingsPage {
     } catch (error) {
       // What is on screen is not what is saved: say why, and show what is. What was typed in the words is kept.
       this.notifications.error(ApiError.from(error).message);
-      await this.reload(false);
+      await this.reload();
     }
   }
 
@@ -262,41 +324,79 @@ export class RfqSettingsPage {
       const saved = await firstValueFrom(
         this.api.save({ approverRoleId: current.approverRoleId, enquirySubject: blankToNull(enquirySubject), enquiryBody: blankToNull(enquiryBody), version: current.version }),
       );
-      this.adopt(saved, true);
+      this.adopt(saved);
+      this.adoptText(saved);
       this.notifications.success('The text of the email to suppliers is saved.');
     } catch (error) {
-      const refused = ApiError.from(error);
-      if (refused.status === 409) {
-        // Somebody saved the settings meanwhile: what is saved now is shown (the role), and the words stay as they are typed, to be saved again.
-        this.notifications.error(refused.message);
-        await this.reload(false);
-        return;
-      }
-
-      const unplaced = applyServerErrors(this.text, refused.fieldErrors);
-      this.textFailure.set(Object.keys(refused.fieldErrors).length === 0 ? refused.message : unplaced.length > 0 ? unplaced.join(' ') : 'Nothing was saved. Look at what is marked below.');
+      await this.refused(error, this.text, this.textFailure);
     } finally {
       this.savingText.set(false);
     }
   }
 
-  /** Asks for what is saved, and shows it. The words in the boxes are replaced only when `withText` says so. */
-  private async reload(withText: boolean): Promise<void> {
+  private async persistTold(): Promise<void> {
+    const current = this.saved();
+    if (current === null) {
+      this.savingTold.set(false);
+      return;
+    }
+
+    try {
+      const saved = await firstValueFrom(
+        this.api.save({
+          approverRoleId: current.approverRoleId,
+          enquirySubject: current.enquirySubject,
+          enquiryBody: current.enquiryBody,
+          quotationRoleIds: this.told.getRawValue().quotationRoleIds,
+          version: current.version,
+        }),
+      );
+      this.adopt(saved);
+      this.adoptTold(saved);
+      this.notifications.success('The roles that are told of supplier quotations are saved.');
+    } catch (error) {
+      await this.refused(error, this.told, this.toldFailure);
+    } finally {
+      this.savingTold.set(false);
+    }
+  }
+
+  /** A save of a form that was refused: what the server said stands beside its field, and what no field could take in `failure`. */
+  private async refused(error: unknown, form: FormGroup, failure: WritableSignal<string | null>): Promise<void> {
+    const refused = ApiError.from(error);
+    if (refused.status === 409) {
+      // Somebody saved the settings meanwhile: what is saved now is shown, and what was changed here stays as it is, to be saved again.
+      this.notifications.error(refused.message);
+      await this.reload();
+      return;
+    }
+
+    const unplaced = applyServerErrors(form, refused.fieldErrors);
+    failure.set(Object.keys(refused.fieldErrors).length === 0 ? refused.message : unplaced.length > 0 ? unplaced.join(' ') : 'Nothing was saved. Look at what is marked below.');
+  }
+
+  /** Asks for what is saved, and shows it. */
+  private async reload(): Promise<void> {
     try {
       const { settings, roles } = await firstValueFrom(forkJoin({ settings: this.api.get(), roles: this.api.roles() }));
       this.roles.set(roles);
-      this.adopt(settings, withText);
+      this.adopt(settings);
     } catch (error) {
       this.failure.set(ApiError.from(error).message);
       this.status.set('error');
     }
   }
 
-  private adopt(settings: RfqSettings, withText: boolean): void {
+  /** Shows what is saved. A box that the person has changed keeps what is in it; one that they have not follows. */
+  private adopt(settings: RfqSettings): void {
+    const [textIsTheirs, toldIsTheirs] = [this.dirty(), this.toldChanged()];
     this.saved.set(settings);
     this.choice.setValue(settings.approverRoleId ?? NO_ROLE, { emitEvent: false });
-    if (withText) {
+    if (!textIsTheirs) {
       this.adoptText(settings);
+    }
+    if (!toldIsTheirs) {
+      this.adoptTold(settings);
     }
   }
 
@@ -305,5 +405,12 @@ export class RfqSettingsPage {
     this.text.reset(value);
     this.baseline.set(value);
     this.textFailure.set(null);
+  }
+
+  private adoptTold(settings: RfqSettings): void {
+    const quotationRoleIds = settings.quotationRoles.map((role) => role.id);
+    this.told.reset({ quotationRoleIds });
+    this.toldBefore.set(quotationRoleIds);
+    this.toldFailure.set(null);
   }
 }

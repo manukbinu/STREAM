@@ -364,6 +364,8 @@ describe('DashboardPage', () => {
     expect([...element.querySelectorAll('.tiles erp-stat-tile .label')].map((label) => textOf(label))).toEqual(['Customers', 'Items']);
     expect(element.querySelectorAll('.tiles erp-skeleton').length).toBe(2);
     expect(element.querySelector('.tiles')?.getAttribute('aria-busy')).toBe('true');
+    expect(textOf(element)).toContain('Loading the figures');
+    await expectNoAxeViolations(element);
   });
 
   it('asks for a company first when none is chosen, and asks the server nothing', async () => {
@@ -394,7 +396,8 @@ describe('DashboardPage', () => {
 
     expect(summary).not.toHaveBeenCalled();
     expect(textOf(element)).not.toContain('Choose a company');
-    expect(element.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(textOf(element.querySelector('[aria-busy="true"]') as Element)).toBe('Loading the dashboard');
+    await expectNoAxeViolations(element);
   });
 
   it('reads the figures again when the person works somewhere else', async () => {

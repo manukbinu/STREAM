@@ -1,36 +1,49 @@
+using System.Collections.Concurrent;
+using System.Text;
 using MigraDoc.DocumentObjectModel;
+using PdfSharp.Drawing;
 
 namespace CompanyERP.Administration.Infrastructure.Documents;
 
-/// <summary>The text of a PDF written with MigraDoc: what it takes to put a customer's or a person's wording into a table cell safely.</summary>
+/// <summary>The text of a PDF written with MigraDoc: what it takes to put a customer's or a person's wording into a table cell safely, and how wide the columns of a table are.</summary>
 internal static class PdfText
 {
-    /// <summary>The number of characters that fit across a cell of this width, at the size the tables are written in, with a margin: used to cut a word that would be drawn over the next column.</summary>
-    public static int WrapAt(double widthCentimeters, double fontSize = 8) => Math.Max(6, (int)(widthCentimeters * 4.3 * 8 / fontSize));
+    /// <summary>The size the tables are written in, in points.</summary>
+    public const double TableFontSize = 8;
+
+    /// <summary>How wide a table can be, in centimetres: an A4 page on its side with a margin of 1.5 cm left and right.</summary>
+    public const double PageWidth = 26.7;
+
+    // What MigraDoc keeps free inside a cell, in centimetres: 1.2 mm at each side.
+    private const double CellPadding = 0.24;
+
+    private static readonly Lock Gate = new();
+    private static readonly ConcurrentDictionary<(Rune Letter, bool Bold), double> LetterWidths = new();
+    private static XGraphics? ruler;
 
     /// <summary>
-    /// Text into a paragraph, one line break for each line of the text, and nothing a PDF could not hold. A word longer than <paramref name="wrapAt"/> characters (an item ID, a part number) is cut
-    /// into pieces on lines of their own, because a table cell does not break a word and the rest of it would be drawn over the next column.
+    /// Text into a paragraph, one line break for each line of the text, and nothing a PDF could not hold. For a table it is told how wide the cell is: a word that is wider than that (a long item ID, a part
+    /// number) is cut into pieces on lines of their own, because a cell does not break a word and the rest of it would be drawn over the next column.
     /// </summary>
-    public static void Add(Paragraph paragraph, string? text, bool bold = false, int? wrapAt = null)
+    /// <param name="cellWidth">The width of the cell in centimetres, for text that goes into a table written in <see cref="TableFontSize"/>.</param>
+    public static void Add(Paragraph paragraph, string? text, bool bold = false, double? cellWidth = null)
     {
         if (string.IsNullOrEmpty(text))
         {
             return;
         }
 
-        var normal = text.ReplaceLineEndings("\n");
-        var broken = wrapAt is { } at ? string.Join('\n', normal.Split('\n').Select(line => BreakLongWords(line, at))) : normal;
-        var lines = broken.Split('\n');
-        for (var index = 0; index < lines.Length; index++)
+        var lines = text.ReplaceLineEndings("\n").Split('\n').Select(Clean);
+        var first = true;
+        foreach (var line in cellWidth is { } width ? lines.SelectMany(line => Fitting(line, width, bold)) : lines)
         {
-            if (index > 0)
+            if (!first)
             {
                 paragraph.AddLineBreak();
             }
 
-            var clean = new string([.. lines[index].Where(character => !char.IsControl(character) || character == '\t')]).Replace('\t', ' ');
-            var run = paragraph.AddFormattedText(clean);
+            first = false;
+            var run = paragraph.AddFormattedText(line);
 
             // Bold only when asked: a run that says "not bold" would undo the bold of the paragraph it is in (a title, the company's name).
             if (bold)
@@ -40,6 +53,82 @@ internal static class PdfText
         }
     }
 
-    public static string BreakLongWords(string line, int at) =>
-        string.Join(' ', line.Split(' ').Select(word => word.Length <= at ? word : string.Join('\n', Enumerable.Range(0, (word.Length + at - 1) / at).Select(index => word.Substring(index * at, Math.Min(at, word.Length - (index * at)))))));
+    /// <summary>The page shared out among the columns of a table by their weights, with no column narrower than the longest word of its heading.</summary>
+    /// <param name="columns">The headings, which are written in bold, and the weights.</param>
+    /// <returns>The widths in centimetres. Together they are <see cref="PageWidth"/>.</returns>
+    public static double[] ColumnWidths(IReadOnlyList<(string Heading, double Weight)> columns)
+    {
+        var least = columns.Select(column => LongestWord(column.Heading, bold: true) + CellPadding).ToArray();
+        var widths = Shared(columns, []);
+        if (least.Sum() > PageWidth)
+        {
+            // More headings than the page has room for: the weights alone say what each gets, and a heading that does not fit is cut like any other word.
+            return widths;
+        }
+
+        // A column that gets less than its heading needs is given that, and the others share what is left; which may leave another too narrow, so it is done until none is.
+        var settled = new Dictionary<int, double>();
+        while (Enumerable.Range(0, columns.Count).Where(index => widths[index] < least[index]).ToList() is { Count: > 0 } narrow)
+        {
+            narrow.ForEach(index => settled[index] = least[index]);
+            widths = Shared(columns, settled);
+        }
+
+        return widths;
+    }
+
+    private static double[] Shared(IReadOnlyList<(string Heading, double Weight)> columns, Dictionary<int, double> settled)
+    {
+        var left = PageWidth - settled.Values.Sum();
+        var weights = columns.Where((_, index) => !settled.ContainsKey(index)).Sum(column => column.Weight);
+        return [.. columns.Select((column, index) => settled.TryGetValue(index, out var width) ? width : left * column.Weight / weights)];
+    }
+
+    private static string Clean(string line) => new string([.. line.Where(character => !char.IsControl(character) || character == '\t')]).Replace('\t', ' ');
+
+    /// <summary>The line in the pieces that fit a cell of this width. MigraDoc itself goes on to a next line at a space and after a hyphen, and nowhere else, so a cut is only made in what lies between them.</summary>
+    private static IEnumerable<string> Fitting(string line, double cellWidth, bool bold)
+    {
+        var room = cellWidth - CellPadding;
+        var (start, at, word) = (0, 0, 0d);
+        foreach (var letter in line.EnumerateRunes())
+        {
+            var wide = WidthOf(letter, bold);
+            if (letter.Value != ' ' && word > 0 && word + wide > room)
+            {
+                yield return line[start..at];
+                (start, word) = (at, 0);
+            }
+
+            at += letter.Utf16SequenceLength;
+            word = letter.Value is ' ' or '-' ? 0 : word + wide;
+        }
+
+        yield return line[start..];
+    }
+
+    private static double LongestWord(string text, bool bold)
+    {
+        var (longest, word) = (0d, 0d);
+        foreach (var letter in text.EnumerateRunes())
+        {
+            word += letter.Value == ' ' ? 0 : WidthOf(letter, bold);
+            longest = Math.Max(longest, word);
+            word = letter.Value is ' ' or '-' ? 0 : word;
+        }
+
+        return longest;
+    }
+
+    /// <summary>How wide a letter is in a table, in centimetres. PDFsharp puts letters side by side and moves none of them closer together, so a word is as wide as its letters are.</summary>
+    private static double WidthOf(Rune letter, bool bold) => LetterWidths.GetOrAdd((letter, bold), static key =>
+    {
+        PdfFonts.Install();
+        lock (Gate)
+        {
+            ruler ??= XGraphics.CreateMeasureContext(new XSize(1000, 1000), XGraphicsUnit.Point, XPageDirection.Downwards);
+            var font = new XFont(PdfFonts.FamilyName, TableFontSize, key.Bold ? XFontStyleEx.Bold : XFontStyleEx.Regular);
+            return Unit.FromPoint(ruler.MeasureString(key.Letter.ToString(), font).Width).Centimeter;
+        }
+    });
 }

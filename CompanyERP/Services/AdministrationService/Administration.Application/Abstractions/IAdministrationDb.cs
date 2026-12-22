@@ -119,6 +119,18 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>The other names of the units of measure.</summary>
     DbSet<UnitAlias> UnitAliases { get; }
 
+    /// <summary>The product certificates of the working company, not deleted.</summary>
+    DbSet<ProductCertificate> ProductCertificates { get; }
+
+    /// <summary>Every product certificate of the working company, deleted ones included.</summary>
+    IQueryable<ProductCertificate> ProductCertificatesIncludingDeleted();
+
+    /// <summary>The main groups and sub groups each product certificate is for.</summary>
+    DbSet<ProductCertificateGroup> ProductCertificateGroups { get; }
+
+    /// <summary>The certificates the lines of the RFQs ask for. Read them with their line.</summary>
+    DbSet<RfqLineCertificate> RfqLineCertificates { get; }
+
     /// <summary>The product groups of the working company (main groups, sub groups and product groups), not deleted.</summary>
     DbSet<ProductGroup> ProductGroups { get; }
 
@@ -193,6 +205,29 @@ public interface IAdministrationDb : IUnitOfWork
 
     /// <summary>The readings of customers' files into RFQs, of the branches the person works in (the platform's branch filter, like the RFQs they made).</summary>
     DbSet<RfqImport> RfqImports { get; }
+
+    /// <summary>
+    /// What suppliers quote for the working company's RFQs (docs/adr/0067), of the branches the person works in: the platform's branch filter, like the RFQs they are for.
+    /// </summary>
+    DbSet<SupplierQuotation> SupplierQuotations { get; }
+
+    /// <summary>Every supplier quotation of the person's branches, deleted ones included.</summary>
+    IQueryable<SupplierQuotation> SupplierQuotationsIncludingDeleted();
+
+    /// <summary>The versions of the supplier quotations. Read them, and what follows, with their quotation.</summary>
+    DbSet<SupplierQuotationRevision> SupplierQuotationRevisions { get; }
+
+    /// <summary>The items of the versions, with what the supplier answers.</summary>
+    DbSet<SupplierQuotationLine> SupplierQuotationLines { get; }
+
+    /// <summary>The mails of the supplier quotations, received and sent.</summary>
+    DbSet<SupplierQuotationMail> SupplierQuotationMails { get; }
+
+    /// <summary>The files of the supplier quotations, and the ones uploaded for one and not saved yet.</summary>
+    DbSet<SupplierQuotationFile> SupplierQuotationFiles { get; }
+
+    /// <summary>Where the reading of the suppliers' replies stands: at most one live row, for the whole organization.</summary>
+    DbSet<SupplierReplyInbox> SupplierReplyInboxes { get; }
 
     /// <summary>The running numbers of the working company's documents.</summary>
     DbSet<DocumentSequence> DocumentSequences { get; }
