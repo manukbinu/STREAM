@@ -254,6 +254,68 @@ public sealed class RfqImportsTests(PlatformFixture platform)
     }
 
     [Fact]
+    public async Task An_item_first_made_for_one_customer_is_found_when_another_customer_asks_for_it()
+    {
+        var world = await SetUpAsync();
+        await CreateAsync(world, Units, new { code = "EA", name = "Each" });
+        var acme = await MakerKit.MakeAsync(world.Person, world.Company, world.Branch, "ACME FITTINGS LTD");
+        object Number(string number) => new { customerId = world.Customer, materialNumber = number };
+        await CreateAsync(world, Items, new { code = "ITM-1", name = "INDICATOR,LEVEL", customerCodes = new[] { Number("500000000101") } });
+        var renamed = await CreateAsync(world, Items, new { code = "ITM-2", name = "Oil thermometer", manufacturers = new[] { new { manufacturerId = acme.Id() } }, customerCodes = new[] { Number("500000000102") } });
+        await CreateAsync(world, Items, new { code = "ITM-3", name = "Pump, dosing", customerCodes = new[] { Number("500000000103") } });
+        await CreateAsync(world, Items, new { code = "ITM-4", name = "Something else", customerCodes = new[] { Number("500000000104") } });
+        var second = world with { Customer = (await CreateAsync(world, Customers, new { code = AdminNames.Code("CUS"), name = "Desert Oil" })).Id() };
+
+        byte[] Form() => FormPdf(
+            Block("00010", "500000000101", "1", "EA", "15.01.2027", "INDICATOR,LEVEL", "NOBODY KNOWN", "X-1"),
+            Block("00020", "500000000102", "1", "EA", "15.01.2027", "THERMOMETER,DIAL", "ACME FITTINGS LTD", "OTI"),
+            Block("00030", "900000000003", "1", "EA", "15.01.2027", "PUMP, DOSING", "NOBODY KNOWN", "X-3"),
+            Block("00040", "500000000104", "1", "EA", "15.01.2027", "GASKET,SPIRAL", "NOBODY KNOWN", "X-4"));
+
+        var import = await ImportAsync(second, await UploadAsync(second, "RFQ 5000123456.pdf", Form()));
+
+        var rfq = await ReadAsync(second, At(Rfqs, import.GetProperty("rfqId").GetInt64()));
+        Rows(rfq, "lines").Select(line => line.Text("itemCode")).ShouldBe(["ITM-1", "ITM-2", "ITM-3", null], "a number alone, with neither the name nor the manufacturer, may be another customer's number for another thing");
+        var byName = Warning(import, "rfq_import.items_matched_by_name");
+        byName.Text("severity").ShouldBe("check");
+        byName.Text("message")!.ShouldStartWith("Line 3 was matched");
+        import.Flag("needsCheck").ShouldBeTrue();
+
+        // The items have learned the second customer's numbers, so its next RFQ finds them without anything to check.
+        Rows(await ReadAsync(second, At(Items, renamed.Id())), "customerCodes").Count.ShouldBe(2);
+        var again = await ImportAsync(second, await UploadAsync(second, "RFQ 5000123456.pdf", Form()));
+        Codes(again).ShouldNotContain("rfq_import.items_matched_by_name");
+        Warning(again, "rfq_import.items_matched").Text("message")!.ShouldStartWith("3 of 4 lines");
+    }
+
+    [Fact]
+    public async Task A_name_does_not_match_an_item_that_the_line_speaks_against_nor_tell_apart_lines_with_different_numbers()
+    {
+        var world = await SetUpAsync();
+        await CreateAsync(world, Units, new { code = "EA", name = "Each" });
+        var acme = await MakerKit.MakeAsync(world.Person, world.Company, world.Branch, "ACME FITTINGS LTD");
+        await MakerKit.MakeAsync(world.Person, world.Company, world.Branch, "OTHER MAKER LTD");
+        await CreateAsync(world, Items, new { code = "ITM-1", name = "VALVE", manufacturers = new[] { new { manufacturerId = acme.Id(), partNumber = "AF-1" } } });
+        await CreateAsync(world, Items, new { code = "ITM-2", name = "PUMP", manufacturers = new[] { new { manufacturerId = acme.Id(), partNumber = "AF-2" } } });
+        await CreateAsync(world, Items, new { code = "ITM-3", name = "MOTOR", customerCodes = new[] { new { customerId = world.Customer, materialNumber = "500000000999" } } });
+        await CreateAsync(world, Items, new { code = "ITM-4", name = "GASKET" });
+        await CreateAsync(world, Items, new { code = "ITM-5", name = "CABLE" });
+        await CreateAsync(world, Items, new { code = "ITM-6", name = "Cable" });
+
+        var import = await ImportAsync(world, await UploadAsync(world, "RFQ 5000123456.pdf", FormPdf(
+            Block("00010", "500000000101", "1", "EA", "15.01.2027", "VALVE", "ACME FITTINGS LTD", "AF-9"),
+            Block("00020", "500000000102", "1", "EA", "15.01.2027", "PUMP", "OTHER MAKER LTD", "AF-2"),
+            Block("00030", "500000000103", "1", "EA", "15.01.2027", "MOTOR", "NOBODY KNOWN", "M-1"),
+            Block("00040", "500000000104", "1", "EA", "15.01.2027", "GASKET", "NOBODY KNOWN", "G-1"),
+            Block("00050", "500000000105", "1", "EA", "15.01.2027", "GASKET", "NOBODY KNOWN", "G-2"),
+            Block("00060", "500000000106", "1", "EA", "15.01.2027", "CABLE", "NOBODY KNOWN", "C-1"))));
+
+        var rfq = await ReadAsync(world, At(Rfqs, import.GetProperty("rfqId").GetInt64()));
+        Rows(rfq, "lines").ShouldAllBe(line => Nothing(line, "itemCode"));
+        Warning(import, "rfq_import.item_ambiguous").GetProperty("line").GetInt32().ShouldBe(6);
+    }
+
+    [Fact]
     public async Task An_Excel_bid_sheet_alone_is_read_with_its_units_found_by_another_name_and_the_number_it_does_not_say_taken_from_its_name_and_marked_to_be_checked()
     {
         var world = await SetUpAsync();

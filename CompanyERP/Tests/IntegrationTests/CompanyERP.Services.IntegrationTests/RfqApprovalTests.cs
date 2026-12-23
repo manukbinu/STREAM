@@ -481,7 +481,7 @@ public sealed class RfqApprovalTests(PlatformFixture platform)
         var world = await SetUpAsync();
         var sheet = SampleFiles.Xlsx(("Items", [
             new object?[] { "Number", "Name", "Description", "Unit of Measure", "Quantity", "Requested Delivery Date" },
-            new object?[] { "3.13.5", "VALVE", "VALVE", "EA", 2, "03/01/2027 02:55:00" },
+            new object?[] { "3.13.5", "GASKET,SPIRAL", "GASKET,SPIRAL", "EA", 2, "03/01/2027 02:55:00" },
         ]));
         using var client = platform.Administration.CreateClient();
         using var upload = new HttpRequestMessage(HttpMethod.Post, Uploads);
@@ -505,7 +505,7 @@ public sealed class RfqApprovalTests(PlatformFixture platform)
         {
             customerId = world.Customer,
             version = rfq.Version(),
-            lines = new object[] { new { id = rfq.GetProperty("lines")[0].Id(), description = "VALVE", quantity = 2, itemId = world.Item, unitId = world.Unit } },
+            lines = new object[] { new { id = rfq.GetProperty("lines")[0].Id(), description = "GASKET,SPIRAL", quantity = 2, itemId = world.Item, unitId = world.Unit } },
         }, world.Company, world.Branch);
         var changed = await chosen.ReadJsonAsync();
         changed.GetProperty("submitProblems").GetArrayLength().ShouldBe(1);
