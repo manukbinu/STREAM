@@ -27,7 +27,7 @@ internal enum ReplyOutcome
 }
 
 /// <summary>
-/// Writes what a mail says into the quotation it belongs to (docs/adr/0066, 0067): the mail with its files, the prices of our sheet, the notice to the roles and the entry in the log, all in one save. It works
+/// Writes what a mail says into the quotation it belongs to (docs/adr/0066, 0067): the mail with its files, the prices of our sheet, the notice to the RFQ's maker and the roles, and the entry in the log, all in one save. It works
 /// in the company and branch of the RFQ, as nobody in particular, and writes nothing about any other.
 /// </summary>
 internal sealed class SupplierReplyFiling(IAdministrationDb db, QuotationLoader loader, SupplierQuotationMaker maker, Notifier notifier, TimeProvider time)
@@ -334,7 +334,7 @@ internal sealed class SupplierReplyFiling(IAdministrationDb db, QuotationLoader 
         return filled;
     }
 
-    /// <summary>Tells the roles the company chose, on the bell. With none chosen, nobody is told.</summary>
+    /// <summary>Tells the person who made the RFQ, always, and the roles the company chose, on the bell.</summary>
     private async Task TellAsync(
         QuotationContext context,
         SupplierQuotationRevision version,
@@ -365,12 +365,13 @@ internal sealed class SupplierReplyFiling(IAdministrationDb db, QuotationLoader 
             words.Add("The mail service could not confirm who sent it.");
         }
 
-        notifier.ToRolesAboutQuotation(
+        notifier.ToUserAndRolesAboutQuotation(
+            rfq.CreatedBy,
             [.. (settings?.QuotationRoles() ?? []).Select(role => role.Id)],
             rfq.CompanyId,
             rfq.BranchId,
             NotificationKinds.QuotationReceived,
-            context.Supplier is null ? $"Somebody replied to {about}, and which supplier it is could not be told" : $"{LabelOf(context.Supplier)} replied to {about}",
+            context.Supplier is null ? $"Somebody replied to {about}, and which supplier it is could not be told" : $"Supplier quotation for {about} arrived from {LabelOf(context.Supplier)}",
             string.Join(' ', words),
             quotation.Id);
     }

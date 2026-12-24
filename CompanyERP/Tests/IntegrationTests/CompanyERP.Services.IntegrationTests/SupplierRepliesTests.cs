@@ -109,6 +109,9 @@ public sealed class SupplierRepliesTests(PlatformFixture platform) : IAsyncLifet
     private static async Task<List<JsonElement>> ToldAsync(AdminPerson person) =>
         [.. (await (await person.GetAsync(Notifications)).ReadJsonAsync()).GetProperty("items").EnumerateArray()];
 
+    /// <summary>What a person is told of quotations that arrived, the newest first.</summary>
+    private static async Task<List<JsonElement>> ArrivedAsync(AdminPerson person) => (await ToldAsync(person)).FindAll(item => item.Text("kind") == "quotation.received");
+
     private static (string? Direction, int? Version)[] MailsOf(JsonElement quotation) =>
         [.. quotation.GetProperty("mails").EnumerateArray().Select(mail => (mail.Text("direction"), mail.IsNull("versionNumber") ? (int?)null : mail.GetProperty("versionNumber").GetInt32()))];
 
@@ -206,7 +209,7 @@ public sealed class SupplierRepliesTests(PlatformFixture platform) : IAsyncLifet
         var told = (await ToldAsync(holder)).ShouldHaveSingleItem();
         (told.Text("kind"), told.Text("title"), told.Text("link")).ShouldBe((
             "quotation.received",
-            $"{world.One.Code} · {world.One.Name} replied to {number}",
+            $"Supplier quotation for {number} arrived from {world.One.Code} · {world.One.Name}",
             $"/operations/supplier-quotations?view={quotation.Id().ToString(CultureInfo.InvariantCulture)}"));
         told.Text("body").ShouldBe($"{quotation.Text("number")}. Prices were read for 2 of 2 items.");
         (await ToldAsync(elsewhere)).ShouldBeEmpty();
@@ -236,6 +239,57 @@ public sealed class SupplierRepliesTests(PlatformFixture platform) : IAsyncLifet
         platform.Mailbox.Opened.ShouldBeGreaterThan(opened);
         MailsOf(await OnlyQuotationAsync(world, rfq.Id())).Length.ShouldBe(2);
         (await ToldAsync(holder)).Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_person_who_made_the_RFQ_is_told_of_every_answer_once_whatever_roles_are_chosen()
+    {
+        var world = await ReadyAsync();
+        var rfq = await ApprovedRfqAsync(world);
+        var number = rfq.Text("number")!;
+        var asked = (await AskAsync(world, rfq, world.One))[0];
+        platform.Mailbox.Receive(new IncomingMail(world.One.Mail, $"RE: {asked.Message.Subject}") { Files = [Filled(asked, 12.5m, 100m)] });
+        await CheckAsync(world);
+
+        // No role is chosen: the person who made the RFQ is told, and nobody else is, not even the one who sent the enquiry.
+        var first = (await ArrivedAsync(world.Creator)).ShouldHaveSingleItem();
+        var quotation = await OnlyQuotationAsync(world, rfq.Id());
+        (first.Text("title"), first.Text("body"), first.Text("link")).ShouldBe((
+            $"Supplier quotation for {number} arrived from {world.One.Code} · {world.One.Name}",
+            $"{quotation.Text("number")}. Prices were read for 2 of 2 items.",
+            $"/operations/supplier-quotations?view={quotation.Id().ToString(CultureInfo.InvariantCulture)}"));
+        (await ArrivedAsync(world.Buyer)).ShouldBeEmpty();
+
+        // They hold a chosen role as well: still one notice for each answer. Whoever holds the role reads it on their own.
+        var (role, _) = await RoleAsync(platform);
+        await ChooseRolesAsync(world, approver: world.Role, told: [role]);
+        world.Creator.HoldRole(role);
+        var holder = await HolderAsync(world, role);
+        var again = await AskAgainAsync(world, quotation);
+        platform.Mailbox.Receive(new IncomingMail(world.One.Mail, $"RE: {again.Message.Subject}") { Files = [Filled(again, 9m, 95m)] });
+        await CheckAsync(world);
+        var told = await ArrivedAsync(world.Creator);
+        told.Select(item => item.Text("title")).ShouldBe(
+            [$"Supplier quotation for {number}, Revision 1 arrived from {world.One.Code} · {world.One.Name}", first.Text("title")]);
+        using var read = await world.Creator.PostAsync($"{Notifications}/{told[0].Id().ToString(CultureInfo.InvariantCulture)}/read", null);
+        read.IsSuccessStatusCode.ShouldBeTrue();
+        (await ArrivedAsync(world.Creator))[0].Flag("isRead").ShouldBeTrue();
+        (await ArrivedAsync(holder)).ShouldHaveSingleItem().Flag("isRead").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task The_person_who_made_the_RFQ_is_not_told_once_they_no_longer_work_in_its_branch()
+    {
+        var world = await ReadyAsync();
+        var rfq = await ApprovedRfqAsync(world);
+        var asked = (await AskAsync(world, rfq, world.One))[0];
+        platform.Mailbox.Receive(new IncomingMail(world.One.Mail, $"RE: {asked.Message.Subject}") { Files = [Filled(asked, 12.5m, 100m)] });
+        await CheckAsync(world);
+        (await ArrivedAsync(world.Creator)).Count.ShouldBe(1);
+
+        world.Creator.UseCompany(world.Company, allBranches: false);
+        world.Creator.AddBranch(world.Company, world.OtherBranch);
+        (await ArrivedAsync(world.Creator)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -284,9 +338,13 @@ public sealed class SupplierRepliesTests(PlatformFixture platform) : IAsyncLifet
         two.GetProperty("mails").EnumerateArray().Last().Flag("senderIsUnknown").ShouldBeTrue("nobody has written that address down for this supplier");
 
         (await ToldAsync(holder)).Select(item => item.Text("title")).ShouldBe(
-            [$"{world.Two.Code} · {world.Two.Name} replied to {number}", $"{world.One.Code} · {world.One.Name} replied to {number}, Revision 1", $"{world.One.Code} · {world.One.Name} replied to {number}"],
+            [
+                $"Supplier quotation for {number} arrived from {world.Two.Code} · {world.Two.Name}",
+                $"Supplier quotation for {number}, Revision 1 arrived from {world.One.Code} · {world.One.Name}",
+                $"Supplier quotation for {number} arrived from {world.One.Code} · {world.One.Name}",
+            ],
             ignoreOrder: true);
-        (await ToldAsync(holder)).Single(item => item.Text("title")!.StartsWith(world.Two.Code, StringComparison.Ordinal)).Text("body").ShouldNotBeNull().ShouldContain("an address that is not on record");
+        (await ToldAsync(holder)).Single(item => item.Text("title")!.Contains(world.Two.Code, StringComparison.Ordinal)).Text("body").ShouldNotBeNull().ShouldContain("an address that is not on record");
 
         // A third mail of the first, without a sheet: it joins the version it answers, and the roles are told again.
         platform.Mailbox.Receive(new IncomingMail(world.One.Mail, $"RE: {again[0].Message.Subject}", "The delivery is four weeks."));

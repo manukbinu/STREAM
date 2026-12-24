@@ -247,7 +247,7 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
     {
         builder.ToTable("notifications", table =>
         {
-            table.HasCheckConstraint("ck_notifications_one_addressee", "(user_id IS NULL) <> (role_ids IS NULL)");
+            table.HasCheckConstraint("ck_notifications_addressee", "user_id IS NOT NULL OR role_ids IS NOT NULL");
             table.HasCheckConstraint("ck_notifications_role_ids", "role_ids IS NULL OR cardinality(role_ids) > 0");
         });
 

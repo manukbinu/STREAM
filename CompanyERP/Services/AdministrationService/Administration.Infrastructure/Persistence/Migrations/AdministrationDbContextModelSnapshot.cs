@@ -953,7 +953,7 @@ namespace CompanyERP.Administration.Infrastructure.Persistence.Migrations
 
                     b.ToTable("notifications", "administration", t =>
                         {
-                            t.HasCheckConstraint("ck_notifications_one_addressee", "(user_id IS NULL) <> (role_ids IS NULL)");
+                            t.HasCheckConstraint("ck_notifications_addressee", "user_id IS NOT NULL OR role_ids IS NOT NULL");
 
                             t.HasCheckConstraint("ck_notifications_role_ids", "role_ids IS NULL OR cardinality(role_ids) > 0");
                         });

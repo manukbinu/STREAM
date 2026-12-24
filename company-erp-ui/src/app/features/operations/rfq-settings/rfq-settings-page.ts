@@ -73,7 +73,7 @@ const subjectNeedsNumber = (control: AbstractControl): ValidationErrors | null =
  *    branch-wise settings, so there is nothing left unsaved to lose.
  *  - **Who approves cost sheets**: the same for the cost sheets that are made from the prices (docs/adr/0070). To open one its members also need the right to see
  *    cost sheets, which show what an item costs and the profit on it: a role does not give that by being chosen here.
- *  - **Supplier quotations**: the roles whose members are told when a supplier's quotation arrives (docs/adr/0066). They are ticked one after another, so they are saved
+ *  - **Supplier quotations**: the roles whose members are told when a supplier's quotation arrives, beside whoever made the RFQ (docs/adr/0066, 0074). They are ticked one after another, so they are saved
  *    with a button of their own. A role that was chosen and is switched off now is still shown, and stays until it is taken away. Below them stands how the reading of
  *    the mailbox goes that the quotations come from (`erp-reply-mailbox`).
  *  - **Email to suppliers**: the subject and message the enquiry to each supplier starts from. They are words, so they are saved with Save and not as they are
@@ -204,7 +204,7 @@ export class RfqSettingsPage {
     if (this.toldChanged()) {
       return 'You have changes that are not saved yet.';
     }
-    return this.toldBefore().length === 0 ? 'No role is chosen: quotations are still made, and nobody is told.' : '';
+    return this.toldBefore().length === 0 ? 'No role is chosen: only whoever created the RFQ is told.' : '';
   });
 
   /** The roles that are told and cannot be chosen any more: they are switched off or gone. */

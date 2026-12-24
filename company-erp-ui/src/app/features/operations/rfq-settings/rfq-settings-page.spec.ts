@@ -294,8 +294,9 @@ describe('RfqSettingsPage', () => {
       expect(textOf(element)).toContain('Supplier quotations');
       expect(await optionsOf(element, TOLD)).toEqual(['Buyers', 'Operations managers']);
       expect(textOf(element)).toContain('Everybody in these roles who works in the branch of the RFQ is told by the bell.');
+      expect(textOf(element)).toContain('Whoever created the RFQ is always told that one has arrived.');
       expect(textOf(element)).toContain('To open the quotation they also need the right to see Supplier Quotation.');
-      expect(textOf(element)).toContain('No role is chosen: quotations are still made, and nobody is told.');
+      expect(textOf(element)).toContain('No role is chosen: only whoever created the RFQ is told.');
     });
 
     it('stand with the mailbox the quotations come from', async () => {
@@ -356,7 +357,7 @@ describe('RfqSettingsPage', () => {
       await saveRoles(element);
 
       expect(save).toHaveBeenCalledWith(expect.objectContaining({ quotationRoleIds: [] }));
-      expect(textOf(element)).toContain('No role is chosen: quotations are still made, and nobody is told.');
+      expect(textOf(element)).toContain('No role is chosen: only whoever created the RFQ is told.');
     });
 
     it('are left out when something else is saved, and what is ticked and not saved stays ticked', async () => {

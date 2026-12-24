@@ -294,6 +294,17 @@ public sealed class RfqTests
     }
 
     [Fact]
+    public void A_notice_can_be_for_a_person_and_a_few_roles_together_and_with_no_role_is_for_the_person_alone()
+    {
+        var both = Notification.ForUserAndRoles(9, [42, 41, 42], 3, 5, NotificationKinds.QuotationReceived, "A quotation arrived", null, "/operations/supplier-quotations?view=7", "SupplierQuotation", 7);
+        both.UserId.ShouldBe(9);
+        both.RoleIds.ShouldBe([41, 42]);
+
+        var alone = Notification.ForUserAndRoles(9, [], 3, 5, NotificationKinds.QuotationReceived, "A quotation arrived", null, "/operations/supplier-quotations?view=7", "SupplierQuotation", 7);
+        (alone.UserId, alone.RoleIds).ShouldBe((9, null));
+    }
+
+    [Fact]
     public void What_a_notification_says_is_cut_to_what_the_columns_hold()
     {
         var notification = Notification.ForUser(9, 3, null, new string('k', 100), new string('t', 500), new string('b', 5000), new string('l', 900), new string('r', 100), 1);

@@ -14,7 +14,7 @@ public static class NotificationKinds
     /// <summary>An RFQ was sent back, with a reason: addressed to the person who made it.</summary>
     public const string RfqReturned = "rfq.returned";
 
-    /// <summary>A supplier's reply to an RFQ arrived: addressed to the roles the company chose.</summary>
+    /// <summary>A supplier's quotation for an RFQ arrived: addressed to the person who made the RFQ and to the roles the company chose.</summary>
     public const string QuotationReceived = "quotation.received";
 
     /// <summary>An enquiry or a revision could not be delivered to a supplier: addressed to the person who sent it.</summary>
@@ -40,8 +40,8 @@ public static class NotificationKinds
 }
 
 /// <summary>
-/// Something a person is told inside the application. It is addressed to one person (<see cref="UserId"/>) or to everybody who holds one of a few roles (<see cref="RoleIds"/>), and who that is, is
-/// decided when it is read, not when it is made: a person given the role later still sees a request that is waiting, and nothing is copied for each person. One who holds two of the roles is told
+/// Something a person is told inside the application. It is addressed to one person (<see cref="UserId"/>), to everybody who holds one of a few roles (<see cref="RoleIds"/>), or to both, and who that
+/// is, is decided when it is read, not when it is made: a person given the role later still sees a request that is waiting, and nothing is copied for each person. One it reaches in two ways is told
 /// once. It names the company and the branch it is about (a person sees it only where they may work) and the record it is about. A request addressed to a role is <em>resolved</em> by whoever
 /// answers it, and then leaves everybody's list at once; a notice is only read, by each person on their own.
 /// <para>
@@ -67,10 +67,10 @@ public sealed class Notification : AuditableEntity
     /// <summary>The branch it is about; null when it is about the company as a whole.</summary>
     public long? TargetBranchId { get; private set; }
 
-    /// <summary>The person it is for, or null when it is for roles.</summary>
+    /// <summary>The person it is for, or null when it is for roles alone.</summary>
     public long? UserId { get; private set; }
 
-    /// <summary>The roles it is for (each once, never an empty list), or null when it is for a person. Whoever holds any of them is told, once.</summary>
+    /// <summary>The roles it is for (each once, never an empty list), or null when it is for a person alone. Whoever holds any of them is told, once.</summary>
     public long[]? RoleIds { get; private set; }
 
     public string Kind { get; private set; } = string.Empty;
@@ -106,6 +106,23 @@ public sealed class Notification : AuditableEntity
         }
 
         return Make(companyId, branchId, kind, title, body, link, recordType, recordId, null, [.. roleIds.Distinct().Order()]);
+    }
+
+    /// <summary>One notification for a person and for everybody who holds any of these roles: the person is told once, also when they hold one of them. With no role it is for the person alone.</summary>
+    public static Notification ForUserAndRoles(
+        long userId,
+        IReadOnlyCollection<long> roleIds,
+        long companyId,
+        long? branchId,
+        string kind,
+        string title,
+        string? body,
+        string? link,
+        string? recordType,
+        long? recordId)
+    {
+        ArgumentNullException.ThrowIfNull(roleIds);
+        return Make(companyId, branchId, kind, title, body, link, recordType, recordId, userId, roleIds.Count == 0 ? null : [.. roleIds.Distinct().Order()]);
     }
 
     /// <summary>Answers the request: it leaves every list. A notice to a person, and one already answered, are left as they are.</summary>

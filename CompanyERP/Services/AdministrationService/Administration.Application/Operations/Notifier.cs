@@ -23,14 +23,9 @@ internal sealed class Notifier(IAdministrationDb db, TimeProvider time)
     public void ToUser(long userId, long companyId, long? branchId, string kind, string title, string? body, string link, long rfqId) =>
         db.Notifications.Add(Notification.ForUser(userId, companyId, branchId, kind, title, body, link, RfqRecord, rfqId));
 
-    /// <summary>Tells everybody who holds any of these roles about a supplier's quotation. With no role chosen, nobody is told.</summary>
-    public void ToRolesAboutQuotation(IReadOnlyCollection<long> roleIds, long companyId, long? branchId, string kind, string title, string? body, long quotationId)
-    {
-        if (roleIds.Count > 0)
-        {
-            db.Notifications.Add(Notification.ForRoles(roleIds, companyId, branchId, kind, title, body, LinkToQuotation(quotationId), QuotationRecord, quotationId));
-        }
-    }
+    /// <summary>Tells a person, and everybody who holds any of these roles, about a supplier's quotation: one notice, so that nobody is told twice.</summary>
+    public void ToUserAndRolesAboutQuotation(long userId, IReadOnlyCollection<long> roleIds, long companyId, long? branchId, string kind, string title, string? body, long quotationId) =>
+        db.Notifications.Add(Notification.ForUserAndRoles(userId, roleIds, companyId, branchId, kind, title, body, LinkToQuotation(quotationId), QuotationRecord, quotationId));
 
     /// <summary>Tells one person about a supplier's quotation.</summary>
     public void ToUserAboutQuotation(long userId, long companyId, long? branchId, string kind, string title, string? body, long quotationId) =>
