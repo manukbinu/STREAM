@@ -147,7 +147,7 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task The_supplier_ID_options_are_a_search_of_at_most_fifty_by_ID_and_show_nothing_but_the_ID()
+    public async Task The_supplier_ID_options_are_a_search_of_at_most_fifty_by_ID_or_name_and_show_nothing_else()
     {
         var world = await SetUpAsync();
         var suppliers = new List<JsonElement>();
@@ -164,16 +164,14 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
 
         var offered = await ListAsync(world, $"{Suppliers}/id-options");
         offered.Count.ShouldBe(12, "the switched-off one is not offered");
-        offered.ShouldAllBe(option => option.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).SequenceEqual(new[] { "code", "id" }));
-        using (var raw = await world.Person.GetAsync($"{Suppliers}/id-options", world.Company, world.Branch))
-        {
-            (await raw.Content.ReadAsStringAsync(Ct)).ShouldNotContain("Secret", Case.Insensitive);
-        }
+        offered.ShouldAllBe(option => option.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).SequenceEqual(new[] { "code", "id", "name" }));
+        offered[0].StringProperty("name").ShouldBe("Secret Trading 1");
 
         (await ListAsync(world, $"{Suppliers}/id-options?take=5")).Count.ShouldBe(5);
         (await ListAsync(world, $"{Suppliers}/id-options?search=v-000")).Count.ShouldBe(9);
         (await ListAsync(world, $"{Suppliers}/id-options?search=0011")).Select(option => option.Id()).ShouldBe([suppliers[10].Id()]);
         (await ListAsync(world, $"{Suppliers}/id-options?search=idle")).ShouldBeEmpty();
+        (await ListAsync(world, $"{Suppliers}/id-options?search=TRADING%2012")).Select(option => option.Id()).ShouldBe([suppliers[11].Id()], "a name is searched as well");
         (await ListAsync(world, $"{Suppliers}/id-options?ids={idle.Id()}")).Select(option => option.Id()).ShouldBe([idle.Id()], "what a form holds is named whatever its status");
     }
 
@@ -206,8 +204,8 @@ public sealed class ManufacturerIdsAndApprovalsTests(PlatformFixture platform)
         var saved = await NameSuppliersAsync(world, item, Named(supplier.Id(), Approval(carrier.Id(), " Migrated "), Approval(null, "Its own make")));
         var named = saved.GetProperty("suppliers").EnumerateArray().Single();
         named.StringProperty("code").ShouldBe("91000020");
-        // A supplier is shown by its ID and nothing else.
-        named.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToList().ShouldBe(["approvals", "code", "id"]);
+        // A supplier is shown by its ID and name and nothing else.
+        named.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToList().ShouldBe(["approvals", "code", "id", "name"]);
         var approvals = named.GetProperty("approvals").EnumerateArray().ToArray();
         approvals.Length.ShouldBe(2);
         approvals[0].GetProperty("manufacturerId").GetInt64().ShouldBe(carrier.Id());

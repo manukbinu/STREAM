@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { ApiError } from '@erp/core';
+import { ApiError, supplierLabel } from '@erp/core';
 import { Alert, FormSection, Skeleton, StatusBadge } from '@erp/ui';
 import type { ItemSupplier, SupplyBasis } from './item-models';
 import { ItemsApi } from './items-api';
@@ -26,7 +26,7 @@ const BASIS_SENTENCES: Readonly<Record<SupplyBasis | 'none', string>> = {
  * Who an enquiry for an item goes to, as the server works it out: the suppliers named on the item, else the ones that deal in its
  * manufacturer, else the ones that deal in its sub group, else the ones that deal in its main group; and, beside the suppliers named or the ones that deal in its manufacturers, the item's
  * own manufacturers (suppliers of the Manufacturer category) that have an email address, which are the only ones asked when nobody else is. It is read, not edited, and a supplier is shown
- * by its ID and never by its name. It is read from the saved item, so it is read again when `reload` changes (the item has just been saved).
+ * by its ID and name. It is read from the saved item, so it is read again when `reload` changes (the item has just been saved).
  */
 @Component({
   selector: 'erp-item-suppliers',
@@ -40,9 +40,9 @@ const BASIS_SENTENCES: Readonly<Record<SupplyBasis | 'none', string>> = {
           <erp-skeleton shape="line" width="40%" />
           <span class="visually-hidden">Loading</span>
         } @else if (suppliers().length > 0) {
-          <ul class="ids" role="list" aria-label="Supplier IDs">
+          <ul class="ids" role="list" aria-label="Suppliers asked">
             @for (supplier of suppliers(); track supplier.id) {
-              <li><erp-status-badge tone="info" [label]="supplier.code" /></li>
+              <li><erp-status-badge tone="info" [label]="label(supplier)" /></li>
             }
           </ul>
         }
@@ -106,6 +106,7 @@ export class ItemSuppliers {
     stream: ({ params }) => this.api.suppliersOf(params.id),
   });
 
+  protected readonly label = supplierLabel;
   protected readonly loading = computed(() => this.resolution.isLoading() && !this.resolution.hasValue());
   protected readonly failure = computed(() => {
     const error = this.resolution.error();

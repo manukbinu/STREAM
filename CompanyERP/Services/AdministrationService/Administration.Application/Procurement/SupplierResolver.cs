@@ -10,12 +10,12 @@ namespace CompanyERP.Administration.Application.Procurement;
 /// Finds the suppliers an enquiry for items goes to (see <see cref="SupplierResolution"/> for the rule). A supplier counts only if it is active and the person may see it, so
 /// what an RFQ offers to send is what the person could be sent to by hand. An item's own manufacturers are asked as suppliers too (docs/adr/0063), but only the ones that can be written to: a
 /// manufacturer with no e-mail address of its own or a contact's is not asked itself, by the rule an enquiry's recipients are found by (<see cref="EnquiryPlanner.Recipients"/>). Addresses are read
-/// here and go no further: the answer is ids and IDs. Many items are resolved with a handful of queries, so a long RFQ costs no more than a short one.
+/// here and go no further: the answer is ids, IDs and names. Many items are resolved with a handful of queries, so a long RFQ costs no more than a short one.
 /// </summary>
 internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
 {
     // What is read of a supplier that may be asked, and of its contacts: the address only decides whether a manufacturer can be written to, and goes no further.
-    private sealed record Candidate(long Id, string Code, string? Email);
+    private sealed record Candidate(long Id, string Code, string Name, string? Email);
 
     private sealed record ContactEmail(long SupplierId, string? Email);
 
@@ -71,9 +71,9 @@ internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
             ? new List<Candidate>()
             : await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking()
                 .Where(supplier => supplier.IsActive && supplierIds.Contains(supplier.Id))
-                .Select(supplier => new Candidate(supplier.Id, supplier.Code, supplier.Email))
+                .Select(supplier => new Candidate(supplier.Id, supplier.Code, supplier.Name, supplier.Email))
                 .ToListAsync(cancellationToken);
-        var usable = found.ToDictionary(supplier => supplier.Id, supplier => supplier.Code);
+        var usable = found.ToDictionary(supplier => supplier.Id);
 
         // An item's manufacturer is asked itself only when it can be written to.
         var contactEmails = manufacturerIds.Count == 0
@@ -111,7 +111,7 @@ internal sealed class SupplierResolver(IAdministrationDb db, BranchReach reach)
             var supply = SupplierResolution.Resolve(ownMakers, own, manufacturers, subGroups, mainGroups);
             resolved[item.Id] = new ItemSupplierResolution(
                 ItemSupplierBasis.Wire(supply.Basis),
-                [.. supply.SupplierIds.Select(id => new ItemSupplierDetail(id, usable[id])).OrderBy(supplier => supplier.Code, StringComparer.OrdinalIgnoreCase)],
+                [.. supply.SupplierIds.Select(id => new ItemSupplierDetail(id, usable[id].Code, usable[id].Name)).OrderBy(supplier => supplier.Code, StringComparer.OrdinalIgnoreCase)],
                 [.. supply.ManufacturerIds.Order()]);
         }
 

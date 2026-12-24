@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { CountryDirectory, CurrencyRates, EmirateDirectory, FileDownloads, ManufacturerSearch } from '@erp/core';
-import { ModalService, PERMISSION_CHECKER, localDate, type RecordModalData, type SelectOption } from '@erp/ui';
+import { ModalService, NotificationService, PERMISSION_CHECKER, localDate, type RecordModalData, type SelectOption } from '@erp/ui';
 import { NEVER, lastValueFrom, of, throwError, type Observable } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
@@ -583,15 +583,55 @@ describe('SupplierForm', () => {
       const items = () => dialog().querySelector('erp-supplier-items') as HTMLElement;
       const lookup = () => items().querySelector('erp-multi-select');
 
-      it('says what the list is, and shows the items the supplier is named for by their ID and name', async () => {
+      const toasts = () => TestBed.inject(NotificationService).toasts().map((toast) => toast.message);
+
+      it('says what saving does with the list, and shows the items the supplier is named for by their ID and name', async () => {
         await open('edit', SUPPLIER);
 
         expect(textOf(dialog())).toContain(
-          "The same list as the suppliers named in each item's window. An item that names suppliers is asked of those suppliers, and of its own manufacturers that have an email address.",
+          "Saving puts this supplier on the Suppliers tab of each item listed here: it is the same list as the suppliers named in the item's window. An item that names suppliers is asked of those suppliers, and of its own manufacturers that have an email address.",
         );
         expect(textOf(items())).toContain('ITM-00031');
         expect(textOf(items())).toContain('Hex bolt M8');
         expect(lookup()).not.toBeNull();
+      });
+
+      it('sends the items picked while the supplier is being added, and says that they name it from now on', async () => {
+        create.mockReturnValue(of(SUPPLIER));
+        const ref = await open('create');
+        await vi.waitFor(() => expect(field('Supplier ID').value).toBe('SED-S002'));
+        typeInto(field('Supplier name'), 'New Supplier');
+
+        await chooseMany(items(), 'Name this supplier for items', 'ITM-00031');
+        await chooseMany(items(), 'Name this supplier for items', 'ITM-00033');
+        await vi.waitFor(() => expect(textOf(items())).toContain('Hex bolt M10'));
+        buttonByName(dialog(), 'Save').click();
+        await lastValueFrom(ref.closed);
+
+        expect(create.mock.calls[0][0]).toMatchObject({ itemIds: [31, 33] });
+        expect(toasts()).toEqual(['Supplier added. It is now on the Suppliers tab of 2 items.']);
+      });
+
+      it('says how many items name each supplier that is added, one after another with Save and New', async () => {
+        create.mockReturnValue(of(SUPPLIER));
+        nextCode.mockReturnValueOnce(of('SED-S002')).mockReturnValueOnce(of('SED-S003')).mockReturnValue(of('SED-S004'));
+        await open('create', null, true);
+        await vi.waitFor(() => expect(field('Supplier ID').value).toBe('SED-S002'));
+
+        typeInto(field('Supplier name'), 'One item');
+        await chooseMany(items(), 'Name this supplier for items', 'ITM-00031');
+        await vi.waitFor(() => expect(textOf(items())).toContain('Hex bolt M8'));
+        buttonByName(dialog(), 'Save and New').click();
+        await vi.waitFor(() => expect(field('Supplier ID').value).toBe('SED-S003'));
+
+        // The next one starts with no items, and says nothing of them.
+        typeInto(field('Supplier name'), 'No items');
+        TestBed.tick();
+        buttonByName(dialog(), 'Save and New').click();
+        await vi.waitFor(() => expect(field('Supplier ID').value).toBe('SED-S004'));
+
+        expect(create.mock.calls.map(([input]) => input.itemIds)).toEqual([[31], []]);
+        expect([...toasts()].sort()).toEqual(['Supplier added.', 'Supplier added. It is now on the Suppliers tab of 1 item.']);
       });
 
       it('shows what the supplier is approved for on each item, and says that it is changed in the item\'s window', async () => {
@@ -627,6 +667,7 @@ describe('SupplierForm', () => {
         await lastValueFrom(ref.closed);
 
         expect(update.mock.calls[0][1]).toMatchObject({ itemIds: [31, 33] });
+        expect(toasts()).toEqual(['Supplier saved.']);
       });
 
       it('takes an item away, and sends the list without it', async () => {
@@ -660,7 +701,9 @@ describe('SupplierForm', () => {
         expect(textOf(items())).toContain('ITM-00031');
         expect(lookup()).toBeNull();
         expect(() => buttonByName(items(), 'Remove, ITM-00031')).toThrow();
+        expect(textOf(dialog())).toContain("The same list as the suppliers named in each item's window.");
         expect(textOf(dialog())).toContain('You may not change it: that takes the right to change items.');
+        expect(textOf(dialog())).not.toContain('Saving puts this supplier');
 
         buttonByName(dialog(), 'Save').click();
         await lastValueFrom(ref.closed);
@@ -673,6 +716,8 @@ describe('SupplierForm', () => {
 
         expect(textOf(items())).toContain('ITM-00031');
         expect(lookup()).toBeNull();
+        expect(textOf(dialog())).toContain("The same list as the suppliers named in each item's window.");
+        expect(textOf(dialog())).not.toContain('Saving puts this supplier');
         expect(textOf(dialog())).not.toContain('You may not change it');
       });
 

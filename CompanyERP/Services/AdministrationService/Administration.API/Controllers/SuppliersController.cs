@@ -43,9 +43,8 @@ public sealed class SuppliersController(
         FromResult(await list.HandleAsync(new ListSuppliersQuery(request.ToPage(), request.Status, countryCode, supplierCategoryId), cancellationToken));
 
     /// <summary>
-    /// The active suppliers the person may see whose ID contains <c>search</c>, at most <c>take</c> (never more than 50), by ID and nothing else: no name, no address, no e-mail; and the
-    /// ones named in <c>ids</c> (comma separated) whatever their status. For whoever names suppliers without being shown who they are (the suppliers of an item), whatever they may do
-    /// with the supplier list.
+    /// The active suppliers the person may see whose ID or name contains <c>search</c>, at most <c>take</c> (never more than 50), by ID and name and nothing else; and the ones named in
+    /// <c>ids</c> (comma separated) whatever their status. For whoever names the suppliers of an item; somebody who works with neither items nor suppliers is told, and searches, IDs alone.
     /// </summary>
     [HttpGet("id-options")]
     [Authorize]

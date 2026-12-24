@@ -994,25 +994,45 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var codes = offered.EnumerateArray().Select(row => row.StringProperty("code")).ToList();
         codes.ShouldContain(supplier.StringProperty("code"));
         codes.ShouldNotContain(switchedOff.StringProperty("code"), "a supplier that is switched off is not offered");
-        offered.EnumerateArray().ShouldAllBe(row => row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).SequenceEqual(new[] { "code", "id" }));
+        offered.EnumerateArray().ShouldAllBe(row => row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).SequenceEqual(new[] { "code", "id", "name" }));
+        offered.EnumerateArray().Single(row => row.Id() == supplier.Id()).StringProperty("name").ShouldBe("Secret Trading LLC");
 
-        // What the item says about its suppliers, and who is asked about it, is a list of IDs.
+        // Any signed-in person may ask, but somebody who works with neither items nor suppliers is told IDs alone, and cannot find out a name by searching for it.
+        var stranger = await AdminPerson.CreateAsync(platform);
+        stranger.UseCompany(world.Company);
+        stranger.AddBranch(world.Company, world.Branch);
+        using (var unnamed = await stranger.GetAsync($"{Suppliers}/id-options", world.Company, world.Branch))
+        {
+            var text = await unnamed.Content.ReadAsStringAsync(Ct);
+            text.ShouldContain(supplier.StringProperty("code")!, Case.Sensitive);
+            text.ShouldNotContain("Secret Trading", Case.Insensitive);
+        }
+
+        using (var guessed = await stranger.GetAsync($"{Suppliers}/id-options?search=secret", world.Company, world.Branch))
+        {
+            (await guessed.ReadJsonAsync()).GetArrayLength().ShouldBe(0);
+        }
+
+        // What the item says about its suppliers, and who is asked about it, is their IDs and names and nothing else of them.
         foreach (var url in new[] { At(Items, item.Id()), $"{At(Items, item.Id())}/suppliers", Items })
         {
             using var response = await buyer.GetAsync(url, world.Company, world.Branch);
             var text = await response.Content.ReadAsStringAsync(Ct);
             response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
-            text.ShouldNotContain("Secret Trading", Case.Insensitive);
             text.ShouldNotContain("secret-trading", Case.Insensitive);
 
-            // The item and who is asked about it name the supplier, by its ID; the list of items does not name suppliers at all.
+            // The item and who is asked about it name the supplier, by its ID and name; the list of items does not name suppliers at all.
             if (url != Items)
             {
                 text.ShouldContain(supplier.StringProperty("code")!, Case.Sensitive);
                 var body = JsonDocument.Parse(text).RootElement.Clone();
-                // The item also says what each supplier is approved for (manufacturers, by label); who is asked about it is the ID alone.
-                var expected = url.EndsWith("/suppliers", StringComparison.Ordinal) ? new[] { "code", "id" } : new[] { "approvals", "code", "id" };
+                // The item also says what each supplier is approved for (manufacturers, by label); who is asked about it is the ID and name.
+                var expected = url.EndsWith("/suppliers", StringComparison.Ordinal) ? new[] { "code", "id", "name" } : new[] { "approvals", "code", "id", "name" };
                 body.GetProperty("suppliers").EnumerateArray().Single().EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToList().ShouldBe(expected);
+            }
+            else
+            {
+                text.ShouldNotContain("Secret Trading", Case.Insensitive);
             }
         }
 
@@ -1060,6 +1080,35 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
 
         // The window of an item that was open before the supplier changed its list is refused, rather than undoing what was done.
         await RefusedSaveAsync(world, Items, first.Id(), new { code = "ITM-1", name = "Breather", version = first.Version() }, HttpStatusCode.Conflict, "conflict.stale_record");
+    }
+
+    [Fact]
+    public async Task An_item_lists_the_supplier_named_last_first_whichever_window_named_it_and_the_ones_named_in_one_save_by_their_ids()
+    {
+        var world = await SetUpAsync();
+        var first = await SupplierAsync(world, "Alpha Alloys", new { code = "SUP-A" });
+        var second = await SupplierAsync(world, "Bravo Bearings", new { code = "SUP-B" });
+        var third = await SupplierAsync(world, "Coral Couplings", new { code = "SUP-C" });
+        static List<string?> NamedOn(JsonElement item) => [.. item.GetProperty("suppliers").EnumerateArray().Select(row => row.StringProperty("code"))];
+
+        // Named in one save, they share its moment: they are in the order of their IDs, whatever order the form sent them in.
+        var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", supplierIds = new[] { third.Id(), first.Id() } });
+        var other = await CreateAsync(world, Items, new { code = "ITM-2", name = "Relief valve", supplierIds = new[] { third.Id() } });
+        NamedOn(item).ShouldBe(["SUP-A", "SUP-C"]);
+
+        // A supplier that is added with items picked in its own window is at the top of each of them as soon as it is saved, although its ID comes last.
+        var added = await SupplierAsync(world, "Zenith Valves", new { code = "SUP-Z", itemIds = new[] { item.Id(), other.Id() } });
+        var named = await ReadAsync(world, At(Items, item.Id()));
+        NamedOn(named).ShouldBe(["SUP-Z", "SUP-A", "SUP-C"]);
+        NamedOn(await ReadAsync(world, At(Items, other.Id()))).ShouldBe(["SUP-Z", "SUP-C"]);
+
+        // One that is named in the item's window after it goes above it.
+        var saved = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", supplierIds = new[] { second.Id(), added.Id(), first.Id(), third.Id() }, version = named.Version() });
+        NamedOn(saved).ShouldBe(["SUP-B", "SUP-Z", "SUP-A", "SUP-C"]);
+
+        // A save that names nobody new moves nobody, whatever order it sends them in.
+        var renamed = await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather, silica gel", supplierIds = new[] { third.Id(), first.Id(), second.Id(), added.Id() }, version = saved.Version() });
+        NamedOn(renamed).ShouldBe(["SUP-B", "SUP-Z", "SUP-A", "SUP-C"]);
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 # 0062. Every list opens with the newest record first
 
-Status: Accepted (2026-12-16). Refines 0028 (a list lives in the address), which left the order a list opens in to each screen.
+Status: Accepted (2026-12-16). Refines 0028 (a list lives in the address), which left the order a list opens in to each screen. Changed since by [`0073`](0073-an-items-suppliers-are-listed-with-the-one-named-last-first.md): the suppliers named for an item are listed in its window with the one named last first.
 
 ## Decision
 

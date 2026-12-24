@@ -24,11 +24,11 @@ public sealed record ItemSummary(
     bool IsDeleted,
     uint Version);
 
-/// <summary>The number a customer calls the item by. The customer is shown by its ID and name; a supplier is only ever shown by its ID.</summary>
+/// <summary>The number a customer calls the item by. The customer is shown by its ID and name; a supplier named for the item is too (docs/adr/0072).</summary>
 public sealed record ItemCustomerCodeDetail(long Id, long CustomerId, string CustomerCode, string CustomerName, string MaterialNumber);
 
-/// <summary>A supplier, by its ID and nothing else: whoever works with items and RFQs sees suppliers only so.</summary>
-public sealed record ItemSupplierDetail(long Id, string Code);
+/// <summary>A supplier, by its ID and name and nothing else of it (docs/adr/0072).</summary>
+public sealed record ItemSupplierDetail(long Id, string Code, string Name);
 
 /// <summary>
 /// What a supplier is approved for on an item: one manufacturer's goods (<c>Manufacturer</c> is its label, "29010420 · NORTHWIND CONTROLS CORP."), or, with no manufacturer, the supplier's
@@ -36,8 +36,8 @@ public sealed record ItemSupplierDetail(long Id, string Code);
 /// </summary>
 public sealed record ItemApprovalDetail(long? ManufacturerId, string? Manufacturer, string? Remarks);
 
-/// <summary>A supplier named for the item, by its ID and nothing else, with what it is approved for on the item.</summary>
-public sealed record ItemNamedSupplierDetail(long Id, string Code, IReadOnlyList<ItemApprovalDetail> Approvals);
+/// <summary>A supplier named for the item, by its ID and name and nothing else of it, with what it is approved for on the item.</summary>
+public sealed record ItemNamedSupplierDetail(long Id, string Code, string Name, IReadOnlyList<ItemApprovalDetail> Approvals);
 
 /// <summary>
 /// A manufacturer the item may come from, by its label ("29010420 · NORTHWIND CONTROLS CORP.") whether or not it is still offered, so that the window can name what the item has, with the
@@ -58,7 +58,7 @@ public sealed record ItemManufacturerDetail(
 /// The suppliers an enquiry for an item goes to, and where they were found: <c>item</c> (the item names them), <c>manufacturer</c> (the item names none, so the ones that deal in its manufacturers),
 /// <c>manufacturer_self</c> (nor do any deal in them, so only the item's own manufacturers, which sell their own make), <c>sub_group</c> (nor can any of those be asked, so the ones that deal in its
 /// sub group), <c>main_group</c> (nor does its sub group, so the ones that deal in its main group), or null when nobody was found. The item's own manufacturers that can be written to are asked beside the
-/// first two levels; <c>ManufacturerSupplierIds</c> says which of <c>Suppliers</c> they are (ids only: whoever may ask for this sees a supplier by its ID alone).
+/// first two levels; <c>ManufacturerSupplierIds</c> says which of <c>Suppliers</c> they are (by id).
 /// </summary>
 public sealed record ItemSupplierResolution(string? Basis, IReadOnlyList<ItemSupplierDetail> Suppliers, IReadOnlyList<long> ManufacturerSupplierIds);
 

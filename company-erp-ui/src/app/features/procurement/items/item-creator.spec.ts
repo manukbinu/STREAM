@@ -74,7 +74,7 @@ describe('createItem', () => {
               ]),
             units: () => of([{ id: 3, code: 'KG', name: 'Kilogram' }]),
             customers: () => of([{ id: 11, code: 'SED-C001', name: 'Acme Energy LLC' }]),
-            supplierIds: () => of([{ id: 3, code: 'SED-S003' }]),
+            supplierIds: () => of([{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }]),
             suppliersOf: () => of({ basis: null, suppliers: [] }),
           },
         },

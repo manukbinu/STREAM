@@ -15,7 +15,7 @@ const ACME = { id: 6, code: '29010420', name: 'Acme Fasteners', countryCode: 'DE
 const BOLT = { id: 7, code: null, name: 'Bolt & Co', countryCode: null };
 const CARRIER = { id: 8, code: '29010422', name: 'NORTHWIND CONTROLS CORP.', countryCode: 'US' };
 
-const supplier = (approvals: readonly ApprovalDetail[] = []): ItemSupplierDetail => ({ id: 3, code: 'SED-S003', approvals });
+const supplier = (approvals: readonly ApprovalDetail[] = []): ItemSupplierDetail => ({ id: 3, code: 'SED-S003', name: 'Example Supplies LLC', approvals });
 const ACME_APPROVAL: ApprovalDetail = { manufacturerId: 6, manufacturer: '29010420 · Acme Fasteners', remarks: 'Migrated' };
 const LOCAL_APPROVAL: ApprovalDetail = { manufacturerId: null, manufacturer: null, remarks: null };
 
@@ -77,7 +77,7 @@ describe('ItemSupplierDialog', () => {
     it('offers a supplier that is itself a manufacturer its own make among what it deals in, as the server lists it', async () => {
       // The server lists a manufacturer's own make beside the makes it also deals in, so the supplier "29010420 · Acme Fasteners" can be approved for itself.
       manufacturersOfSupplier.mockReturnValue(of([ACME, BOLT]));
-      await open({ id: 6, code: '29010420', approvals: [] });
+      await open({ id: 6, code: '29010420', name: 'Acme Fasteners', approvals: [] });
 
       expect(await offered()).toEqual(['Local manufacture', '29010420 · Acme Fasteners', 'Bolt & Co']);
     });

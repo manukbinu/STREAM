@@ -84,20 +84,20 @@ describe('ItemsApi', () => {
     const answer = vi.fn();
     api.suppliersOf(7).subscribe(answer);
 
-    http.expectOne('/api/v1/procurement/items/7/suppliers').flush({ basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003' }] });
+    http.expectOne('/api/v1/procurement/items/7/suppliers').flush({ basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] });
 
-    expect(answer).toHaveBeenCalledWith({ basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003' }] });
+    expect(answer).toHaveBeenCalledWith({ basis: 'manufacturer', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] });
   });
 
-  it('asks for the supplier IDs that go with what was typed, by ID and nothing else, and for no search when nothing was typed', () => {
+  it('asks for the suppliers that go with what was typed, and for no search when nothing was typed', () => {
     const found = vi.fn();
     api.supplierIds('  s00 ').subscribe(found);
     const typed = http.expectOne((request) => request.url === '/api/v1/operations/suppliers/id-options');
     expect(typed.request.method).toBe('GET');
     expect(typed.request.params.get('search')).toBe('s00');
     expect(typed.request.params.has('ids')).toBe(false);
-    typed.flush([{ id: 3, code: 'SED-S003' }]);
-    expect(found).toHaveBeenCalledWith([{ id: 3, code: 'SED-S003' }]);
+    typed.flush([{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }]);
+    expect(found).toHaveBeenCalledWith([{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }]);
 
     api.supplierIds('   ').subscribe();
     const nothing = http.expectOne((request) => request.url === '/api/v1/operations/suppliers/id-options');

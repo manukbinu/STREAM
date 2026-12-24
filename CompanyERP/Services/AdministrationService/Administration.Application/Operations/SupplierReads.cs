@@ -4,6 +4,8 @@ using CompanyERP.Administration.Application.Procurement;
 using CompanyERP.Administration.Domain.Operations;
 using CompanyERP.Administration.Domain.Organization;
 using CompanyERP.Common.Application.Messaging;
+using CompanyERP.Contracts.Authorization;
+using CompanyERP.Contracts.Security;
 using CompanyERP.SharedKernel.Paging;
 using CompanyERP.SharedKernel.Results;
 using FluentValidation;
@@ -365,11 +367,11 @@ internal static class SupplierReads
 }
 
 /// <summary>
-/// The active suppliers the person may see whose ID contains what was typed, by their IDs and nothing else, at most 50: for whoever has to name suppliers without being shown who they are
-/// (the suppliers named for an item). Which suppliers there are is the same as the supplier list shows, but there is no name, number, address or e-mail here to show. The suppliers a form
-/// already holds are named by <c>Ids</c>, whatever their status.
+/// The active suppliers the person may see whose ID or name contains what was typed, by ID and name and nothing else, at most 50: for naming the suppliers of an item (docs/adr/0072). Any
+/// signed-in person may ask, so the name is told, and searched, only for somebody who works with items or suppliers; anybody else is answered IDs alone. Which suppliers there are is the same as
+/// the supplier list shows. The suppliers a form already holds are named by <c>Ids</c>, whatever their status.
 /// </summary>
-internal sealed class ListSupplierIdOptionsHandler(BranchReach reach) : IHandler<ListSupplierIdOptionsQuery, IReadOnlyList<SupplierIdOption>>
+internal sealed class ListSupplierIdOptionsHandler(BranchReach reach, ICallerSecurity caller) : IHandler<ListSupplierIdOptionsQuery, IReadOnlyList<SupplierIdOption>>
 {
     public const int MaxTake = 50;
 
@@ -380,13 +382,17 @@ internal sealed class ListSupplierIdOptionsHandler(BranchReach reach) : IHandler
         var ids = (query.Ids ?? []).Distinct().Take(100).ToList();
         var term = ListSupport.SearchTerm(query.Search);
         var found = new List<SupplierIdOption>();
+        var named = caller.Allows(PermissionCodes.Procurement.Basic.Items.Item.View)
+            || caller.Allows(PermissionCodes.Procurement.Basic.Items.Item.Create)
+            || caller.Allows(PermissionCodes.Procurement.Basic.Items.Item.Edit)
+            || caller.Allows(PermissionCodes.Operations.Basic.Suppliers.Supplier.View);
 
         if (ids.Count > 0)
         {
             found.AddRange(await visible
                 .Where(supplier => ids.Contains(supplier.Id))
                 .OrderBy(supplier => supplier.NormalizedCode)
-                .Select(supplier => new SupplierIdOption(supplier.Id, supplier.Code))
+                .Select(supplier => new SupplierIdOption(supplier.Id, supplier.Code, named ? supplier.Name : null))
                 .ToListAsync(cancellationToken));
         }
 
@@ -396,13 +402,15 @@ internal sealed class ListSupplierIdOptionsHandler(BranchReach reach) : IHandler
             if (term is not null)
             {
                 var pattern = ListSupport.ContainsPattern(term);
-                active = active.Where(supplier => EF.Functions.Like(SqlText.Lower(supplier.Code), pattern, ListSupport.LikeEscape));
+                active = active.Where(supplier =>
+                    EF.Functions.Like(SqlText.Lower(supplier.Code), pattern, ListSupport.LikeEscape)
+                    || (named && EF.Functions.Like(SqlText.Lower(supplier.Name), pattern, ListSupport.LikeEscape)));
             }
 
             var matched = await active
                 .OrderBy(supplier => supplier.NormalizedCode)
                 .Take(take)
-                .Select(supplier => new SupplierIdOption(supplier.Id, supplier.Code))
+                .Select(supplier => new SupplierIdOption(supplier.Id, supplier.Code, named ? supplier.Name : null))
                 .ToListAsync(cancellationToken);
             found.AddRange(matched.Where(option => found.TrueForAll(held => held.Id != option.Id)));
         }

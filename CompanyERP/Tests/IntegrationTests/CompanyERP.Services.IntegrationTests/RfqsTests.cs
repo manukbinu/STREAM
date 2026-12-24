@@ -726,13 +726,13 @@ public sealed class RfqsTests(PlatformFixture platform)
             everything.ShouldNotContain(secret, Case.Insensitive);
         }
 
-        // A line whose item has only just been chosen is told the same, before the RFQ is saved; the item's own window is told the IDs only.
+        // A line whose item has only just been chosen is told the same, before the RFQ is saved; so is the item's own window.
         var chosen = await ReadAsync(world, At($"{Rfqs}/item-suppliers", byManufacturer.Id()));
         chosen.Text("basis").ShouldBe("manufacturer");
         Rows(chosen, "suppliers").Select(supplier => (supplier.Text("code"), supplier.Text("name"))).ShouldBe([("SED-S001", "Secret Trading LLC")]);
         chosen.GetRawText().ShouldNotContain("secret-trading", Case.Insensitive);
         Nothing(await ReadAsync(world, At($"{Rfqs}/item-suppliers", nobody.Id())), "basis").ShouldBeTrue();
-        (await ReadAsync(world, $"{At(Items, byManufacturer.Id())}/suppliers")).GetRawText().ShouldNotContain("Secret Trading", Case.Insensitive);
+        (await ReadAsync(world, $"{At(Items, byManufacturer.Id())}/suppliers")).GetRawText().ShouldNotContain("secret-trading", Case.Insensitive);
         using (var missing = await world.Person.GetAsync(At($"{Rfqs}/item-suppliers", 1), world.Company, world.First))
         {
             await missing.ProblemAsync(HttpStatusCode.NotFound, "item.not_found");

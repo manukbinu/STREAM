@@ -101,7 +101,7 @@ const sameIds = (a: readonly number[], b: readonly number[]): boolean => a.lengt
 
 /**
  * An item: its ID, name, specification, main group and sub group and unit of measure on the first of four tabs, then its manufacturers with the numbers each gives it, then the
- * numbers its customers call it by, then the suppliers named for it. A supplier is shown by its ID and never by its name.
+ * numbers its customers call it by, then the suppliers named for it. A supplier is shown by its ID and name.
  *
  * The manufacturers are a table of lines, a manufacturer and the numbers it gives the item on each (part, model, serial and four more), and the table is the twin of the customers'
  * (`erp-manufacturer-numbers`). Every cell is a control of the form's own `manufacturers` array, so a line is checked, marked and focused like any field. An item may have a hundred and more manufacturers (an approved vendor list names many),
@@ -166,7 +166,7 @@ export class ItemForm {
     manufacturers: this.startingLines(),
     isActive: new FormControl(true, { nonNullable: true }),
     customerCodes: new FormControl<readonly CustomerPartNumber[]>([], { nonNullable: true }),
-    /** The suppliers named for the item, by ID, each with what it is approved for there. */
+    /** The suppliers named for the item, each with what it is approved for there. */
     suppliers: new FormControl<readonly ItemSupplierDetail[]>([], { nonNullable: true }),
   });
 

@@ -1,6 +1,6 @@
 # 0043. Procurement's basic data belongs to the company, and who an item is asked of is decided by one rule
 
-Status: Accepted (2026-12-12). Changed since by [`0068`](0068-rfqs-and-supplier-quotations-name-a-supplier-by-id-and-name.md): RFQs and supplier quotations name a supplier by its ID and name; items still by its ID only.
+Status: Accepted (2026-12-12). Changed since by [`0068`](0068-rfqs-and-supplier-quotations-name-a-supplier-by-id-and-name.md): RFQs and supplier quotations name a supplier by its ID and name; the Item window does too since [`0072`](0072-an-items-window-names-a-supplier-by-id-and-name.md).
 
 ## Decision
 

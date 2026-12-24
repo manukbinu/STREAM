@@ -66,10 +66,11 @@ export interface CustomerPartNumber {
   readonly materialNumber: string;
 }
 
-/** A supplier, by its ID and nothing else: whoever works with items sees a supplier only so. */
+/** A supplier as the item's window shows it: its ID and its name, and nothing else of it (docs/adr/0072). */
 export interface ItemSupplier {
   readonly id: number;
   readonly code: string;
+  readonly name: string | null;
 }
 
 /**
@@ -213,4 +214,5 @@ export interface CustomerChoice {
 export interface SupplierIdChoice {
   readonly id: number;
   readonly code: string;
+  readonly name: string | null;
 }

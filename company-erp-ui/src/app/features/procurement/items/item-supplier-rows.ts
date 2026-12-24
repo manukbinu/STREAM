@@ -1,5 +1,5 @@
 import { Component, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { approvalName, type ApprovalDetail } from '@erp/core';
+import { approvalName, supplierLabel, type ApprovalDetail } from '@erp/core';
 import { Alert, DataCell, DataColumn, DataTable, Lookup, ModalService, RowActions, type LookupOption, type LookupSearch, type RowAction } from '@erp/ui';
 import { lastValueFrom, map } from 'rxjs';
 import type { ItemSupplierDetail, SupplierIdChoice } from './item-models';
@@ -17,9 +17,9 @@ const ACTIONS: readonly RowAction[] = [
 ];
 
 /**
- * The suppliers an item is named for, and what each is approved for on it: a table with a row for each supplier, by its ID and never by its name. A supplier is found by searching its ID and
- * added to the table; "Approved for…" on a row opens a small window to say which manufacturers it makes the item through (or local manufacture), with a remark each; a row is taken
- * away with its action. An enquiry for the item goes to these suppliers. The item's own Save keeps all of it.
+ * The suppliers an item is named for, and what each is approved for on it: a table with a row for each supplier, by its ID and name. A supplier is found by searching its ID or its name and
+ * added to the top of the table; "Approved for…" on a row opens a small window to say which manufacturers it makes the item through (or local manufacture), with a remark each; a row is
+ * taken away with its action. An enquiry for the item goes to these suppliers. The item's own Save keeps all of it.
  */
 @Component({
   selector: 'erp-item-supplier-rows',
@@ -33,8 +33,8 @@ const ACTIONS: readonly RowAction[] = [
       <erp-lookup
         label="Name a supplier for this item"
         icon="truck"
-        placeholder="Search by supplier ID"
-        hint="An enquiry for this item goes to these suppliers. Pick a supplier ID to add it below. Suppliers are shown by their ID."
+        placeholder="Search by supplier ID or name"
+        hint="An enquiry for this item goes to these suppliers. Pick a supplier to add it to the top of the list below."
         [search]="find"
         [(value)]="chosen"
       />
@@ -47,15 +47,15 @@ const ACTIONS: readonly RowAction[] = [
       emptyTitle="No supplier named"
       emptyDescription="An item that names no supplier is asked of its own manufacturers that have an email address and of the suppliers that deal in them; if that leaves nobody, of those that deal in its sub group or main group."
     >
-      <erp-column id="code" header="Supplier ID" primary>
-        <ng-template erpCell let-row>{{ row.code }}</ng-template>
+      <erp-column id="supplier" header="Supplier" primary>
+        <ng-template erpCell let-row>{{ label(row) }}</ng-template>
       </erp-column>
       <erp-column id="approvals" header="Approved for">
         <ng-template erpCell let-row>
           @if (row.approvals.length === 0) {
             <span class="none">Not stated</span>
           } @else {
-            <ul class="approvals" [attr.aria-label]="'Approved for, ' + row.code">
+            <ul class="approvals" [attr.aria-label]="'Approved for, ' + label(row)">
               @for (approval of row.approvals; track $index) {
                 <li>
                   <span class="who">{{ name(approval) }}</span>
@@ -71,7 +71,7 @@ const ACTIONS: readonly RowAction[] = [
       @if (editable()) {
         <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
           <ng-template erpCell let-row>
-            <erp-row-actions [actions]="actions" [context]="row.code" (action)="act($event, row.index)" />
+            <erp-row-actions [actions]="actions" [context]="label(row)" (action)="act($event, row.index)" />
           </ng-template>
         </erp-column>
       }
@@ -118,16 +118,17 @@ export class ItemSupplierRows {
   protected readonly actions = ACTIONS;
   protected readonly rows = computed<readonly Row[]>(() => this.suppliers().map((supplier, index) => ({ ...supplier, index })));
   protected readonly rowKey = (row: Row): number => row.id;
+  protected readonly label = supplierLabel;
   protected readonly name = (approval: ApprovalDetail): string => approvalName(approval);
   /** The supplier just picked in the search: it goes into the table, and the box is emptied for the next one. */
   protected readonly chosen = signal<SupplierIdChoice | null>(null);
 
-  /** The suppliers whose ID goes with what was typed, by ID only, leaving out the ones that are named already. */
+  /** The suppliers whose ID or name goes with what was typed, leaving out the ones that are named already. */
   protected readonly find: LookupSearch<SupplierIdChoice> = (term) =>
     this.api.supplierIds(term).pipe(
       map((found) => {
         const named = new Set(this.suppliers().map((supplier) => supplier.id));
-        return found.filter((supplier) => !named.has(supplier.id)).map((supplier): LookupOption<SupplierIdChoice> => ({ value: supplier, label: supplier.code }));
+        return found.filter((supplier) => !named.has(supplier.id)).map((supplier): LookupOption<SupplierIdChoice> => ({ value: supplier, label: supplierLabel(supplier) }));
       }),
     );
 
@@ -140,7 +141,8 @@ export class ItemSupplierRows {
 
       untracked(() => {
         if (!this.suppliers().some((supplier) => supplier.id === picked.id)) {
-          this.suppliersChange.emit([...this.suppliers(), { id: picked.id, code: picked.code, approvals: [] }]);
+          // At the top, under the box it was picked in: an item can name a hundred, and the server lists the one named last first too (docs/adr/0073).
+          this.suppliersChange.emit([{ id: picked.id, code: picked.code, name: picked.name, approvals: [] }, ...this.suppliers()]);
         }
 
         // The box is emptied once it has been shown holding the supplier: emptied at once, what the binding says would not have changed, and nothing would be pushed to the box.
@@ -160,7 +162,7 @@ export class ItemSupplierRows {
   private async sayWhatItIsApprovedFor(index: number): Promise<void> {
     const supplier = this.suppliers()[index];
     const dialog = this.modals.open<ItemSupplierDialog, readonly ApprovalDetail[], ItemSupplierDialogData>(ItemSupplierDialog, {
-      title: `Approved for: ${supplier.code}`,
+      title: `Approved for: ${supplierLabel(supplier)}`,
       description: 'Which manufacturers this supplier makes the item through, or local manufacture.',
       mode: 'edit',
       size: 'lg',

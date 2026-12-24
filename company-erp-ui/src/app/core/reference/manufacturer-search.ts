@@ -22,7 +22,7 @@ export interface ManufacturerChoice {
 /**
  * How a manufacturer is named to a person everywhere: "29010420 · NORTHWIND CONTROLS CORP.", or its name alone when it has no ID. The server writes the same label
  * wherever it names a manufacturer in one string, so what a record says and what a search offers read alike. Two manufacturers may go by one name, which is what the ID in
- * front is for. (Where people work with items, every other supplier is shown by its ID alone. RFQs and supplier quotations name each supplier in this same way, `docs/adr/0068`.)
+ * front is for. (Every other supplier is named in this same way, `docs/adr/0068` and `0072`.)
  */
 export const manufacturerLabel = (manufacturer: { readonly code?: string | null; readonly name: string }): string =>
   manufacturer.code ? `${manufacturer.code} · ${manufacturer.name}` : manufacturer.name;

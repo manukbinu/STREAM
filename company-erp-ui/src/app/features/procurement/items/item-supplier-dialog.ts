@@ -9,7 +9,7 @@ import { ItemsApi } from './items-api';
 
 /** What the dialog is opened with. */
 export interface ItemSupplierDialogData {
-  /** The supplier, by its ID, and what it is approved for on the item so far. */
+  /** The supplier and what it is approved for on the item so far. */
   readonly supplier: ItemSupplierDetail;
 }
 

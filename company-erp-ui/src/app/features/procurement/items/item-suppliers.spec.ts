@@ -9,8 +9,8 @@ import { ItemSuppliers } from './item-suppliers';
 import { ItemsApi } from './items-api';
 
 const SUPPLIERS = [
-  { id: 3, code: 'SED-S003' },
-  { id: 8, code: 'SED-S008' },
+  { id: 3, code: 'SED-S003', name: 'Example Supplies LLC' },
+  { id: 8, code: 'SED-S008', name: 'Eighth Trading' },
 ];
 
 describe('ItemSuppliers', () => {
@@ -37,7 +37,7 @@ describe('ItemSuppliers', () => {
 
   const answer = (resolution: ItemSupplierResolution) => suppliersOf.mockReturnValue(of(resolution));
 
-  it('asks who is asked about the saved item, and shows its suppliers by their IDs, named on the item', async () => {
+  it('asks who is asked about the saved item, and shows its suppliers by their IDs and names, named on the item', async () => {
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
@@ -45,7 +45,7 @@ describe('ItemSuppliers', () => {
     expect(textOf(element)).toContain('Who is asked about this item');
     expect(textOf(element)).toContain('SED-S008');
     expect(textOf(element)).toContain('These are the suppliers named on this item.');
-    expect([...element.querySelectorAll('li')].map((entry) => textOf(entry))).toEqual(['SED-S003', 'SED-S008']);
+    expect([...element.querySelectorAll('li')].map((entry) => textOf(entry))).toEqual(['SED-S003 · Example Supplies LLC', 'SED-S008 · Eighth Trading']);
   });
 
   it('says that the suppliers of the manufacturer are asked when none is named on the item', async () => {
@@ -57,7 +57,7 @@ describe('ItemSuppliers', () => {
   });
 
   it('says that the item\'s own manufacturers are asked as well when they are in the list beside the suppliers named on the item', async () => {
-    answer({ basis: 'item', suppliers: [...SUPPLIERS, { id: 5, code: 'SED-V921' }], manufacturerSupplierIds: [5] });
+    answer({ basis: 'item', suppliers: [...SUPPLIERS, { id: 5, code: 'SED-V921', name: 'COMEM S.p.A.' }], manufacturerSupplierIds: [5] });
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-V921'));
@@ -73,24 +73,24 @@ describe('ItemSuppliers', () => {
   });
 
   it('says that the item\'s own manufacturers are asked, directly, when nobody is named on the item and none deals in its manufacturers', async () => {
-    answer({ basis: 'manufacturer_self', suppliers: [{ id: 5, code: 'SED-V921' }], manufacturerSupplierIds: [5] });
+    answer({ basis: 'manufacturer_self', suppliers: [{ id: 5, code: 'SED-V921', name: 'COMEM S.p.A.' }], manufacturerSupplierIds: [5] });
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-V921'));
     expect(textOf(element)).toContain(
       'No supplier is named on this item and none deals in its manufacturers, so these are its own manufacturers, each asked directly because it has an email address.',
     );
-    expect([...element.querySelectorAll('li')].map((entry) => textOf(entry))).toEqual(['SED-V921']);
+    expect([...element.querySelectorAll('li')].map((entry) => textOf(entry))).toEqual(['SED-V921 · COMEM S.p.A.']);
   });
 
-  it('shows a supplier by its ID alone when it is the item\'s own manufacturer too: nothing else of it is asked or said', async () => {
+  it('shows a supplier by its ID and name when it is the item\'s own manufacturer too, and says nothing else of it', async () => {
     suppliersOf.mockReturnValue(
       of({ basis: 'manufacturer_self', suppliers: [{ id: 5, code: 'SED-V921', name: 'COMEM S.p.A.', email: 'sales@comem.test' }], manufacturerSupplierIds: [5] } as unknown as ItemSupplierResolution),
     );
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-V921'));
-    expect(textOf(element)).not.toContain('COMEM');
+    expect(textOf(element)).toContain('SED-V921 · COMEM S.p.A.');
     expect(element.innerHTML).not.toContain('sales@comem.test');
   });
 
@@ -127,12 +127,11 @@ describe('ItemSuppliers', () => {
     expect(element.querySelectorAll('li').length).toBe(0);
   });
 
-  it('shows nothing of a supplier but its ID, whatever else the answer carries', async () => {
-    suppliersOf.mockReturnValue(of({ basis: 'item', suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] } as unknown as ItemSupplierResolution));
+  it('shows a supplier by its ID alone when no name came with it', async () => {
+    suppliersOf.mockReturnValue(of({ basis: 'item', suppliers: [{ id: 3, code: 'SED-S003', name: null }] }));
     const { element } = await render();
 
-    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
-    expect(textOf(element)).not.toContain('Example Supplies');
+    await vi.waitFor(() => expect([...element.querySelectorAll('li')].map((entry) => textOf(entry))).toEqual(['SED-S003']));
   });
 
   it('says why when it cannot be worked out, and shows no suppliers', async () => {
@@ -149,7 +148,7 @@ describe('ItemSuppliers', () => {
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
     expect(suppliersOf).toHaveBeenCalledTimes(1);
 
-    answer({ basis: 'item', suppliers: [{ id: 9, code: 'SED-S009' }] });
+    answer({ basis: 'item', suppliers: [{ id: 9, code: 'SED-S009', name: 'Ninth Trading' }] });
     fixture.componentRef.setInput('reload', 1);
     fixture.detectChanges();
 

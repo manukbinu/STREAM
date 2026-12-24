@@ -1,6 +1,6 @@
 # 0068. RFQs and supplier quotations name a supplier by its ID and name
 
-Status: Accepted (2026-12-22). Asked for by the client: "in the RFQ and response also show the supplier name with the supplier id". Supersedes, for RFQs and what follows from them, the rule of 0043, 0044, 0047, 0049, 0050 and 0063 that a supplier other than a manufacturer is shown by its ID only.
+Status: Accepted (2026-12-22). Asked for by the client: "in the RFQ and response also show the supplier name with the supplier id". Supersedes, for RFQs and what follows from them, the rule of 0043, 0044, 0047, 0049, 0050 and 0063 that a supplier other than a manufacturer is shown by its ID only. Changed since by [`0072`](0072-an-items-window-names-a-supplier-by-id-and-name.md): the Item window names a supplier by its ID and name too.
 
 ## Decision
 

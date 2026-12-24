@@ -43,6 +43,7 @@ export {
 } from './reference/manufacturer-search';
 export { CurrencyRates } from './reference/currency-rates';
 export { EmirateDirectory } from './reference/emirate-directory';
+export { supplierLabel } from './reference/supplier-label';
 export { PERIOD_STATUSES, periodStatusPresentation, readPeriodStatus, type StatusPresentation } from './context/period-status';
 export { isSelectable, proposePeriod, todayOf } from './context/period-proposal';
 export {

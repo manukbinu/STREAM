@@ -449,7 +449,7 @@ public sealed class ManufacturersAreSuppliersTests(PlatformFixture platform)
     {
         var answer = await ReadAsync(world, $"{At(Items, item.Id())}/suppliers", branch);
         answer.PropertyNames().Order(StringComparer.Ordinal).ShouldBe(["basis", "manufacturerSupplierIds", "suppliers"]);
-        answer.GetProperty("suppliers").EnumerateArray().ShouldAllBe(supplier => supplier.PropertyNames().SequenceEqual(new[] { "id", "code" }), "a supplier is shown by its ID and nothing else");
+        answer.GetProperty("suppliers").EnumerateArray().ShouldAllBe(supplier => supplier.PropertyNames().SequenceEqual(new[] { "id", "code", "name" }), "a supplier is shown by its ID and name and nothing else");
         return new Asked(answer.Text("basis"), [.. answer.GetProperty("suppliers").EnumerateArray().Select(supplier => supplier.Text("code")!).Order(StringComparer.OrdinalIgnoreCase)], LongsOf(answer, "manufacturerSupplierIds"));
     }
 
@@ -511,9 +511,9 @@ public sealed class ManufacturersAreSuppliersTests(PlatformFixture platform)
         var lonely = await ItemAsync(world, "ITM-H", new { manufacturers = Makes(silent.Id()) });
         await AssertAskedAsync(world, lonely, null, [], []);
 
-        // Nothing is said of who they are: no name, address or contact of any of them.
+        // Nothing but their IDs and names is said of them: no address or contact of any of them.
         var raw = await RawAsync(world, $"{At(Items, mixed.Id())}/suppliers");
-        foreach (var secret in new[] { "Maker With Mail", "sales@maker.example", "Dealer Of The Silent", "contact@maker-contact.example" })
+        foreach (var secret in new[] { "sales@maker.example", "contact@maker-contact.example" })
         {
             raw.ShouldNotContain(secret, Case.Insensitive);
         }
@@ -604,7 +604,7 @@ public sealed class ManufacturersAreSuppliersTests(PlatformFixture platform)
     // ---- what is shown of a supplier ------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task A_manufacturer_is_shown_by_its_ID_and_name_and_a_plain_supplier_by_its_ID_alone_in_what_items_say_and_in_their_log()
+    public async Task A_manufacturer_and_a_plain_supplier_are_shown_by_ID_and_name_in_what_items_say_and_by_ID_alone_in_their_log()
     {
         var world = await SetUpAsync();
         var carrier = await MakerAsync(world, "Carrier Controls Secret Maker", "MFR-CARRIER");
@@ -618,7 +618,7 @@ public sealed class ManufacturersAreSuppliersTests(PlatformFixture platform)
 
         var raw = await RawAsync(world, At(Items, item.Id()));
         raw.ShouldContain("MFR-CARRIER · Carrier Controls Secret Maker", Case.Sensitive, "a manufacturer is named by its ID and its name");
-        raw.ShouldNotContain("Secret Trading", Case.Insensitive, "a supplier that is not one is named by its ID alone");
+        raw.ShouldContain("Secret Trading", Case.Sensitive, "a supplier that is not one is named as well");
         raw.ShouldNotContain("hidden@", Case.Insensitive);
 
         var row = (await ReadAsync(world, $"{Items}?search=ITM-1")).GetProperty("items").EnumerateArray().Single();

@@ -1,7 +1,7 @@
 <erp-form-modal
   [form]="form"
   [save]="save"
-  [successMessage]="successMessage"
+  [successMessage]="successMessage()"
   [canEdit]="canEdit()"
   (saved)="onSaved()"
   (editRequested)="context.requestEdit()"

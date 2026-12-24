@@ -127,7 +127,15 @@ export class SupplierForm {
     this.manufacturerSearch.selectSearch(term).pipe(map((options) => options.filter((option) => option.value !== this.ownId)));
   protected readonly viewing = this.context.mode === 'view';
   protected readonly canEdit = computed(() => this.permissions.can(OPERATIONS_PERMISSIONS.supplier.edit));
-  protected readonly successMessage = this.context.mode === 'create' ? 'Supplier added.' : 'Supplier saved.';
+  /** Said once it is saved. A supplier added with items is in those items' own windows from then on, which nothing in this one shows, so it says so. */
+  protected readonly successMessage = computed(() => {
+    if (this.context.mode !== 'create') {
+      return 'Supplier saved.';
+    }
+
+    const count = this.items().length;
+    return count === 0 ? 'Supplier added.' : `Supplier added. It is now on the Suppliers tab of ${count} ${count === 1 ? 'item' : 'items'}.`;
+  });
   protected readonly tab = signal<string | null>('details');
 
   protected readonly form = new FormGroup({
@@ -208,8 +216,13 @@ export class SupplierForm {
   protected readonly canNameItems = computed(() => this.permissions.can(NAME_ITEMS_PERMISSION));
   protected readonly itemsDescription = computed(() => {
     const said =
-      "The same list as the suppliers named in each item's window. An item that names suppliers is asked of those suppliers, and of its own manufacturers that have an email address. What this supplier is approved for on each item is shown here and changed in the item's window.";
-    return this.viewing || this.canNameItems() ? said : `${said} You may not change it: that takes the right to change items.`;
+      "An item that names suppliers is asked of those suppliers, and of its own manufacturers that have an email address. What this supplier is approved for on each item is shown here and changed in the item's window.";
+    if (!this.viewing && this.canNameItems()) {
+      return `Saving puts this supplier on the Suppliers tab of each item listed here: it is the same list as the suppliers named in the item's window. ${said}`;
+    }
+
+    const read = `The same list as the suppliers named in each item's window. ${said}`;
+    return this.viewing ? read : `${read} You may not change it: that takes the right to change items.`;
   });
   /** How many manufacturers, product groups and items the supplier deals in or is named for, for the tab's badge. */
   protected readonly supplies = computed(

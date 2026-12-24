@@ -168,7 +168,7 @@ internal sealed class GetNextItemCodeHandler(IAdministrationDb db) : IHandler<Ge
     }
 }
 
-/// <summary>The suppliers an enquiry for the item goes to, by ID only, and where they were found.</summary>
+/// <summary>The suppliers an enquiry for the item goes to, by ID and name, and where they were found.</summary>
 internal sealed class GetItemSuppliersHandler(IAdministrationDb db, SupplierResolver resolver) : IHandler<GetItemSuppliersQuery, ItemSupplierResolution>
 {
     public async Task<Result<ItemSupplierResolution>> HandleAsync(GetItemSuppliersQuery query, CancellationToken cancellationToken)
@@ -232,7 +232,7 @@ internal static class ItemReads
     {
         var id = item.Id;
 
-        // Only the customers and suppliers the person may see are shown, and a supplier only by its ID. The rows of the item and the customers are read apart: reading a customer
+        // Only the customers and suppliers the person may see are shown, and a supplier only by its ID and name. The rows of the item and the customers are read apart: reading a customer
         // whose branch or deletion does not matter lifts the platform's filters for a whole query, so a join would bring back the rows that were taken away from the item.
         var held = await db.ItemCustomerCodes.AsNoTracking().Where(code => code.ItemId == id).ToListAsync(cancellationToken);
         var customerIds = held.Select(code => code.CustomerId).Distinct().ToList();
@@ -247,17 +247,22 @@ internal static class ItemReads
             .ThenBy(code => code.MaterialNumber, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var links = await db.ItemSuppliers.AsNoTracking().Where(link => link.ItemId == id).Select(link => new { link.Id, link.SupplierId }).ToListAsync(cancellationToken);
-        var linked = links.Select(link => link.SupplierId).ToList();
+        // The supplier named last comes first, whichever window named it (docs/adr/0073): an item can name a hundred. The ones named in one save share its moment, and are in the order of their IDs.
+        var links = await db.ItemSuppliers.AsNoTracking()
+            .Where(link => link.ItemId == id)
+            .Select(link => new { link.Id, link.SupplierId, link.CreatedAt })
+            .ToDictionaryAsync(link => link.SupplierId, cancellationToken);
+        var linked = links.Keys.ToList();
         var visible = (await (await reach.VisibleAsync<Supplier>(false, cancellationToken)).AsNoTracking()
                 .Where(supplier => linked.Contains(supplier.Id))
-                .Select(supplier => new { supplier.Id, supplier.Code, supplier.NormalizedCode })
+                .Select(supplier => new { supplier.Id, supplier.Code, supplier.Name, supplier.NormalizedCode })
                 .ToListAsync(cancellationToken))
-            .OrderBy(supplier => supplier.NormalizedCode, StringComparer.Ordinal)
+            .OrderByDescending(supplier => links[supplier.Id].CreatedAt)
+            .ThenBy(supplier => supplier.NormalizedCode, StringComparer.Ordinal)
             .ToList();
 
         // What each supplier is approved for here: the manufacturers by label, then local manufacture.
-        var linkIds = links.Select(link => link.Id).ToList();
+        var linkIds = links.Values.Select(link => link.Id).ToList();
         var approvals = linkIds.Count == 0
             ? []
             : await db.ItemSupplierApprovals.AsNoTracking()
@@ -268,9 +273,9 @@ internal static class ItemReads
         var suppliers = visible
             .Select(supplier =>
             {
-                var linkId = links.First(link => link.SupplierId == supplier.Id).Id;
+                var linkId = links[supplier.Id].Id;
                 var approved = ApprovalsOf(approvals.Where(approval => approval.ItemSupplierId == linkId).Select(approval => (approval.ManufacturerId, approval.Remarks)), approvalLabels);
-                return new ItemNamedSupplierDetail(supplier.Id, supplier.Code, approved);
+                return new ItemNamedSupplierDetail(supplier.Id, supplier.Code, supplier.Name, approved);
             })
             .ToList();
 

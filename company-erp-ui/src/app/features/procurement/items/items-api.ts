@@ -27,7 +27,7 @@ export class ItemsApi extends ProcurementApi<ItemSummary, ItemDetail, ItemInput>
   }
 
   /**
-   * Who an enquiry for the item goes to, by supplier ID only, and whether they were found through the item, its manufacturer, its sub group or its main group (or are the item's own
+   * Who an enquiry for the item goes to and whether they were found through the item, its manufacturer, its sub group or its main group (or are the item's own
    * manufacturers, asked directly).
    */
   suppliersOf(id: number): Observable<ItemSupplierResolution> {
@@ -51,7 +51,7 @@ export class ItemsApi extends ProcurementApi<ItemSummary, ItemDetail, ItemInput>
   }
 
   /**
-   * The suppliers an item can name, by ID and nothing else: an item never shows who a supplier is. The active suppliers whose ID contains `search`, fifty at the most (a company
+   * The suppliers an item can name, by ID and name and nothing else of them. The active suppliers whose ID or name contains `search`, fifty at the most (a company
    * has more than a thousand); with `ids`, those as well, whatever their status.
    */
   supplierIds(search = '', ids: readonly number[] = []): Observable<readonly SupplierIdChoice[]> {

@@ -111,10 +111,12 @@ public sealed record SupplierSupplyDetail(long Id, string Name);
 /// </summary>
 public sealed record SupplierItemDetail(long Id, string Code, string Name, bool IsActive, IReadOnlyList<ItemApprovalDetail> Approvals);
 
-/// <summary>A supplier by its ID and nothing else, for what is chosen by ID (the suppliers named for an item).</summary>
-public sealed record SupplierIdOption(long Id, string Code);
+/// <summary>
+/// A supplier by its ID and name and nothing else, for the suppliers named for an item (docs/adr/0072). The name is null for somebody who works with neither items nor suppliers.
+/// </summary>
+public sealed record SupplierIdOption(long Id, string Code, string? Name);
 
-/// <param name="Search">Active suppliers whose ID contains it.</param>
+/// <param name="Search">Active suppliers whose ID, or name where the person is shown it, contains it.</param>
 /// <param name="Ids">These suppliers whatever their status (a form that already holds one asks for it); with no search, only these.</param>
 /// <param name="Take">At most this many found by the search, never more than 50.</param>
 public sealed record ListSupplierIdOptionsQuery(string? Search = null, IReadOnlyList<long>? Ids = null, int? Take = null) : IQuery<IReadOnlyList<SupplierIdOption>>;

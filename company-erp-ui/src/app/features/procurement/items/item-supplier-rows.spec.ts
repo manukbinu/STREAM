@@ -14,13 +14,13 @@ import { ItemsApi } from './items-api';
 const ACME: ApprovalDetail = { manufacturerId: 6, manufacturer: '29010420 · Acme Fasteners', remarks: 'Migrated' };
 const LOCAL: ApprovalDetail = { manufacturerId: null, manufacturer: null, remarks: null };
 
-const FIRST: ItemSupplierDetail = { id: 3, code: 'SED-S003', approvals: [ACME, { ...LOCAL, remarks: 'Our yard' }] };
-const SECOND: ItemSupplierDetail = { id: 9, code: 'SED-S009', approvals: [] };
+const FIRST: ItemSupplierDetail = { id: 3, code: 'SED-S003', name: 'Example Supplies LLC', approvals: [ACME, { ...LOCAL, remarks: 'Our yard' }] };
+const SECOND: ItemSupplierDetail = { id: 9, code: 'SED-S009', name: 'Ninth Trading', approvals: [] };
 
 const FOUND = [
-  { id: 3, code: 'SED-S003' },
-  { id: 4, code: 'SED-S004' },
-  { id: 9, code: 'SED-S009' },
+  { id: 3, code: 'SED-S003', name: 'Example Supplies LLC' },
+  { id: 4, code: 'SED-S004', name: 'Sample Traders' },
+  { id: 9, code: 'SED-S009', name: 'Ninth Trading' },
 ];
 
 const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
@@ -30,7 +30,7 @@ describe('ItemSupplierRows', () => {
   const manufacturersOfSupplier = vi.fn();
 
   beforeEach(() => {
-    supplierIds.mockReset().mockImplementation((search = '') => of(FOUND.filter((supplier) => supplier.code.toLowerCase().includes(search.toLowerCase()))));
+    supplierIds.mockReset().mockImplementation((search = '') => of(FOUND.filter((supplier) => `${supplier.code} ${supplier.name}`.toLowerCase().includes(search.toLowerCase()))));
     manufacturersOfSupplier.mockReset().mockReturnValue(of([{ id: 6, code: '29010420', name: 'Acme Fasteners', countryCode: 'DE' }]));
     TestBed.configureTestingModule({ providers: [{ provide: ItemsApi, useValue: { supplierIds, manufacturersOfSupplier } }] });
   });
@@ -60,12 +60,12 @@ describe('ItemSupplierRows', () => {
       );
     });
 
-    it('shows each supplier by its ID and nothing else, with the columns Supplier ID and Approved for', () => {
+    it('shows each supplier by its ID and name, with the columns Supplier and Approved for', () => {
       const { element } = render([FIRST, SECOND]);
 
-      expect([...element.querySelectorAll('thead th')].map((heading) => textOf(heading))).toEqual(['Supplier ID', 'Approved for', 'Actions']);
+      expect([...element.querySelectorAll('thead th')].map((heading) => textOf(heading))).toEqual(['Supplier', 'Approved for', 'Actions']);
       const ids = [...element.querySelectorAll('tbody tr')].map((row) => textOf(row.querySelector('th, td') as Element));
-      expect(ids).toEqual(['SED-S003', 'SED-S009']);
+      expect(ids).toEqual(['SED-S003 · Example Supplies LLC', 'SED-S009 · Ninth Trading']);
     });
 
     it('says what a supplier is approved for: each manufacturer by its label, local manufacture, and each remark', () => {
@@ -83,7 +83,7 @@ describe('ItemSupplierRows', () => {
     });
 
     it('says one manufacturer with no remark as just its label', () => {
-      const { element } = render([{ id: 3, code: 'SED-S003', approvals: [{ ...ACME, remarks: null }] }]);
+      const { element } = render([{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC', approvals: [{ ...ACME, remarks: null }] }]);
 
       expect([...element.querySelectorAll('ul.approvals li')].map((item) => textOf(item))).toEqual(['29010420 · Acme Fasteners']);
     });
@@ -104,34 +104,33 @@ describe('ItemSupplierRows', () => {
   });
 
   describe('naming a supplier', () => {
-    it('asks nothing until the person types or opens the list, and then asks for the ID they typed, by ID only', async () => {
-      const { element, changed } = render([FIRST]);
+    it('asks nothing until the person types or opens the list, then asks for what they typed, offers each by ID and name, and puts the one picked at the top', async () => {
+      const { element, changed } = render([FIRST, SECOND]);
       expect(supplierIds).not.toHaveBeenCalled();
 
-      await chooseFromLookup(element, 'Name a supplier for this item', 's004', 'SED-S004');
+      await chooseFromLookup(element, 'Name a supplier for this item', 'sample', 'SED-S004 · Sample Traders');
 
-      expect(supplierIds).toHaveBeenCalledWith('s004');
+      expect(supplierIds).toHaveBeenCalledWith('sample');
       await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
-      expect(changed).toHaveBeenCalledWith([FIRST, { id: 4, code: 'SED-S004', approvals: [] }]);
+      expect(changed).toHaveBeenCalledWith([{ id: 4, code: 'SED-S004', name: 'Sample Traders', approvals: [] }, FIRST, SECOND]);
     });
 
     it('leaves out the suppliers that are named already, and empties the box for the next', async () => {
       const { element, changed } = render([FIRST, SECOND]);
 
-      await chooseFromLookup(element, 'Name a supplier for this item', 'sed', 'SED-S004');
+      await chooseFromLookup(element, 'Name a supplier for this item', 'sed', 'SED-S004 · Sample Traders');
 
       const offered = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container [role="option"]')].map((option) => textOf(option));
-      expect(offered).not.toContain('SED-S003');
-      expect(offered).not.toContain('SED-S009');
+      expect(offered).not.toContain('SED-S003 · Example Supplies LLC');
+      expect(offered).not.toContain('SED-S009 · Ninth Trading');
       await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
       await vi.waitFor(() => expect((lookup(element) as HTMLInputElement).value).toBe(''));
     });
 
-    it('is told "Suppliers are shown by their ID" and what the list is for', () => {
+    it('is told what the list is for', () => {
       const { element } = render();
 
       expect(textOf(element)).toContain('An enquiry for this item goes to these suppliers.');
-      expect(textOf(element)).toContain('Suppliers are shown by their ID.');
     });
   });
 
@@ -139,7 +138,7 @@ describe('ItemSupplierRows', () => {
     it('takes a supplier away with its action, which says whose it is, and keeps the others', () => {
       const { element, changed } = render([FIRST, SECOND]);
 
-      buttonByName(element, 'Remove, SED-S003').click();
+      buttonByName(element, 'Remove, SED-S003 · Example Supplies LLC').click();
 
       expect(changed).toHaveBeenCalledExactlyOnceWith([SECOND]);
     });
@@ -147,10 +146,10 @@ describe('ItemSupplierRows', () => {
     it('opens a small window for what a supplier is approved for, started with what it is approved for now', async () => {
       const { element } = render([FIRST, SECOND]);
 
-      buttonByName(element, 'Approved for…, SED-S003').click();
+      buttonByName(element, 'Approved for…, SED-S003 · Example Supplies LLC').click();
 
       await vi.waitFor(() => expect(dialog()?.querySelector('form')).toBeTruthy());
-      expect(textOf(dialog())).toContain('Approved for: SED-S003');
+      expect(textOf(dialog())).toContain('Approved for: SED-S003 · Example Supplies LLC');
       expect(manufacturersOfSupplier).toHaveBeenCalledWith(3);
       expect([...dialog().querySelectorAll('tbody tr th')].map((cell) => textOf(cell))).toEqual(['29010420 · Acme Fasteners', 'Local manufacture']);
     });
@@ -158,7 +157,7 @@ describe('ItemSupplierRows', () => {
     it('puts what the window says on that supplier\'s row and on no other', async () => {
       const { element, changed } = render([FIRST, SECOND]);
 
-      buttonByName(element, 'Approved for…, SED-S009').click();
+      buttonByName(element, 'Approved for…, SED-S009 · Ninth Trading').click();
       await vi.waitFor(() => expect(dialog()?.querySelector('form')).toBeTruthy());
       await chooseOption(dialog(), 'Add what it is approved for', 'Local manufacture');
       await vi.waitFor(() => expect(dialog().querySelectorAll('tbody tr').length).toBe(1));
@@ -171,7 +170,7 @@ describe('ItemSupplierRows', () => {
     it('leaves the row as it was when the window is dismissed', async () => {
       const { element, changed } = render([FIRST]);
 
-      buttonByName(element, 'Approved for…, SED-S003').click();
+      buttonByName(element, 'Approved for…, SED-S003 · Example Supplies LLC').click();
       await vi.waitFor(() => expect(dialog()?.querySelector('form')).toBeTruthy());
       buttonByName(dialog(), 'Cancel').click();
 
