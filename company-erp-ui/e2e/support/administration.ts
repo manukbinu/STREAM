@@ -69,19 +69,35 @@ export const branchSelect = (page: Page): Locator => page.getByRole('combobox', 
  * it. The header shows the choice at once; it is kept (for this tab, and for the next sign-in) when the server has answered, so that is what is waited for.
  */
 export async function workIn(page: Page, company: string): Promise<void> {
-  if ((await companySelect(page).innerText()).includes(company)) {
+  const isShown = async () => (await companySelect(page).innerText()).includes(company);
+  const kept = () => page.evaluate(() => (JSON.parse(sessionStorage.getItem('erp.context') ?? '{}') as { companyId?: number | null }).companyId ?? null);
+  if (await isShown()) {
     return;
   }
+  let before: number | null | undefined;
   await expect(async () => {
-    await companySelect(page).click();
-    const answered = page.waitForResponse((response) => response.url().includes('/me/working-context') && response.request().method() === 'PUT', { timeout: 6_000 }).catch(() => null);
-    await page.getByRole('option', { name: new RegExp(company) }).click({ timeout: 1_500 });
-    const response = await answered;
-    expect(response?.ok()).toBe(true);
-    const chosen = ((await response!.json()) as { current: { company: { id: number } } }).current.company.id;
-    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('erp.context'))).toContain(`"companyId":${chosen}`);
+    // A click that comes at the last moment chooses the company although it is told as one that timed out, and choosing it a second time asks the server nothing.
+    if (!(await isShown())) {
+      const option = page.getByRole('option', { name: new RegExp(company) });
+      await companySelect(page).click();
+      await expect(option).toBeVisible({ timeout: 1_500 });
+      before = await kept();
+      await option.click({ timeout: 1_500 });
+    }
+    await expect.poll(kept).not.toBe(before);
   }).toPass({ timeout: 30_000, intervals: [1_000, 2_000, 3_000] });
   await expect(companySelect(page)).toContainText(company);
+}
+
+/**
+ * Waits until the page works in `branch`, the only one of its company, which is therefore chosen without asking. One that was only just added reaches the header a few seconds later, as a company does.
+ */
+export async function workInOnlyBranch(page: Page, branch: string): Promise<void> {
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByRole('group', { name: 'Working context' })).toContainText(branch, { timeout: 3_000 });
+  }).toPass({ timeout: 40_000 });
+  await expect.poll(() => page.evaluate(() => (JSON.parse(sessionStorage.getItem('erp.context') ?? '{}') as { branchId?: number | null }).branchId ?? null)).not.toBeNull();
 }
 
 /** Adds a company through its screen, as a person does, and returns what it was given. */

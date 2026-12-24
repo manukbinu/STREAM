@@ -21,6 +21,15 @@ internal static class ExcelStyle
 
     /// <summary>A cell that says what has changed: bold, on the colour of the headings.</summary>
     public const uint Changed = 10;
+
+    /// <summary>The words in a row that sums the table up.</summary>
+    public const uint Total = 11;
+
+    /// <summary>The most decimals a number can be shown with by <see cref="NumberOf"/>.</summary>
+    public const int MaxDecimals = 6;
+
+    /// <summary>A number that is always shown with this many decimals: 13.90 stays 13.90, and 10 is not "10.".</summary>
+    public static uint NumberOf(int decimals, bool isTotal = false) => (uint)(Total + 1 + Math.Clamp(decimals, 0, MaxDecimals) + (isTotal ? MaxDecimals + 1 : 0));
 }
 
 /// <summary>
@@ -257,10 +266,17 @@ internal static class ExcelSheets
             return format;
         }
 
+        // The formats of ExcelStyle.NumberOf, by how many decimals they show: 166 none, 167 one, and so on.
+        const uint WithDecimals = 166;
+        var decimals = Enumerable.Range(0, ExcelStyle.MaxDecimals + 1).ToList();
+
         return new Stylesheet(
             new NumberingFormats(
+            [
                 new NumberingFormat { NumberFormatId = 164, FormatCode = "d mmm yyyy" },
-                new NumberingFormat { NumberFormatId = 165, FormatCode = "#,##0.###" }),
+                new NumberingFormat { NumberFormatId = 165, FormatCode = "#,##0.###" },
+                .. decimals.Select(count => new NumberingFormat { NumberFormatId = WithDecimals + (uint)count, FormatCode = count == 0 ? "#,##0" : $"#,##0.{new string('0', count)}" }),
+            ]),
             new Fonts(
                 Face(10, false),
                 Face(10, true),
@@ -274,6 +290,7 @@ internal static class ExcelSheets
             new Borders(new Border(), Thin()),
             new CellStyleFormats(new CellFormat()),
             new CellFormats(
+            [
                 Format(),                                                                                                     // 0 plain
                 Format(font: 1),                                                                                              // 1 bold
                 Format(font: 2),                                                                                              // 2 title
@@ -284,7 +301,11 @@ internal static class ExcelSheets
                 Format(fill: 3, border: 1, wrap: true),                                                                       // 7 answer
                 Format(wrap: true),                                                                                           // 8 note
                 Format(font: 3),                                                                                              // 9 small grey
-                Format(font: 1, fill: 2, border: 1, wrap: true)),                                                             // 10 changed
+                Format(font: 1, fill: 2, border: 1, wrap: true),                                                              // 10 changed
+                Format(font: 1, fill: 2, border: 1, wrap: true),                                                              // 11 total
+                .. decimals.Select(count => Format(border: 1, numberFormat: WithDecimals + (uint)count, horizontal: HorizontalAlignmentValues.Right)),                    // 12 to 18 number
+                .. decimals.Select(count => Format(font: 1, fill: 2, border: 1, numberFormat: WithDecimals + (uint)count, horizontal: HorizontalAlignmentValues.Right)), // 19 to 25 total
+            ]),
             new CellStyles(new CellStyle { Name = "Normal", FormatId = 0, BuiltinId = 0 }));
     }
 }

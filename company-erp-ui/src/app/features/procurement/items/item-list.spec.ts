@@ -315,9 +315,8 @@ describe('ItemList', () => {
       const count = cellOf(element, 1).querySelector('.more') as HTMLElement;
       count.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
 
-      // A tooltip waits for the pointer to rest on its element, which takes real time.
-      await vi.waitFor(() => expect(tips()).toHaveLength(1), { timeout: 3000 });
-      expect(textOf(tips()[0])).toBe(`${many.slice(1, 11).join('; ')}; and 169 more`);
+      // A tooltip waits for the pointer to rest on its element, which takes real time, and its words are drawn a moment after its panel.
+      await vi.waitFor(() => expect(tips().map((tip) => textOf(tip))).toEqual([`${many.slice(1, 11).join('; ')}; and 169 more`]), { timeout: 3000 });
     });
 
     it('names them all in the tooltip when there are ten others or fewer, without saying that it leaves any out', async () => {
@@ -328,9 +327,8 @@ describe('ItemList', () => {
       const count = cellOf(element, 1).querySelector('.more') as HTMLElement;
       count.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
 
-      // A tooltip waits for the pointer to rest on its element, which takes real time.
-      await vi.waitFor(() => expect(tips()).toHaveLength(1), { timeout: 3000 });
-      expect(textOf(tips()[0])).toBe(some.slice(1).join('; '));
+      // A tooltip waits for the pointer to rest on its element, which takes real time, and its words are drawn a moment after its panel.
+      await vi.waitFor(() => expect(tips().map((tip) => textOf(tip))).toEqual([some.slice(1).join('; ')]), { timeout: 3000 });
     });
 
     it('has no accessibility violations with a count of more manufacturers, an item that has one, and an item that has none', async () => {

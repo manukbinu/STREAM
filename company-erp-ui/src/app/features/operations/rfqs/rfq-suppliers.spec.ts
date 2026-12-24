@@ -2,12 +2,14 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ApiError, FileDownloads } from '@erp/core';
-import { ConfirmService, NotificationService } from '@erp/ui';
+import { ConfirmService, ModalRef, NotificationService, PERMISSION_CHECKER } from '@erp/ui';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../../../testing/axe';
 import { buttonByName, fieldByLabel, textOf, typeInto } from '../../../../testing/dom';
 import { CAME_BACK, enquiryLine, enquiryPlan, enquirySender, enquirySupplier } from '../../../../testing/rfq';
+import { OPERATIONS_PERMISSIONS } from '../permissions';
+import { ComparisonOpener } from '../price-comparisons/comparison-opener';
 import type { RfqEnquiryPlan } from './rfq-enquiry-models';
 import { RfqSuppliers } from './rfq-suppliers';
 import { RfqsApi } from './rfqs-api';
@@ -38,8 +40,15 @@ describe('RfqSuppliers', () => {
   const senderCall = vi.fn<RfqsApi['enquirySender']>();
   const download = vi.fn<FileDownloads['download']>();
   const ask = vi.fn<ConfirmService['ask']>();
+  const compare = vi.fn<ComparisonOpener['open']>();
+  /** What the window around the tab holds that is not saved, apart from the tab. */
+  const unsaved = signal(false);
+  let mayCompare = true;
 
   beforeEach(() => {
+    compare.mockReset().mockResolvedValue(null);
+    unsaved.set(false);
+    mayCompare = true;
     enquiryPlanCall.mockReset().mockReturnValue(of(enquiryPlan()));
     saveEnquiryPlan.mockReset().mockImplementation((_id, input) => of(enquiryPlan({ subject: input.subject, body: input.body, replyBy: input.replyBy, version: input.version + 1 })));
     sendEnquiry.mockReset();
@@ -61,6 +70,9 @@ describe('RfqSuppliers', () => {
         },
         { provide: FileDownloads, useValue: { download } },
         { provide: ConfirmService, useValue: { ask } },
+        { provide: ComparisonOpener, useValue: { open: compare } },
+        { provide: ModalRef, useValue: { dirty: unsaved } },
+        { provide: PERMISSION_CHECKER, useValue: { can: (code: string) => code !== OPERATIONS_PERMISSIONS.priceComparison.view || mayCompare } },
       ],
     });
   });
@@ -774,6 +786,74 @@ describe('RfqSuppliers', () => {
       await press(element, 'Clear');
 
       expect(element.querySelectorAll('.bulk-row').length).toBe(0);
+    });
+  });
+
+  describe('going to the prices side by side', () => {
+    it('goes to the comparison of the RFQ', async () => {
+      const { element } = await open();
+      const before = alerts(element);
+
+      await press(element, 'Compare prices');
+
+      expect(compare).toHaveBeenCalledExactlyOnceWith(RFQ);
+      expect(ask).not.toHaveBeenCalled();
+      expect(saveEnquiryPlan).not.toHaveBeenCalled();
+      expect(alerts(element)).toEqual(before);
+    });
+
+    it('says beside the suppliers why there is nothing to compare yet', async () => {
+      compare.mockResolvedValue('No supplier has given a price for RFQ-26-00001 yet. Put the prices into a supplier quotation first.');
+      const { element } = await open();
+
+      await press(element, 'Compare prices');
+
+      expect(alerts(element).join(' ')).toContain('No supplier has given a price for RFQ-26-00001 yet.');
+      expect((buttonByName(element, 'Compare prices') as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('is not offered to a person who may not see the prices', async () => {
+      mayCompare = false;
+      const { element } = await open();
+
+      expect([...element.querySelectorAll('button')].map((button) => textOf(button))).not.toContain('Compare prices');
+    });
+
+    it('is offered to a person who may only look at the enquiries', async () => {
+      enquiryPlanCall.mockReturnValue(of(enquiryPlan({ canSend: false })));
+      const { element } = await open();
+
+      await press(element, 'Compare prices');
+
+      expect(compare).toHaveBeenCalledOnce();
+      expect(saveEnquiryPlan).not.toHaveBeenCalled();
+    });
+
+    it('saves what was decided here first, and stays when that was refused', async () => {
+      const { element } = await open();
+      await type(element, 'Subject', 'Enquiry RFQ-26-00001 for the shutdown');
+      await press(element, 'Compare prices');
+      expect(saveEnquiryPlan).toHaveBeenCalledOnce();
+      expect(compare).toHaveBeenCalledOnce();
+
+      saveEnquiryPlan.mockReturnValue(refusal(500, 'internal_error', 'Something went wrong on our side.'));
+      await type(element, 'Subject', 'Enquiry RFQ-26-00001 for the second shutdown');
+      await press(element, 'Compare prices');
+      expect(compare).toHaveBeenCalledOnce();
+      expect(alerts(element).join(' ')).toContain('Something went wrong on our side.');
+    });
+
+    it('asks before it leaves a window that holds anything else unsaved, and stays without a yes', async () => {
+      unsaved.set(true);
+      ask.mockResolvedValueOnce(false);
+      const { element } = await open();
+
+      await press(element, 'Compare prices');
+      expect(ask).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: 'You have changes to this RFQ that are not saved. If you go to the prices now, they are lost.', tone: 'danger' }));
+      expect(compare).not.toHaveBeenCalled();
+
+      await press(element, 'Compare prices');
+      expect(compare).toHaveBeenCalledOnce();
     });
   });
 

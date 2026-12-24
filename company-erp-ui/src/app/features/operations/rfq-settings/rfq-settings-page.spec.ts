@@ -194,6 +194,88 @@ describe('RfqSettingsPage', () => {
     });
   });
 
+  describe('who approves cost sheets', () => {
+    const LABEL = 'Role that approves cost sheets';
+    const WITH_COST_SHEETS: RfqSettings = { ...SETTINGS, costSheetApproverRoleId: 9, costSheetApproverRoleName: 'Operations managers' };
+    /** The server's answer to a save: the choice of cost sheets stays as it is when nothing is said about it. */
+    let approvesOnServer: number | null;
+
+    beforeEach(() => {
+      approvesOnServer = 9;
+      get.mockReturnValue(of(WITH_COST_SHEETS));
+      save.mockImplementation((input) => {
+        approvesOnServer = input.costSheetApproverRoleId === undefined ? approvesOnServer : input.costSheetApproverRoleId || null;
+        return of({
+          ...WITH_COST_SHEETS,
+          approverRoleId: input.approverRoleId,
+          approverRoleName: ROLES.find((role) => role.id === input.approverRoleId)?.name ?? null,
+          costSheetApproverRoleId: approvesOnServer,
+          costSheetApproverRoleName: ROLES.find((role) => role.id === approvesOnServer)?.name ?? null,
+          version: input.version + 1,
+        });
+      });
+    });
+
+    const box = (element: HTMLElement) => [...element.querySelectorAll('erp-select')].find((select) => textOf(select).startsWith(LABEL)) as HTMLElement;
+
+    it('is a card of its own, which says what they also need', async () => {
+      const { element } = await open();
+
+      expect(textOf(element)).toContain('Everybody in this role is told when a cost sheet needs approval, and any one of them can approve or return it.');
+      expect(textOf(box(element))).toContain('Operations managers');
+      expect(textOf(box(element))).toContain('To open one they also need the right to see Cost Sheet, which shows costs and profit.');
+      await expectNoAxeViolations(element);
+    });
+
+    it('is saved as it is chosen, and leaves who approves RFQs as it is', async () => {
+      const { element } = await open();
+
+      await chooseOption(element, LABEL, 'Buyers');
+
+      await vi.waitFor(() => expect(success).toHaveBeenCalledWith('Setting saved.'));
+      expect(save).toHaveBeenCalledExactlyOnceWith({ approverRoleId: 4, enquirySubject: null, enquiryBody: null, costSheetApproverRoleId: 4, version: 7 });
+    });
+
+    it('can be nobody', async () => {
+      const { element } = await open();
+
+      await chooseOption(element, LABEL, 'No role chosen');
+
+      await vi.waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ costSheetApproverRoleId: 0 })));
+      await settle();
+      expect(textOf(box(element))).toContain('No role chosen');
+    });
+
+    it('is left out when who approves RFQs is saved, and stays', async () => {
+      const { element } = await open();
+
+      await chooseOption(element, 'Role that approves RFQs', 'Operations managers');
+      await vi.waitFor(() => expect(success).toHaveBeenCalledOnce());
+      await settle();
+
+      expect(save.mock.calls[0][0]).toEqual({ approverRoleId: 9, enquirySubject: null, enquiryBody: null, version: 7 });
+      expect(textOf(box(element))).toContain('Operations managers');
+      await chooseOption(element, LABEL, 'Buyers');
+      await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith({ approverRoleId: 9, enquirySubject: null, enquiryBody: null, costSheetApproverRoleId: 4, version: 8 }));
+    });
+
+    it('says that the one that was chosen is switched off or gone, and still shows it', async () => {
+      get.mockReturnValue(of({ ...WITH_COST_SHEETS, costSheetApproverRoleId: 12, costSheetApproverRoleName: 'Old approvers' }));
+      const { element } = await open();
+
+      expect(textOf(element)).toContain('The role that approves cost sheets is not available');
+      expect(textOf(element)).toContain('The saved role Old approvers is switched off or gone. Choose another.');
+      expect(textOf(box(element))).toContain('Old approvers');
+    });
+
+    it('is not asked where the server knows no cost sheets', async () => {
+      get.mockReturnValue(of(SETTINGS));
+      const { element } = await open();
+
+      expect(textOf(element)).not.toContain('cost sheets');
+    });
+  });
+
   describe('the roles that are told of a supplier quotation', () => {
     const saveRoles = async (element: HTMLElement, times = 1) => {
       buttonByName(element, 'Save roles').click();

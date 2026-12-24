@@ -63,6 +63,25 @@ public static class ActivityTypes
     public const string CheckSupplierQuotation = "CheckSupplierQuotation";
     public const string SendSupplierRevision = "SendSupplierRevision";
 
+    // The suppliers' prices for an RFQ side by side: every item was settled, or the comparison was taken back to be changed. Suppliers are named by their codes only, and no price is said.
+    public const string CompletePriceComparison = "CompletePriceComparison";
+    public const string ReopenPriceComparison = "ReopenPriceComparison";
+
+    // What the customer is asked for the items of an RFQ: handed to the people who approve cost sheets, accepted by one of them, sent back, or taken back to be changed. No amount, percentage or reason is said.
+    public const string SubmitCostSheet = "SubmitCostSheet";
+    public const string ApproveCostSheet = "ApproveCostSheet";
+    public const string ReturnCostSheet = "ReturnCostSheet";
+    public const string ReopenCostSheet = "ReopenCostSheet";
+
+    // What the customer is offered: sent, answered, started again as a revision, and how it ended (the price comparison and the cost sheet say that they are locked with it). No price, address, mail or reason
+    // is said.
+    public const string SendProposal = "SendProposal";
+    public const string ReceiveProposalReply = "ReceiveProposalReply";
+    public const string ReviseProposal = "ReviseProposal";
+    public const string FinaliseProposal = "FinaliseProposal";
+    public const string NotAcceptProposal = "NotAcceptProposal";
+    public const string ReopenProposal = "ReopenProposal";
+
     /// <summary>A company, branch, financial year or period, user or role was switched on or off.</summary>
     public const string ChangeStatus = "ChangeStatus";
 

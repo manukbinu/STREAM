@@ -1,0 +1,121 @@
+@if (hasCompany()) {
+  <erp-list-page heading="Cost sheets" description="What the items of an RFQ cost, the charges and the profit on top, and what the customer is asked. Each is approved before it is offered.">
+    <erp-export-menu
+      erpListActions
+      [url]="address"
+      subject="cost sheets"
+      fileName="Cost sheets"
+      [params]="query.params"
+      [printPermission]="permissions.print"
+      [exportPermission]="permissions.export"
+    />
+    <erp-add-button erpListActions label="Add cost sheet" [permission]="permissions.create" (action)="add()" />
+
+    <erp-filter-bar
+      erpListFilters
+      label="Filter cost sheets"
+      searchLabel="Search cost sheets"
+      searchPlaceholder="Cost sheet, RFQ, title or customer"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+      <erp-lookup
+        class="chooser"
+        ariaLabel="RFQ"
+        icon="scroll-text"
+        placeholder="Any RFQ"
+        size="sm"
+        [reserve]="false"
+        [search]="findRfqs"
+        [resolve]="rfqById"
+        [value]="rfqId()"
+        (valueChange)="filterByRfq($event)"
+      />
+      <erp-select label="Customer" size="sm" searchable [options]="customerOptions()" [value]="query.filters.customerId()" (valueChange)="query.setFilter('customerId', $event)" />
+    </erp-filter-bar>
+
+    <erp-data-table
+      label="Cost sheets"
+      [rows]="list.rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="list.loading()"
+      [error]="list.error()?.message"
+      [sort]="query.sort()"
+      (sortChange)="query.setSort($event)"
+      (retry)="list.reload()"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No cost sheet matches' : 'No cost sheets yet'"
+      [emptyDescription]="
+        query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : emptyText('Add one for an RFQ as soon as its price comparison is completed.')
+      "
+    >
+      <erp-column id="number" header="Cost sheet" sortable primary width="fit">
+        <ng-template erpCell let-row>
+          <erp-record-link [view]="row.id">{{ row.number }}</erp-record-link>
+          <span class="note">{{ versionName(row.revision) }}</span>
+        </ng-template>
+      </erp-column>
+      <erp-column id="rfq" header="RFQ" sortable>
+        <ng-template erpCell let-row>
+          <span class="figure">{{ row.rfqNumber }}</span>
+          @if (row.rfqTitle) {
+            <span class="note">{{ row.rfqTitle }}</span>
+          }
+        </ng-template>
+      </erp-column>
+      <!-- Not sortable: the server sorts by the numbers, the status and when it was made, and not by the customer or what is worked out. -->
+      <erp-column id="customer" header="Customer" hideBelow="sm">
+        <ng-template erpCell let-row>{{ row.customerCode }} — {{ row.customerName }}</ng-template>
+      </erp-column>
+      <erp-column id="cost" header="Cost" hideBelow="lg" width="fit" align="end">
+        <ng-template erpCell let-row><span class="figure">{{ amount(row.cost, row) }}</span></ng-template>
+      </erp-column>
+      <erp-column id="charges" header="Charges" hideBelow="lg" width="fit" align="end">
+        <ng-template erpCell let-row><span class="figure">{{ amount(row.charges, row) }}</span></ng-template>
+      </erp-column>
+      <erp-column id="profit" header="Profit" hideBelow="lg" width="fit" align="end">
+        <ng-template erpCell let-row><span class="figure">{{ amount(row.profit, row) }}</span></ng-template>
+      </erp-column>
+      <erp-column id="total" header="Total" width="fit" align="end">
+        <ng-template erpCell let-row>
+          @if (total(row); as words) {
+            <span class="figure">{{ words }}</span>
+          } @else {
+            <span class="note">Not known yet</span>
+          }
+        </ng-template>
+      </erp-column>
+      <erp-column id="status" header="Status" sortable width="fit">
+        <ng-template erpCell let-row><erp-status-badge [tone]="status(row).tone" [label]="status(row).label" /></ng-template>
+      </erp-column>
+      <erp-column id="createdBy" header="Created by" hideBelow="xl">
+        <ng-template erpCell let-row>{{ row.createdByName }}</ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.number" (action)="act($event, row)" /></ng-template>
+      </erp-column>
+
+      <erp-add-button erpTableEmpty label="Add cost sheet" [permission]="permissions.create" (action)="add()" />
+    </erp-data-table>
+
+    <erp-paginator
+      erpListFooter
+      label="Cost sheets"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  </erp-list-page>
+} @else {
+  <erp-list-page heading="Cost sheets" description="What the items of an RFQ cost, the charges and the profit on top.">
+    <erp-empty-state icon="wallet" heading="Choose a company first" description="Cost sheets belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  </erp-list-page>
+}

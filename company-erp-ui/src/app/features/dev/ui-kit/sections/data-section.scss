@@ -80,6 +80,18 @@
   padding: var(--erp-space-3);
 }
 
+// About as wide as a tablet held upright.
+.frame--tablet {
+  max-inline-size: 48rem;
+  padding: var(--erp-space-3);
+}
+
+// What names a row of the table with many columns: wide enough to read, and narrow enough to leave room for the others.
+.item {
+  display: block;
+  inline-size: calc(var(--erp-space-16) * 2);
+}
+
 // A region with its own theme or density re-derives every token, so it paints its own canvas.
 .stages {
   display: grid;

@@ -1,0 +1,93 @@
+<erp-data-table
+  label="Prices"
+  cellsFrom="top"
+  [rows]="figures().items"
+  [rowKey]="rowKey"
+  [rowTone]="tone"
+  [footerRows]="sums()"
+  emptyTitle="No items"
+  emptyDescription="The RFQ asks for nothing."
+>
+  <erp-column id="item" header="Item" primary sticky>
+    <ng-template erpCell let-row>
+      <div class="item">
+        <span>{{ row.number }}. {{ row.description }}</span>
+        @if (identity(row); as words) {
+          <span class="quiet">{{ words }}</span>
+        }
+        <span class="quantity">
+          {{ quantity(row) }}
+          @if (editable()) {
+            <erp-icon-button size="sm" icon="pencil" [label]="'Change the quantity or unit of item ' + row.number" (action)="changeQuantity.emit(row)" />
+          }
+        </span>
+        @if (row.isAdded) {
+          <span><erp-status-badge tone="accent" label="Added in a revision" /></span>
+        }
+        @if (row.specification; as specification) {
+          <erp-disclosure label="Specification" plain><span class="quiet specification">{{ specification }}</span></erp-disclosure>
+        }
+      </div>
+    </ng-template>
+    <ng-template erpFooterCell let-row>{{ row.label }}</ng-template>
+  </erp-column>
+
+  @for (supplier of figures().suppliers; track supplier.supplierId) {
+    <erp-column [id]="'supplier-' + supplier.supplierId" [header]="supplier.code" [note]="supplier.name">
+      <ng-template erpCell let-row>
+        <erp-comparison-offer
+          [item]="row"
+          [supplier]="supplier"
+          [figures]="figures()"
+          [selected]="answerOf(row) === supplier.supplierId"
+          [editable]="editable()"
+          (chosen)="decisions().choose(row, supplier.supplierId)"
+        />
+      </ng-template>
+      <ng-template erpFooterCell let-row><span class="figure">{{ row.of(supplier) }}</span></ng-template>
+    </erp-column>
+  }
+
+  @if (editable()) {
+    <erp-column id="none" header="No supplier">
+      <ng-template erpCell let-row>
+        <div class="none">
+          <erp-radio [name]="group(row)" [checked]="answerOf(row) === 'not_quoted'" [context]="about(row)" (chosen)="decisions().choose(row, 'not_quoted')">Not quoted</erp-radio>
+          <erp-radio [name]="group(row)" [checked]="answerOf(row) === 'left_out'" [context]="about(row)" (chosen)="decisions().choose(row, 'left_out')">Left out</erp-radio>
+        </div>
+      </ng-template>
+    </erp-column>
+  }
+
+  <erp-column id="selected" header="Selected">
+    <ng-template erpCell let-row>
+      @let selection = selectionOf(row);
+      <div class="selected">
+        @if (selection.kind === 'offered') {
+          <span class="answer figure amount">{{ selection.amount }}</span>
+          <span class="quiet">{{ selection.supplier }}</span>
+        } @else if (selection.kind === 'undecided') {
+          <span class="answer"><erp-status-badge tone="warning" label="To be decided" /></span>
+        } @else {
+          <span class="answer">{{ selection.words }}</span>
+        }
+        @if (editable()) {
+          @if (decisions().reasonOf(row); as reason) {
+            <erp-textarea
+              size="sm"
+              [ariaLabel]="'Reason for item ' + row.number"
+              [placeholder]="row.needsReason ? 'Why not the lowest price?' : 'Reason, if there is one'"
+              [required]="row.needsReason"
+              [rows]="2"
+              [maxlength]="maxReason"
+              [formControl]="reason"
+            />
+          }
+        } @else if (row.reason) {
+          <span class="quiet reason">{{ row.reason }}</span>
+        }
+      </div>
+    </ng-template>
+    <ng-template erpFooterCell let-row><span class="figure">{{ row.selected }}</span></ng-template>
+  </erp-column>
+</erp-data-table>

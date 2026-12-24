@@ -223,6 +223,91 @@ interface DeletedQuotation extends DeletedRow {
 const quotationSupplier = (quotation: DeletedQuotation): string =>
   quotation.supplierCode === null ? 'To be chosen' : [quotation.supplierCode, quotation.supplierName].filter((part) => part !== null).join(' · ');
 
+const COMPARISON_STATUS_WORDS: Readonly<Record<string, string>> = {
+  draft: 'Draft',
+  completed: 'Completed',
+};
+
+/** What is worked out of a comparison: a row of the list has it as its own, the whole of one (`GET .../price-comparisons/{id}?includeDeleted=true`) under `figures`. */
+interface DeletedComparisonFigures {
+  readonly itemCount: number;
+  readonly offeredCount: number;
+  /** Null while the currency was still to be chosen. */
+  readonly selectedTotal: number | null;
+  readonly currency: string | null;
+  readonly decimals: number;
+}
+
+/** A deleted price comparison. The suppliers whose prices were compared are not named here. */
+interface DeletedComparison extends DeletedRow, Partial<DeletedComparisonFigures> {
+  readonly number: string;
+  readonly revision: number;
+  readonly rfqNumber: string;
+  readonly rfqTitle: string | null;
+  readonly customerCode: string;
+  readonly customerName: string;
+  readonly status: string;
+  readonly figures?: DeletedComparisonFigures;
+  readonly createdAt: string;
+  readonly createdByName: string;
+  readonly completedAt: string | null;
+  readonly branchName: string;
+}
+
+const comparisonFigures = (comparison: DeletedComparison): Partial<DeletedComparisonFigures> => comparison.figures ?? comparison;
+
+const comparisonTotal = (comparison: DeletedComparison): string | null => {
+  const { selectedTotal, currency, decimals = 2 } = comparisonFigures(comparison);
+  return selectedTotal == null || currency == null
+    ? null
+    : `${currency} ${new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(selectedTotal)}`;
+};
+
+/** Only what can be changed is deleted: a cost sheet that is waiting for approval, or approved, stays. */
+const COST_SHEET_STATUS_WORDS: Readonly<Record<string, string>> = {
+  draft: 'Draft',
+  submitted: 'Waiting for approval',
+  returned: 'Returned',
+  approved: 'Approved',
+};
+
+/** What is worked out of a cost sheet: a row of the list has it as its own, the whole of one (`GET .../cost-sheets/{id}?includeDeleted=true`) under `figures`. */
+interface DeletedCostFigures {
+  readonly itemCount: number;
+  readonly offeredCount: number;
+}
+
+/** A deleted cost sheet. What the items cost and the profit on them are not told here: who may see those opens it from its own list. */
+interface DeletedCostSheet extends DeletedRow, Partial<DeletedCostFigures> {
+  readonly number: string;
+  readonly revision: number;
+  readonly rfqNumber: string;
+  readonly rfqTitle: string | null;
+  readonly customerCode: string;
+  readonly customerName: string;
+  readonly status: string;
+  readonly figures?: DeletedCostFigures;
+  readonly createdAt: string;
+  readonly createdByName: string;
+  readonly branchName: string;
+}
+
+/** A deleted proposal: always one that never went to the customer. What is asked in it is not told here. */
+interface DeletedProposal extends DeletedRow {
+  readonly number: string;
+  /** In a row of the list; the whole of one says `latestRevision`. */
+  readonly revision?: number;
+  readonly latestRevision?: number;
+  readonly rfqNumber: string;
+  readonly rfqTitle: string | null;
+  readonly customerCode: string;
+  readonly customerName: string;
+  readonly customerRfqNumber: string | null;
+  readonly createdAt: string;
+  readonly createdByName: string;
+  readonly branchName: string;
+}
+
 const OPERATIONS_TYPES: readonly DeletedType[] = [
   define<DeletedCustomer>({
     key: 'customers',
@@ -390,6 +475,91 @@ const OPERATIONS_TYPES: readonly DeletedType[] = [
       ['Created by', quotation.createdByName ?? 'From a mail'],
       ['Branch', quotation.branchName],
     ],
+  }),
+  define<DeletedComparison>({
+    key: 'price-comparisons',
+    module: 'operations',
+    plural: 'Price comparisons',
+    noun: 'price comparison',
+    entity: 'PriceComparison',
+    permissions: activityRecords('price-comparisons.price-comparison'),
+    needsCompany: true,
+    changesContext: false,
+    columns: { first: 'Comparison number', second: 'RFQ and customer', secondOf: (comparison) => `${comparison.rfqNumber} — ${comparison.customerName}` },
+    codeOf: (comparison) => comparison.number,
+    nameOf: (comparison) => comparison.number,
+    fieldsOf: (comparison) => {
+      const { offeredCount, itemCount } = comparisonFigures(comparison);
+      return [
+        ['Comparison number', comparison.number],
+        ['RFQ', comparison.rfqNumber],
+        ['RFQ title', comparison.rfqTitle],
+        ['Customer', `${comparison.customerCode} — ${comparison.customerName}`],
+        ['Status', COMPARISON_STATUS_WORDS[comparison.status] ?? humanize(comparison.status)],
+        ['Version', comparison.revision === 0 ? 'Original' : `Revision ${comparison.revision}`],
+        ['Items priced', offeredCount === undefined || itemCount === undefined ? null : `${offeredCount} of ${itemCount}`],
+        ['Selected total', comparisonTotal(comparison)],
+        ['Created', instant(comparison.createdAt)],
+        ['Created by', comparison.createdByName],
+        ['Completed', instant(comparison.completedAt)],
+        ['Branch', comparison.branchName],
+      ];
+    },
+  }),
+  define<DeletedCostSheet>({
+    key: 'cost-sheets',
+    module: 'operations',
+    plural: 'Cost sheets',
+    noun: 'cost sheet',
+    entity: 'CostSheet',
+    permissions: activityRecords('cost-sheets.cost-sheet'),
+    needsCompany: true,
+    changesContext: false,
+    columns: { first: 'Cost sheet number', second: 'RFQ and customer', secondOf: (sheet) => `${sheet.rfqNumber} — ${sheet.customerName}` },
+    codeOf: (sheet) => sheet.number,
+    nameOf: (sheet) => sheet.number,
+    fieldsOf: (sheet) => {
+      const { offeredCount, itemCount } = sheet.figures ?? sheet;
+      return [
+        ['Cost sheet number', sheet.number],
+        ['RFQ', sheet.rfqNumber],
+        ['RFQ title', sheet.rfqTitle],
+        ['Customer', `${sheet.customerCode} — ${sheet.customerName}`],
+        ['Status', COST_SHEET_STATUS_WORDS[sheet.status] ?? humanize(sheet.status)],
+        ['Version', sheet.revision === 0 ? 'Original' : `Revision ${sheet.revision}`],
+        ['Items with a price', offeredCount === undefined || itemCount === undefined ? null : `${offeredCount} of ${itemCount}`],
+        ['Created', instant(sheet.createdAt)],
+        ['Created by', sheet.createdByName],
+        ['Branch', sheet.branchName],
+      ];
+    },
+  }),
+  define<DeletedProposal>({
+    key: 'proposals',
+    module: 'operations',
+    plural: 'Proposals',
+    noun: 'proposal',
+    entity: 'Proposal',
+    permissions: activityRecords('proposals.proposal'),
+    needsCompany: true,
+    changesContext: false,
+    columns: { first: 'Proposal number', second: 'RFQ and customer', secondOf: (proposal) => `${proposal.rfqNumber} — ${proposal.customerName}` },
+    codeOf: (proposal) => proposal.number,
+    nameOf: (proposal) => proposal.number,
+    fieldsOf: (proposal) => {
+      const revision = proposal.revision ?? proposal.latestRevision ?? 0;
+      return [
+        ['Proposal number', proposal.number],
+        ['RFQ', proposal.rfqNumber],
+        ['RFQ title', proposal.rfqTitle],
+        ['Customer', `${proposal.customerCode} — ${proposal.customerName}`],
+        ["Customer's RFQ number", proposal.customerRfqNumber],
+        ['Version', revision === 0 ? 'Original' : `Revision ${revision}`],
+        ['Created', instant(proposal.createdAt)],
+        ['Created by', proposal.createdByName],
+        ['Branch', proposal.branchName],
+      ];
+    },
   }),
 ];
 

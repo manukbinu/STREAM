@@ -160,10 +160,11 @@ describe('KitActivitySection', () => {
   });
 
   describe('the disclosure', () => {
-    it('shows one shut and one open', async () => {
+    it('shows one shut, one open, and one among other lines', async () => {
       const { card } = await render();
 
-      expect([...card('Disclosure').querySelectorAll('details')].map((details) => details.open)).toEqual([false, true]);
+      expect([...card('Disclosure').querySelectorAll('details')].map((details) => details.open)).toEqual([false, true, false]);
+      expect([...card('Disclosure').querySelectorAll('erp-disclosure')].map((each) => each.hasAttribute('data-plain'))).toEqual([false, false, true]);
     });
   });
 

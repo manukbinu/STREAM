@@ -20,6 +20,9 @@ public static class PermissionActions
     /// <summary>Sending something out of the application to somebody outside it: an RFQ's enquiries to its suppliers.</summary>
     public const string Send = "send";
 
+    /// <summary>Saying how something ended that was offered to a customer: a proposal that is finalised, or not accepted. Nothing about it can be changed afterwards.</summary>
+    public const string Finalise = "finalise";
+
     // The life cycle of a financial year or period (Stage 5B). Each is a permission of its own, so reopening what is locked can be given to fewer people
     // than reopening what is only closed.
     public const string Open = "open";
@@ -47,6 +50,7 @@ public static class PermissionActions
         (Reopen, "Reopen"),
         (ReopenLocked, "Reopen locked"),
         (Send, "Send"),
+        (Finalise, "Finalise"),
         (All, "All actions"),
     ];
 
@@ -64,6 +68,9 @@ public static class PermissionActions
 
     /// <summary>For a page of records that are sent out as well as kept (the RFQ): the usual record actions, and who may send them.</summary>
     public static readonly IReadOnlyList<string> Sendable = [View, Create, Edit, Delete, Restore, Send, Export, Print];
+
+    /// <summary>For a page of offers to customers (the proposal): the usual record actions, who may send them, who may say how they ended, and who may open them again after that.</summary>
+    public static readonly IReadOnlyList<string> Offers = [View, Create, Edit, Delete, Restore, Send, Finalise, Reopen, Export, Print];
 }
 
 public enum ManifestNodeType

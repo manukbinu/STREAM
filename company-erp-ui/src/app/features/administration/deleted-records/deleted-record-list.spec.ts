@@ -120,7 +120,7 @@ describe('DeletedRecordList', () => {
   });
 
   it('has every kind of record that can be restored', () => {
-    expect(DELETED_TYPES.map((type) => type.key)).toEqual(['companies', 'branches', 'users', 'roles', 'countries', 'financial-years', 'financial-periods', 'customers', 'suppliers', 'payment-schedules', 'terms-and-conditions', 'document-types', 'rfqs', 'supplier-quotations', 'items', 'product-groups', 'units-of-measure', 'product-certificates', 'themes']);
+    expect(DELETED_TYPES.map((type) => type.key)).toEqual(['companies', 'branches', 'users', 'roles', 'countries', 'financial-years', 'financial-periods', 'customers', 'suppliers', 'payment-schedules', 'terms-and-conditions', 'document-types', 'rfqs', 'supplier-quotations', 'price-comparisons', 'cost-sheets', 'proposals', 'items', 'product-groups', 'units-of-measure', 'product-certificates', 'themes']);
   });
 
   it('has no accessibility violations', async () => {

@@ -1,0 +1,182 @@
+<erp-form-modal [form]="form" [save]="save" [canEdit]="mayEdit() && isChangeable()" [closeOnly]="!editable()" (editRequested)="context.requestEdit()">
+  @if (notice(); as why) {
+    <erp-alert class="part" tone="info">{{ why }}</erp-alert>
+  }
+
+  @if (problem().length > 0) {
+    <erp-alert #refusal class="part" tone="danger" dismissible (dismissed)="problem.set([])">
+      @for (message of problem(); track $index) {
+        <span class="message">{{ message }}</span>
+      }
+    </erp-alert>
+  }
+
+  @if (approval(); as note) {
+    <erp-alert class="part" [tone]="note.tone"><span class="words">{{ note.words }}</span></erp-alert>
+  }
+
+  <erp-record-chain class="part" [steps]="record().chain" [current]="{ kind: 'cost_sheet', id: record().id }" [linked]="linked()" />
+
+  <!-- What it is, read and not typed. What the chain says is not said again. -->
+  <erp-description-list class="part" columns="fit">
+    @if (!isInChain('rfq')) {
+      <erp-description-item label="RFQ" [value]="record().rfqNumber" />
+    }
+    @if (record().rfqTitle; as title) {
+      <erp-description-item label="Title" [value]="title" />
+    }
+    @if (!isInChain('price_comparison')) {
+      <erp-description-item label="Price comparison" [value]="record().comparisonNumber" />
+    }
+    @if (!isInChain('cost_sheet')) {
+      <erp-description-item label="Status"><erp-status-badge [tone]="status().tone" [label]="status().label" /></erp-description-item>
+    }
+    <erp-description-item label="Customer" [value]="record().customerCode + ' · ' + record().customerName" />
+    @if (record().customerRfqNumber; as number) {
+      <erp-description-item label="Customer's RFQ number" [value]="number" />
+    }
+    <erp-description-item label="Created" [value]="made()" />
+    @if (submitted(); as words) {
+      <erp-description-item label="Submitted" [value]="words" />
+    }
+    <erp-description-item label="Branch" [value]="record().branchName" />
+    @if (!editable()) {
+      <erp-description-item label="Profit" [value]="profit()" />
+      @if (rates().length > 0) {
+        <erp-description-item label="Exchange rates">
+          @for (rate of rates(); track rate) {
+            <span class="message">{{ rate }}</span>
+          }
+        </erp-description-item>
+      }
+    }
+  </erp-description-list>
+
+  <erp-version-choice class="part" [versions]="versions()" [shown]="record().revision" [busy]="acting() !== null" (chosen)="look($event)" />
+
+  @if (editable()) {
+    <erp-charge-fields
+      class="part"
+      heading="Charges for the whole RFQ"
+      explained="They are shared over the items by what those cost. A charge for one item is set at the item."
+      none="No charges for the whole RFQ yet."
+      [lines]="form.controls.charges"
+      [offered]="chargeTypes()"
+      [known]="figures().charges"
+      [currency]="figures().currency"
+      [decimals]="figures().decimals"
+      [amounts]="decisions.amounts()"
+    />
+    <erp-exchange-rates
+      class="part"
+      [into]="figures().currency"
+      [rates]="figures().rates"
+      [fields]="decisions.rateFields"
+      [sources]="decisions.rateSources()"
+      [busy]="acting() !== null"
+      [renewing]="acting() === 'rates'"
+      (renew)="useTodaysRates()"
+    >
+      <erp-text-input
+        label="Profit (%)"
+        [formControl]="form.controls.profitPercent"
+        inputmode="decimal"
+        autocomplete="off"
+        hint="Of cost and charges, for every item without one of its own. 0 for none."
+      />
+    </erp-exchange-rates>
+  } @else {
+    <erp-card class="part" heading="Charges for the whole RFQ" [headingLevel]="3" variant="flat" padding="none">
+      <erp-charge-list
+        label="Charges for the whole RFQ"
+        [charges]="figures().charges"
+        [currency]="figures().currency"
+        [decimals]="figures().decimals"
+        none="No charges for the whole RFQ."
+      />
+    </erp-card>
+  }
+
+  @if (notWorkedOut(); as why) {
+    @if (why.length > 0) {
+      <erp-alert #refusal class="part" tone="danger" heading="The figures could not be worked out">
+        @for (message of why; track $index) {
+          <span class="message">{{ message }}</span>
+        }
+        <span class="message">What is shown is from before your last change.</span>
+        <erp-button class="answer" size="sm" icon="refresh-cw" (action)="workings.settle()">Try again</erp-button>
+      </erp-alert>
+    }
+  }
+
+  <erp-card variant="flat" padding="none">
+    <erp-cost-table [figures]="figures()" [editable]="editable()" (itemOpened)="openItem($event)" />
+  </erp-card>
+  <p class="under">
+    <span>The cost is the price of the selected supplier, and the unit price is what the customer is asked. The customer never sees a supplier, a cost, a charge or the profit.</span>
+    @if (workings.late()) {
+      <span class="late">Working out the figures…</span>
+    }
+  </p>
+  <p class="visually-hidden" role="status">{{ told() }}</p>
+
+  @if (isChangeable() && figures().problems.length > 0) {
+    <div #toDo class="part" tabindex="-1">
+      <erp-alert tone="warning" heading="Before it can be submitted">
+        <ul class="points">
+          @for (problem of figures().problems; track $index) {
+            <li>{{ problem.message }}</li>
+          }
+        </ul>
+      </erp-alert>
+    </div>
+  }
+  @if (figures().notes.length > 0) {
+    <erp-alert class="part" tone="info" [heading]="isChangeable() ? 'Whoever approves it is told' : 'Pointed out when it was submitted'">
+      <ul class="points">
+        @for (note of figures().notes; track $index) {
+          <li>{{ note.message }}</li>
+        }
+      </ul>
+    </erp-alert>
+  }
+
+  <erp-textarea
+    label="Remarks"
+    [formControl]="form.controls.remarks"
+    [rows]="2"
+    [maxlength]="maxRemarks"
+    counter
+    hint="For your own company, and for whoever approves it. The customer does not see them."
+    [readonly]="!editable()"
+  />
+
+  <!-- The window's own actions, raised beside Save (which stays the one filled action). Each is one element, which is how the form modal finds it. -->
+  @if (canChangeAgain()) {
+    <erp-button erpFormModalActions icon="undo-2" [loading]="acting() === 'change'" [disabled]="acting() !== null" (action)="changeAgain()">Change again</erp-button>
+  }
+  @if (editable()) {
+    <erp-button erpFormModalActions icon="shield-check" [loading]="acting() === 'submit'" [disabled]="acting() !== null" (action)="submit()">Submit for approval</erp-button>
+  }
+  @if (canDecide()) {
+    <erp-button erpFormModalActions icon="circle-x" [loading]="acting() === 'return'" [disabled]="acting() !== null" (action)="sendBack()">Return</erp-button>
+  }
+  @if (canDecide()) {
+    <erp-button erpFormModalActions icon="check" [loading]="acting() === 'approve'" [disabled]="acting() !== null" (action)="approve()">Approve</erp-button>
+  }
+  @if (canPrepare()) {
+    <erp-button erpFormModalActions icon="file-text" [loading]="acting() === 'proposal'" [disabled]="acting() !== null" (action)="prepareProposal()">Prepare proposal</erp-button>
+  }
+  @if (linked()) {
+    <!-- A file says what is saved, so there is none of what is not. It is the last, so that nothing else moves when it goes. -->
+    <erp-export-menu
+      erpFormModalActions
+      [url]="address()"
+      subject="this cost sheet"
+      [params]="fileOf"
+      [fileName]="record().number"
+      [printPermission]="rights.print"
+      [exportPermission]="rights.export"
+    />
+  }
+</erp-form-modal>

@@ -15,7 +15,8 @@ namespace CompanyERP.Administration.Application.Companies;
 /// Makes a company. Its code must not be one that a live company has, in any case. Saving it also queues, in the same transaction, the event that tells
 /// Identity about it (see the DbContext) and gives the person who made it access to it there. A company is made with its current financial year and period
 /// (<see cref="FirstFinancialYear"/>), in the same save, so it is never seen without them: the header has something to offer from the first day. It is also made with the five supplier categories a
-/// company starts with (<see cref="SupplierCategory.Defaults"/>), in the same save: one of them, Manufacturer, is what makes a supplier a manufacturer (docs/adr/0063), so a company always has it.
+/// company starts with (<see cref="SupplierCategory.Defaults"/>), in the same save: one of them, Manufacturer, is what makes a supplier a manufacturer (docs/adr/0063), so a company always has it. So it is
+/// with the six kinds of charges of a cost sheet (<see cref="ChargeType.Defaults"/>).
 /// </summary>
 public sealed record CreateCompanyCommand : CompanyInput, ICommand<CompanyDetail>
 {
@@ -50,6 +51,11 @@ internal sealed class CreateCompanyHandler(IAdministrationDb db, ICallerSecurity
         foreach (var (code, name, remarks) in SupplierCategory.Defaults)
         {
             db.SupplierCategories.Add(SupplierCategory.CreateForCompany(company.Id, code, name, remarks));
+        }
+
+        foreach (var (code, name, description) in ChargeType.Defaults)
+        {
+            db.ChargeTypes.Add(ChargeType.CreateForCompany(company.Id, code, name, description));
         }
 
         try

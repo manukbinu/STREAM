@@ -336,6 +336,17 @@ public static class Currencies
 
     /// <summary>Whether it is the code of a currency there is, and not only three letters.</summary>
     public static bool IsKnown(string? value) => OrgText.Clean(value) is { } clean && Known.Contains(clean);
+
+    // ISO 4217: the currencies that are not counted in hundredths.
+    private static readonly HashSet<string> Whole = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
+    };
+
+    private static readonly HashSet<string> Thousandths = new(StringComparer.OrdinalIgnoreCase) { "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND" };
+
+    /// <summary>How many decimals an amount of this currency is written with: two for most, none for the yen, three for the Kuwaiti dinar.</summary>
+    public static int DecimalsOf(string? currency) => OrgText.Clean(currency) is not { } clean ? 2 : Whole.Contains(clean) ? 0 : Thousandths.Contains(clean) ? 3 : 2;
 }
 
 /// <summary>What the signs stand for that people write beside a price in place of a currency code. Only the ones that are met in a quotation: any other says nothing, and a person looks.</summary>

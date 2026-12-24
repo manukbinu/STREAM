@@ -30,6 +30,11 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+// As many as there is room for, each wide enough for a date and a name. Never more than one where there is not room for that.
+:host([data-columns='fit']) .grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+}
+
 @container (min-width: 32rem) {
   :host([data-columns='auto']) .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

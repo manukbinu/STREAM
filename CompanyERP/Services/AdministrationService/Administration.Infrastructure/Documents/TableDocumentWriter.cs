@@ -53,16 +53,22 @@ internal sealed class TableDocumentWriter : ITableDocumentWriter
         var headerRow = book.AddRow(30, [.. document.Columns.Select(column => ExcelCell.Of(column.Heading, ExcelStyle.Header))]);
         foreach (var values in document.Rows)
         {
-            book.AddRow([.. document.Columns.Select((column, index) => Cell(column, index < values.Count ? values[index] : string.Empty))]);
+            book.AddRow([.. document.Columns.Select((column, index) => Cell(column, index < values.Count ? values[index] : string.Empty, isTotal: false))]);
+        }
+
+        foreach (var values in document.Totals ?? [])
+        {
+            book.AddRow([.. document.Columns.Select((column, index) => Cell(column, index < values.Count ? values[index] : string.Empty, isTotal: true))]);
         }
 
         return book.ToBytes(SheetName(document.Title), frozenRows: headerRow);
     }
 
-    private static ExcelCell Cell(TableColumn column, string text) =>
+    /// <summary>A number is written as a number, and shown with the decimals its words have.</summary>
+    private static ExcelCell Cell(TableColumn column, string text, bool isTotal) =>
         column.IsNumber && decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var number)
-            ? ExcelCell.Of(number, ExcelStyle.Number)
-            : ExcelCell.Of(text, ExcelStyle.Cell);
+            ? ExcelCell.Of(number, ExcelStyle.NumberOf(number.Scale, isTotal))
+            : ExcelCell.Of(text, isTotal ? ExcelStyle.Total : ExcelStyle.Cell);
 
     /// <summary>A sheet's name: at most 31 characters and none of <c>: \ / ? * [ ]</c>.</summary>
     private static string SheetName(string title)
@@ -158,10 +164,15 @@ internal sealed class TableDocumentWriter : ITableDocumentWriter
             PdfText.Add(headings.Cells[column].AddParagraph(), document.Columns[column].Heading, bold: true, cellWidth: widths[column]);
         }
 
-        foreach (var values in document.Rows)
+        foreach (var (values, isTotal) in document.Rows.Select(values => (values, false)).Concat((document.Totals ?? []).Select(values => (values, true))))
         {
             var row = table.AddRow();
             row.VerticalAlignment = VerticalAlignment.Top;
+            if (isTotal)
+            {
+                row.Shading.Color = headings.Shading.Color;
+            }
+
             for (var column = 0; column < document.Columns.Count; column++)
             {
                 var paragraph = row.Cells[column].AddParagraph();
@@ -170,7 +181,7 @@ internal sealed class TableDocumentWriter : ITableDocumentWriter
                     paragraph.Format.Alignment = ParagraphAlignment.Right;
                 }
 
-                PdfText.Add(paragraph, column < values.Count ? values[column] : string.Empty, cellWidth: widths[column]);
+                PdfText.Add(paragraph, column < values.Count ? values[column] : string.Empty, bold: isTotal, cellWidth: widths[column]);
             }
         }
 

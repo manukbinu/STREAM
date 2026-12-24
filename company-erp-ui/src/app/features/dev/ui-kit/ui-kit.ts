@@ -235,6 +235,18 @@ export class UiKitPage implements PermissionChecker {
           tone: 'danger',
         }),
     },
+    {
+      name: 'Ask about several things',
+      note: 'What is to be read before the answer, one thing to a line.',
+      open: () =>
+        void this.ask('Ask about several things', {
+          title: 'Send the order?',
+          message: 'Two things are worth a look first.',
+          points: ['The delivery date is a public holiday.', 'The last price is older than ninety days.'],
+          confirmLabel: 'Send',
+          cancelLabel: 'Go back',
+        }),
+    },
   ];
 
   /** The part this page plays: the user lacks `demo.restricted` until the switch says otherwise. */

@@ -20,10 +20,13 @@
   [attr.role]="overflowing() ? 'region' : null"
   [attr.aria-label]="overflowing() ? label() : null"
   [attr.tabindex]="overflowing() ? 0 : -1"
+  [style.scroll-padding-block-start.px]="covered().start || null"
+  [style.scroll-padding-block-end.px]="covered().end || null"
+  [style.scroll-padding-inline-start.px]="covered().side || null"
 >
   @if (showTable()) {
     <table #grid class="grid" [attr.aria-label]="label()" [attr.aria-busy]="loading() ? 'true' : null">
-      <thead>
+      <thead #head>
         <tr>
           @for (column of columns(); track column) {
             <th
@@ -33,6 +36,7 @@
               [attr.data-align]="column.align()"
               [attr.data-width]="column.width()"
               [attr.data-hide-below]="column.hideBelow() ?? null"
+              [attr.data-sticky]="column.sticky() ? '' : null"
             >
               @if (column.sortable()) {
                 <button type="button" class="sort" (click)="toggleSort(column)">
@@ -41,6 +45,9 @@
                 </button>
               } @else {
                 <span class="label" [class.hidden]="column.headerHidden()">{{ column.header() }}</span>
+              }
+              @if (column.note(); as note) {
+                &ngsp;<span class="head-note">{{ note }}</span>
               }
             </th>
           }
@@ -54,11 +61,11 @@
             <tr>
               @for (column of columns(); track column; let position = $index) {
                 @if (column === rowHeader()) {
-                  <th scope="row" class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null">
+                  <th scope="row" class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null" [attr.data-sticky]="column.sticky() ? '' : null">
                     <erp-skeleton [width]="skeletonWidth(row, position)" />
                   </th>
                 } @else {
-                  <td class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null">
+                  <td class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null" [attr.data-sticky]="column.sticky() ? '' : null">
                     <erp-skeleton [width]="skeletonWidth(row, position)" />
                   </td>
                 }
@@ -67,16 +74,16 @@
           }
         </tbody>
       } @else {
-        <tbody [attr.data-reloading]="reloading() ? '' : null">
+        <tbody [attr.data-reloading]="reloading() ? '' : null" [attr.data-cells-from]="cellsFrom() === 'top' ? 'top' : null">
           @for (row of list(); track keyOf(row); let index = $index) {
             <tr [attr.data-tone]="toneOf(row)">
               @for (column of columns(); track column) {
                 @if (column === rowHeader()) {
-                  <th scope="row" class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null">
+                  <th scope="row" class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null" [attr.data-sticky]="column.sticky() ? '' : null">
                     <ng-container [ngTemplateOutlet]="column.cell()?.template ?? null" [ngTemplateOutletContext]="{ $implicit: row, row: row, index: index }" />
                   </th>
                 } @else {
-                  <td class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null">
+                  <td class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null" [attr.data-sticky]="column.sticky() ? '' : null">
                     <ng-container [ngTemplateOutlet]="column.cell()?.template ?? null" [ngTemplateOutletContext]="{ $implicit: row, row: row, index: index }" />
                   </td>
                 }
@@ -84,6 +91,25 @@
             </tr>
           }
         </tbody>
+        @if (footerRows().length > 0) {
+          <tfoot #foot>
+            @for (row of footerRows(); track $index; let index = $index) {
+              <tr>
+                @for (column of columns(); track column) {
+                  @if (column === rowHeader()) {
+                    <th scope="row" class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null" [attr.data-sticky]="column.sticky() ? '' : null">
+                      <ng-container [ngTemplateOutlet]="column.footerCell()?.template ?? null" [ngTemplateOutletContext]="{ $implicit: row, row: row, index: index }" />
+                    </th>
+                  } @else {
+                    <td class="cell" [attr.data-align]="column.align()" [attr.data-width]="column.width()" [attr.data-hide-below]="column.hideBelow() ?? null" [attr.data-sticky]="column.sticky() ? '' : null">
+                      <ng-container [ngTemplateOutlet]="column.footerCell()?.template ?? null" [ngTemplateOutletContext]="{ $implicit: row, row: row, index: index }" />
+                    </td>
+                  }
+                }
+              </tr>
+            }
+          </tfoot>
+        }
       }
     </table>
   }

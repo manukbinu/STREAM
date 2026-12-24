@@ -51,12 +51,17 @@ const SKELETON_WIDTHS: readonly string[] = ['72%', '54%', '63%', '45%', '58%'];
  * **Narrow screens.** The table is as wide as its columns need and scrolls inside its own box, and the header stays in view while the rows
  * scroll (the box has a height limit: `--erp-data-table-max-height`). A box that has something to scroll to is a named region that the keyboard
  * can reach, so that it can be scrolled without a mouse; one that fits is not, and takes no Tab stop. Columns with `hideBelow` give way first.
+ *
+ * **Many columns, and sums.** A column that is `sticky` stays in place while the others scroll under it. `footerRows` are rows under the table that sum
+ * it up, drawn by the `erpFooterCell` template of each column; they stay in view like the header where the window is tall enough. Whatever gets the
+ * keyboard is scrolled clear of what stays in place (WCAG 2.4.11). Where the cells of a row are of several lines and are read across, `cellsFrom="top"`
+ * starts them all on one line; else each stands in the middle of its row.
  */
 @Component({
   selector: 'erp-data-table',
   imports: [Alert, Button, EmptyState, Icon, NgTemplateOutlet, Skeleton],
   templateUrl: './data-table.html',
-  styleUrl: './data-table.scss',
+  styleUrls: ['./data-table.scss', './data-table-wide.scss'],
 })
 export class DataTable<T = unknown> {
   protected readonly text = inject(UI_TEXT);
@@ -81,6 +86,10 @@ export class DataTable<T = unknown> {
   readonly skeletonRows = input(6, { transform: wholeNumber(6, 1) });
   /** Sets a row apart: `(company) => (company.isDeleted ? 'removed' : company.isActive ? null : 'muted')`. Called for each row; keep it pure. */
   readonly rowTone = input<((row: T) => RowTone | null | undefined) | undefined>(undefined);
+  /** Where the cells of a row stand to each other: each in the middle of its row, or all from its top, for cells of several lines that are read across. */
+  readonly cellsFrom = input<'middle' | 'top'>('middle');
+  /** Rows under the table that sum it up: `[{ label: 'Total', ... }]`. The column that names the rows names these too. */
+  readonly footerRows = input<readonly unknown[]>([]);
 
   /** The person pressed Retry. The screen loads again. */
   readonly retry = output<void>();
@@ -89,6 +98,8 @@ export class DataTable<T = unknown> {
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly grid = viewChild<ElementRef<HTMLElement>>('grid');
+  private readonly head = viewChild<ElementRef<HTMLElement>>('head');
+  private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
 
   protected readonly list = computed<readonly T[]>(() => this.rows() ?? []);
   protected readonly hasRows = computed(() => this.list().length > 0);
@@ -103,6 +114,11 @@ export class DataTable<T = unknown> {
 
   /** The box has more to scroll to than it shows: then it is a region the keyboard can reach. */
   protected readonly overflowing = signal(false);
+  /** How much of the box is under what stays in place, in pixels: the header, the rows that sum up, and a column that is `sticky`. */
+  protected readonly covered = signal<{ readonly start: number; readonly end: number; readonly side: number }>(
+    { start: 0, end: 0, side: 0 },
+    { equal: (one, other) => one.start === other.start && one.end === other.end && one.side === other.side },
+  );
 
   private readonly announcement = signal('');
   protected readonly status = computed(() => (this.loading() ? this.text.loading : this.announcement()));
@@ -193,6 +209,13 @@ export class DataTable<T = unknown> {
     if (scroller !== undefined) {
       // A pixel of slack: sizes are rounded, and a box that is a hair too small is not one that scrolls.
       this.overflowing.set(scroller.scrollWidth > scroller.clientWidth + 1 || scroller.scrollHeight > scroller.clientHeight + 1);
+      const [head, foot] = [this.head()?.nativeElement, this.foot()?.nativeElement];
+      this.covered.set({
+        start: head?.offsetHeight ?? 0,
+        // On a low window the rows that sum up scroll with the rest, and cover nothing.
+        end: foot !== undefined && getComputedStyle(foot).position === 'sticky' ? foot.offsetHeight : 0,
+        side: head?.querySelector<HTMLElement>('[data-sticky]')?.offsetWidth ?? 0,
+      });
     }
   }
 }

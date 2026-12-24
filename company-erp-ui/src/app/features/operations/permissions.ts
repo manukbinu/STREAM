@@ -13,6 +13,9 @@ const records = (page: string) => ({
 const RFQ = 'operations.activity.rfqs.rfq';
 const PRINCIPAL_DOCUMENTS = 'operations.activity.rfqs.principal-documents';
 const SUPPLIER_QUOTATION = 'operations.activity.supplier-quotations.supplier-quotation';
+const PRICE_COMPARISON = 'operations.activity.price-comparisons.price-comparison';
+const COST_SHEET = 'operations.activity.cost-sheets.cost-sheet';
+const PROPOSAL = 'operations.activity.proposals.proposal';
 
 export const OPERATIONS_PERMISSIONS = {
   /** An RFQ has the actions of a record and three more: sending its enquiries, and making it (and the list of RFQs) into a file to print or to keep. */
@@ -27,6 +30,28 @@ export const OPERATIONS_PERMISSIONS = {
    * supplier is the RFQ's `send`, whichever window it is done from.
    */
   supplierQuotation: { ...records(SUPPLIER_QUOTATION), export: `${SUPPLIER_QUOTATION}.export`, print: `${SUPPLIER_QUOTATION}.print` },
+  /**
+   * The suppliers' prices side by side (docs/adr/0069): the actions of a record, and making the list or one of them into a file to print or to keep. Completing one and changing it again are changes,
+   * so they go with `edit`.
+   */
+  priceComparison: { ...records(PRICE_COMPARISON), export: `${PRICE_COMPARISON}.export`, print: `${PRICE_COMPARISON}.print` },
+  /**
+   * What the customer is asked, and what is earned on it (docs/adr/0070): the actions of a record, and making the list or one of them into a file. It is the right to see the profit. Submitting one and
+   * taking it back are changes, so they go with `edit`; who approves one is decided by the role the company has chosen, never by a permission.
+   */
+  costSheet: { ...records(COST_SHEET), export: `${COST_SHEET}.export`, print: `${COST_SHEET}.print` },
+  /**
+   * What the customer is offered (docs/adr/0071): the actions of a record, making the list into a file, and three more. `send` covers sending it by mail and saying that it was sent another way,
+   * `finalise` both ways it can end (finalised, or not accepted), and `reopen` opening it again after that. A revision is a change, so it goes with `edit`.
+   */
+  proposal: {
+    ...records(PROPOSAL),
+    send: `${PROPOSAL}.send`,
+    finalise: `${PROPOSAL}.finalise`,
+    reopen: `${PROPOSAL}.reopen`,
+    export: `${PROPOSAL}.export`,
+    print: `${PROPOSAL}.print`,
+  },
   customer: records('operations.basic.customers.customer'),
   supplier: { ...records('operations.basic.suppliers.supplier'), export: 'operations.basic.suppliers.supplier.export', print: 'operations.basic.suppliers.supplier.print' },
   paymentSchedule: records('operations.basic.payment-schedules.payment-schedule'),
@@ -34,6 +59,7 @@ export const OPERATIONS_PERMISSIONS = {
   documentType: records('operations.basic.document-types.document-type'),
   supplierCategory: records('operations.basic.supplier-categories.supplier-category'),
   rfqType: records('operations.basic.rfq-types.rfq-type'),
+  chargeType: records('operations.basic.charge-types.charge-type'),
   branchSettings: {
     view: 'operations.settings.branch-settings.branch-settings.view',
     edit: 'operations.settings.branch-settings.branch-settings.edit',

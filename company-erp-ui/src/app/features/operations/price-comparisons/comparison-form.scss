@@ -1,0 +1,59 @@
+// What has to be read before anything else, and each part of the window: one under the other.
+.notice {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+.message {
+  display: block;
+}
+
+.answer {
+  display: inline-block;
+  margin-block-start: var(--erp-space-3);
+}
+
+.facts {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+.quiet {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.explained {
+  max-inline-size: 110ch;
+  margin: 0 0 var(--erp-space-3);
+}
+
+// What is said about the table under it. The wait stands in a line that is there anyway, so nothing moves when it is said.
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--erp-space-1) var(--erp-space-4);
+  margin: var(--erp-space-2) 0 var(--erp-space-4);
+}
+
+.late {
+  color: var(--erp-color-text);
+}
+
+.points {
+  margin: 0;
+  padding-inline-start: var(--erp-space-5);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

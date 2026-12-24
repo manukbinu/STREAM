@@ -4,7 +4,7 @@ using CompanyERP.Contracts.Mail;
 namespace CompanyERP.BuildingBlocks.Tests.Contracts;
 
 /// <summary>
-/// The reference that ties a supplier's reply to what was asked (docs/adr/0066): it is written and found here alone, in mails that anybody can write, so finding it also has to be quick whatever is in them.
+/// The reference that ties a reply to what was sent (docs/adr/0066, 0071): it is written and found here alone, in mails that anybody can write, so finding it also has to be quick whatever is in them.
 /// </summary>
 public sealed class MailReferencesTests
 {
@@ -69,6 +69,25 @@ public sealed class MailReferencesTests
     [InlineData("RFQ-26-0001234567")]
     public void What_is_not_one_is_not_found(string text) => MailReferences.FindRfqNumbers(text).ShouldBeEmpty();
 
+    [Theory]
+    [InlineData("Our order for PRP-26-00007", "PRP-26-00007")]
+    [InlineData("your proposal prp 26 00007, as agreed", "PRP-26-00007")]
+    [InlineData("PRP\u201326\u201300007", "PRP-26-00007")]
+    [InlineData("PRP-26-000071", "PRP-26-000071")]
+    public void So_is_the_number_of_a_proposal(string text, string number)
+    {
+        MailReferences.FindProposalNumbers(text).ShouldBe([number]);
+        MailReferences.FindRfqNumbers(text).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("PRP-26-7")]
+    [InlineData("XPRP-26-00007")]
+    [InlineData("PRP-2026-00007")]
+    [InlineData("RFQ-26-00007")]
+    [InlineData(null)]
+    public void What_is_not_the_number_of_a_proposal_is_not_found(string? text) => MailReferences.FindProposalNumbers(text).ShouldBeEmpty();
+
     // ---- in mails that somebody wrote to be a nuisance ---------------------------------------------------------------------------------------
 
     public static TheoryData<string> Nuisances => new()
@@ -80,8 +99,10 @@ public sealed class MailReferencesTests
         string.Concat(Enumerable.Repeat("[ ", 100_000)),
         string.Concat(Enumerable.Repeat("[Ref 1 - ", 22_000)),
         string.Concat(Enumerable.Repeat("RFQ-26-", 28_000)),
+        string.Concat(Enumerable.Repeat("PRP-26-", 28_000)),
         string.Concat(Enumerable.Range(1, 16_000).Select(number => $"[Ref {number}] ")),
         string.Concat(Enumerable.Range(10_000, 15_000).Select(number => $"RFQ-26-{number} ")),
+        string.Concat(Enumerable.Range(10_000, 15_000).Select(number => $"PRP-26-{number} ")),
     };
 
     [Theory]
@@ -92,6 +113,7 @@ public sealed class MailReferencesTests
 
         MailReferences.Find(text);
         MailReferences.FindRfqNumbers(text);
+        MailReferences.FindProposalNumbers(text);
 
         // Each would take minutes, or run into the limit of the expression, if a part of the text were gone over again and again.
         Stopwatch.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromMilliseconds(900));

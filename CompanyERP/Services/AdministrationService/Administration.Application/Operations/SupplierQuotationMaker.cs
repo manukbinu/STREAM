@@ -42,6 +42,26 @@ internal sealed class SupplierQuotationMaker(IAdministrationDb db, DocumentNumbe
             lines = [.. lines.Where(line => asked.Contains(line.Id))];
         }
 
+        string? subject = null;
+        string? body = null;
+        if (enquiry is not null)
+        {
+            var settings = await db.RfqSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+            subject = enquiry.Subject ?? rfq.EnquirySubject ?? EnquiryPlanner.DefaultSubject(rfq, settings);
+            body = enquiry.Body ?? rfq.EnquiryBody ?? EnquiryPlanner.DefaultBody(rfq, settings);
+        }
+
+        return new QuotationOriginal(new QuotationAsked(subject, body, rfq.ReplyBy, rfq.Currency, rfq.Incoterm), await AskedAsync(lines, cancellationToken), enquiry);
+    }
+
+    /// <summary>Everything the RFQ asks for, in its order and numbered from 1, as a supplier would be asked for it.</summary>
+    public async Task<IReadOnlyList<QuotationLineAsked>> LinesOfAsync(long rfqId, CancellationToken cancellationToken) =>
+        await AskedAsync(
+            await db.RfqLines.AsNoTracking().Where(line => line.RfqId == rfqId).OrderBy(line => line.SortOrder).ThenBy(line => line.Id).ToListAsync(cancellationToken),
+            cancellationToken);
+
+    private async Task<IReadOnlyList<QuotationLineAsked>> AskedAsync(List<RfqLine> lines, CancellationToken cancellationToken)
+    {
         // Items and units are named whether or not they are still offered, and read apart from the lines: "including deleted" applies to a whole query.
         var itemIds = lines.Select(line => line.ItemId).OfType<long>().Distinct().ToList();
         var items = itemIds.Count == 0
@@ -52,18 +72,9 @@ internal sealed class SupplierQuotationMaker(IAdministrationDb db, DocumentNumbe
             ? new Dictionary<long, string>()
             : await db.UnitsOfMeasureIncludingDeleted().AsNoTracking().Where(unit => unitIds.Contains(unit.Id)).ToDictionaryAsync(unit => unit.Id, unit => unit.Code, cancellationToken);
 
-        string? subject = null;
-        string? body = null;
-        if (enquiry is not null)
-        {
-            var settings = await db.RfqSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
-            subject = enquiry.Subject ?? rfq.EnquirySubject ?? EnquiryPlanner.DefaultSubject(rfq, settings);
-            body = enquiry.Body ?? rfq.EnquiryBody ?? EnquiryPlanner.DefaultBody(rfq, settings);
-        }
-
-        return new QuotationOriginal(
-            new QuotationAsked(subject, body, rfq.ReplyBy, rfq.Currency, rfq.Incoterm),
-            [.. lines.Select((line, position) => new QuotationLineAsked(
+        return
+        [
+            .. lines.Select((line, position) => new QuotationLineAsked(
                 position + 1,
                 line.Id,
                 line.ItemId,
@@ -75,8 +86,8 @@ internal sealed class SupplierQuotationMaker(IAdministrationDb db, DocumentNumbe
                 line.Quantity,
                 line.UnitId,
                 line.UnitId is { } unitId ? units.GetValueOrDefault(unitId) : null,
-                line.RequiredDate))],
-            enquiry);
+                line.RequiredDate)),
+        ];
     }
 
     /// <summary>

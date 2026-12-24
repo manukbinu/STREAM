@@ -1,4 +1,4 @@
-import { Component, ErrorHandler } from '@angular/core';
+import { Component, ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { lastValueFrom } from 'rxjs';
@@ -17,6 +17,28 @@ import { TextInput } from '../text-input/text-input';
 import { Textarea } from '../textarea/textarea';
 import { FormModal } from './form-modal';
 import type { FormSaveResult } from './form-save-result';
+
+/** A record that is completed while its window is open: there is nothing left to save then, until it is changed again. */
+@Component({
+  selector: 'erp-test-completing',
+  imports: [ReactiveFormsModule, FormModal, FormSection, TextInput, Button],
+  template: `
+    <erp-form-modal [form]="form" [save]="save" canEdit [closeOnly]="completed()">
+      <erp-form-section heading="Identity"><erp-text-input label="Name" [readonly]="completed()" formControlName="name" /></erp-form-section>
+      @if (completed()) {
+        <erp-button erpFormModalActions (action)="completed.set(false)">Change again</erp-button>
+      } @else {
+        <erp-button erpFormModalActions (action)="completed.set(true)">Complete</erp-button>
+      }
+    </erp-form-modal>
+  `,
+})
+class CompletingForm {
+  private readonly data = injectModal<{ completed: boolean; save: (value: unknown) => Promise<FormSaveResult> }>().data;
+  protected readonly completed = signal(this.data.completed);
+  protected readonly form = new FormGroup({ name: new FormControl('Northwind', { nonNullable: true }) });
+  protected readonly save = (value: unknown) => this.data.save(value);
+}
 
 /** What a test hands to the form it opens: how saving ends, and where to report what the form said. */
 interface RecordData {
@@ -654,6 +676,61 @@ describe('FormModal', () => {
 
       expect(data.save).not.toHaveBeenCalled();
       expect([ref.busy(), ref.dirty()]).toEqual([false, false]);
+    });
+  });
+
+  describe('when there is nothing left to save', () => {
+    const footerLabels = () => [...overlay().querySelectorAll('.footer button')].map((button) => (button.getAttribute('aria-label') ?? button.textContent)?.trim());
+    /** As a person does it with the keyboard: the button has the focus when it is pressed. */
+    const pressFocused = async (label: string) => {
+      footerButton(label).focus();
+      await press(label);
+    };
+
+    async function openCompleting(completed: boolean, mode: 'edit' | 'view' = 'edit') {
+      const save = vi.fn(() => Promise.resolve({ ok: true } as FormSaveResult));
+      modals.open<CompletingForm, unknown, { completed: boolean; save: typeof save }>(CompletingForm, { title: 'Year', mode, data: { completed, save } });
+      await settle();
+      return save;
+    }
+
+    it('has Close in the place of Cancel and Save, and no Edit: it is open for editing already', async () => {
+      await openCompleting(true);
+
+      expect(footerLabels()).toEqual(['Change again', 'Close']);
+      await expectNoAxeViolations(overlay());
+
+      await press('Close');
+      await vi.waitFor(() => expect(dialogs()).toHaveLength(0));
+    });
+
+    it('does not save on Enter', async () => {
+      const save = await openCompleting(true);
+
+      overlay().querySelector('form')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      overlay().querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await settle();
+
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('keeps the keyboard in the modal when the button that was pressed goes: on Close, and in the first field when there is something to save again', async () => {
+      await openCompleting(false);
+      expect(footerLabels()).toEqual(['Complete', 'Cancel', 'Save']);
+
+      await pressFocused('Complete');
+      expect(footerLabels()).toEqual(['Change again', 'Close']);
+      await vi.waitFor(() => expect(document.activeElement).toBe(footerButton('Close')));
+
+      await pressFocused('Change again');
+      expect(footerLabels()).toEqual(['Complete', 'Cancel', 'Save']);
+      await vi.waitFor(() => expect(document.activeElement).toBe(field('Name')));
+    });
+
+    it('is as any other view in a view', async () => {
+      await openCompleting(true, 'view');
+
+      expect(footerLabels()).toEqual(['Change again', 'Edit', 'Close']);
     });
   });
 

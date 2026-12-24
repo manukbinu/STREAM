@@ -44,7 +44,7 @@ const OUT_OF_DATE: readonly string[] = [
  * The codes that say that nobody knows yet whether a mail has gone: it is being sent, or the mail service was asked and its answer did not come. It stays on its way until somebody asks again, which finds
  * out and does not send it twice.
  */
-const OUTCOME_UNKNOWN: readonly string[] = ['mail.in_progress', 'mail.no_answer', 'rfq_enquiry.being_sent', 'supplier_quotation.being_sent'];
+const OUTCOME_UNKNOWN: readonly string[] = ['mail.in_progress', 'mail.no_answer', 'rfq_enquiry.being_sent', 'supplier_quotation.being_sent', 'proposal.being_sent'];
 
 /** Whether the mail may have gone all the same: then it is not said to have failed. */
 export const mayHaveGone = (failure: ApiError): boolean => OUTCOME_UNKNOWN.includes(failure.code);

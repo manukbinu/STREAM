@@ -102,8 +102,8 @@ public sealed class ManifestTests
         var nodes = Manifest("operations").Nodes();
 
         nodes.Where(node => node.Type == ManifestNodeType.Section).Select(node => node.Name.ToLowerInvariant()).ShouldBe(BusinessSections);
-        nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier Category", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type", "RFQ Type"]);
-        nodes.Where(node => node.ParentCode == "operations.activity").Select(node => node.Name).ShouldBe(["RFQ", "Supplier Quotation"]);
+        nodes.Where(node => node.ParentCode == "operations.basic").Select(node => node.Name).ShouldBe(["Customer", "Supplier Category", "Supplier", "Payment Schedule", "Terms and Conditions", "Document Type", "RFQ Type", "Charge Type"]);
+        nodes.Where(node => node.ParentCode == "operations.activity").Select(node => node.Name).ShouldBe(["RFQ", "Supplier Quotation", "Price Comparison", "Cost Sheet", "Proposal"]);
         nodes.Where(node => node.ParentCode == "operations.settings").Select(node => node.Name).ShouldBe(["Branch-wise Settings", "RFQ Settings", "Mail Configuration"]);
         nodes.ShouldNotContain(node => node.ParentCode == "operations.report");
 
@@ -123,6 +123,17 @@ public sealed class ManifestTests
 
         // What suppliers quote is a page of records like any other (docs/adr/0067). Sending a revision takes the RFQ's Send, so there is no second right to write to suppliers.
         nodes.Single(node => node.Code == PermissionCodes.Operations.Activity.SupplierQuotations.SupplierQuotation.Page).Actions.ShouldBe(PermissionActions.Records);
+
+        // So is the comparison of their prices (docs/adr/0069): completing one, and taking it back, is a change of it like any other.
+        nodes.Single(node => node.Code == PermissionCodes.Operations.Activity.PriceComparisons.PriceComparison.Page).Actions.ShouldBe(PermissionActions.Records);
+
+        // A cost sheet too (docs/adr/0070). There is no right to approve one: that is for the members of the role the company chooses, as with an RFQ.
+        nodes.Single(node => node.Code == PermissionCodes.Operations.Activity.CostSheets.CostSheet.Page).Actions.ShouldBe(PermissionActions.Records);
+
+        // A proposal goes to the customer and ends the work (docs/adr/0071): sending it, deciding how it ended and opening it again are rights of their own.
+        nodes.Single(node => node.Code == PermissionCodes.Operations.Activity.Proposals.Proposal.Page).Actions
+            .ShouldBe(["view", "create", "edit", "delete", "restore", "send", "finalise", "reopen", "export", "print"], ignoreOrder: true);
+        nodes.Single(node => node.Code == PermissionCodes.Operations.Basic.ChargeTypes.ChargeType.Page).Actions.ShouldBe(PermissionActions.Records);
     }
 
     [Fact]
@@ -254,8 +265,12 @@ public sealed class ManifestTests
         ["operations.basic.terms-and-conditions"] = "scroll-text",
         ["operations.basic.document-types"] = "file-text",
         ["operations.basic.rfq-types"] = "tags",
+        ["operations.basic.charge-types"] = "tags",
         ["operations.activity.rfqs"] = "file-question",
         ["operations.activity.supplier-quotations"] = "inbox",
+        ["operations.activity.price-comparisons"] = "scale",
+        ["operations.activity.cost-sheets"] = "wallet",
+        ["operations.activity.proposals"] = "file-text",
         ["operations.settings.branch-settings"] = "sliders-horizontal",
         ["operations.settings.rfq-settings"] = "sliders-horizontal",
         ["operations.settings.mail-configuration"] = "mail",
@@ -316,8 +331,12 @@ public sealed class ManifestTests
         ["operations.basic.terms-and-conditions.terms-and-conditions"] = "/operations/terms-and-conditions",
         ["operations.basic.document-types.document-type"] = "/operations/document-types",
         ["operations.basic.rfq-types.rfq-type"] = "/operations/rfq-types",
+        ["operations.basic.charge-types.charge-type"] = "/operations/charge-types",
         ["operations.activity.rfqs.rfq"] = "/operations/rfqs",
         ["operations.activity.supplier-quotations.supplier-quotation"] = "/operations/supplier-quotations",
+        ["operations.activity.price-comparisons.price-comparison"] = "/operations/price-comparisons",
+        ["operations.activity.cost-sheets.cost-sheet"] = "/operations/cost-sheets",
+        ["operations.activity.proposals.proposal"] = "/operations/proposals",
         ["operations.settings.branch-settings.branch-settings"] = "/operations/branch-settings",
         ["operations.settings.rfq-settings.rfq-settings"] = "/operations/rfq-settings",
         ["operations.settings.mail-configuration.mail-configuration"] = "/operations/mail-configuration",

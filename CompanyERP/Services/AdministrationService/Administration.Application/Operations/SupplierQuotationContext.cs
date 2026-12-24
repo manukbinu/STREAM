@@ -109,8 +109,56 @@ internal static class QuotationRows
     }
 }
 
+/// <summary>What the suppliers quote for one RFQ, as a price comparison reads it (docs/adr/0069).</summary>
+/// <param name="Quotations">Every quotation whose supplier is known, with or without prices.</param>
+/// <param name="SupplierToChoose">The numbers of the quotations that came by mail and whose supplier nobody has chosen yet.</param>
+internal sealed record QuotedPrices(IReadOnlyList<QuotedBy> Quotations, IReadOnlyList<string> SupplierToChoose)
+{
+    public static readonly QuotedPrices None = new([], []);
+}
+
 internal sealed class QuotationLoader(IAdministrationDb db)
 {
+    /// <summary>The prices for each of these RFQs, read together: a list shows many comparisons at once. An RFQ nobody has quoted for is not in the answer.</summary>
+    public async Task<IReadOnlyDictionary<long, QuotedPrices>> PricesAsync(IReadOnlyCollection<long> rfqIds, CancellationToken cancellationToken)
+    {
+        var wanted = rfqIds.Distinct().ToList();
+        var quotations = await db.SupplierQuotations.AsNoTracking()
+            .Where(quotation => wanted.Contains(quotation.RfqId))
+            .Select(quotation => new { quotation.Id, quotation.RfqId, quotation.SupplierId, quotation.Number, quotation.Status })
+            .ToListAsync(cancellationToken);
+        if (quotations.Count == 0)
+        {
+            return new Dictionary<long, QuotedPrices>();
+        }
+
+        var ids = quotations.ConvertAll(quotation => quotation.Id);
+        var revisions = await db.SupplierQuotationRevisions.AsNoTracking()
+            .Where(revision => ids.Contains(revision.QuotationId))
+            .OrderBy(revision => revision.Number)
+            .Select(revision => new { revision.Id, revision.QuotationId, revision.Number, revision.ValidUntil, revision.DeliveryTerms, revision.Remarks })
+            .ToListAsync(cancellationToken);
+        var revisionIds = revisions.ConvertAll(revision => revision.Id);
+        var lines = (await db.SupplierQuotationLines.AsNoTracking().Where(line => revisionIds.Contains(line.RevisionId)).ToListAsync(cancellationToken))
+            .ToLookup(line => line.RevisionId, line => new QuotedItem(line.Asked(), line.Answered()));
+        var versions = revisions.ToLookup(
+            revision => revision.QuotationId,
+            revision => new QuotedVersion(revision.Number, revision.ValidUntil, revision.DeliveryTerms, [.. lines[revision.Id].OrderBy(item => item.Asked.Number)], revision.Remarks));
+        var suppliers = await RfqReads.SuppliersAsync(db, quotations.Select(quotation => quotation.SupplierId).OfType<long>(), cancellationToken);
+
+        return quotations.GroupBy(quotation => quotation.RfqId).ToDictionary(
+            group => group.Key,
+            group => new QuotedPrices(
+                [.. group.Where(quotation => quotation.SupplierId is not null).Select(quotation => new QuotedBy(
+                    quotation.SupplierId!.Value,
+                    suppliers.GetValueOrDefault(quotation.SupplierId.Value)?.Code ?? string.Empty,
+                    quotation.Id,
+                    quotation.Number,
+                    quotation.Status != SupplierQuotationStatus.New,
+                    [.. versions[quotation.Id]]))],
+                [.. group.Where(quotation => quotation.SupplierId is null).Select(quotation => quotation.Number).Order(StringComparer.Ordinal)]));
+    }
+
     /// <summary>Everything that belongs to a quotation. Rows that are going to be changed are read with <paramref name="track"/>.</summary>
     public async Task<QuotationContext> LoadAsync(SupplierQuotation quotation, bool track, CancellationToken cancellationToken)
     {

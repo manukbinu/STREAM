@@ -47,6 +47,16 @@ describe('ConfirmService', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('true');
   });
 
+  it('lists what it is about, one thing to a line, as a part of its description', async () => {
+    void ask({ title: 'Complete?', message: 'Look at these first.', points: ['Not checked yet.', 'The price is 0.'] });
+    await settle();
+
+    const description = document.getElementById(one('[role="alertdialog"]').getAttribute('aria-describedby') as string) as HTMLElement;
+    expect(description.querySelector('.message')?.textContent).toBe('Look at these first.');
+    expect([...description.querySelectorAll('li')].map((point) => point.textContent)).toEqual(['Not checked yet.', 'The price is 0.']);
+    await expectNoAxeViolations(one('[role="alertdialog"]'));
+  });
+
   it('has no close button: the answer is one of the buttons', async () => {
     void ask();
     await settle();

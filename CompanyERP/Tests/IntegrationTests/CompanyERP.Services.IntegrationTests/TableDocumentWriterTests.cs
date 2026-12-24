@@ -3,6 +3,9 @@ using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Domain.Operations.Reading;
 using CompanyERP.Administration.Infrastructure.Documents;
 using CompanyERP.Services.IntegrationTests.Support;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+using TableColumn = CompanyERP.Administration.Application.Abstractions.TableColumn;
 
 namespace CompanyERP.Services.IntegrationTests;
 
@@ -52,6 +55,42 @@ public sealed class TableDocumentWriterTests
         sheet.Cell(header + 1, 2).Number.ShouldBe(9m);
         sheet.Cell(header + 2, 1).Text.ShouldBe("=1+1 & <valves>", "text that starts with = stays text");
         sheet.Cell(header + 2, 2).Number.ShouldBe(2.5m);
+    }
+
+    [Fact]
+    public async Task A_number_is_shown_with_the_decimals_it_is_written_with_and_the_rows_that_sum_up_stand_under_the_table()
+    {
+        var document = Document() with
+        {
+            Columns = [new("Item", 2), new("Quantity", 1, IsNumber: true), new("Price", 1, IsNumber: true)],
+            Rows = [["Gasket", "10", "13.90"], ["Stud bolt", "2.5", "0.0135"], ["Valve", "1", "not quoted"]],
+            Totals = [["Items priced", "", "2 of 3"], ["Total USD", "", "2,430.00"]],
+        };
+
+        var bytes = Writer.Xlsx(document);
+        var sheet = (await LoadAsync("x.xlsx", Xlsx, bytes)).Sheets[0];
+        var header = sheet.Rows.ToList().FindIndex(row => row.Count > 0 && row[0].Text == "Item");
+        (sheet.Cell(header + 1, 1).Number, sheet.Cell(header + 1, 2).Number, sheet.Cell(header + 2, 2).Number, sheet.Cell(header + 3, 2).Text).ShouldBe((10m, 13.90m, 0.0135m, "not quoted"));
+        (sheet.Cell(header + 4, 0).Text, sheet.Cell(header + 4, 2).Text, sheet.Cell(header + 5, 0).Text, sheet.Cell(header + 5, 2).Number).ShouldBe(("Items priced", "2 of 3", "Total USD", 2430m));
+
+        // "#,##0.###" would show 10 as "10." and 13.90 as 13.9.
+        (FormatOf(bytes, header + 1, 1), FormatOf(bytes, header + 1, 2), FormatOf(bytes, header + 2, 1), FormatOf(bytes, header + 2, 2), FormatOf(bytes, header + 5, 2)).ShouldBe(("#,##0", "#,##0.00", "#,##0.0", "#,##0.0000", "#,##0.00"));
+
+        var pdf = await LoadAsync("x.pdf", Pdf, Writer.Pdf(document));
+        var lines = pdf.Pages.SelectMany(page => page.Lines).ToList();
+        lines.ShouldContain(line => line.Contains("Items priced", StringComparison.Ordinal) && line.Contains("2 of 3", StringComparison.Ordinal));
+        lines.ShouldContain(line => line.Contains("Total USD", StringComparison.Ordinal) && line.Contains("2,430.00", StringComparison.Ordinal));
+    }
+
+    /// <summary>The number format of a cell, by its place in the sheet (from 0).</summary>
+    private static string? FormatOf(byte[] workbook, int row, int column)
+    {
+        using var book = SpreadsheetDocument.Open(new MemoryStream(workbook), isEditable: false);
+        var reference = $"{(char)('A' + column)}{(row + 1).ToString(CultureInfo.InvariantCulture)}";
+        var cell = book.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<Cell>().Single(candidate => candidate.CellReference == reference);
+        var styles = book.WorkbookPart.WorkbookStylesPart!.Stylesheet!;
+        var format = styles.CellFormats!.Elements<CellFormat>().ElementAt((int)cell.StyleIndex!.Value).NumberFormatId!.Value;
+        return styles.NumberingFormats!.Elements<NumberingFormat>().FirstOrDefault(candidate => candidate.NumberFormatId! == format)?.FormatCode;
     }
 
     [Fact]

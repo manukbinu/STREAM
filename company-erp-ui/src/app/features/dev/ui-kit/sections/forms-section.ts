@@ -15,6 +15,7 @@ import {
   ModalService,
   MultiSelect,
   PasswordInput,
+  Radio,
   RadioGroup,
   SegmentedControl,
   TextInput,
@@ -264,7 +265,7 @@ interface LookupCase {
  */
 @Component({
   selector: 'erp-kit-forms',
-  imports: [ReactiveFormsModule, Button, Card, Checkbox, Switch, FileUpload, ImageUpload, FormGrid, FormSection, FormSpan, Lookup, MultiSelect, PasswordInput, RadioGroup, SegmentedControl, TextInput, Textarea],
+  imports: [ReactiveFormsModule, Button, Card, Checkbox, Switch, FileUpload, ImageUpload, FormGrid, FormSection, FormSpan, Lookup, MultiSelect, PasswordInput, Radio, RadioGroup, SegmentedControl, TextInput, Textarea],
   templateUrl: './forms-section.html',
   styleUrl: './forms-section.scss',
 })
@@ -572,6 +573,16 @@ export class KitFormsSection {
           'Edit company',
           { title: 'Edit company', mode: 'edit', recordLabel: 'NWT' },
           { outcome: 'works', initial: { name: 'Northwind Trading', code: 'NWT', country: 'AE', currency: 'AED', status: 'hold', address: 'Dubai Marina\nUnit 4' } },
+        ),
+    },
+    {
+      name: 'Completed while it is open',
+      note: 'Complete leaves nothing to save: Close takes the place of Cancel and Save, and the keyboard goes there. Change again puts it back, with the keyboard in the first field.',
+      open: () =>
+        this.openCompany(
+          'Completed while it is open',
+          { title: 'Edit company type', mode: 'edit', recordLabel: 'NWT' },
+          { outcome: 'works', compact: true, completes: true, initial: { name: 'Northwind Trading', code: 'NWT' } },
         ),
     },
     {

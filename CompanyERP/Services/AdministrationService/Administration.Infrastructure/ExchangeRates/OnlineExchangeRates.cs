@@ -27,7 +27,8 @@ internal sealed partial class OnlineExchangeRates(
 {
     public const string ClientName = "exchange-rates";
 
-    private const int Decimals = 6;
+    /// <summary>Enough for a currency of which one unit is worth almost nothing: prices are compared at these rates, and four digits of it have to be left.</summary>
+    private const int Decimals = 12;
     private static readonly TimeSpan KeptFor = TimeSpan.FromHours(6);
     private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
 

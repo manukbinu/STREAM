@@ -12,6 +12,13 @@
   margin-block-end: var(--erp-space-5);
 }
 
+// Single radio buttons beside each other, as they are in the row of a table.
+.radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--erp-space-2) var(--erp-space-6);
+}
+
 // A heading for a group of such a list, the way a form section has one.
 .group {
   margin: 0 0 var(--erp-space-2);

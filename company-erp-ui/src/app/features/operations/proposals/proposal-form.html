@@ -1,0 +1,205 @@
+<erp-form-modal [form]="form" [save]="save" [canEdit]="canEdit()" [closeOnly]="!mailEditable()" (editRequested)="context.requestEdit()">
+  @if (notice(); as why) {
+    <erp-alert class="part" tone="info">{{ why }}</erp-alert>
+  }
+
+  @if (problem().length > 0) {
+    <erp-alert #refusal class="part" tone="danger" dismissible (dismissed)="problem.set([])">
+      @for (message of problem(); track $index) {
+        <span class="message">{{ message }}</span>
+      }
+    </erp-alert>
+  }
+
+  @if (outcome(); as note) {
+    <erp-alert class="part" [tone]="note.tone"><span class="words">{{ note.words }}</span></erp-alert>
+  }
+
+  <erp-record-chain class="part" [steps]="record().chain" [current]="{ kind: 'proposal', id: record().id }" [linked]="linked()" />
+
+  <!-- What it is, read and not typed. What the chain says is not said again. -->
+  <erp-description-list class="part" columns="fit">
+    @if (!isInChain('rfq')) {
+      <erp-description-item label="RFQ" [value]="record().rfqNumber" />
+    }
+    @if (record().rfqTitle; as title) {
+      <erp-description-item label="Title" [value]="title" />
+    }
+    @if (!isInChain('proposal')) {
+      <erp-description-item label="Status"><erp-status-badge [tone]="status().tone" [label]="status().label" /></erp-description-item>
+    }
+    <erp-description-item label="Customer" [value]="record().customerCode + ' · ' + record().customerName" />
+    @if (record().customerRfqNumber; as number) {
+      <erp-description-item label="Customer's RFQ number" [value]="number" />
+    }
+    @if (valid(); as words) {
+      <erp-description-item label="Valid" [value]="words" />
+    }
+    @if (replied(); as when) {
+      <erp-description-item label="Customer replied" [value]="when" />
+    }
+    <erp-description-item label="Created" [value]="made()" />
+    <erp-description-item label="Branch" [value]="record().branchName" />
+  </erp-description-list>
+
+  <div class="version">
+    <erp-version-choice [versions]="versions()" [shown]="version().number" [busy]="acting() !== null" (chosen)="look($event)" />
+    <erp-proposal-version
+      class="standing"
+      [version]="version()"
+      [isEarlier]="!isLatest()"
+      [canRemove]="canRemove()"
+      [busy]="acting() !== null"
+      [removing]="acting() === 'remove'"
+      (remove)="removeRevision()"
+    />
+  </div>
+
+  @if (version().isChangeable && figures().problems.length > 0) {
+    <div #toDo class="part" tabindex="-1">
+      <erp-alert tone="warning" heading="Before it can go to the customer">
+        <ul class="points">
+          @for (problem of figures().problems; track $index) {
+            <li>{{ problem.message }}</li>
+          }
+        </ul>
+        @if (howToGoOn(); as words) {
+          <span class="message answer">{{ words }}</span>
+        }
+      </erp-alert>
+    </div>
+  }
+
+  @if (notWorkedOut().length > 0) {
+    <erp-alert #refusal class="part" tone="danger" heading="The figures could not be worked out">
+      @for (message of notWorkedOut(); track $index) {
+        <span class="message">{{ message }}</span>
+      }
+      <span class="message">What is shown is from before your last change.</span>
+      <erp-button class="answer" size="sm" icon="refresh-cw" (action)="workings.settle()">Try again</erp-button>
+    </erp-alert>
+  }
+
+  <!-- As tall as the tab that is shown: the mails can be many pages. -->
+  <erp-tabs label="Proposal" [(selected)]="tab" eager height="shown" [formGroup]="form">
+    <erp-tab id="items" label="Items" icon="table" [error]="decisions.wrong().items">
+      <ng-template erpTabContent>
+        <ng-container [formGroup]="form">
+          <div class="tab">
+            @if (editable()) {
+              <erp-form-grid>
+                <erp-text-input label="VAT (%)" formControlName="vatPercent" inputmode="decimal" autocomplete="off" hint="Left empty, the proposal has no VAT line." />
+              </erp-form-grid>
+            }
+            <div>
+              <erp-card variant="flat" padding="none">
+                <erp-proposal-items [figures]="figures()" [editable]="editable()" (itemOpened)="openItem($event)" />
+              </erp-card>
+              <p class="under">
+                <span>The prices are those of the approved cost sheet.</span>
+                @if (workings.late()) {
+                  <span class="late">Working out the figures…</span>
+                }
+              </p>
+            </div>
+          </div>
+        </ng-container>
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="terms" label="Terms" icon="scroll-text" [error]="decisions.wrong().terms">
+      <ng-template erpTabContent>
+        <ng-container [formGroup]="form">
+          <div class="tab">
+            <erp-form-grid>
+              <erp-text-input label="For the attention of" formControlName="contactName" autocomplete="off" [maxlength]="limits.contact" [readonly]="!editable()" />
+              <erp-text-input label="Valid for (days)" formControlName="validityDays" inputmode="numeric" autocomplete="off" [hint]="validityHint()" [readonly]="!editable()" />
+              <erp-text-input label="Payment terms" formControlName="paymentTerms" autocomplete="off" [maxlength]="limits.line" [readonly]="!editable()" />
+              <erp-text-input label="Delivery terms" formControlName="deliveryTerms" autocomplete="off" [maxlength]="limits.line" [readonly]="!editable()" />
+            </erp-form-grid>
+            <erp-proposal-terms [terms]="decisions.terms()" [editable]="editable()" (termsChange)="decisions.setTerms($event)" />
+          </div>
+        </ng-container>
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="message" label="Message" icon="mail" [error]="decisions.wrong().message">
+      <ng-template erpTabContent>
+        <ng-container [formGroup]="form">
+          <div class="tab">
+            <p class="muted">The mail the proposal goes with. The PDF and the Excel file are attached to it.</p>
+            <erp-form-grid>
+              <erp-text-input label="To" type="email" formControlName="recipient" maxlength="254" autocomplete="off" [readonly]="!mailEditable()" />
+              <erp-text-input label="Copies to" formControlName="cc" autocomplete="off" hint="Several addresses are separated by a comma." [readonly]="!mailEditable()" />
+              <erp-text-input erpFormSpan="full" label="Subject" formControlName="subject" autocomplete="off" [maxlength]="limits.subject" [hint]="subjectHint()" [readonly]="!mailEditable()" />
+              <erp-textarea erpFormSpan="full" label="Message" formControlName="body" [rows]="10" [maxlength]="limits.body" [readonly]="!mailEditable()" />
+            </erp-form-grid>
+          </div>
+        </ng-container>
+      </ng-template>
+    </erp-tab>
+
+    <erp-tab id="mails" label="Mails" icon="inbox" [badge]="mails().length || undefined">
+      <ng-template erpTabContent><erp-record-mails with="customer" [mails]="mails()" (download)="download($event)" /></ng-template>
+    </erp-tab>
+
+    <erp-tab id="files" label="Files" icon="file-text" [badge]="record().files.length || undefined">
+      <ng-template erpTabContent>
+        <erp-proposal-files
+          [files]="record().files"
+          [latest]="record().latestRevision"
+          [canAttach]="canAttach()"
+          [busy]="acting() !== null"
+          [attach]="attach"
+          (download)="download($event)"
+          (remove)="removeFile($event)"
+        />
+      </ng-template>
+    </erp-tab>
+  </erp-tabs>
+  <p class="visually-hidden" role="status">{{ told() }}</p>
+
+  @if (version().mailIsChangeable && figures().warnings.length > 0) {
+    <erp-alert class="after" tone="warning" heading="Look at this before you send it">
+      <ul class="points">
+        @for (warning of figures().warnings; track $index) {
+          <li>{{ warning.message }}</li>
+        }
+      </ul>
+    </erp-alert>
+  }
+  @if (version().isChangeable && figures().notes.length > 0) {
+    <erp-alert class="after" tone="info" heading="Good to know">
+      <ul class="points">
+        @for (note of figures().notes; track $index) {
+          <li>{{ note.message }}</li>
+        }
+      </ul>
+    </erp-alert>
+  }
+
+  <!-- The window's own actions, raised beside Save (which stays the one filled action). Each is one element, which is how the form modal finds it. -->
+  <erp-menu-button erpFormModalActions variant="ghost" [label]="document() + ' as a file'" [items]="formats" (itemSelected)="openDocument($event)">
+    <erp-icon [name]="version().isChangeable ? 'eye' : 'file-text'" size="sm" />
+    {{ acting() === 'document' ? 'Preparing…' : document() }}
+    <erp-icon name="chevron-down" size="sm" />
+  </erp-menu-button>
+  @if (canMark()) {
+    <erp-button erpFormModalActions icon="check" [loading]="acting() === 'mark'" [disabled]="acting() !== null" (action)="markSent()">Mark as sent another way</erp-button>
+  }
+  @if (canSend()) {
+    <erp-button erpFormModalActions icon="mail" [loading]="acting() === 'send'" [disabled]="acting() !== null" (action)="send()">{{ version().isChangeable ? 'Send' : 'Send again' }}</erp-button>
+  }
+  @if (canRevise()) {
+    <erp-button erpFormModalActions icon="copy-plus" [loading]="acting() === 'revision'" [disabled]="acting() !== null" (action)="revise()">New revision</erp-button>
+  }
+  @if (canEnd()) {
+    <erp-button erpFormModalActions icon="circle-x" [loading]="acting() === 'not_accepted'" [disabled]="acting() !== null" (action)="notAccept()">Not accepted</erp-button>
+  }
+  @if (canEnd()) {
+    <erp-button erpFormModalActions icon="lock" [loading]="acting() === 'finalise'" [disabled]="acting() !== null" (action)="finalise()">Finalise</erp-button>
+  }
+  @if (canReopen()) {
+    <erp-button erpFormModalActions icon="unlock" [loading]="acting() === 'reopen'" [disabled]="acting() !== null" (action)="reopen()">Reopen</erp-button>
+  }
+</erp-form-modal>

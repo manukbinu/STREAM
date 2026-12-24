@@ -1,4 +1,21 @@
-import { Component, DestroyRef, ElementRef, ErrorHandler, SimpleChange, booleanAttribute, inject, input, output, signal, viewChild, type DoCheck } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  ErrorHandler,
+  Injector,
+  SimpleChange,
+  afterNextRender,
+  booleanAttribute,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+  type DoCheck,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, ControlContainer, FormArray, FormGroup, FormGroupDirective, FormResetEvent, PristineChangeEvent, ValueChangeEvent } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -8,7 +25,7 @@ import { Alert } from '../../components/alert/alert';
 import { Button } from '../../components/button/button';
 import { injectModal } from '../../modal/inject-modal';
 import { ModalFooter } from '../../modal/modal-directives';
-import { firstField } from '../../modal/modal-focus';
+import { firstField, focusTargetWithin } from '../../modal/modal-focus';
 import { NotificationService } from '../../overlays/toast/notification-service';
 import { UI_TEXT } from '../../ui-text';
 import { focusFirstInvalid } from '../control/focus-first-invalid';
@@ -50,6 +67,9 @@ function groupErrors(control: AbstractControl): AbstractControl['errors'][] {
  *   above the form, and focus goes to the first invalid field. The modal stays open and is not busy.
  * - **In a view** (`mode: 'view'`) the fields are read-only, the footer has Close and, with `canEdit`, Edit (`(editRequested)`: the
  *   feature opens the same record for editing). Nothing in it navigates.
+ * - **When there is nothing left to save** (`closeOnly`): a record that was opened for editing and cannot be changed any more, because it was
+ *   completed while it is open, has Close in the place of Cancel and Save, as a view has. The feature shows its fields read-only. If the button
+ *   that was pressed goes with it, the focus is put on Close, and in the first field when there is something to save again.
  * - **The record's own actions.** Buttons the feature writes inside it with the attribute `erpFormModalActions` go to the start of the
  *   footer, in view and in edit, apart from Cancel, Save and Close (`<erp-open-button erpFormModalActions>Open year</erp-open-button>`). A
  *   block (`@if`, `@for`) whose one root element has the attribute is projected as well.
@@ -71,6 +91,7 @@ export class FormModal implements DoCheck {
   private readonly notifications = inject(NotificationService);
   private readonly errorHandler = inject(ErrorHandler);
   private readonly messages = inject(VALIDATION_MESSAGES);
+  private readonly injector = inject(Injector);
   protected readonly text = inject(UI_TEXT);
   protected readonly container = inject(ControlContainer, { self: true }) as FormGroupDirective;
   protected readonly modal = injectModal<unknown, unknown>();
@@ -86,6 +107,8 @@ export class FormModal implements DoCheck {
   readonly keepOnSaveAndNew = input<readonly string[]>([]);
   /** In a view: offers Edit. */
   readonly canEdit = input(false, { transform: booleanAttribute });
+  /** Nothing in it can be changed (any more), although it was opened for editing: the footer has Close, and there is no Save. */
+  readonly closeOnly = input(false, { transform: booleanAttribute });
 
   /** The record was saved: what `save` returned as its value, or the form's value. */
   readonly saved = output<unknown>();
@@ -93,12 +116,15 @@ export class FormModal implements DoCheck {
   readonly editRequested = output<void>();
 
   protected readonly viewing = this.modal.mode === 'view';
+  /** There is nothing to save. */
+  protected readonly reading = computed(() => this.viewing || this.closeOnly());
   protected readonly offersSaveAndNew = this.modal.mode === 'create' && this.modal.config.saveAndNew === true;
   protected readonly busy = this.modal.busy;
   /** What the server said that no field could take. */
   protected readonly failures = signal<readonly string[]>([]);
 
   private readonly formElement = viewChild.required<ElementRef<HTMLFormElement>>('formElement');
+  private readonly closeButton = viewChild('close', { read: ElementRef<HTMLElement> });
   private watched: FormGroup | null = null;
   private watching: Subscription | null = null;
   private andNew = false;
@@ -106,6 +132,16 @@ export class FormModal implements DoCheck {
 
   constructor() {
     this.container.ngSubmit.pipe(takeUntilDestroyed()).subscribe(() => void this.handleSubmit());
+
+    let wasReading: boolean | null = null;
+    effect(() => {
+      const reading = this.reading();
+      if (wasReading !== null && wasReading !== reading) {
+        afterNextRender(() => this.keepFocus(), { injector: this.injector });
+      }
+      wasReading = reading;
+    });
+
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       this.watching?.unsubscribe();
@@ -139,7 +175,7 @@ export class FormModal implements DoCheck {
 
   /** What the Save button does; so does Enter in a single-line field. The directive and the browser take it from here. */
   protected submit(andNew = false): void {
-    if (this.busy() || this.viewing) {
+    if (this.busy() || this.reading()) {
       return;
     }
 
@@ -154,7 +190,7 @@ export class FormModal implements DoCheck {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || this.viewing) {
+    if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || this.reading()) {
       return;
     }
 
@@ -168,10 +204,20 @@ export class FormModal implements DoCheck {
     }
   }
 
+  /** The buttons at the foot have changed, and the one that was pressed may be gone: whoever works with the keyboard would then be outside the modal, on the page behind it. */
+  private keepFocus(): void {
+    const { activeElement, body } = this.host.nativeElement.ownerDocument;
+    if (activeElement !== null && activeElement !== body) {
+      return;
+    }
+    const close = this.closeButton()?.nativeElement;
+    (close === undefined ? firstField(this.host.nativeElement) : focusTargetWithin(close))?.focus();
+  }
+
   private async handleSubmit(): Promise<void> {
     const form = this.form();
     const save = this.save();
-    if (this.busy() || this.viewing) {
+    if (this.busy() || this.reading()) {
       return;
     }
 

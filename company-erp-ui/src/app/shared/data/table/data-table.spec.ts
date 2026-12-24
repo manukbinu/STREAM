@@ -6,7 +6,7 @@ import { expectNoAxeViolations } from '../../../../testing/axe';
 import { Icon } from '../../components/icon/icon';
 import { StatusBadge } from '../../display/status-badge/status-badge';
 import type { SortState } from '../sort';
-import { DataCell, DataColumn } from './column';
+import { DataCell, DataColumn, DataFooterCell } from './column';
 import { DataTable, type RowTone } from './data-table';
 
 interface Company {
@@ -88,6 +88,37 @@ class NoColumns {
 })
 class OddColumns {
   readonly rows = ['x', 'y'];
+  readonly key = (row: string) => row;
+}
+
+/** Many columns, as many as there are suppliers: the first stays in place, and two rows under the table sum it up. */
+@Component({
+  imports: [DataTable, DataColumn, DataCell, DataFooterCell],
+  template: `
+    <erp-data-table label="Prices" [rows]="rows()" [rowKey]="key" [footerRows]="sums()" [loading]="loading()" [cellsFrom]="cellsFrom()">
+      <erp-column id="item" header="Item" primary sticky>
+        <ng-template erpCell let-row>{{ row }}</ng-template>
+        <ng-template erpFooterCell let-row let-position="index">{{ row.label }}<span class="position">{{ position }}</span></ng-template>
+      </erp-column>
+      @for (supplier of suppliers(); track supplier.code) {
+        <erp-column [id]="supplier.code" [header]="supplier.code" [note]="supplier.name" hideBelow="sm" align="end">
+          <ng-template erpCell let-row><button type="button">{{ supplier.code }} for {{ row }}</button></ng-template>
+          <ng-template erpFooterCell let-row>{{ row.of[supplier.code] }}</ng-template>
+        </erp-column>
+      }
+      <erp-column id="reason" header="Reason"><ng-template erpCell>none</ng-template></erp-column>
+    </erp-data-table>
+  `,
+})
+class Prices {
+  readonly rows = signal<readonly string[]>(['gasket', 'valve']);
+  readonly loading = signal(false);
+  readonly cellsFrom = signal<'middle' | 'top'>('middle');
+  readonly suppliers = signal<readonly { readonly code: string; readonly name?: string }[]>([{ code: 'S-1', name: 'First Supplies' }, { code: 'S-2' }]);
+  readonly sums = signal<readonly unknown[]>([
+    { label: 'Items priced', of: { 'S-1': '2 of 2', 'S-2': '1 of 2' } },
+    { label: 'Total', of: { 'S-1': '30.00', 'S-2': '12.00' } },
+  ]);
   readonly key = (row: string) => row;
 }
 
@@ -644,6 +675,117 @@ describe('DataTable', () => {
 
       expect(one('table')).not.toBeNull();
       expect(one('.scroll')?.hasAttribute('role')).toBe(false);
+    });
+  });
+
+  describe('a table with many columns, and rows that sum it up', () => {
+    async function prices() {
+      const fixture = TestBed.createComponent(Prices);
+      fixture.detectChanges();
+      await settle();
+      return { fixture, host: fixture.componentInstance, element: fixture.nativeElement as HTMLElement };
+    }
+    const footer = () => all('tfoot tr').map((row) => [...row.children].map((cell) => `${cell.tagName} ${text(cell)}`.trim()));
+
+    it('draws the rows under the table with the templates of the columns, named by the column that names every row', async () => {
+      await prices();
+
+      expect(footer()).toEqual([
+        ['TH Items priced0', 'TD 2 of 2', 'TD 1 of 2', 'TD'],
+        ['TH Total1', 'TD 30.00', 'TD 12.00', 'TD'],
+      ]);
+      expect(all('tfoot th').map((cell) => cell.getAttribute('scope'))).toEqual(['row', 'row']);
+      expect(all('tfoot td').map((cell) => cell.dataset['align'])).toEqual(['end', 'end', 'start', 'end', 'end', 'start']);
+      expect(all('tfoot td')[0].dataset['hideBelow']).toBe('sm');
+    });
+
+    it('has none without them, while it shows placeholders, or when it has no rows', async () => {
+      const { fixture, host } = await prices();
+
+      host.sums.set([]);
+      fixture.detectChanges();
+      expect(one('tfoot')).toBeNull();
+
+      host.sums.set([{ label: 'Total', of: {} }]);
+      host.rows.set([]);
+      fixture.detectChanges();
+      expect(one('tfoot')).toBeNull();
+
+      host.loading.set(true);
+      fixture.detectChanges();
+      expect(all('tbody[aria-hidden="true"] tr').length).toBeGreaterThan(0);
+      expect(one('tfoot')).toBeNull();
+    });
+
+    it('keeps a column in place in the header, in every row and under the table, and no other', async () => {
+      await prices();
+
+      const sticky = all('[data-sticky]').map((cell) => text(cell));
+      expect(sticky).toEqual(['Item', 'gasket', 'valve', 'Items priced0', 'Total1']);
+    });
+
+    it('has the note of a column in its header, apart from the header itself', async () => {
+      await prices();
+
+      expect(headers().map((found) => text(found))).toEqual(['Item', 'S-1 First Supplies', 'S-2', 'Reason']);
+      expect(header('S-1').querySelector('.head-note')?.textContent).toBe('First Supplies');
+      expect(header('S-2').querySelector('.head-note')).toBeNull();
+    });
+
+    it('starts the cells of a row on one line where they are of several lines, and else has each in the middle of its row', async () => {
+      const { fixture, host } = await prices();
+      const from = () => one('tbody')?.getAttribute('data-cells-from');
+      expect(from()).toBeNull();
+
+      host.cellsFrom.set('top');
+      fixture.detectChanges();
+      expect(from()).toBe('top');
+    });
+
+    it('keeps the cells it has, and the keyboard in them, when the columns are made again from new data', async () => {
+      const { fixture, host } = await prices();
+      const button = cellsOf(1)[2].querySelector('button') as HTMLButtonElement;
+      button.focus();
+
+      host.suppliers.set([{ code: 'S-0' }, { code: 'S-1', name: 'First Supplies' }, { code: 'S-2' }]);
+      fixture.detectChanges();
+      await settle();
+
+      expect(headers().map((found) => text(found))).toEqual(['Item', 'S-0', 'S-1 First Supplies', 'S-2', 'Reason']);
+      expect(document.activeElement).toBe(button);
+      expect(cellsOf(1)[3].contains(button)).toBe(true);
+    });
+
+    it('scrolls whatever gets the keyboard clear of what stays in place', async () => {
+      FakeObserver.instances = [];
+      vi.stubGlobal('ResizeObserver', FakeObserver);
+      await prices();
+      const box = one('.scroll') as HTMLElement;
+      expect(box.getAttribute('style')).toBeNull();
+      const size = (selector: string, name: 'offsetHeight' | 'offsetWidth', value: number) =>
+        Object.defineProperty(one(selector) as HTMLElement, name, { configurable: true, get: () => value });
+      size('thead', 'offsetHeight', 40);
+      size('thead [data-sticky]', 'offsetWidth', 180);
+      size('tfoot', 'offsetHeight', 72);
+
+      const observer = FakeObserver.instances.at(-1) as FakeObserver;
+      const covered = () => ['block-start', 'inline-start', 'block-end'].map((side) => box.style.getPropertyValue(`scroll-padding-${side}`));
+      (one('tfoot') as HTMLElement).style.position = 'sticky';
+      observer.callback();
+      await settle();
+      expect(covered()).toEqual(['40px', '180px', '72px']);
+
+      // On a low window the rows that sum up scroll with the rest, and cover nothing.
+      (one('tfoot') as HTMLElement).style.position = 'static';
+      observer.callback();
+      await settle();
+      expect(covered()).toEqual(['40px', '180px', '']);
+    });
+
+    it('has no violations', async () => {
+      const { element } = await prices();
+
+      await expectNoAxeViolations(element);
     });
   });
 

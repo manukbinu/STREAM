@@ -27,6 +27,9 @@ public static class ExportLists
     public const string Rfqs = "rfqs";
     public const string Suppliers = "suppliers";
     public const string SupplierQuotations = "supplier-quotations";
+    public const string PriceComparisons = "price-comparisons";
+    public const string CostSheets = "cost-sheets";
+    public const string Proposals = "proposals";
 }
 
 /// <summary>What a list was filtered by, exactly as its screen sent it: the page is ignored (everything is taken), the sort and the search are kept.</summary>
@@ -104,8 +107,56 @@ internal static class ExportText
         _ => "New",
     };
 
+    public static string ComparisonStatus(string wire, bool isDeleted) => isDeleted ? "Deleted" : wire switch
+    {
+        "completed" => "Completed",
+        "finalised" => "Finalised",
+        "not_accepted" => "Not accepted",
+        _ => "Draft",
+    };
+
+    public static string CostSheetStatus(string wire, bool isDeleted) => isDeleted ? "Deleted" : wire switch
+    {
+        "submitted" => "Waiting for approval",
+        "returned" => "Returned",
+        "approved" => "Approved",
+        "finalised" => "Finalised",
+        "not_accepted" => "Not accepted",
+        _ => "Draft",
+    };
+
+    public static string ProposalStatus(string wire, bool isDeleted) => isDeleted ? "Deleted" : wire switch
+    {
+        "sent" => "Sent",
+        "finalised" => "Finalised",
+        "not_accepted" => "Not accepted",
+        _ => "Draft",
+    };
+
+    /// <summary>What a document of one version of a record is called: "CS-26-00001", or "CS-26-00001-R1".</summary>
+    public static string VersionName(string number, int revision) => revision == 0 ? number : string.Create(CultureInfo.InvariantCulture, $"{number}-R{revision}");
+
+    /// <summary>"1 EUR = 1.08 USD, rate of 22 Dec 2026", or ", typed" when a person entered it.</summary>
+    public static string Rate(ComparisonRateDetail rate, string? currency) =>
+        $"1 {rate.Currency} = {(rate.Rate ?? 0).ToString("0.############", CultureInfo.InvariantCulture)} {currency}{(rate.ByHand ? ", typed" : rate.AsOf is { } day ? $", rate of {Date(day)}" : string.Empty)}";
+
     /// <summary>An amount as the screen writes it: with a comma for every thousand, and as many decimals as it has, at least two.</summary>
     public static string Amount(decimal value) => value.ToString("#,##0.00##", CultureInfo.InvariantCulture);
+
+    /// <summary>An amount with the decimals its currency has: none for the yen, three for the Kuwaiti dinar.</summary>
+    public static string Amount(decimal value, int decimals) => value.ToString(decimals == 0 ? "#,##0" : $"#,##0.{new string('0', decimals)}", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A unit price in the currency of a price comparison, as its window writes it. One a supplier gave in that currency has the digits the supplier gave; a converted one has those of the currency, or four
+    /// when it is below 1, so that a very small price is not written as nothing.
+    /// </summary>
+    /// <param name="decimals">How many decimals the currency has.</param>
+    public static string Price(decimal value, int decimals, bool isConverted) =>
+        isConverted
+            ? Amount(value, value is > 0 and < 1 ? Math.Max(decimals, PriceDigits) : decimals)
+            : value.ToString($"#,##0.{new string('0', decimals)}{new string('#', Math.Max(0, PriceDigits - decimals))}", CultureInfo.InvariantCulture);
+
+    private const int PriceDigits = 4;
 
     public static IReadOnlyList<string> Cells(params string?[] cells) => [.. cells.Select(cell => cell ?? string.Empty)];
 }
@@ -318,6 +369,119 @@ internal sealed class SupplierQuotationsExportSource(IHandler<ListSupplierQuotat
                     ExportText.QuotationStatus(quotation.Status, quotation.IsDeleted),
                     quotation.CreatedByName ?? "From a mail",
                     quotation.BranchName))]);
+    }
+}
+
+/// <summary>The price comparisons: how many of the items have a supplier, and what the selected prices come to.</summary>
+internal sealed class PriceComparisonsExportSource(IHandler<ListPriceComparisonsQuery, PagedResult<PriceComparisonSummary>> list) : IListExportSource
+{
+    public string List => ExportLists.PriceComparisons;
+
+    public string Title => "Price comparisons";
+
+    public IReadOnlyList<TableColumn> Columns { get; } =
+    [
+        new("Comparison", 1.2), new("Version", 0.9), new("RFQ", 1.2), new("Title", 1.8), new("Customer", 2.2), new("Items priced", 0.9), new("Selected total", 1.2, IsNumber: true), new("Currency", 0.7),
+        new("Status", 0.9), new("Created by", 1.3), new("Created on", 1), new("Branch", 1.2),
+    ];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListPriceComparisonsQuery(page, filters.Status, filters.RfqId, filters.CustomerId), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(
+                result.Value.TotalCount,
+                [.. result.Value.Items.Select(comparison => ExportText.Cells(
+                    comparison.Number,
+                    SupplierQuotationRevision.NameOf(comparison.Revision),
+                    comparison.RfqNumber,
+                    comparison.RfqTitle,
+                    $"{comparison.CustomerCode} · {comparison.CustomerName}",
+                    $"{comparison.OfferedCount.ToString(CultureInfo.InvariantCulture)} of {comparison.ItemCount.ToString(CultureInfo.InvariantCulture)}",
+                    comparison.SelectedTotal is { } total ? ExportText.Amount(total, comparison.Decimals) : null,
+                    comparison.Currency,
+                    ExportText.ComparisonStatus(comparison.Status, comparison.IsDeleted),
+                    comparison.CreatedByName,
+                    ExportText.Date(comparison.CreatedAt),
+                    comparison.BranchName))]);
+    }
+}
+
+internal sealed class CostSheetsExportSource(IHandler<ListCostSheetsQuery, PagedResult<CostSheetSummary>> list) : IListExportSource
+{
+    public string List => ExportLists.CostSheets;
+
+    public string Title => "Cost sheets";
+
+    public IReadOnlyList<TableColumn> Columns { get; } =
+    [
+        new("Cost sheet", 1.2), new("Version", 0.9), new("RFQ", 1.2), new("Title", 1.7), new("Customer", 2.1), new("Cost", 1.1, IsNumber: true), new("Charges", 1, IsNumber: true),
+        new("Profit", 1, IsNumber: true), new("Total", 1.1, IsNumber: true), new("Currency", 0.7), new("Status", 1.1), new("Created by", 1.2), new("Created on", 1), new("Branch", 1.1),
+    ];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListCostSheetsQuery(page, filters.Status, filters.RfqId, filters.CustomerId), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(
+                result.Value.TotalCount,
+                [.. result.Value.Items.Select(sheet => ExportText.Cells(
+                    sheet.Number,
+                    SupplierQuotationRevision.NameOf(sheet.Revision),
+                    sheet.RfqNumber,
+                    sheet.RfqTitle,
+                    $"{sheet.CustomerCode} · {sheet.CustomerName}",
+                    Amount(sheet.Cost, sheet),
+                    Amount(sheet.Charges, sheet),
+                    Amount(sheet.Profit, sheet),
+                    Amount(sheet.Total, sheet),
+                    sheet.Currency,
+                    ExportText.CostSheetStatus(sheet.Status, sheet.IsDeleted),
+                    sheet.CreatedByName,
+                    ExportText.Date(sheet.CreatedAt),
+                    sheet.BranchName))]);
+    }
+
+    private static string? Amount(decimal? amount, CostSheetSummary sheet) => amount is { } value ? ExportText.Amount(value, sheet.Decimals) : null;
+}
+
+/// <summary>The proposals to customers: what each is asked, when it went out and when the customer last wrote.</summary>
+internal sealed class ProposalsExportSource(IHandler<ListProposalsQuery, PagedResult<ProposalSummary>> list) : IListExportSource
+{
+    public string List => ExportLists.Proposals;
+
+    public string Title => "Proposals";
+
+    public IReadOnlyList<TableColumn> Columns { get; } =
+    [
+        new("Proposal", 1.2), new("Version", 0.9), new("RFQ", 1.2), new("Title", 1.6), new("Customer", 2.1), new("Customer's RFQ", 1.2), new("Total", 1.1, IsNumber: true), new("Currency", 0.7),
+        new("Sent on", 1), new("Customer replied on", 1), new("Status", 1), new("Created by", 1.2), new("Created on", 1), new("Branch", 1.1),
+    ];
+
+    public async Task<Result<ExportPage>> PageAsync(ListExportFilters filters, PageRequest page, CancellationToken cancellationToken)
+    {
+        var result = await list.HandleAsync(new ListProposalsQuery(page, filters.Status, filters.RfqId, filters.CustomerId), cancellationToken);
+        return result.IsFailure
+            ? result.Error
+            : new ExportPage(
+                result.Value.TotalCount,
+                [.. result.Value.Items.Select(proposal => ExportText.Cells(
+                    proposal.Number,
+                    SupplierQuotationRevision.NameOf(proposal.Revision),
+                    proposal.RfqNumber,
+                    proposal.RfqTitle,
+                    $"{proposal.CustomerCode} · {proposal.CustomerName}",
+                    proposal.CustomerRfqNumber,
+                    proposal.Total is { } total ? ExportText.Amount(total, proposal.Decimals) : null,
+                    proposal.Currency,
+                    proposal.SentAt is { } sent ? ExportText.Date(sent) : null,
+                    proposal.RepliedAt is { } replied ? ExportText.Date(replied) : null,
+                    ExportText.ProposalStatus(proposal.Status, proposal.IsDeleted),
+                    proposal.CreatedByName,
+                    ExportText.Date(proposal.CreatedAt),
+                    proposal.BranchName))]);
     }
 }
 

@@ -1,0 +1,56 @@
+<erp-data-table label="Items" cellsFrom="top" [rows]="figures().items" [rowKey]="rowKey" [rowTone]="tone" [footerRows]="sums()" emptyTitle="No items" emptyDescription="The price comparison leaves out every item.">
+  <erp-column id="item" header="Item" primary sticky>
+    <ng-template erpCell let-row>
+      <div class="item">
+        <div class="what">
+          <span class="words">{{ row.number }}. {{ row.description }}</span>
+          @if (numbers(row); as words) {
+            <span class="quiet">{{ words }}</span>
+          }
+          @if (row.specification; as specification) {
+            <erp-disclosure label="Specification" plain><span class="quiet words">{{ specification }}</span></erp-disclosure>
+          }
+          @if (editable() && reworded(row)) {
+            <span class="quiet">Changed for this proposal</span>
+          }
+        </div>
+        @if (editable()) {
+          <erp-icon-button class="open" size="sm" icon="pencil" [label]="'Change how item ' + row.number + ' reads'" (action)="itemOpened.emit(row)" />
+        }
+      </div>
+    </ng-template>
+    <ng-template erpFooterCell let-row>{{ row.label }}</ng-template>
+  </erp-column>
+
+  <erp-column id="make" header="Make and part number">
+    <ng-template erpCell let-row>
+      <div class="make">
+        @if (row.manufacturer; as make) {
+          <span class="words">{{ make }}</span>
+        }
+        @if (row.partNumber; as number) {
+          <span class="quiet words">{{ number }}</span>
+        }
+      </div>
+    </ng-template>
+  </erp-column>
+  <erp-column id="delivery" header="Delivery time" width="fit">
+    <ng-template erpCell let-row>
+      @if (row.deliveryDays !== null) {
+        <span class="figure">{{ delivery(row.deliveryDays) }}</span>
+      }
+    </ng-template>
+  </erp-column>
+  <erp-column id="quantity" header="Quantity" align="end" width="fit">
+    <ng-template erpCell let-row><span class="figure">{{ quantity(row) }}</span></ng-template>
+  </erp-column>
+  <erp-column id="unitPrice" header="Unit price" align="end" width="fit">
+    <ng-template erpCell let-row>
+      <span class="figure">{{ row.isOffered ? unitPrice(row) : 'Not quoted' }}</span>
+    </ng-template>
+  </erp-column>
+  <erp-column id="amount" header="Amount" align="end" width="fit">
+    <ng-template erpCell let-row><span class="figure asked">{{ amount(row.amount) }}</span></ng-template>
+    <ng-template erpFooterCell let-row><span class="figure">{{ row.amount }}</span></ng-template>
+  </erp-column>
+</erp-data-table>

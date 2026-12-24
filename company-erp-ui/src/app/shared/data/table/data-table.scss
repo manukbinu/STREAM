@@ -101,6 +101,8 @@
   block-size: var(--erp-row-height);
   padding: var(--erp-data-table-cell-padding-y) var(--erp-data-table-cell-padding-x);
   border-block-end: var(--erp-border-width) solid var(--erp-data-table-row-border-color);
+  // The tint is the row's: every cell takes it.
+  background: var(--_row-tint, transparent);
   color: inherit;
   font-weight: var(--erp-font-weight-regular);
   line-height: var(--erp-line-height);
@@ -121,13 +123,13 @@ tbody tr:last-child .cell {
 
 // A striped table (the Layout setting) tints every second row. The tint is a token, and a plain table's is nothing; the pointer and a row that was
 // just saved are stronger, and come after.
-tbody tr:nth-child(even) .cell {
-  background: var(--erp-data-table-stripe-bg);
+tbody tr:nth-child(even) {
+  --_row-tint: var(--erp-data-table-stripe-bg);
 }
 
 // (Not the placeholders of a table that is loading: they are not rows to point at.)
-tbody:not([aria-hidden='true']) tr:hover .cell {
-  background: var(--erp-data-table-row-hover-bg);
+tbody:not([aria-hidden='true']) tr:hover {
+  --_row-tint: var(--erp-data-table-row-hover-bg);
 }
 
 // How the screen sets a row apart (see RowTone). The tint is kept under the pointer, too.
@@ -140,9 +142,9 @@ tr[data-tone='removed'] .cell {
   text-decoration: line-through;
 }
 
-tbody tr[data-tone='highlight'] .cell,
-tbody:not([aria-hidden='true']) tr[data-tone='highlight']:hover .cell {
-  background: var(--erp-data-table-row-highlight-bg);
+tbody tr[data-tone='highlight'],
+tbody:not([aria-hidden='true']) tr[data-tone='highlight']:hover {
+  --_row-tint: var(--erp-data-table-row-highlight-bg);
 }
 
 // A reload with rows on screen: they stay until the new ones are there, quieter, with a line running along the top of the table.

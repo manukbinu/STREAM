@@ -63,6 +63,31 @@ describe('KitDataSection', () => {
       expect(table('Companies, sorted').querySelector('th[aria-sort]')?.getAttribute('aria-sort')).toBe('descending');
     });
 
+    it('has a table with many columns: a first column that stays, rows that sum it up, and one choice in each row', async () => {
+      const { fixture, table, text } = await render();
+      const offers = table('Offers side by side');
+      const sums = () => [...offers.querySelectorAll('tfoot tr')].map((row) => [...row.children].map((cell) => text(cell)));
+      const radios = (row: number) => [...offers.querySelectorAll('tbody tr')[row].querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+
+      expect(offers.querySelectorAll('[data-sticky]')).toHaveLength(6);
+      expect(sums()).toEqual([
+        ['Priced', '3 of 3', '3 of 3', '2 of 3', '2 of 3', '2 of 3'],
+        ['Chosen', '1', '1', '1', '0', '0'],
+      ]);
+      expect(radios(0).map((radio) => [radio.checked, radio.disabled])).toEqual([
+        [true, false],
+        [false, false],
+        [false, false],
+        [false, false],
+        [false, true],
+      ]);
+
+      radios(0)[1].click();
+      fixture.detectChanges();
+      expect(radios(0).map((radio) => radio.checked)).toEqual([false, true, false, false, false]);
+      expect(sums()[1]).toEqual(['Chosen', '0', '2', '1', '0', '0']);
+    });
+
     it('shows every state: loading, reloading, empty, failed, set apart and long', async () => {
       const { table, element, rowsOf } = await render();
 
@@ -189,6 +214,12 @@ describe('KitDataSection', () => {
   });
 
   describe('the description list', () => {
+    it('shows the columns it can have: as the room allows, one, as many as fit, and two', async () => {
+      const { element } = await render();
+
+      expect([...element.querySelectorAll('erp-description-list')].map((list) => list.getAttribute('data-columns'))).toEqual(['auto', 'auto', '1', 'fit', '2', '2']);
+    });
+
     it('says "Not set" for what is not there, and shows what is', async () => {
       const { element } = await render();
       const list = element.querySelector('erp-description-list') as HTMLElement;

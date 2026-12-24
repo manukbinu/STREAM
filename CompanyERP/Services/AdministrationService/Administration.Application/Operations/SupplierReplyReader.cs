@@ -335,7 +335,7 @@ internal sealed partial class SupplierReplyReader(
                     row.CompanyId,
                     branchId: null,
                     "A mail in the mailbox that suppliers answer to could not be opened",
-                    "It may be a supplier's answer. RFQ Settings says when it came: look for it in the mailbox, and add the quotation by hand if it is one.",
+                    "It may be a supplier's answer, or a customer's. RFQ Settings says when it came: look for it in the mailbox, and add a supplier's quotation by hand.",
                     Notifier.LinkToMailbox);
             }
         }
@@ -349,7 +349,7 @@ internal sealed partial class SupplierReplyReader(
                 rfqs.Key.CompanyId,
                 rfqs.Key.BranchId,
                 $"A mail that names {numbers} could not be filed",
-                "Look for it in the mailbox that suppliers answer to, and add the quotation by hand.",
+                "Look for it in the mailbox. If a supplier sent it, add the quotation by hand; if the customer did, add its files to the proposal.",
                 Notifier.LinkToMailbox);
         }
     }

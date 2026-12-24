@@ -1,0 +1,96 @@
+// A native radio button, drawn by the library: the ring, and the dot in the middle of the chosen one. The radio group and the single radio
+// each include it in their own stylesheet, because a component's styles reach only its own template.
+//
+// A choice is a `label.choice` with a `.radio` (the `input.native` and its `.dot`) and the words beside it, so that a click on the words is a
+// click on the radio. How tall a choice is and how its words are written is for the component that includes this.
+
+@mixin radio {
+  .choice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--erp-choice-gap);
+    color: var(--erp-color-text);
+    line-height: var(--erp-line-height);
+    cursor: pointer;
+  }
+
+  .radio {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    width: var(--erp-checkbox-size);
+    height: var(--erp-checkbox-size);
+  }
+
+  .native {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border: var(--erp-input-border-width) solid var(--erp-choice-border-color);
+    border-radius: var(--erp-radius-full);
+    background: var(--erp-choice-bg);
+    box-shadow: var(--erp-choice-shadow);
+    cursor: inherit;
+    appearance: none;
+    transition: var(--erp-input-transition);
+  }
+
+  .native:hover {
+    border-color: var(--erp-input-border-color-hover);
+  }
+
+  .native:checked {
+    border-color: var(--erp-choice-checked-bg);
+    background: var(--erp-choice-checked-bg);
+    box-shadow: var(--erp-choice-checked-shadow);
+  }
+
+  // The dot in the middle of a chosen one.
+  .dot {
+    position: absolute;
+    inset: 0;
+    width: var(--erp-radio-dot-size);
+    height: var(--erp-radio-dot-size);
+    margin: auto;
+    border-radius: var(--erp-radius-full);
+    background: var(--erp-choice-checked-fg);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .native:checked ~ .dot {
+    opacity: 1;
+  }
+
+  .choice[data-disabled] {
+    color: var(--erp-color-text-disabled);
+    cursor: not-allowed;
+
+    .native {
+      border-color: var(--erp-input-disabled-border-color);
+      background: var(--erp-input-disabled-bg);
+      box-shadow: var(--erp-shadow-flat);
+    }
+
+    .native:checked {
+      background: var(--erp-input-disabled-border-color);
+    }
+
+    .dot {
+      background: var(--erp-color-text-disabled);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .native:checked {
+      border-color: highlight;
+      background: highlight;
+    }
+
+    .dot {
+      background: highlighttext;
+    }
+  }
+}

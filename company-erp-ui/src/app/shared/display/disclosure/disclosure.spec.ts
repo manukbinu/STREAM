@@ -6,11 +6,12 @@ import { Disclosure } from './disclosure';
 @Component({
   imports: [Disclosure],
   template: `
-    <erp-disclosure label="Technical details" [(open)]="open"><p class="inside">The request id is 42.</p></erp-disclosure>
+    <erp-disclosure label="Technical details" [plain]="plain()" [(open)]="open"><p class="inside">The request id is 42.</p></erp-disclosure>
   `,
 })
 class Host {
   readonly open = signal(false);
+  readonly plain = signal(false);
 }
 
 describe('Disclosure', () => {
@@ -57,6 +58,20 @@ describe('Disclosure', () => {
     host.open.set(false);
     fixture.detectChanges();
     expect(details().open).toBe(false);
+  });
+
+  it('can be one among other lines, which is for the stylesheet: it opens and shuts as any other', async () => {
+    const { fixture, host, element, press } = render();
+    const plain = () => element.querySelector('erp-disclosure')?.hasAttribute('data-plain');
+    expect(plain()).toBe(false);
+
+    host.plain.set(true);
+    fixture.detectChanges();
+    expect(plain()).toBe(true);
+
+    await press();
+    expect(host.open()).toBe(true);
+    await expectNoAxeViolations(element);
   });
 
   it('has the mark that turns, which is decoration, and no violations shut or open', async () => {

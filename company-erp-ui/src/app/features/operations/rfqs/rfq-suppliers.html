@@ -78,9 +78,14 @@
 
         <div class="toolbar">
           <h3 class="heading">Suppliers</h3>
-          @if (canEdit() && current.suppliers.length > 0) {
-            <erp-button icon="mail" [loading]="working()?.kind === 'all'" [disabled]="!canSendAll()" (action)="sendAll()">Send to all that are ready ({{ ready().length }})</erp-button>
-          }
+          <div class="buttons">
+            @if (comparable) {
+              <erp-button icon="scale" [loading]="working()?.kind === 'compare'" [disabled]="busy()" (action)="compare()">Compare prices</erp-button>
+            }
+            @if (canEdit() && current.suppliers.length > 0) {
+              <erp-button icon="mail" [loading]="working()?.kind === 'all'" [disabled]="!canSendAll()" (action)="sendAll()">Send to all that are ready ({{ ready().length }})</erp-button>
+            }
+          </div>
         </div>
 
         <p class="visually-hidden" role="status">{{ doing() }}</p>

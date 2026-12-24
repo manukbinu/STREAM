@@ -1,0 +1,23 @@
+@use '../radio';
+@use '../../styles/mixins';
+
+@include radio.radio;
+
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+// As tall as a finger or an unsteady hand needs it, whatever is written beside it (WCAG 2.5.8).
+.choice {
+  align-items: center;
+  min-block-size: var(--erp-control-height-sm);
+}
+
+.text {
+  min-inline-size: 0;
+}
+
+.hidden {
+  @include mixins.visually-hidden;
+}

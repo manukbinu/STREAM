@@ -1,0 +1,117 @@
+@if (hasCompany()) {
+  <erp-list-page heading="Price comparisons" description="What the suppliers of an RFQ quote, side by side, and which of them is selected for each item.">
+    <erp-export-menu
+      erpListActions
+      [url]="address"
+      subject="price comparisons"
+      fileName="Price comparisons"
+      [params]="query.params"
+      [printPermission]="permissions.print"
+      [exportPermission]="permissions.export"
+    />
+    <erp-add-button erpListActions label="Add price comparison" [permission]="permissions.create" (action)="add()" />
+
+    <erp-filter-bar
+      erpListFilters
+      label="Filter price comparisons"
+      searchLabel="Search price comparisons"
+      searchPlaceholder="Comparison, RFQ, title or customer"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+      <erp-lookup
+        class="chooser"
+        ariaLabel="RFQ"
+        icon="scroll-text"
+        placeholder="Any RFQ"
+        size="sm"
+        [reserve]="false"
+        [search]="findRfqs"
+        [resolve]="rfqById"
+        [value]="rfqId()"
+        (valueChange)="filterByRfq($event)"
+      />
+      <erp-select label="Customer" size="sm" searchable [options]="customerOptions()" [value]="query.filters.customerId()" (valueChange)="query.setFilter('customerId', $event)" />
+    </erp-filter-bar>
+
+    <erp-data-table
+      label="Price comparisons"
+      [rows]="list.rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="list.loading()"
+      [error]="list.error()?.message"
+      [sort]="query.sort()"
+      (sortChange)="query.setSort($event)"
+      (retry)="list.reload()"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No price comparison matches' : 'No price comparisons yet'"
+      [emptyDescription]="
+        query.activeFilterCount() > 0
+          ? 'Change the search or the filters, or clear them.'
+          : emptyText('Add one for an RFQ as soon as a supplier has given a price for it.')
+      "
+    >
+      <erp-column id="number" header="Comparison" sortable primary width="fit">
+        <ng-template erpCell let-row>
+          <erp-record-link [view]="row.id">{{ row.number }}</erp-record-link>
+          <span class="note">{{ versionName(row.revision) }}</span>
+        </ng-template>
+      </erp-column>
+      <erp-column id="rfq" header="RFQ" sortable>
+        <ng-template erpCell let-row>
+          <span class="figure">{{ row.rfqNumber }}</span>
+          @if (row.rfqTitle) {
+            <span class="note">{{ row.rfqTitle }}</span>
+          }
+        </ng-template>
+      </erp-column>
+      <!-- Not sortable: the server sorts by the numbers, the status and when it was made, and not by the customer or what is worked out. -->
+      <erp-column id="customer" header="Customer">
+        <ng-template erpCell let-row>{{ row.customerCode }} — {{ row.customerName }}</ng-template>
+      </erp-column>
+      <erp-column id="priced" header="Items priced" hideBelow="md" width="fit" align="end">
+        <ng-template erpCell let-row><span class="figure">{{ priced(row) }}</span></ng-template>
+      </erp-column>
+      <erp-column id="total" header="Selected total" width="fit" align="end">
+        <ng-template erpCell let-row>
+          @if (total(row); as words) {
+            <span class="figure">{{ words }}</span>
+          } @else {
+            <span class="note">Currency to be chosen</span>
+          }
+        </ng-template>
+      </erp-column>
+      <erp-column id="status" header="Status" sortable width="fit">
+        <ng-template erpCell let-row><erp-status-badge [tone]="status(row).tone" [label]="status(row).label" /></ng-template>
+      </erp-column>
+      <erp-column id="createdBy" header="Created by" hideBelow="xl">
+        <ng-template erpCell let-row>{{ row.createdByName }}</ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.number" (action)="act($event, row)" /></ng-template>
+      </erp-column>
+
+      <erp-add-button erpTableEmpty label="Add price comparison" [permission]="permissions.create" (action)="add()" />
+    </erp-data-table>
+
+    <erp-paginator
+      erpListFooter
+      label="Price comparisons"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  </erp-list-page>
+} @else {
+  <erp-list-page heading="Price comparisons" description="What the suppliers of an RFQ quote, side by side.">
+    <erp-empty-state icon="scale" heading="Choose a company first" description="Price comparisons belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  </erp-list-page>
+}

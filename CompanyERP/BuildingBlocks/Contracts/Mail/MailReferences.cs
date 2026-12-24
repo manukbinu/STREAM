@@ -3,13 +3,13 @@ using System.Text.RegularExpressions;
 
 namespace CompanyERP.Contracts.Mail;
 
-/// <summary>What a reference in a mail names: the enquiry or the supplier quotation it belongs to, and which version of it was asked (0 for the original).</summary>
+/// <summary>What a reference in a mail names: the enquiry, the supplier quotation or the proposal it belongs to, and which version of it was sent (0 for the original).</summary>
 public readonly record struct MailReference(long Id, int Revision);
 
 /// <summary>
-/// The short reference that ends the subject of every enquiry and revision (<c>[Ref 10482]</c>, <c>[Ref 10482-1]</c>), and how a reply is recognised by it, or by an RFQ number (docs/adr/0066). It is written
-/// and read in this one place: Administration writes it, Identity looks for it to know which mail to hand on, and Administration reads it again to know where the mail belongs. The mail service that sends
-/// gives no id back, so the reference is what ties a reply to what was asked, whatever address the reply comes from.
+/// The short reference that ends the subject of every enquiry, revision and proposal (<c>[Ref 10482]</c>, <c>[Ref 10482-1]</c>), and how a reply is recognised by it, by an RFQ number (docs/adr/0066) or by the
+/// number of a proposal (docs/adr/0071). It is written and read in this one place: Administration writes it, Identity looks for it to know which mail to hand on, and Administration reads it again to know
+/// where the mail belongs. The mail service that sends gives no id back, so the reference is what ties a reply to what was sent, whatever address the reply comes from.
 /// </summary>
 public static partial class MailReferences
 {
@@ -65,7 +65,12 @@ public static partial class MailReferences
     /// The company's own RFQ numbers in a text, each once, written the way the company writes them (<c>RFQ-26-00012</c>). A number is only found whole: <c>RFQ-26-000123</c> is another RFQ, not a longer way to
     /// write <c>RFQ-26-00012</c>. The dashes that writing programs put in place of a hyphen, and a space, are read as one.
     /// </summary>
-    public static IReadOnlyList<string> FindRfqNumbers(string? text)
+    public static IReadOnlyList<string> FindRfqNumbers(string? text) => FindNumbers(RfqNumber(), "RFQ", text);
+
+    /// <summary>The company's own proposal numbers in a text (<c>PRP-26-00007</c>), found as the RFQ numbers are. A customer knows its proposal by this number, and is never told the one of the RFQ.</summary>
+    public static IReadOnlyList<string> FindProposalNumbers(string? text) => FindNumbers(ProposalNumber(), "PRP", text);
+
+    private static List<string> FindNumbers(Regex pattern, string prefix, string? text)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -75,9 +80,9 @@ public static partial class MailReferences
         // Whoever writes a mail decides how much is in it, so nothing here takes longer than the text is long.
         var known = new HashSet<string>(StringComparer.Ordinal);
         var found = new List<string>();
-        foreach (Match match in RfqNumber().Matches(text))
+        foreach (Match match in pattern.Matches(text))
         {
-            var number = $"RFQ-{match.Groups["year"].Value}-{match.Groups["number"].Value}";
+            var number = $"{prefix}-{match.Groups["year"].Value}-{match.Groups["number"].Value}";
             if (known.Add(number))
             {
                 found.Add(number);
@@ -93,6 +98,9 @@ public static partial class MailReferences
 
     [GeneratedRegex(@"(?<![\p{L}\p{N}])RFQ[-\u2010-\u2015_ \u00A0](?<year>[0-9]{2})[-\u2010-\u2015_ \u00A0](?<number>[0-9]{5,9})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RfqNumber();
+
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])PRP[-\u2010-\u2015_ \u00A0](?<year>[0-9]{2})[-\u2010-\u2015_ \u00A0](?<number>[0-9]{5,9})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ProposalNumber();
 
     [GeneratedRegex(@"\s{2,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Spaces();

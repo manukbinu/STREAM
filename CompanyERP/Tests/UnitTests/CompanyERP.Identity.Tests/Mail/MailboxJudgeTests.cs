@@ -37,19 +37,24 @@ public sealed class MailboxJudgeTests
     [InlineData("Our quotation", "Your subject was: Enquiry [Ref 10482]")]
     [InlineData("Offer for RFQ-26-00012", "Hello")]
     [InlineData("Our quotation", "for your rfq 26-00012, as asked")]
-    public void A_mail_that_names_a_reference_or_an_RFQ_is_handed_on(string subject, string text) => Handed(Mail(subject, text)).Subject.ShouldBe(subject);
+    [InlineData("RE: Proposal PRP-26-00007 for your RFQ 6000158172", "Hello")]
+    [InlineData("Our order 4500012345", "for your proposal prp 26 00007")]
+    public void A_mail_that_names_a_reference_an_RFQ_or_a_proposal_is_handed_on(string subject, string text) => Handed(Mail(subject, text)).Subject.ShouldBe(subject);
 
     [Theory]
     [InlineData("Lunch on Friday?", "See you there")]
     [InlineData("Reset your password", "Open this link")]
     [InlineData("Invoice 26-00012", "Please pay")]
     [InlineData("RFQ-26-12", "Not a number the company writes")]
+    [InlineData("Your RFQ 6000158172", "The customer's own number is nothing the company gave")]
+    [InlineData("Proposal 26-00007", "Marriage")]
     public void Any_other_mail_stays_where_it_is(string subject, string text) => Judge(Mail(subject, text)).ShouldBeNull();
 
     [Fact]
     public void The_name_of_a_file_can_name_the_RFQ()
     {
         Judge(Mail("Offer", "See attached", files: File("Offer RFQ-26-00012.pdf"))).ShouldNotBeNull();
+        Judge(Mail("Order", "See attached", files: File("PRP-26-00007 signed.pdf"))).ShouldNotBeNull();
         Judge(Mail("Offer", "See attached", files: File("Offer.pdf"))).ShouldBeNull();
     }
 

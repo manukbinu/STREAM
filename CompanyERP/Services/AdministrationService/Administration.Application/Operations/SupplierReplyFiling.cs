@@ -32,15 +32,6 @@ internal enum ReplyOutcome
 /// </summary>
 internal sealed class SupplierReplyFiling(IAdministrationDb db, QuotationLoader loader, SupplierQuotationMaker maker, Notifier notifier, TimeProvider time)
 {
-    /// <summary>How far the time a mail was sent at may be from the time its copy says: the clocks are two.</summary>
-    private static readonly TimeSpan NearBy = TimeSpan.FromMinutes(15);
-
-    /// <summary>A mail cannot come back before it was sent; the clocks may be this far apart.</summary>
-    private static readonly TimeSpan ClocksApart = TimeSpan.FromMinutes(1);
-
-    /// <summary>How much of a supplier's name fits a notice beside what the notice says.</summary>
-    private const int MaxNameInTitle = 110;
-
     /// <summary>
     /// A mail of ours: one that was written from the mailbox itself, or by a colleague to the supplier. The copy of one the application sent is not another mail: it only tells the message id. One that a person
     /// wrote to the supplier is to be kept, and one that went to somebody else is not.
@@ -64,7 +55,7 @@ internal sealed class SupplierReplyFiling(IAdministrationDb db, QuotationLoader 
 
         // The application sends from the mailbox and from nowhere else.
         var twin = !message.IsOwn ? null : context.Mails
-            .Where(mail => mail.Direction == SupplierMailDirection.Sent && mail.MessageId is null && SameWords(mail.Subject, message.Subject) && (mail.At - message.At).Duration() <= NearBy)
+            .Where(mail => mail.Direction == SupplierMailDirection.Sent && mail.MessageId is null && SentMails.IsCopy(message, mail.Subject, mail.At))
             .MinBy(mail => (mail.At - message.At).Duration());
         if (twin is not null)
         {
@@ -73,7 +64,7 @@ internal sealed class SupplierReplyFiling(IAdministrationDb db, QuotationLoader 
             return ReplyOutcome.Kept;
         }
 
-        return match.WentToSupplier ? null : ReplyOutcome.Ignored;
+        return match.WentToThem ? null : ReplyOutcome.Ignored;
     }
 
     /// <summary>Puts a mail on its quotation: a reply, which makes the quotation if there is none; or one that was written by hand, which never does.</summary>
@@ -394,7 +385,7 @@ internal sealed class SupplierReplyFiling(IAdministrationDb db, QuotationLoader 
     /// </summary>
     private async Task<bool> IsAboutAsync(DateTimeOffset? sentAt, MailboxMessage notice, ReplyMatch match, CancellationToken cancellationToken)
     {
-        if (sentAt is not { } sent || notice.At < sent - ClocksApart)
+        if (sentAt is not { } sent || notice.At < sent - SentMails.ClocksApart)
         {
             return false;
         }
@@ -403,16 +394,8 @@ internal sealed class SupplierReplyFiling(IAdministrationDb db, QuotationLoader 
         return !match.IsAboutAnother || await db.AcrossBranches<Supplier>(includeDeleted: true).AnyAsync(supplier => supplier.Id == supplierId && supplier.ModifiedAt > sent, cancellationToken);
     }
 
-    /// <summary>The words of two subjects are the same, whatever stands between them: a long subject is broken into lines on its way.</summary>
-    private static bool SameWords(string one, string other)
-    {
-        static string Words(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var (first, second) = (Words(one), Words(other));
-        return string.Equals(first, second.Length > SupplierQuotationMail.MaxSubject ? second[..first.Length] : second, StringComparison.OrdinalIgnoreCase);
-    }
-
     private static string NameOf(SupplierQuotationRevision version) => version.Number == SupplierQuotationRevision.Original ? "the original" : SupplierQuotationRevision.NameOf(version.Number);
 
     /// <summary>The supplier's ID and name, short enough that the notice still says what it is about.</summary>
-    private static string? LabelOf(RfqSupplierDetail? supplier) => supplier?.Label is not { } label ? null : label.Length <= MaxNameInTitle ? label : $"{label[..(MaxNameInTitle - 3)].TrimEnd()}...";
+    private static string? LabelOf(RfqSupplierDetail? supplier) => supplier?.Label is { } label ? SentMails.InTitle(label) : null;
 }

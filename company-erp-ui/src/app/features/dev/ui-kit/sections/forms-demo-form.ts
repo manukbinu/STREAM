@@ -1,6 +1,7 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
+  Button,
   Checkbox,
   FormModal,
   FormSection,
@@ -38,6 +39,8 @@ export interface DemoFormData {
   readonly keep?: readonly string[];
   /** Fewer fields, for the small modal. */
   readonly compact?: boolean;
+  /** It has an action that completes it while it is open, after which there is nothing to save, and one that takes that back. */
+  readonly completes?: boolean;
   /** What the filled button says when it is not "Save". */
   readonly saveLabel?: string;
   /** What the opener is told: the demonstration says what happened. */
@@ -62,13 +65,14 @@ const STATUSES: readonly RadioOption<string>[] = [
  */
 @Component({
   selector: 'erp-kit-company-form',
-  imports: [ReactiveFormsModule, Checkbox, FormModal, FormSection, FormSpan, RadioGroup, SegmentedControl, TextInput, Textarea],
+  imports: [ReactiveFormsModule, Button, Checkbox, FormModal, FormSection, FormSpan, RadioGroup, SegmentedControl, TextInput, Textarea],
   templateUrl: './forms-demo-form.html',
 })
 export class KitCompanyForm {
   private readonly destroyRef = inject(DestroyRef);
   private readonly modal = injectModal<DemoFormData, CompanyValue>();
   protected readonly data = this.modal.data;
+  protected readonly completed = signal(false);
   private attempts = 0;
 
   protected readonly countries = COUNTRIES;

@@ -66,6 +66,36 @@ describe('DeletedRecordsApi', () => {
     expect(http.expectOne('/api/v1/operations/supplier-quotations/5/restore').request.method).toBe('POST');
   });
 
+  it("asks the price comparisons' own API for the deleted ones, for one of them, and to restore it", () => {
+    api.list(typeOf('price-comparisons'), { page: 1 }).subscribe();
+    api.get(typeOf('price-comparisons'), 5).subscribe();
+    api.restore(typeOf('price-comparisons'), 5).subscribe();
+
+    http.expectOne('/api/v1/operations/price-comparisons?page=1&status=deleted');
+    http.expectOne('/api/v1/operations/price-comparisons/5?includeDeleted=true');
+    expect(http.expectOne('/api/v1/operations/price-comparisons/5/restore').request.method).toBe('POST');
+  });
+
+  it("asks the cost sheets' own API for the deleted ones, for one of them, and to restore it", () => {
+    api.list(typeOf('cost-sheets'), { page: 1 }).subscribe();
+    api.get(typeOf('cost-sheets'), 9).subscribe();
+    api.restore(typeOf('cost-sheets'), 9).subscribe();
+
+    http.expectOne('/api/v1/operations/cost-sheets?page=1&status=deleted');
+    http.expectOne('/api/v1/operations/cost-sheets/9?includeDeleted=true');
+    expect(http.expectOne('/api/v1/operations/cost-sheets/9/restore').request.method).toBe('POST');
+  });
+
+  it("asks the proposals' own API for the deleted ones, for one of them, and to restore it", () => {
+    api.list(typeOf('proposals'), { page: 1 }).subscribe();
+    api.get(typeOf('proposals'), 9).subscribe();
+    api.restore(typeOf('proposals'), 9).subscribe();
+
+    http.expectOne('/api/v1/operations/proposals?page=1&status=deleted');
+    http.expectOne('/api/v1/operations/proposals/9?includeDeleted=true');
+    expect(http.expectOne('/api/v1/operations/proposals/9/restore').request.method).toBe('POST');
+  });
+
   it('asks the themes for their deleted ones where they are kept', () => {
     api.list(typeOf('themes'), { page: 1 }).subscribe();
     api.get(typeOf('themes'), 3).subscribe();

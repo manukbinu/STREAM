@@ -310,6 +310,11 @@ internal sealed class DeleteSupplierQuotationHandler(IAdministrationDb db) : IHa
             // Its versions, mails and files stay as they are and come back with it. The mails keep their message ids, so a deleted one is not made again from the same mails.
             if (!quotation.IsDeleted)
             {
+                if (await db.ComparisonUsingAsync(quotation.Id, cancellationToken) is { } comparison)
+                {
+                    return QuotationErrorsOf.UsedByComparison(quotation.Number, comparison);
+                }
+
                 db.SupplierQuotations.Remove(quotation);
                 await db.SaveChangesAsync(cancellationToken);
             }

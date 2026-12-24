@@ -121,6 +121,7 @@ test.describe('Financial management', () => {
     await openList(page, '/administration/financial-years', 'FY2032');
     await rowAction(page, rowWith(page, 'FY2032'), 'Delete');
     await confirm(page, 'Delete');
+    await expect(toast(page, /deleted/)).toBeVisible();
     await expect(rowWith(page, 'FY2032')).toHaveCount(0);
 
     await page.goto('/administration/financial-years?status=deleted&q=FY2032');

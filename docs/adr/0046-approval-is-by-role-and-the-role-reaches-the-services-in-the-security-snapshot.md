@@ -1,6 +1,6 @@
 # 0046. Approval is by role, and the person's roles reach the services in the security snapshot
 
-Status: Accepted (2026-12-12).
+Status: Accepted (2026-12-12). Followed by [`0070`](0070-a-cost-sheet-adds-charges-and-profit-to-the-selected-prices-and-is-approved-before-it-is-offered.md): a cost sheet is approved in the same way, by a role of its own that is chosen on the same page. The proposal that is made of it ([`0071`](0071-a-proposal-offers-the-approved-prices-to-the-customer-and-goes-through-revisions-until-it-is-finalised.md)) takes its prices unchanged and needs no approval, and every revision of it needs its cost sheet approved again.
 
 ## Decision
 

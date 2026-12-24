@@ -1,0 +1,46 @@
+// The first column stays where it is while the others scroll under it: wide enough to read an item in, and on a phone never more than what leaves room for a figure beside it. What opens the item is in it, so that
+// it is always at hand.
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--erp-space-1) var(--erp-space-2);
+  inline-size: min(calc(var(--erp-space-16) * 6), 42cqi);
+}
+
+.what {
+  display: grid;
+  flex: 1 1 calc(var(--erp-space-16) * 2);
+  gap: var(--erp-space-1);
+  min-inline-size: 0;
+}
+
+// It is taller than a line of words: its icon stands level with the first one.
+.open {
+  margin-block-start: calc(-1 * var(--erp-space-1));
+}
+
+.make {
+  display: grid;
+  gap: var(--erp-space-1);
+  min-inline-size: calc(var(--erp-space-16) * 2);
+}
+
+.figure {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.asked {
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.quiet {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.words {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

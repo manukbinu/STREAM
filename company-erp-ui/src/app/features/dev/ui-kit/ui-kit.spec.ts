@@ -264,6 +264,7 @@ describe('UiKitPage', () => {
         'A modal over a modal',
         'Ask a question',
         'Ask about a deletion',
+        'Ask about several things',
       ]);
     });
 

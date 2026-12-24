@@ -330,6 +330,24 @@ public static class PermissionCodes
                     public const string Print = Page + ".print";
                 }
             }
+
+            /// <summary>The kinds of charge a cost sheet can have (docs/adr/0070).</summary>
+            public static class ChargeTypes
+            {
+                public const string Menu = "operations.basic.charge-types";
+
+                public static class ChargeType
+                {
+                    public const string Page = "operations.basic.charge-types.charge-type";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
         }
 
         public static class Activity
@@ -380,6 +398,78 @@ public static class PermissionCodes
                     public const string Edit = Page + ".edit";
                     public const string Delete = Page + ".delete";
                     public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            /// <summary>
+            /// The suppliers' prices for an RFQ side by side, and which supplier is selected for each item (docs/adr/0069). It shows what suppliers ask for their items, so it has rights of its own; completing
+            /// one, and taking it back, is a change like any other.
+            /// </summary>
+            public static class PriceComparisons
+            {
+                public const string Menu = "operations.activity.price-comparisons";
+
+                public static class PriceComparison
+                {
+                    public const string Page = "operations.activity.price-comparisons.price-comparison";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            /// <summary>
+            /// What the customer is asked for the items of an RFQ: the selected suppliers' prices, the charges and the profit (docs/adr/0070). It shows the company's own profit, so it has rights of its own.
+            /// Submitting one, and taking it back, is a change like any other; approving and returning is for whoever holds the role the company chose, and can view it.
+            /// </summary>
+            public static class CostSheets
+            {
+                public const string Menu = "operations.activity.cost-sheets";
+
+                public static class CostSheet
+                {
+                    public const string Page = "operations.activity.cost-sheets.cost-sheet";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+                    public const string Export = Page + ".export";
+                    public const string Print = Page + ".print";
+                }
+            }
+
+            /// <summary>
+            /// What the customers are offered (docs/adr/0071). It shows final prices and no cost, charge, profit or supplier, so whoever talks to customers can hold it without the pages before. A new revision,
+            /// finalising, not accepting and reopening change the price comparison and the cost sheet too: the right to do that here is enough.
+            /// </summary>
+            public static class Proposals
+            {
+                public const string Menu = "operations.activity.proposals";
+
+                public static class Proposal
+                {
+                    public const string Page = "operations.activity.proposals.proposal";
+                    public const string View = Page + ".view";
+                    public const string Create = Page + ".create";
+                    public const string Edit = Page + ".edit";
+                    public const string Delete = Page + ".delete";
+                    public const string Restore = Page + ".restore";
+
+                    /// <summary>Sending it to the customer from the organization's mailbox, and saying that it was sent another way.</summary>
+                    public const string Send = Page + ".send";
+
+                    /// <summary>Saying how it ended: the customer accepted it, or did not.</summary>
+                    public const string Finalise = Page + ".finalise";
+
+                    /// <summary>Opening one again that had ended.</summary>
+                    public const string Reopen = Page + ".reopen";
                     public const string Export = Page + ".export";
                     public const string Print = Page + ".print";
                 }
@@ -577,10 +667,10 @@ public static class PermissionManifests
     public static PermissionManifest Hr { get; } = NotYetDefined("hr", "HR", "users");
 
     /// <summary>
-    /// Operations: Basic holds the customer, the supplier and the three lists their records pick from; Activity holds the RFQ (docs/adr/0044) and, as a right of its own and no page, the principal documents of
-    /// its bid (docs/adr/0059), and what suppliers quote for it (docs/adr/0067); Settings holds which of those
-    /// lists each branch keeps to itself (docs/adr/0041), the role that approves RFQs and the roles told when a supplier's quotation arrives (docs/adr/0046, 0066) and a page for each person's own mail
-    /// (docs/adr/0048, 0054). Report has no menus yet.
+    /// Operations: Basic holds the customer, the supplier and the lists their records and those of Activity pick from; Activity holds the RFQ (docs/adr/0044) and, as a right of its own and no page, the
+    /// principal documents of its bid (docs/adr/0059), what suppliers quote for it (docs/adr/0067), their prices side by side (docs/adr/0069) and what the customer is asked (docs/adr/0070); Settings holds which
+    /// of those lists each branch keeps to itself (docs/adr/0041), the roles that approve RFQs and cost sheets and those told when a supplier's quotation arrives (docs/adr/0046, 0066, 0070) and a page for each
+    /// person's own mail (docs/adr/0048, 0054). Report has no menus yet.
     /// </summary>
     public static PermissionManifest Operations { get; } = new(Node.Module("operations", "Operations",
         Node.Section("basic", "Basic",
@@ -597,13 +687,21 @@ public static class PermissionManifests
             Node.Menu("document-types", "Document Type",
                 Node.Page("document-type", "Document Type", PermissionActions.Records).Route("/operations/document-types")).Icon("file-text"),
             Node.Menu("rfq-types", "RFQ Type",
-                Node.Page("rfq-type", "RFQ Type", PermissionActions.Records).Route("/operations/rfq-types")).Icon("tags")).Icon("layers"),
+                Node.Page("rfq-type", "RFQ Type", PermissionActions.Records).Route("/operations/rfq-types")).Icon("tags"),
+            Node.Menu("charge-types", "Charge Type",
+                Node.Page("charge-type", "Charge Type", PermissionActions.Records).Route("/operations/charge-types")).Icon("tags")).Icon("layers"),
         Node.Section("activity", "Activity",
             Node.Menu("rfqs", "RFQ",
                 Node.Page("rfq", "RFQ", PermissionActions.Sendable).Route("/operations/rfqs"),
                 Node.Page("principal-documents", "Principal documents", PermissionActions.Settings)).Icon("file-question"),
             Node.Menu("supplier-quotations", "Supplier Quotation",
-                Node.Page("supplier-quotation", "Supplier Quotation", PermissionActions.Records).Route("/operations/supplier-quotations")).Icon("inbox")).Icon("clock"),
+                Node.Page("supplier-quotation", "Supplier Quotation", PermissionActions.Records).Route("/operations/supplier-quotations")).Icon("inbox"),
+            Node.Menu("price-comparisons", "Price Comparison",
+                Node.Page("price-comparison", "Price Comparison", PermissionActions.Records).Route("/operations/price-comparisons")).Icon("scale"),
+            Node.Menu("cost-sheets", "Cost Sheet",
+                Node.Page("cost-sheet", "Cost Sheet", PermissionActions.Records).Route("/operations/cost-sheets")).Icon("wallet"),
+            Node.Menu("proposals", "Proposal",
+                Node.Page("proposal", "Proposal", PermissionActions.Offers).Route("/operations/proposals")).Icon("file-text")).Icon("clock"),
         Node.Section("report", "Report").Icon("table"),
         Node.Section("settings", "Settings",
             Node.Menu("branch-settings", "Branch-wise Settings",

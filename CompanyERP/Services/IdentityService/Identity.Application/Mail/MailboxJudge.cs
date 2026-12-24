@@ -4,8 +4,8 @@ using CompanyERP.Identity.Application.Abstractions;
 namespace CompanyERP.Identity.Application.Mail;
 
 /// <summary>
-/// Decides what of the organization's mailbox is anybody else's business (docs/adr/0066). The mailbox also gets mail that has nothing to do with an RFQ: only a mail that may belong to one is handed on, and
-/// the others are not described, counted or logged anywhere. It also says what kind of mail it is, from what the mail says about itself.
+/// Decides what of the organization's mailbox is anybody else's business (docs/adr/0066). The mailbox also gets mail that has nothing to do with an RFQ: only a mail that may belong to one, or to the proposal
+/// its customer was sent (docs/adr/0071), is handed on, and the others are not described, counted or logged anywhere. It also says what kind of mail it is, from what the mail says about itself.
 /// </summary>
 public static class MailboxJudge
 {
@@ -47,7 +47,7 @@ public static class MailboxJudge
             return null;
         }
 
-        if (!NamesAnRfq(item) && (isOwn || !item.Attachments.Any(IsWorkbook)))
+        if (!NamesOurs(item) && (isOwn || !item.Attachments.Any(IsWorkbook)))
         {
             return null;
         }
@@ -71,11 +71,11 @@ public static class MailboxJudge
             item.Entry.IsJunk);
     }
 
-    /// <summary>It carries a reference the application gave, or a number of an RFQ: in its subject, in its text, or in the name of a file.</summary>
-    private static bool NamesAnRfq(MailboxItem item) =>
+    /// <summary>It carries a reference the application gave, or the number of an RFQ or of a proposal: in its subject, in its text, or in the name of a file.</summary>
+    private static bool NamesOurs(MailboxItem item) =>
         Names(item.Subject) || Names(item.Text) || item.Attachments.Any(file => Names(file.Name));
 
-    private static bool Names(string? text) => MailReferences.Find(text).Count > 0 || MailReferences.FindRfqNumbers(text).Count > 0;
+    private static bool Names(string? text) => MailReferences.Find(text).Count > 0 || MailReferences.FindRfqNumbers(text).Count > 0 || MailReferences.FindProposalNumbers(text).Count > 0;
 
     /// <summary>
     /// An Excel file may be our own sheet, filled in and sent back in a mail that says nothing else: only what is in the file can tell. Some mail programs mark every file as shown within the text, so that

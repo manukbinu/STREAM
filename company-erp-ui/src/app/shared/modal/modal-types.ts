@@ -46,6 +46,8 @@ export interface ModalConfig<TData = unknown> extends ModalHeader {
 export interface ConfirmOptions {
   readonly title: string;
   readonly message: string;
+  /** What the message is about, one thing to a line, when there can be several: the things to have read before saying yes. */
+  readonly points?: readonly string[];
   /** The answer that goes ahead. Default "Confirm". */
   readonly confirmLabel?: string;
   /** The answer that does not. Default "Cancel". */

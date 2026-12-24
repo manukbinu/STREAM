@@ -131,6 +131,7 @@ test.describe('Roles', () => {
 
     await rowAction(page, rowWith(page, code), 'Delete');
     await confirm(page, 'Delete');
+    await expect(toast(page, /deleted/)).toBeVisible();
     await expect(rowWith(page, code)).toHaveCount(0);
 
     // The role the platform relies on can be looked at and nothing else.
@@ -169,6 +170,7 @@ test.describe('Branches', () => {
 
     await rowAction(page, rowWith(page, `${code}-B1`), 'Delete');
     await confirm(page, 'Delete');
+    await expect(toast(page, /deleted/)).toBeVisible();
     await expect(rowWith(page, `${code}-B1`)).toHaveCount(0);
 
     await page.goto(`/administration/branches?status=deleted&q=${code}`);
@@ -214,6 +216,7 @@ test.describe('Users', () => {
 
     await rowAction(page, rowWith(page, username), 'Delete');
     await confirm(page, 'Delete');
+    await expect(toast(page, /deleted/)).toBeVisible();
     await expect(rowWith(page, username)).toHaveCount(0);
 
     await page.goto(`/administration/users?status=deleted&q=${username}`);

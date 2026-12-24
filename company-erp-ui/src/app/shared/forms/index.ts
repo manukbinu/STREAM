@@ -21,6 +21,7 @@ export { Checkbox } from './checkbox/checkbox';
 export { Switch } from './switch/switch';
 export { SegmentedControl, type SegmentedOption } from './segmented-control/segmented-control';
 export { RadioGroup, type RadioGroupVariant, type RadioOption } from './radio-group/radio-group';
+export { Radio } from './radio/radio';
 export { Textarea } from './textarea/textarea';
 export { ColorPicker, COLOR_PRESETS, type ColorPreset } from './color-picker';
 export { Slider } from './slider';

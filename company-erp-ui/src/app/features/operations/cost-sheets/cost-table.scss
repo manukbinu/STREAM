@@ -1,0 +1,53 @@
+// The first column stays where it is while the figures scroll under it: wide enough to read an item in, and on a phone never more than what leaves room for a figure beside it. What opens the item is
+// in it, so that it is always at hand.
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--erp-space-1) var(--erp-space-2);
+  inline-size: min(calc(var(--erp-space-16) * 5), 42cqi);
+}
+
+.what {
+  display: grid;
+  flex: 1 1 calc(var(--erp-space-16) * 2);
+  gap: var(--erp-space-1);
+  min-inline-size: 0;
+}
+
+// It is taller than a line of words: its icon stands level with the first one.
+.open {
+  margin-block-start: calc(-1 * var(--erp-space-1));
+}
+
+// Room for a name, and for the reason of a price that is not the lowest to be read in a few lines.
+.supplier {
+  display: grid;
+  gap: var(--erp-space-1);
+  min-inline-size: min(calc(var(--erp-space-16) * 3), calc(58cqi - 4 * var(--erp-data-table-cell-padding-x)));
+}
+
+.figure {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+// What the customer is asked.
+.asked {
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.quiet {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.under {
+  display: block;
+  white-space: nowrap;
+}
+
+.words {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

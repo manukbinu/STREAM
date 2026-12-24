@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators, type ValidatorFn } from '@angular/forms';
 import { ApiError, FileDownloads } from '@erp/core';
@@ -14,17 +14,22 @@ import {
   EmptyState,
   FormGrid,
   FormSpan,
+  ModalRef,
   NotificationService,
+  PERMISSION_CHECKER,
   Skeleton,
   StatusBadge,
   TextInput,
   Textarea,
+  UI_TEXT,
   applyServerErrors,
   focusFirstInvalid,
   provideLiveControls,
   provideValidationMessages,
 } from '@erp/ui';
 import { firstValueFrom, map, startWith } from 'rxjs';
+import { OPERATIONS_PERMISSIONS } from '../permissions';
+import { ComparisonOpener } from '../price-comparisons/comparison-opener';
 import { joinNames, sentence } from '../record-parts/supplier-name';
 import {
   askedLineIds,
@@ -56,7 +61,7 @@ export interface RfqIdentity {
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
 /** What the tab is doing for the person, while it does it: one thing at a time. */
-type Working = { readonly kind: 'save' } | { readonly kind: 'preview' | 'send'; readonly code: string } | { readonly kind: 'all' };
+type Working = { readonly kind: 'save' | 'all' | 'compare' } | { readonly kind: 'preview' | 'send'; readonly code: string };
 
 /** One line of the account of "Send to all that are ready": where each supplier stands. */
 export interface BulkRow {
@@ -152,7 +157,14 @@ export class RfqSuppliers {
   private readonly downloads = inject(FileDownloads);
   private readonly confirm = inject(ConfirmService);
   private readonly notifications = inject(NotificationService);
+  private readonly comparisons = inject(ComparisonOpener);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly uiText = inject(UI_TEXT);
+  /** The window the tab is in, which knows whether anything in it is unsaved. */
+  private readonly window = inject(ModalRef, { optional: true });
+  /** The person may see the prices side by side: the way there is beside the suppliers. */
+  protected readonly comparable = inject(PERMISSION_CHECKER).can(OPERATIONS_PERMISSIONS.priceComparison.view);
 
   /** The RFQ whose suppliers these are. */
   readonly rfq = input.required<RfqIdentity>();
@@ -259,6 +271,8 @@ export class RfqSuppliers {
         return `Sending the enquiry to ${this.nameOf(working.code)}…`;
       case 'all':
         return 'Sending the enquiries…';
+      case 'compare':
+        return 'Opening the price comparison…';
       default:
         return '';
     }
@@ -324,7 +338,7 @@ export class RfqSuppliers {
 
   protected workingOn(code: string): 'preview' | 'send' | null {
     const working = this.working();
-    return working !== null && working.kind !== 'save' && working.kind !== 'all' && working.code === code ? working.kind : null;
+    return working !== null && 'code' in working && working.code === code ? working.kind : null;
   }
 
   /** Enter in a line of text would save the window that holds this tab, which is not what it is for here. */
@@ -465,6 +479,50 @@ export class RfqSuppliers {
 
   protected clearBulk(): void {
     this.bulk.set([]);
+  }
+
+  /**
+   * Goes to the comparison of the prices the suppliers gave for this RFQ, which is a page of its own: the window goes with the page it is over. What is decided here is saved first, and what
+   * else is unsaved in the window is asked about.
+   */
+  protected async compare(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+
+    this.working.set({ kind: 'compare' });
+    this.clearFailure(PLAN);
+    try {
+      if (this.dirty() && this.canEdit() && !(await this.persist())) {
+        return;
+      }
+      if (!(await this.mayLeave())) {
+        return;
+      }
+
+      const why = await this.comparisons.open(this.rfq());
+      if (why !== null) {
+        this.failures.update((held) => ({ ...held, [PLAN]: { text: why } }));
+      }
+    } finally {
+      this.working.set(null);
+    }
+  }
+
+  /** Nothing in the window is unsaved, or the person lets it go. */
+  private async mayLeave(): Promise<boolean> {
+    // The window hears that this tab has nothing unsaved any more with the next rendering, and not before.
+    await new Promise<void>((resolve) => afterNextRender(() => resolve(), { injector: this.injector }));
+    return (
+      !(this.window?.dirty() ?? false) ||
+      this.confirm.ask({
+        title: this.uiText.discardTitle,
+        message: 'You have changes to this RFQ that are not saved. If you go to the prices now, they are lost.',
+        confirmLabel: this.uiText.discard,
+        cancelLabel: this.uiText.keepEditing,
+        tone: 'danger',
+      })
+    );
   }
 
   // --- what saving and sending are made of -----------------------------------------------------------------------------------------------

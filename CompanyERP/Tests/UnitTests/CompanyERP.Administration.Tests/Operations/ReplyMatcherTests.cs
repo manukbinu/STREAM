@@ -4,7 +4,7 @@ using CompanyERP.Contracts.Mail;
 
 namespace CompanyERP.Administration.Tests.Operations;
 
-/// <summary>Where a mail of the organization's mailbox belongs (docs/adr/0066): exactly one supplier's version, a person's to choose, or nowhere. Never a guess.</summary>
+/// <summary>Where a mail of the organization's mailbox belongs (docs/adr/0066, 0071): exactly one supplier's version, the customer's proposal, a person's to choose, or nowhere. Never a guess.</summary>
 public sealed class ReplyMatcherTests
 {
     private const string Mailbox = "buying@company.test";
@@ -21,6 +21,12 @@ public sealed class ReplyMatcherTests
     private static readonly ReplyTarget[] Targets = [new(501, 12, 1), new(502, 12, 2), new(503, 15, 1), new(601, 12, 1)];
     private static readonly ReplyFacts One = new([Twelve, Fifteen], Targets);
     private static readonly ReplyFacts Two = new([Twelve, Fifteen, OtherTwelve], [.. Targets, new(701, 99, 3)]);
+
+    // The same two RFQs once the customer is offered something for them: proposal 801 for RFQ 12 has been sent, and 802 for RFQ 15 is still being prepared.
+    private static readonly ReplyCustomer Gulf = new(["buyer@gulf.test", "office@gulf.test"], ["agent@broker.test"]);
+    private static readonly ReplyRfq Offered = Twelve with { Customer = Gulf, Proposal = new(801, "PRP-26-00007", WasSent: true) };
+    private static readonly ReplyRfq Preparing = Fifteen with { Customer = Gulf, Proposal = new(802, "PRP-26-00008", WasSent: false) };
+    private static readonly ReplyFacts Proposed = new([Offered, Preparing], [.. Targets, new(801, 12, null), new(802, 15, null)]);
 
     private static MailboxMessage Mail(
         string subject,
@@ -45,6 +51,12 @@ public sealed class ReplyMatcherTests
     {
         match.Place.ShouldBe(ReplyPlace.Quotation);
         (match.Rfq, match.Supplier, match.Version).ShouldBe((rfq, supplier, version));
+    }
+
+    private static void ShouldBeProposal(ReplyMatch match, ReplyRfq rfq, int? version)
+    {
+        match.Place.ShouldBe(ReplyPlace.Proposal);
+        (match.Rfq, match.Supplier, match.Version).ShouldBe((rfq, null, version));
     }
 
     private static void ShouldBeUnclear(ReplyMatch match, params ReplyRfq[] between)
@@ -227,7 +239,7 @@ public sealed class ReplyMatcherTests
                 var match = Match(Mail(subject, from: "someone@company.test", to: to, files: [File("Drawing.pdf")]));
 
                 (match.Place, match.Rfq, match.Supplier).ShouldBe((ReplyPlace.Quotation, Twelve, A));
-                (match.IsOurs, match.WentToSupplier).ShouldBe((true, true));
+                (match.IsOurs, match.WentToThem).ShouldBe((true, true));
             }
         }
 
@@ -322,17 +334,17 @@ public sealed class ReplyMatcherTests
     {
         var byReference = Match(Mail("RE: RFQ-26-00012 [Ref 501-1]", own: true, to: ["ann@a.test", "someone@company.test"]));
         ShouldBe(byReference, Twelve, A, 1);
-        byReference.WentToSupplier.ShouldBeTrue();
+        byReference.WentToThem.ShouldBeTrue();
 
         var byNumber = Match(Mail("RFQ-26-00012: please quote again", own: true, to: ["agent@elsewhere.test"]));
         ShouldBe(byNumber, Twelve, B, null);
-        byNumber.WentToSupplier.ShouldBeTrue();
+        byNumber.WentToThem.ShouldBeTrue();
     }
 
     [Fact]
     public void What_colleagues_write_to_each_other_about_it_is_theirs()
     {
-        Match(Mail("FW: RFQ-26-00012 [Ref 501]", own: true, to: ["someone@company.test"])).WentToSupplier.ShouldBeFalse();
+        Match(Mail("FW: RFQ-26-00012 [Ref 501]", own: true, to: ["someone@company.test"])).WentToThem.ShouldBeFalse();
         Match(Mail("RFQ-26-00012: what do you think?", own: true, to: ["someone@company.test"])).ShouldBe(ReplyMatch.Nowhere);
     }
 
@@ -347,17 +359,173 @@ public sealed class ReplyMatcherTests
         Match(Mail("RFQ-26-00012: please quote", own: true, to: ["new@nobody.test"]), Two).ShouldBe(ReplyMatch.Nowhere);
     }
 
+    // --- the customer, and its proposal ---
+
+    [Fact]
+    public void A_reference_names_the_proposal_and_the_version_whatever_address_it_comes_from()
+    {
+        ShouldBeProposal(Match(Mail("RE: Proposal PRP-26-00007 for your RFQ 6000158172 [Ref 801]"), Proposed), Offered, 0);
+        ShouldBeProposal(Match(Mail("RE: Revision 1 of proposal PRP-26-00007 [Ref 801-1]", from: "buyer@gulf.test"), Proposed), Offered, 1);
+        ShouldBeProposal(Match(Mail("RE: something else [Ref 801-1]"), Proposed), Offered, 1);
+        ShouldBeProposal(Match(Mail("Our order", "Subject: Revision 2 of proposal PRP-26-00007 [Ref 801-2]\n...\nSubject: Proposal PRP-26-00007 [Ref 801]"), Proposed), Offered, 2);
+    }
+
+    [Fact]
+    public void A_reference_counts_only_with_the_proposal_number_it_went_out_with()
+    {
+        // Two installations read the same mailbox, and both have given somebody the reference 801.
+        Match(Mail("RE: Proposal PRP-26-00099 [Ref 801]"), Proposed).ShouldBe(ReplyMatch.Nowhere);
+
+        // A number in the subject that was typed anew says more than the reference of an older mail.
+        ShouldBeUnclear(Match(Mail("PRP-26-00008 [Ref 801]", from: "buyer@gulf.test"), Proposed), Preparing);
+        ShouldBeProposal(Match(Mail("Proposal PRP-26-00007 [Ref 501]", from: "buyer@gulf.test"), Proposed), Offered, null);
+        ShouldBe(Match(Mail("Our offer RFQ-26-00015 [Ref 801]", from: "sales@a.test"), Proposed), Preparing, A, null);
+    }
+
+    [Fact]
+    public void What_was_never_sent_cannot_be_answered()
+    {
+        Match(Mail("RE: [Ref 802]"), Proposed).ShouldBe(ReplyMatch.Nowhere);
+        ShouldBeUnclear(Match(Mail("RE: PRP-26-00008 [Ref 802]", from: "buyer@gulf.test"), Proposed), Preparing);
+        ShouldBeUnclear(Match(Mail("About PRP-26-00008", from: "new@nobody.test"), Proposed), Preparing);
+    }
+
+    [Theory]
+    [InlineData("Your proposal PRP-26-00007", "", "buyer@gulf.test")]
+    [InlineData("Our order 4500012345", "for your offer prp 26 00007", "OFFICE@gulf.test")]
+    [InlineData("Our order 4500012345", "for your offer PRP-26-00007", "agent@broker.test")] // It has written about this proposal before.
+    [InlineData("RFQ-26-00012", "Somebody told us your own number.", "buyer@gulf.test")]
+    public void The_customer_is_known_by_its_address_with_the_number_of_the_proposal_or_of_the_RFQ(string subject, string text, string from) =>
+        ShouldBeProposal(Match(Mail(subject, text, from), Proposed), Offered, null);
+
+    [Fact]
+    public void The_name_of_a_file_does_for_a_proposal_too() =>
+        ShouldBeProposal(Match(Mail("Signed", from: "buyer@gulf.test", files: [File("PRP-26-00007 signed.pdf")]), Proposed), Offered, null);
+
+    [Fact]
+    public void What_the_customer_writes_is_never_a_quotation_of_a_supplier_nobody_knows()
+    {
+        // Nothing has been sent to the customer yet: somebody has to look, and nothing is filed.
+        ShouldBeUnclear(Match(Mail("Question about RFQ-26-00015", from: "buyer@gulf.test"), Proposed), Preparing);
+        ShouldBeUnclear(Match(Mail("Question about RFQ-26-00012", from: "buyer@gulf.test"), One with { Rfqs = [Twelve with { Customer = Gulf }] }), Twelve with { Customer = Gulf });
+
+        // Of two RFQs of that customer, it cannot be said which.
+        ShouldBeUnclear(Match(Mail("Question about RFQ-26-00012 and RFQ-26-00015", from: "buyer@gulf.test"), Proposed), Offered, Preparing);
+    }
+
+    [Fact]
+    public void A_supplier_s_mail_for_the_same_RFQ_is_a_quotation_as_before()
+    {
+        ShouldBe(Match(Mail("RE: Request for quotation RFQ-26-00012 [Ref 501-1]"), Proposed), Offered, A, 1);
+        ShouldBe(Match(Mail("Offer for RFQ-26-00012", from: "info@b.test"), Proposed), Offered, B, null);
+        ShouldBe(Match(Mail("Offer"), Proposed, Sheet("RFQ-26-00012", "SUP-B", 1)), Offered, B, 1);
+
+        // The number of the RFQ was told to suppliers only, so whoever names it is one: a person chooses which.
+        ShouldBe(Match(Mail("Offer for RFQ-26-00012", from: "new@nobody.test"), Proposed), Offered, null, null);
+    }
+
+    [Fact]
+    public void The_number_of_a_proposal_was_told_to_its_customer_only()
+    {
+        ShouldBeProposal(Match(Mail("Your proposal PRP-26-00007", from: "new@nobody.test"), Proposed), Offered, null);
+
+        // Whoever names both numbers has them from the company itself, and may be either.
+        ShouldBeUnclear(Match(Mail("PRP-26-00007 for RFQ-26-00012", from: "new@nobody.test"), Proposed), Offered);
+
+        // The numbers of this installation do not name what another one sent.
+        Match(Mail("Your proposal PRP-26-00007 [Ref 9999]", from: "new@nobody.test"), Proposed).ShouldBe(ReplyMatch.Nowhere);
+        Match(Mail("Your proposal PRP-26-00099", from: "buyer@gulf.test"), Proposed).ShouldBe(ReplyMatch.Nowhere);
+    }
+
+    [Fact]
+    public void An_address_that_a_supplier_and_the_customer_are_both_known_by_says_nothing()
+    {
+        var shared = Offered with { Suppliers = [A with { Addresses = ["sales@a.test", "buyer@gulf.test"] }, B] };
+        var facts = Proposed with { Rfqs = [shared, Preparing] };
+
+        ShouldBeUnclear(Match(Mail("RFQ-26-00012", from: "buyer@gulf.test"), facts), shared);
+
+        // The reference does.
+        ShouldBe(Match(Mail("RFQ-26-00012 [Ref 501]", from: "buyer@gulf.test"), facts), shared, facts.Rfqs[0].Suppliers[0], 0);
+        ShouldBeProposal(Match(Mail("PRP-26-00007 [Ref 801]", from: "buyer@gulf.test"), facts), shared, 0);
+    }
+
+    [Fact]
+    public void References_to_a_quotation_and_to_a_proposal_in_one_mail_name_neither()
+    {
+        Match(Mail("[Ref 501] [Ref 801]"), Proposed).ShouldBe(ReplyMatch.Nowhere);
+        ShouldBeProposal(Match(Mail("Question", "PRP-26-00007 [Ref 801] and [Ref 501]", "buyer@gulf.test"), Proposed), Offered, null);
+    }
+
+    [Fact]
+    public void A_colleague_writes_to_the_customer_for_us_and_hands_in_what_they_were_answered()
+    {
+        var ours = Match(Mail("RE: Proposal PRP-26-00007 [Ref 801]", from: "someone@company.test", to: ["buyer@gulf.test", Mailbox]), Proposed);
+        ShouldBeProposal(ours, Offered, 0);
+        (ours.IsOurs, ours.WentToThem).ShouldBe((true, true));
+
+        var reminder = Match(Mail("PRP-26-00007: a reminder", from: "someone@company.test", to: ["office@gulf.test"]), Proposed);
+        ShouldBeProposal(reminder, Offered, null);
+        reminder.IsOurs.ShouldBeTrue();
+
+        var handedIn = Match(Mail("FW: Proposal PRP-26-00007 [Ref 801-1]", from: "someone@company.test"), Proposed);
+        ShouldBeProposal(handedIn, Offered, 1);
+        handedIn.IsOurs.ShouldBeFalse();
+
+        // What colleagues say to each other about it is theirs, and a number alone does not hand anything in.
+        Match(Mail("FW: Proposal PRP-26-00007 [Ref 801]", from: "someone@company.test", to: ["boss@company.test", Mailbox]), Proposed).ShouldBe(ReplyMatch.Nowhere);
+        Match(Mail("Question about PRP-26-00007", from: "someone@company.test"), Proposed).ShouldBe(ReplyMatch.Nowhere);
+    }
+
+    [Fact]
+    public void What_was_written_to_the_customer_from_the_mailbox_belongs_to_the_proposal_once_it_was_sent()
+    {
+        var copy = Match(Mail("Proposal PRP-26-00007 [Ref 801-1]", own: true, to: ["buyer@gulf.test"]), Proposed);
+        ShouldBeProposal(copy, Offered, 1);
+        (copy.IsOurs, copy.WentToThem).ShouldBe((true, true));
+
+        ShouldBeProposal(Match(Mail("PRP-26-00007: have you decided?", own: true, to: ["agent@broker.test"]), Proposed), Offered, null);
+        Match(Mail("RFQ-26-00015: a question", own: true, to: ["buyer@gulf.test"]), Proposed).ShouldBe(ReplyMatch.Nowhere);
+        Match(Mail("PRP-26-00007: what do you think?", own: true, to: ["someone@company.test"]), Proposed).ShouldBe(ReplyMatch.Nowhere);
+
+        // One mail by hand to the customer and to a supplier is put with neither.
+        Match(Mail("RFQ-26-00012", own: true, to: ["buyer@gulf.test", "sales@a.test"]), Proposed).ShouldBe(ReplyMatch.Nowhere);
+    }
+
+    [Fact]
+    public void An_out_of_office_reply_of_the_customer_says_nothing_and_an_order_its_system_sends_does()
+    {
+        Match(Mail("Automatic reply: PRP-26-00007 [Ref 801]", automatic: true, from: "buyer@gulf.test"), Proposed).ShouldBe(ReplyMatch.Nowhere);
+        ShouldBeProposal(Match(Mail("Purchase order for PRP-26-00007 [Ref 801]", automatic: true, files: [File("4500012345.pdf")]), Proposed), Offered, 0);
+    }
+
+    [Theory]
+    [InlineData("Your message to buyer@gulf.test couldn't be delivered.", false)]
+    [InlineData("Your message to k.saeed@gulf.test couldn't be delivered.", false)] // The customer's own people.
+    [InlineData("The message could not be delivered.", false)]
+    [InlineData("Your message to boss@elsewhere.test couldn't be delivered.", true)]
+    public void A_proposal_that_came_back_is_known_by_its_reference(string text, bool aboutAnother)
+    {
+        var match = Match(Mail("Undeliverable: Proposal PRP-26-00007 [Ref 801-1]", text, "postmaster@mail.test", failure: true), Proposed);
+
+        ShouldBeProposal(match, Offered, 1);
+        match.IsAboutAnother.ShouldBe(aboutAnother);
+
+        Match(Mail("Undeliverable: Proposal PRP-26-00007", text, "postmaster@mail.test", failure: true), Proposed).ShouldBe(ReplyMatch.Nowhere);
+    }
+
     // --- what is looked up ---
 
     [Fact]
     public void Everything_a_mail_names_is_looked_up_once()
     {
         var clues = ReplyClues.Of(
-            Mail("RFQ-26-00012 [Ref 501]", "RFQ-26-00015 [Ref 501] [Ref 503-1]", files: [File("RFQ-26-00012 [Ref 502].pdf")]),
+            Mail("RFQ-26-00012 [Ref 501]", "RFQ-26-00015 [Ref 501] [Ref 503-1], PRP-26-00007 and prp-26-00008", files: [File("RFQ-26-00012 [Ref 502].pdf"), File("PRP-26-00007.pdf")]),
             Mailbox,
             [Sheet("rfq-26-00016 ", "SUP-A")]);
 
         clues.References().ShouldBe([501, 502, 503]);
         clues.Numbers().ShouldBe(["RFQ-26-00012", "RFQ-26-00016", "RFQ-26-00015"]);
+        clues.Proposals().ShouldBe(["PRP-26-00007", "PRP-26-00008"]);
     }
 }

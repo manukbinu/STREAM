@@ -14,6 +14,9 @@ namespace CompanyERP.Services.IntegrationTests.Support;
 
 internal sealed record QuotationSupplier(long Id, string Code, string Name, string Mail);
 
+/// <summary>What a customer's RFQ says that no supplier is asked: who buys, where it is delivered to, and the customer's own numbers of its lines and materials.</summary>
+internal sealed record CustomerSide(string BuyerName, string BuyerMail, string Place);
+
 /// <summary>
 /// A company as the tests of suppliers' quotations need one: two branches, a customer, three items and two suppliers. The first item is supplied by both suppliers, the second by the first only and the
 /// third by the second only, so what each is asked is not the same and neither is asked everything.
@@ -177,7 +180,7 @@ internal static class QuotationKit
     // ---- RFQs ------------------------------------------------------------------------------------------------------------------------------
 
     /// <summary>An RFQ of three lines: ten of the item both supply, four of the first supplier's and two of the second's.</summary>
-    public static async Task<JsonElement> DraftRfqAsync(QuotationWorld world, string? title = null, string? specification = null, long? branch = null)
+    public static async Task<JsonElement> DraftRfqAsync(QuotationWorld world, string? title = null, string? specification = null, long? branch = null, CustomerSide? side = null)
     {
         using var response = await world.Creator.PostAsync(
             Rfqs,
@@ -188,22 +191,27 @@ internal static class QuotationKit
                 title = title ?? "Transformers",
                 currency = "USD",
                 incoterm = "DDU",
+                incotermPlace = side?.Place,
+                buyerName = side?.BuyerName,
+                buyerEmail = side?.BuyerMail,
                 lines = new object[]
                 {
-                    new { description = "BREATHER, OLTC", quantity = 10, itemId = world.ItemOfBoth, unitId = world.Unit, specification, requiredDate = "2027-03-01" },
-                    new { description = "VALVE, RELIEF, 36", quantity = 4, itemId = world.ItemOfOne, unitId = world.Unit },
-                    new { description = "GASKET, FLANGE", quantity = 2, itemId = world.ItemOfTwo, unitId = world.Unit },
+                    new { description = "BREATHER, OLTC", quantity = 10, itemId = world.ItemOfBoth, unitId = world.Unit, specification, requiredDate = "2027-03-01", customerLineReference = Own("00010"), customerMaterialNumber = Own("7000451") },
+                    new { description = "VALVE, RELIEF, 36", quantity = 4, itemId = world.ItemOfOne, unitId = world.Unit, customerLineReference = Own("00020"), customerMaterialNumber = Own("7000452") },
+                    new { description = "GASKET, FLANGE", quantity = 2, itemId = world.ItemOfTwo, unitId = world.Unit, customerLineReference = Own("00030"), customerMaterialNumber = Own("7000453") },
                 },
             },
             world.Company,
             branch ?? world.Branch);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
         return await response.ReadJsonAsync();
+
+        string? Own(string number) => side is null ? null : number;
     }
 
-    public static async Task<JsonElement> ApprovedRfqAsync(QuotationWorld world, string? title = null, string? specification = null, long? branch = null)
+    public static async Task<JsonElement> ApprovedRfqAsync(QuotationWorld world, string? title = null, string? specification = null, long? branch = null, CustomerSide? side = null)
     {
-        var rfq = await DraftRfqAsync(world, title, specification, branch);
+        var rfq = await DraftRfqAsync(world, title, specification, branch, side);
         var works = branch ?? world.Branch;
         world.Approver.AddBranch(world.Company, works);
         using var submitted = await world.Creator.PostAsync($"{At(Rfqs, rfq.Id())}/submit", new { version = rfq.Version() }, world.Company, works);

@@ -1,0 +1,87 @@
+<erp-data-table label="Items" cellsFrom="top" [rows]="figures().items" [rowKey]="rowKey" [rowTone]="tone" [footerRows]="sums()" emptyTitle="No items" emptyDescription="The price comparison leaves out every item.">
+  <erp-column id="item" header="Item" primary sticky>
+    <ng-template erpCell let-row>
+      <div class="item">
+        <div class="what">
+          <span>{{ row.number }}. {{ row.description }}</span>
+          @if (identity(row); as words) {
+            <span class="quiet">{{ words }}</span>
+          }
+          @if (row.specification; as specification) {
+            <erp-disclosure label="Specification" plain><span class="quiet words">{{ specification }}</span></erp-disclosure>
+          }
+        </div>
+        @if (editable()) {
+          <erp-icon-button class="open" size="sm" icon="pencil" [label]="'Set the charges and profit of item ' + row.number" (action)="itemOpened.emit(row)" />
+        } @else if (hasOwn(row)) {
+          <erp-icon-button class="open" size="sm" icon="eye" [label]="'See the charges and profit of item ' + row.number" (action)="itemOpened.emit(row)" />
+        }
+      </div>
+    </ng-template>
+    <ng-template erpFooterCell let-row>{{ row.label }}</ng-template>
+  </erp-column>
+
+  <erp-column id="supplier" header="Supplier">
+    <ng-template erpCell let-row>
+      <div class="supplier">
+        @if (row.supplierCode !== null) {
+          <span>{{ supplier(row) }}</span>
+          @if (row.deliveryDays !== null) {
+            <span class="quiet">{{ delivery(row.deliveryDays) }}</span>
+          }
+          @if (row.notLowest) {
+            <span><erp-status-badge tone="warning" label="Not the lowest price" /></span>
+          }
+          @if (row.reason; as reason) {
+            <span class="quiet words">{{ reason }}</span>
+          }
+        } @else if (row.outcome === 'not_quoted') {
+          <span>Not quoted</span>
+        } @else {
+          <span><erp-status-badge tone="warning" label="To be decided" /></span>
+        }
+      </div>
+    </ng-template>
+  </erp-column>
+
+  <erp-column id="quantity" header="Quantity" align="end" width="fit">
+    <ng-template erpCell let-row><span class="figure">{{ quantity(row) }}</span></ng-template>
+  </erp-column>
+  <erp-column id="unitCost" header="Unit cost" align="end" width="fit">
+    <ng-template erpCell let-row><span class="figure">{{ unitCost(row) }}</span></ng-template>
+  </erp-column>
+  <erp-column id="cost" header="Cost" align="end" width="fit">
+    <ng-template erpCell let-row><span class="figure">{{ amount(row.cost) }}</span></ng-template>
+    <ng-template erpFooterCell let-row><span class="figure">{{ row.cost }}</span></ng-template>
+  </erp-column>
+  <erp-column id="charges" header="Charges" align="end" width="fit">
+    <ng-template erpCell let-row>
+      <span class="figure">{{ amount(row.charges) }}</span>
+      @if (row.ownChargesTotal !== null && row.ownCharges.length > 0) {
+        <span class="quiet under">{{ amount(row.ownChargesTotal) }} its own</span>
+      }
+    </ng-template>
+    <ng-template erpFooterCell let-row><span class="figure">{{ row.charges }}</span></ng-template>
+  </erp-column>
+  <erp-column id="profit" header="Profit" align="end" width="fit">
+    <ng-template erpCell let-row>
+      <span class="figure">{{ amount(row.profit) }}</span>
+      @if (row.profitPercent !== null) {
+        <span class="quiet under">{{ percent(row.profitPercent) }}{{ row.ownProfitPercent === null ? '' : ', its own' }}</span>
+      }
+    </ng-template>
+    <ng-template erpFooterCell let-row><span class="figure">{{ row.profit }}</span></ng-template>
+  </erp-column>
+  @if (hasPrevious()) {
+    <erp-column id="previousUnitPrice" header="Previous" align="end" width="fit">
+      <ng-template erpCell let-row><span class="figure">{{ unitPrice(row.previousUnitPrice) }}</span></ng-template>
+    </erp-column>
+  }
+  <erp-column id="unitPrice" header="Unit price" align="end" width="fit">
+    <ng-template erpCell let-row><span class="figure asked">{{ unitPrice(row.unitPrice) }}</span></ng-template>
+  </erp-column>
+  <erp-column id="amount" header="Amount" align="end" width="fit">
+    <ng-template erpCell let-row><span class="figure asked">{{ amount(row.amount) }}</span></ng-template>
+    <ng-template erpFooterCell let-row><span class="figure">{{ row.total }}</span></ng-template>
+  </erp-column>
+</erp-data-table>

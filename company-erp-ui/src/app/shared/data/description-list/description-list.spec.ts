@@ -173,6 +173,10 @@ describe('DescriptionList', () => {
       fixture.detectChanges();
       expect(columns()).toBe('2');
 
+      host.columns.set('fit');
+      fixture.detectChanges();
+      expect(columns()).toBe('fit');
+
       host.columns.set('1');
       fixture.detectChanges();
       expect(columns()).toBe('1');

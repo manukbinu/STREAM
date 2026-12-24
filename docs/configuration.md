@@ -88,13 +88,14 @@ with a message naming the setting, rather than failing on the first request.
 
 ## Exchange rates (Administration)
 
-The countries screen shows what one unit of each country's currency is worth in AED. The Administration service reads the rates from a public
+The countries screen shows what one unit of each country's currency is worth in AED, and a price comparison converts suppliers' prices, and a cost sheet its charges, with the same rates
+([`adr/0069`](adr/0069-a-price-comparison-selects-a-supplier-for-each-item-and-keeps-the-prices-it-was-completed-with.md), [`adr/0070`](adr/0070-a-cost-sheet-adds-charges-and-profit-to-the-selected-prices-and-is-approved-before-it-is-offered.md)). The Administration service reads the rates from a public
 address, keeps them in memory for six hours and, if it cannot reach it, shows the last ones it had (or nothing after a restart). The request
 carries no data of the installation. The server needs outbound HTTPS to that host.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ExchangeRates:Url` | `https://open.er-api.com/v6/latest/AED` | The source (ExchangeRate-API's open endpoint, updated daily; its terms ask that it be named, which the Countries screen does). Empty switches the rates off. |
+| `ExchangeRates:Url` | `https://open.er-api.com/v6/latest/AED` | The source (ExchangeRate-API's open endpoint, updated daily; its terms ask that it be named, which the Countries screen, the price comparison and the cost sheet do). Empty switches the rates off: a price comparison and a cost sheet then ask a person to type each rate. |
 
 ## Authentication and authorization settings (Stage 3)
 
@@ -174,7 +175,7 @@ Enquiries and revisions go out from the sender address of **Administration → S
 
 | Key | Default | Meaning |
 |---|---|---|
-| `SupplierReplies:Enabled` | `true` | Whether this installation reads the mailbox. **Set it to `false` on every installation but one**: a copy of a production database holds the same mail settings, would read the same mailbox, and may have an RFQ of the same number. The settings page then says that another installation reads it |
+| `SupplierReplies:Enabled` | `true` | Whether this installation reads the mailbox. What customers answer to proposals is read with it too ([`adr/0071`](adr/0071-a-proposal-offers-the-approved-prices-to-the-customer-and-goes-through-revisions-until-it-is-finalised.md)). **Set it to `false` on every installation but one**: a copy of a production database holds the same mail settings, would read the same mailbox, and may have an RFQ of the same number. The settings page then says that another installation reads it |
 | `SupplierReplies:PollSeconds` | `120` | How often it is read (10 seconds to a day). "Check now" on the settings page reads at once |
 
 What to set up in Microsoft 365, once, by an administrator of the tenant:

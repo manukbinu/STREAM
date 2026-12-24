@@ -1,0 +1,60 @@
+// The first column stays where it is while the suppliers scroll under it: wide enough to read an item in, and on a phone never more than what leaves room for a supplier beside it.
+.item {
+  display: grid;
+  gap: var(--erp-space-1);
+  inline-size: min(calc(var(--erp-space-16) * 5), 42cqi);
+  // The first line stands level with the prices, which are as tall as something to press.
+  padding-block-start: var(--erp-space-1);
+}
+
+.quantity {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-1);
+}
+
+// As wide as its words, whatever else wants the room.
+.none {
+  display: grid;
+  gap: var(--erp-space-1);
+  inline-size: max-content;
+}
+
+// Wide enough to write a reason in, and on a phone no wider than what the first column leaves, so that all of it can be seen.
+.selected {
+  display: grid;
+  gap: var(--erp-space-1);
+  min-inline-size: min(calc(var(--erp-space-16) * 3), calc(58cqi - 4 * var(--erp-data-table-cell-padding-x)));
+}
+
+// What is selected stands level with the prices, too.
+.answer {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--erp-control-height-sm);
+}
+
+.figure {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount {
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+.quiet {
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// The field for the reason is apart from the supplier it is about.
+.selected erp-textarea {
+  margin-block-start: var(--erp-space-1);
+}
+
+.specification,
+.reason {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

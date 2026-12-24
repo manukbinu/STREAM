@@ -274,6 +274,12 @@ public sealed class SupplierQuotation : BranchEntity, IHasAuditLabel
         Raise(ActivityNames.Update, description, oldValues, newValues);
     }
 
+    /// <summary>
+    /// A price comparison was completed with its prices (docs/adr/0069). Nothing in it changes; only its version moves, so that somebody who changes or deletes it at the same moment does so before the comparison
+    /// is completed or after it, never in between.
+    /// </summary>
+    public void RecordCompared() => Changes++;
+
     /// <summary>Says in the log what changed among the rows that belong to it, and moves its version.</summary>
     public void RecordRelatedChange(string description, object? oldValues = null, object? newValues = null)
     {

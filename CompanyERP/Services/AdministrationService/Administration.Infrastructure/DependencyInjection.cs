@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IMailboxGateway, IdentityMailboxGateway>();
         services.AddSingleton<IEnquirySheetWriter, EnquirySheetWriter>();
         services.AddSingleton<ITableDocumentWriter, TableDocumentWriter>();
+        services.AddSingleton<IProposalDocumentWriter, ProposalDocumentWriter>();
 
         // The AI reader of a layout nobody built a reader for (docs/adr/0051): it exists only where a key is configured, and the worker does nothing without one.
         services.Configure<RfqAiOptions>(configuration.GetSection(RfqAiOptions.SectionName));

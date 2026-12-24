@@ -1,5 +1,5 @@
 <erp-page>
-  <erp-page-header heading="RFQ settings" description="Choose who approves the RFQs your company sends to its suppliers, who is told when one answers, and the words of the email that asks them." />
+  <erp-page-header heading="RFQ settings" description="Choose who approves, who is told when a supplier answers, the words of the email that asks the suppliers, and what a proposal starts with." />
 
   @if (!hasCompany()) {
     <erp-empty-state icon="sliders-horizontal" heading="Choose a company first" description="These settings belong to a company. Choose the one you are working in.">
@@ -28,11 +28,30 @@
           <erp-alert tone="warning" heading="The role that approves is not available">The saved role {{ name }} is switched off or gone. Choose another.</erp-alert>
         }
 
+        @if (lostCostRole(); as name) {
+          <erp-alert tone="warning" heading="The role that approves cost sheets is not available">The saved role {{ name }} is switched off or gone. Choose another.</erp-alert>
+        }
+
         <erp-card heading="Who approves RFQs" subheading="Everybody in this role is told when an RFQ needs approval, and any one of them can approve or return it.">
           <div class="choices">
             <erp-select label="Role that approves RFQs" [formControl]="choice" [options]="options()" [readonly]="!canEdit()" [searchable]="options().length > 8" />
           </div>
         </erp-card>
+
+        @if (hasCostSheets()) {
+          <erp-card heading="Who approves cost sheets" subheading="Everybody in this role is told when a cost sheet needs approval, and any one of them can approve or return it.">
+            <div class="choices">
+              <erp-select
+                label="Role that approves cost sheets"
+                [formControl]="costChoice"
+                [options]="costOptions()"
+                [readonly]="!canEdit()"
+                [searchable]="costOptions().length > 8"
+                hint="To open one they also need the right to see Cost Sheet, which shows costs and profit."
+              />
+            </div>
+          </erp-card>
+        }
 
         <erp-card
           heading="Supplier quotations"
@@ -123,6 +142,10 @@
             </div>
           }
         </form>
+
+        @if (saved()?.proposals; as proposals) {
+          <erp-proposal-settings [saved]="proposals" [canEdit]="canEdit()" [persist]="persistProposals" />
+        }
       }
     }
   }

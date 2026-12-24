@@ -10,8 +10,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace CompanyERP.Administration.API.Controllers;
 
 /// <summary>
-/// What the working company has chosen about its RFQs (<c>/api/v1/operations/rfq-settings</c>): the role whose members approve them, the words of the mail to suppliers, and the roles that are told when a
-/// supplier's quotation arrives; and how the reading of the mailbox that suppliers answer to stands, which is the organization's and the same in every company.
+/// What the working company has chosen about its RFQs (<c>/api/v1/operations/rfq-settings</c>): the role whose members approve them, the words of the mail to suppliers, the roles that are told when a
+/// supplier's quotation arrives, and the role whose members approve cost sheets; and how the reading of the mailbox that suppliers answer to stands, which is the organization's and the same in every company.
 /// </summary>
 [ApiVersion("1.0")]
 [RequireOrgContext]

@@ -5,12 +5,13 @@
   [saveLabel]="data.saveLabel"
   [keepOnSaveAndNew]="data.keep ?? []"
   [canEdit]="data.canEdit ?? false"
+  [closeOnly]="completed()"
   (saved)="onSaved($event)"
   (editRequested)="onEdit()"
 >
   <erp-form-section heading="Identity" description="How the company appears on documents.">
-    <erp-text-input label="Company name" autocomplete="off" formControlName="name" />
-    <erp-text-input label="Code" hint="Short and unique, for example NWT." autocomplete="off" formControlName="code" />
+    <erp-text-input label="Company name" autocomplete="off" [readonly]="completed()" formControlName="name" />
+    <erp-text-input label="Code" hint="Short and unique, for example NWT." autocomplete="off" [readonly]="completed()" formControlName="code" />
     @if (!data.compact) {
       <erp-segmented-control label="Country" [options]="countries" formControlName="country" />
       <erp-text-input label="Currency" formControlName="currency" />
@@ -27,5 +28,12 @@
       <erp-textarea label="Address" [rows]="3" erpFormSpan="full" formControlName="address" />
       <erp-textarea label="Notes" [rows]="3" maxlength="200" counter erpFormSpan="full" formControlName="notes" />
     </erp-form-section>
+  }
+
+  @if (data.completes && !completed()) {
+    <erp-button erpFormModalActions (action)="completed.set(true)">Complete</erp-button>
+  }
+  @if (data.completes && completed()) {
+    <erp-button erpFormModalActions (action)="completed.set(false)">Change again</erp-button>
   }
 </erp-form-modal>

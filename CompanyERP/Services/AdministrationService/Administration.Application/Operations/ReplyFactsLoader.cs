@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CompanyERP.Administration.Application.Operations;
 
 /// <summary>
-/// Looks up what a mail names: the enquiries and quotations its references stand for, and the RFQs of those numbers, with the suppliers that were asked. The mailbox is the organization's and an RFQ is one
-/// company's, so this looks in every company, under the reason the reading of replies has for that (docs/adr/0066); it only reads.
+/// Looks up what a mail names: the enquiries, quotations and proposals its references stand for, and the RFQs of those numbers, with the suppliers that were asked and the customer. The mailbox is the
+/// organization's and an RFQ is one company's, so this looks in every company, under the reason the reading of replies has for that (docs/adr/0066); it only reads.
 /// </summary>
 internal sealed class ReplyFactsLoader(IAdministrationDb db)
 {
@@ -31,14 +31,24 @@ internal sealed class ReplyFactsLoader(IAdministrationDb db)
                 .ToListAsync(cancellationToken));
         }
 
+        // A customer knows its proposal by its number, and may have left out the reference.
+        var offers = clues.Proposals();
+        var offered = references.Count == 0 && offers.Count == 0
+            ? []
+            : await db.Proposals.AsNoTracking()
+                .Where(proposal => references.Contains(proposal.Id) || offers.Contains(proposal.Number))
+                .Select(proposal => new { proposal.Id, proposal.RfqId })
+                .ToListAsync(cancellationToken);
+        targets.AddRange(offered.Where(proposal => references.Contains(proposal.Id)).Select(proposal => new ReplyTarget(proposal.Id, proposal.RfqId, SupplierId: null)));
+
         var numbers = clues.Numbers();
-        var named = targets.Select(target => target.RfqId).Distinct().ToList();
+        var named = targets.Select(target => target.RfqId).Concat(offered.Select(proposal => proposal.RfqId)).Distinct().ToList();
         var rfqs = named.Count == 0 && numbers.Count == 0
             ? []
             : await db.Rfqs.AsNoTracking()
                 .Where(rfq => (named.Contains(rfq.Id) || numbers.Contains(rfq.Number)) && (rfq.Status == RfqStatus.Approved || rfq.Status == RfqStatus.Sent))
                 .OrderBy(rfq => rfq.Id)
-                .Select(rfq => new { rfq.Id, rfq.Number, rfq.CompanyId, rfq.BranchId })
+                .Select(rfq => new { rfq.Id, rfq.Number, rfq.CompanyId, rfq.BranchId, rfq.CustomerId, rfq.BuyerEmail })
                 .ToListAsync(cancellationToken);
         if (rfqs.Count == 0)
         {
@@ -55,7 +65,13 @@ internal sealed class ReplyFactsLoader(IAdministrationDb db)
             .Where(quotation => ids.Contains(quotation.RfqId) && quotation.SupplierId != null)
             .Select(quotation => new { quotation.Id, quotation.RfqId, SupplierId = quotation.SupplierId!.Value })
             .ToListAsync(cancellationToken);
-        asked = [.. asked.Concat(quotations.Select(quotation => new Asked(quotation.RfqId, quotation.SupplierId))).Concat(targets.Select(target => new Asked(target.RfqId, target.SupplierId))).Distinct()];
+        asked =
+        [
+            .. asked
+                .Concat(quotations.Select(quotation => new Asked(quotation.RfqId, quotation.SupplierId)))
+                .Concat(targets.Where(target => target.SupplierId is not null).Select(target => new Asked(target.RfqId, target.SupplierId!.Value)))
+                .Distinct(),
+        ];
 
         var supplierIds = asked.Select(one => one.SupplierId).Distinct().ToList();
         var suppliers = await db.AcrossBranches<Supplier>(includeDeleted: true).AsNoTracking()
@@ -76,6 +92,42 @@ internal sealed class ReplyFactsLoader(IAdministrationDb db)
             .ToListAsync(cancellationToken))
             .FindAll(writer => !MailAddresses.IsOf(writer.Address, clues.OwnDomain));
 
+        // The customers: what is on record for them, and wherever a proposal of theirs was sent, a colleague's copy left out.
+        var customerIds = rfqs.Select(rfq => rfq.CustomerId).Distinct().ToList();
+        var customers = await db.AcrossBranches<Customer>(includeDeleted: true).AsNoTracking()
+            .Where(customer => customerIds.Contains(customer.Id))
+            .Select(customer => new { customer.Id, customer.Email })
+            .ToListAsync(cancellationToken);
+        var people = await db.CustomerContacts.AsNoTracking()
+            .Where(contact => customerIds.Contains(contact.CustomerId) && contact.Email != null)
+            .Select(contact => new { contact.CustomerId, contact.Email })
+            .ToListAsync(cancellationToken);
+        var proposals = await db.Proposals.AsNoTracking()
+            .Where(proposal => ids.Contains(proposal.RfqId))
+            .Select(proposal => new { proposal.Id, proposal.RfqId, proposal.Number })
+            .ToListAsync(cancellationToken);
+        var proposalIds = proposals.ConvertAll(proposal => proposal.Id);
+        var sent = (await db.ProposalRevisions.AsNoTracking()
+            .Where(ProposalRevision.HasLeft)
+            .Where(revision => proposalIds.Contains(revision.ProposalId))
+            .ToListAsync(cancellationToken))
+            .ToLookup(revision => revision.ProposalId, revision => new[] { revision.Recipient }.Concat(revision.Cc().Where(address => !MailAddresses.IsOf(address, clues.OwnDomain))));
+        var customerWriters = (await db.ProposalMails.AsNoTracking()
+            .Where(mail => proposalIds.Contains(mail.ProposalId) && mail.Direction == ProposalMailDirection.Received && mail.SenderAddress != null)
+            .Select(mail => new { mail.ProposalId, Address = mail.SenderAddress! })
+            .Distinct()
+            .ToListAsync(cancellationToken))
+            .FindAll(writer => !MailAddresses.IsOf(writer.Address, clues.OwnDomain));
+
+        ReplyProposal? OfferedFor(long rfqId) =>
+            proposals.Find(proposal => proposal.RfqId == rfqId) is { } proposal ? new ReplyProposal(proposal.Id, proposal.Number, sent.Contains(proposal.Id)) : null;
+
+        ReplyCustomer CustomerOf(long customerId, string? buyer, ReplyProposal? proposal) => new(
+            EnquiryPlanner.Recipients(
+                customers.Find(customer => customer.Id == customerId)?.Email,
+                people.Where(contact => contact.CustomerId == customerId).Select(contact => contact.Email).Append(buyer).Concat(proposal is null ? [] : sent[proposal.Id].SelectMany(addresses => addresses))),
+            [.. customerWriters.Where(writer => writer.ProposalId == proposal?.Id).Select(writer => writer.Address)]);
+
         return new ReplyFacts(
             [
                 .. rfqs.Select(rfq => new ReplyRfq(
@@ -93,7 +145,11 @@ internal sealed class ReplyFactsLoader(IAdministrationDb db)
                                supplier.Code,
                                EnquiryPlanner.Recipients(supplier.Email, contacts.Where(contact => contact.SupplierId == supplier.Id).Select(contact => contact.Email)),
                                [.. writers.Where(writer => own.Contains(writer.QuotationId)).Select(writer => writer.Address)]),
-                    ])),
+                    ])
+                {
+                    Proposal = OfferedFor(rfq.Id),
+                    Customer = CustomerOf(rfq.CustomerId, rfq.BuyerEmail, OfferedFor(rfq.Id)),
+                }),
             ],
             targets);
     }

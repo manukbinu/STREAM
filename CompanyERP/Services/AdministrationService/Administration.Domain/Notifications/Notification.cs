@@ -22,6 +22,21 @@ public static class NotificationKinds
 
     /// <summary>The mailbox the suppliers reply to cannot be read: addressed to the roles the company chose.</summary>
     public const string QuotationInboxProblem = "quotation.inbox_problem";
+
+    /// <summary>A cost sheet is waiting for approval: addressed to a role, resolved by whoever decides it or by taking it back.</summary>
+    public const string CostSheetSubmitted = "cost_sheet.submitted";
+
+    /// <summary>A cost sheet was approved: addressed to the person who submitted it.</summary>
+    public const string CostSheetApproved = "cost_sheet.approved";
+
+    /// <summary>A cost sheet was sent back: addressed to the person who submitted it.</summary>
+    public const string CostSheetReturned = "cost_sheet.returned";
+
+    /// <summary>A customer wrote about a proposal: addressed to the person who sent it.</summary>
+    public const string ProposalReplied = "proposal.replied";
+
+    /// <summary>A proposal could not be delivered to the customer: addressed to the person who sent it.</summary>
+    public const string ProposalUndelivered = "proposal.undelivered";
 }
 
 /// <summary>

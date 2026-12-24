@@ -10,6 +10,7 @@ public sealed record TableFact(string Label, string Value);
 /// What a printed or exported page says, in the one form both writers work from: the company's letterhead, a title, what the list was filtered by, the table, and who prepared it and when.
 /// Every cell is the text the person sees on the screen (dates and statuses in words), so what they print is what they looked at.
 /// </summary>
+/// <param name="Totals">The rows that sum the table up, set apart under it. Most tables have none.</param>
 public sealed record TableDocument(
     string Title,
     string CompanyName,
@@ -19,7 +20,8 @@ public sealed record TableDocument(
     IReadOnlyList<TableColumn> Columns,
     IReadOnlyList<IReadOnlyList<string>> Rows,
     string PreparedBy,
-    DateOnly PreparedOn);
+    DateOnly PreparedOn,
+    IReadOnlyList<IReadOnlyList<string>>? Totals = null);
 
 /// <summary>Writes a <see cref="TableDocument"/> as an Excel workbook and as a PDF.</summary>
 public interface ITableDocumentWriter

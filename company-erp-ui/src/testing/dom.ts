@@ -37,6 +37,16 @@ export function textOf(root: Element): string {
   return norm(root.textContent);
 }
 
+/** The same with a space between what stands in different elements ("SQ-26-00001 Original"): how a cell with a line under another is read. */
+export function wordsOf(root: Element): string {
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const words: string[] = [];
+  while (walker.nextNode() !== null) {
+    words.push(norm(walker.currentNode.textContent));
+  }
+  return words.filter(Boolean).join(' ');
+}
+
 /** The text of the page's heading of that level: an `<h1>`, or an element that says it is one (`role="heading" aria-level="1"`). */
 export function headingText(root: ParentNode, level = 1): string | null {
   const heading = root.querySelector(`h${level}, [role="heading"][aria-level="${level}"]`);

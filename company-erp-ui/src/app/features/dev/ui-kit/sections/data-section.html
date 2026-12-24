@@ -119,6 +119,41 @@
     </div>
 
     <div class="group">
+      <p class="group__title">
+        Many columns: the first stays in place while the others scroll under it, a header has a note, two rows under the table sum it up and stay in view, and each row is a group of radio buttons across
+        the columns (the arrow keys go from one to the next). The cells of a row are of several lines, so they all start on one (<code>cellsFrom="top"</code>).
+      </p>
+      <div class="frame frame--tablet">
+        <div class="panel">
+          <erp-data-table label="Offers side by side" [rows]="offers" [rowKey]="byId" [footerRows]="offerSums()" cellsFrom="top">
+            <erp-column id="item" header="Item" primary sticky>
+              <ng-template erpCell let-row>
+                <span class="item">{{ row.name }}</span>
+                <erp-disclosure label="Specification" plain><p class="note">{{ row.specification }}</p></erp-disclosure>
+              </ng-template>
+              <ng-template erpFooterCell let-row>{{ row.label }}</ng-template>
+            </erp-column>
+            @for (bidder of bidders; track bidder.code) {
+              <erp-column [id]="bidder.code" [header]="bidder.code" [note]="bidder.name">
+                <ng-template erpCell let-row>
+                  <erp-radio
+                    [name]="'kit-offer-' + row.id"
+                    [checked]="chosenOf(row) === bidder.code"
+                    [disabled]="row.prices[bidder.code] === undefined"
+                    [context]="'from ' + bidder.name + ' for ' + row.name"
+                    (chosen)="choose(row, bidder.code)"
+                    >{{ row.prices[bidder.code] ?? 'No price' }}</erp-radio
+                  >
+                </ng-template>
+                <ng-template erpFooterCell let-row>{{ row.of(bidder.code) }}</ng-template>
+              </erp-column>
+            }
+          </erp-data-table>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
       <p class="group__title">Compact density, and the dark theme: the same table in a region of its own</p>
       <div class="stages">
         <div class="stage" data-density="compact">
@@ -390,6 +425,18 @@
             <erp-description-item label="Registration number" [value]="null" />
             <erp-description-item label="Tax number" />
             <erp-description-item label="Region">{{ '' }}</erp-description-item>
+          </erp-description-list>
+        </div>
+      </div>
+
+      <div class="case">
+        <p class="case__title">As many columns as there is room for (<code>columns="fit"</code>): short facts over something wide</p>
+        <div class="panel panel--pad">
+          <erp-description-list columns="fit">
+            <erp-description-item label="Code" [value]="record.code" />
+            <erp-description-item label="Phone" [value]="record.phone" />
+            <erp-description-item label="Branches" [value]="record.branches" />
+            <erp-description-item label="Country" [value]="record.country" />
           </erp-description-list>
         </div>
       </div>

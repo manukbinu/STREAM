@@ -120,6 +120,10 @@ public sealed class AdministrationDbContext(
 
     public IQueryable<RfqType> RfqTypesIncludingDeleted() => RfqTypes.IncludeDeleted();
 
+    public DbSet<ChargeType> ChargeTypes => Set<ChargeType>();
+
+    public IQueryable<ChargeType> ChargeTypesIncludingDeleted() => ChargeTypes.IncludeDeleted();
+
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
 
     public IQueryable<UnitOfMeasure> UnitsOfMeasureIncludingDeleted() => UnitsOfMeasure.IncludeDeleted();
@@ -185,6 +189,40 @@ public sealed class AdministrationDbContext(
     public DbSet<SupplierQuotationMail> SupplierQuotationMails => Set<SupplierQuotationMail>();
 
     public DbSet<SupplierQuotationFile> SupplierQuotationFiles => Set<SupplierQuotationFile>();
+
+    public DbSet<PriceComparison> PriceComparisons => Set<PriceComparison>();
+
+    public IQueryable<PriceComparison> PriceComparisonsIncludingDeleted() => PriceComparisons.IncludeDeleted();
+
+    public DbSet<PriceComparisonRevision> PriceComparisonRevisions => Set<PriceComparisonRevision>();
+
+    public DbSet<PriceComparisonLine> PriceComparisonLines => Set<PriceComparisonLine>();
+
+    public DbSet<PriceComparisonOffer> PriceComparisonOffers => Set<PriceComparisonOffer>();
+
+    public DbSet<CostSheet> CostSheets => Set<CostSheet>();
+
+    public IQueryable<CostSheet> CostSheetsIncludingDeleted() => CostSheets.IncludeDeleted();
+
+    public DbSet<CostSheetRevision> CostSheetRevisions => Set<CostSheetRevision>();
+
+    public DbSet<CostSheetLine> CostSheetLines => Set<CostSheetLine>();
+
+    public DbSet<CostSheetCharge> CostSheetCharges => Set<CostSheetCharge>();
+
+    public DbSet<Proposal> Proposals => Set<Proposal>();
+
+    public IQueryable<Proposal> ProposalsIncludingDeleted() => Proposals.IncludeDeleted();
+
+    public DbSet<ProposalRevision> ProposalRevisions => Set<ProposalRevision>();
+
+    public DbSet<ProposalLine> ProposalLines => Set<ProposalLine>();
+
+    public DbSet<ProposalTerm> ProposalTerms => Set<ProposalTerm>();
+
+    public DbSet<ProposalMail> ProposalMails => Set<ProposalMail>();
+
+    public DbSet<ProposalFile> ProposalFiles => Set<ProposalFile>();
 
     public DbSet<SupplierReplyInbox> SupplierReplyInboxes => Set<SupplierReplyInbox>();
 

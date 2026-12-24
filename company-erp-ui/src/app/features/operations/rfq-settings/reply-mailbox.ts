@@ -26,13 +26,13 @@ import { RfqSettingsApi, type ReplyMailbox } from './rfq-settings-api';
       } @else {
         @if (box.problem; as problem) {
           <erp-alert tone="warning" heading="The mailbox cannot be read">
-            {{ problem.message }} Until it can, answers are not put on a quotation by themselves.{{ since() }}
+            {{ problem.message }} Until it can, answers are not put on a quotation or a proposal by themselves.{{ since() }}
           </erp-alert>
         }
         @if (box.unfiledCount > 0) {
           <erp-alert tone="warning" [heading]="unfiled()">
-            {{ box.unfiledCount === 1 ? "It may be a supplier's answer" : "They may be suppliers' answers" }}, and could not be put on a quotation.{{ lastUnfiled() }} Look in the mailbox, and add the
-            quotation by hand where one is missing.
+            {{ box.unfiledCount === 1 ? 'It may be an answer of a supplier or a customer' : 'They may be answers of suppliers or customers' }}, and could not be put on a quotation or a
+            proposal.{{ lastUnfiled() }} Look in the mailbox, and add the quotation by hand where one is missing.
             @if (canEdit()) {
               <erp-button size="sm" icon="check" [loading]="busy() === 'looked'" [disabled]="busy() !== null" (action)="looked()">I have looked</erp-button>
             }

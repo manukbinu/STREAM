@@ -11,6 +11,15 @@ public static class DocumentKinds
     /// <summary>What a supplier quotes for an RFQ (<c>SQ-26-00001</c>).</summary>
     public const string SupplierQuotation = "supplier_quotation";
 
+    /// <summary>The suppliers' prices for an RFQ side by side (<c>PC-26-00001</c>).</summary>
+    public const string PriceComparison = "price_comparison";
+
+    /// <summary>What the customer is asked for the items of an RFQ, with charges and profit (<c>CS-26-00001</c>).</summary>
+    public const string CostSheet = "cost_sheet";
+
+    /// <summary>What the customer of an RFQ is offered (<c>PRP-26-00001</c>).</summary>
+    public const string Proposal = "proposal";
+
     public const int MaxKind = 20;
 }
 
@@ -54,11 +63,31 @@ public static class DocumentNumbers
     /// <summary>The widest a number of a supplier's quotation can be written.</summary>
     public const int MaxSupplierQuotationNumberLength = 20;
 
+    /// <summary>The widest a number of a price comparison can be written.</summary>
+    public const int MaxPriceComparisonNumberLength = 20;
+
+    /// <summary>The widest a number of a cost sheet can be written.</summary>
+    public const int MaxCostSheetNumberLength = 20;
+
+    /// <summary>The widest a number of a proposal can be written.</summary>
+    public const int MaxProposalNumberLength = 20;
+
     /// <summary>The number of an RFQ: the prefix, the last two digits of the year, and the running number to at least five digits (<c>RFQ-26-00001</c>).</summary>
     public static string Rfq(int year, int number) => Of("RFQ", year, number);
 
     /// <summary>The number of a supplier's quotation, written the same way (<c>SQ-26-00001</c>).</summary>
     public static string SupplierQuotation(int year, int number) => Of("SQ", year, number);
+
+    /// <summary>The number of a price comparison, written the same way (<c>PC-26-00001</c>).</summary>
+    public static string PriceComparison(int year, int number) => Of("PC", year, number);
+
+    /// <summary>The number of a cost sheet, written the same way (<c>CS-26-00001</c>).</summary>
+    public static string CostSheet(int year, int number) => Of("CS", year, number);
+
+    /// <summary>
+    /// The number of a proposal, written the same way (<c>PRP-26-00001</c>). It is the only one of these a customer reads, and a customer's mail is found by it (<c>MailReferences.FindProposalNumbers</c>).
+    /// </summary>
+    public static string Proposal(int year, int number) => Of("PRP", year, number);
 
     private static string Of(string prefix, int year, int number)
     {

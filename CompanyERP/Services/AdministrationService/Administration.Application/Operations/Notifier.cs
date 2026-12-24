@@ -1,5 +1,6 @@
 using CompanyERP.Administration.Application.Abstractions;
 using CompanyERP.Administration.Domain.Notifications;
+using CompanyERP.Administration.Domain.Operations;
 using Microsoft.EntityFrameworkCore;
 
 namespace CompanyERP.Administration.Application.Operations;
@@ -13,6 +14,8 @@ internal sealed class Notifier(IAdministrationDb db, TimeProvider time)
 {
     public const string RfqRecord = "Rfq";
     public const string QuotationRecord = "SupplierQuotation";
+    public const string CostSheetRecord = "CostSheet";
+    public const string ProposalRecord = "Proposal";
 
     public void ToRole(long roleId, long companyId, long? branchId, string kind, string title, string? body, string link, long rfqId) =>
         db.Notifications.Add(Notification.ForRole(roleId, companyId, branchId, kind, title, body, link, RfqRecord, rfqId));
@@ -42,15 +45,33 @@ internal sealed class Notifier(IAdministrationDb db, TimeProvider time)
         }
     }
 
+    /// <summary>Asks everybody who holds this role about a cost sheet. What it says holds no amount and no percentage: a notification is read outside the cost sheet too.</summary>
+    public void ToRoleAboutCostSheet(long roleId, CostSheet sheet, string kind, string title, string? body) =>
+        db.Notifications.Add(Notification.ForRole(roleId, sheet.CompanyId, sheet.BranchId, kind, title, body, LinkToCostSheet(sheet.Id), CostSheetRecord, sheet.Id));
+
+    /// <summary>Tells one person about a cost sheet, with no amount and no percentage either.</summary>
+    public void ToUserAboutCostSheet(long userId, CostSheet sheet, string kind, string title, string? body) =>
+        db.Notifications.Add(Notification.ForUser(userId, sheet.CompanyId, sheet.BranchId, kind, title, body, LinkToCostSheet(sheet.Id), CostSheetRecord, sheet.Id));
+
+    /// <summary>Tells one person about a proposal to a customer. It names the customer and the proposal, and holds no amount, no address and nothing of what was written.</summary>
+    public void ToUserAboutProposal(long userId, Proposal proposal, string kind, string title, string? body) =>
+        db.Notifications.Add(Notification.ForUser(userId, proposal.CompanyId, proposal.BranchId, kind, title, body, LinkToProposal(proposal.Id), ProposalRecord, proposal.Id));
+
     /// <summary>The requests to approve this RFQ that are waiting for a role are answered: none is on anybody's list any more. Notices about the RFQ are left: they are read, not answered.</summary>
-    public async Task ResolveRequestsAsync(long rfqId, CancellationToken cancellationToken)
+    public Task ResolveRequestsAsync(long rfqId, CancellationToken cancellationToken) => ResolveAsync(NotificationKinds.RfqSubmitted, RfqRecord, rfqId, cancellationToken);
+
+    /// <summary>The same for the requests to approve this cost sheet.</summary>
+    public Task ResolveCostSheetRequestsAsync(long costSheetId, CancellationToken cancellationToken) =>
+        ResolveAsync(NotificationKinds.CostSheetSubmitted, CostSheetRecord, costSheetId, cancellationToken);
+
+    private async Task ResolveAsync(string kind, string recordType, long recordId, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var waiting = await db.Notifications
             .Where(notification =>
-                notification.Kind == NotificationKinds.RfqSubmitted
-                && notification.RecordType == RfqRecord
-                && notification.RecordId == rfqId
+                notification.Kind == kind
+                && notification.RecordType == recordType
+                && notification.RecordId == recordId
                 && notification.RoleIds != null
                 && notification.ResolvedAt == null)
             .ToListAsync(cancellationToken);
@@ -65,6 +86,12 @@ internal sealed class Notifier(IAdministrationDb db, TimeProvider time)
 
     /// <summary>Where a notification about the mailbox takes the person: the settings of the RFQs, which say how the reading of replies stands.</summary>
     public const string LinkToMailbox = "/operations/rfq-settings";
+
+    /// <summary>Where a notification about a cost sheet takes the person: the cost sheet in its list, opened.</summary>
+    public static string LinkToCostSheet(long costSheetId) => $"/operations/cost-sheets?view={costSheetId}";
+
+    /// <summary>Where a notification about a proposal takes the person: the proposal in its list, opened.</summary>
+    public static string LinkToProposal(long proposalId) => $"/operations/proposals?view={proposalId}";
 
     /// <summary>Where a notification about a supplier's quotation takes the person: the quotation in its list, opened.</summary>
     public static string LinkToQuotation(long quotationId) => $"/operations/supplier-quotations?view={quotationId}";

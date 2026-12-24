@@ -179,6 +179,12 @@ public interface IAdministrationDb : IUnitOfWork
     /// <summary>Every RFQ type of the working company, deleted ones included.</summary>
     IQueryable<RfqType> RfqTypesIncludingDeleted();
 
+    /// <summary>The kinds of charges on a cost sheet of the working company (a company list, not a branch's), not deleted.</summary>
+    DbSet<ChargeType> ChargeTypes { get; }
+
+    /// <summary>Every charge type of the working company, deleted ones included.</summary>
+    IQueryable<ChargeType> ChargeTypesIncludingDeleted();
+
     /// <summary>Every RFQ the person's branches made, deleted ones included. Only the soft-delete filter is lifted: the branch and the company stay as they are.</summary>
     IQueryable<Rfq> RfqsIncludingDeleted();
 
@@ -225,6 +231,59 @@ public interface IAdministrationDb : IUnitOfWork
 
     /// <summary>The files of the supplier quotations, and the ones uploaded for one and not saved yet.</summary>
     DbSet<SupplierQuotationFile> SupplierQuotationFiles { get; }
+
+    /// <summary>
+    /// The suppliers' prices for the working company's RFQs side by side (docs/adr/0069), of the branches the person works in: the platform's branch filter, like the RFQs they are for.
+    /// </summary>
+    DbSet<PriceComparison> PriceComparisons { get; }
+
+    /// <summary>Every price comparison of the person's branches, deleted ones included.</summary>
+    IQueryable<PriceComparison> PriceComparisonsIncludingDeleted();
+
+    /// <summary>The versions of the price comparisons. Read them, and what follows, with their comparison.</summary>
+    DbSet<PriceComparisonRevision> PriceComparisonRevisions { get; }
+
+    /// <summary>The items of the versions, with what a person decided about each.</summary>
+    DbSet<PriceComparisonLine> PriceComparisonLines { get; }
+
+    /// <summary>What the suppliers offered for the items, as it stood when the comparison was completed. A draft has none.</summary>
+    DbSet<PriceComparisonOffer> PriceComparisonOffers { get; }
+
+    /// <summary>What the customers are asked for the items of the working company's RFQs (docs/adr/0070), of the branches the person works in: the platform's branch filter, like the RFQs they are for.</summary>
+    DbSet<CostSheet> CostSheets { get; }
+
+    /// <summary>Every cost sheet of the person's branches, deleted ones included.</summary>
+    IQueryable<CostSheet> CostSheetsIncludingDeleted();
+
+    /// <summary>The versions of the cost sheets. Read them, and what follows, with their cost sheet.</summary>
+    DbSet<CostSheetRevision> CostSheetRevisions { get; }
+
+    /// <summary>The items of the versions, as they stood when the sheet was submitted. One that can be changed has none.</summary>
+    DbSet<CostSheetLine> CostSheetLines { get; }
+
+    /// <summary>The charges of the versions: for the whole RFQ, and for single items.</summary>
+    DbSet<CostSheetCharge> CostSheetCharges { get; }
+
+    /// <summary>What the customers of the RFQs are offered (docs/adr/0071), of the branches the person works in (the platform's branch filter, like the RFQs).</summary>
+    DbSet<Proposal> Proposals { get; }
+
+    /// <summary>Every proposal of the person's branches, deleted ones included.</summary>
+    IQueryable<Proposal> ProposalsIncludingDeleted();
+
+    /// <summary>The versions of the proposals. Read them, and what follows, with their proposal.</summary>
+    DbSet<ProposalRevision> ProposalRevisions { get; }
+
+    /// <summary>The items of the versions, as the customer was sent them. One that has not been sent has none.</summary>
+    DbSet<ProposalLine> ProposalLines { get; }
+
+    /// <summary>The terms and conditions of the versions.</summary>
+    DbSet<ProposalTerm> ProposalTerms { get; }
+
+    /// <summary>The mails of the proposals, received and sent.</summary>
+    DbSet<ProposalMail> ProposalMails { get; }
+
+    /// <summary>The files of the proposals: as they were sent, what came with a mail, what a person put in, and uploads that belong to none yet.</summary>
+    DbSet<ProposalFile> ProposalFiles { get; }
 
     /// <summary>Where the reading of the suppliers' replies stands: at most one live row, for the whole organization.</summary>
     DbSet<SupplierReplyInbox> SupplierReplyInboxes { get; }

@@ -5,14 +5,17 @@ import {
   Card,
   DataCell,
   DataColumn,
+  DataFooterCell,
   DataTable,
   DescriptionItem,
   DescriptionList,
+  Disclosure,
   ExportButton,
   FilterBar,
   ListPage,
   PERMISSION_CHECKER,
   Paginator,
+  Radio,
   RowActions,
   SegmentedControl,
   Select,
@@ -124,6 +127,28 @@ function sortCompanies(rows: readonly Company[], sort: SortState | null): readon
 const statusOf = (row: Company): { readonly tone: StatusTone; readonly label: string } =>
   row.deleted ? { tone: 'danger', label: 'Deleted' } : row.active ? { tone: 'success', label: 'Active' } : { tone: 'neutral', label: 'Inactive' };
 
+/** What a row of the table with many columns is: an item, and what each bidder asks for it. */
+interface Offer {
+  readonly id: number;
+  readonly name: string;
+  readonly specification: string;
+  readonly prices: Readonly<Record<string, string>>;
+}
+
+const BIDDERS: readonly { readonly code: string; readonly name: string }[] = [
+  { code: 'BID-1', name: 'Northern Valve and Fitting Company' },
+  { code: 'BID-2', name: 'Harbor Supplies' },
+  { code: 'BID-3', name: 'Crescent Trading' },
+  { code: 'BID-4', name: 'Falcon Industrial' },
+  { code: 'BID-5', name: 'Orchid Engineering' },
+];
+
+const OFFERS: readonly Offer[] = [
+  { id: 1, name: 'Spiral wound gasket', specification: 'Four inches, class 300, stainless steel with graphite.', prices: { 'BID-1': '13.00', 'BID-2': '14.20', 'BID-3': '13.90', 'BID-4': '15.10' } },
+  { id: 2, name: 'Ball valve, two inch', specification: 'Full bore, flanged, class 150.', prices: { 'BID-1': '1,180.00', 'BID-2': '1,100.00', 'BID-5': '1,120.00' } },
+  { id: 3, name: 'Stud bolt with two nuts', specification: 'M16 by 90, alloy steel.', prices: { 'BID-1': '2.10', 'BID-2': '2.35', 'BID-3': '2.00', 'BID-4': '2.05', 'BID-5': '2.60' } },
+];
+
 /** The permissions this section pretends the person may or may not have. */
 const EDIT = 'demo.company.edit';
 const DELETE = 'demo.company.delete';
@@ -145,13 +170,16 @@ type Scenario = 'normal' | 'slow' | 'error' | 'empty';
     Card,
     DataCell,
     DataColumn,
+    DataFooterCell,
     DataTable,
     DescriptionItem,
     DescriptionList,
+    Disclosure,
     ExportButton,
     FilterBar,
     ListPage,
     Paginator,
+    Radio,
     RowActions,
     SegmentedControl,
     Select,
@@ -170,7 +198,7 @@ export class KitDataSection implements PermissionChecker {
     { ...COMPANIES[0], name: 'The Acme Trading and General Contracting Company, a Limited Liability Company of the Gulf Region and North Africa' },
     COMPANIES[1],
   ];
-  protected readonly byId = (row: Company) => row.id;
+  protected readonly byId = (row: { readonly id: number }) => row.id;
   protected readonly statusOf = statusOf;
 
   /** The part this section plays: the person has only what the switches in "Row actions" give them. */
@@ -253,6 +281,27 @@ export class KitDataSection implements PermissionChecker {
   protected retry(): void {
     this.retries.update((count) => count + 1);
     this.last.set('Retry pressed.');
+  }
+
+  // --- the table with many columns -------------------------------------------------------------------------------------------
+
+  protected readonly offers = OFFERS;
+  protected readonly bidders = BIDDERS;
+  private readonly offerChoices = signal<Readonly<Record<number, string>>>({ 1: 'BID-1', 2: 'BID-2', 3: 'BID-3' });
+  protected readonly offerSums = computed(() => {
+    const chosen = this.offerChoices();
+    return [
+      { label: 'Priced', of: (code: string) => `${OFFERS.filter((offer) => offer.prices[code] !== undefined).length} of ${OFFERS.length}` },
+      { label: 'Chosen', of: (code: string) => String(OFFERS.filter((offer) => chosen[offer.id] === code).length) },
+    ];
+  });
+
+  protected chosenOf(offer: Offer): string | undefined {
+    return this.offerChoices()[offer.id];
+  }
+
+  protected choose(offer: Offer, code: string): void {
+    this.offerChoices.update((now) => ({ ...now, [offer.id]: code }));
   }
 
   // --- the paginators --------------------------------------------------------------------------------------------------------

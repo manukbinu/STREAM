@@ -17,6 +17,26 @@ describe('Operations routes', () => {
     expect(quotations[0].canActivate).toHaveLength(1);
   });
 
+  it('has the price comparisons as a list behind a right of their own, and no page that makes or changes one', () => {
+    const comparisons = OPERATIONS_ROUTES.filter((each) => each.path?.startsWith('price-comparisons'));
+
+    expect(comparisons.map((each) => each.path)).toEqual(['price-comparisons']);
+    expect(comparisons[0].title).toBe('Price comparisons');
+    expect(comparisons[0].canActivate).toHaveLength(1);
+  });
+
+  it.each([
+    ['cost-sheets', 'Cost sheets'],
+    ['proposals', 'Proposals'],
+    ['charge-types', 'Charge types'],
+  ])('has %s as a list behind a right of its own, and no page that makes or changes one', (path, title) => {
+    const pages = OPERATIONS_ROUTES.filter((each) => each.path?.startsWith(path));
+
+    expect(pages.map((each) => each.path)).toEqual([path]);
+    expect(pages[0].title).toBe(title);
+    expect(pages[0].canActivate).toHaveLength(1);
+  });
+
   const route = () => OPERATIONS_ROUTES.find((each) => each.path === 'mail-configuration');
 
   it('has the page of a person\'s own mail under Settings, Mail Configuration, behind its own permission, and asks before it is left with changes', () => {

@@ -139,6 +139,14 @@
     <erp-radio-group label="Disabled" [options]="channels" [formControl]="disabledChannel" />
     <erp-radio-group label="Read-only" [readonly]="true" [options]="channels" [formControl]="readonlyChannel" />
   </erp-form-section>
+  <erp-form-section heading="One on its own" description="For choices that are not one under the other: a table where a row is the question and each column an answer. The same name makes them one group.">
+    <div class="radios">
+      @for (option of channels; track option.value) {
+        <erp-radio name="kit-radio" [checked]="channel() === option.value" (chosen)="channel.set(option.value)">{{ option.label }}</erp-radio>
+      }
+      <erp-radio name="kit-radio" disabled>Disabled</erp-radio>
+    </div>
+  </erp-form-section>
   <erp-form-section heading="Swatches">
     <erp-radio-group variant="swatch" label="Brand colour" [options]="colours" [(value)]="colour" [hint]="'Chosen: ' + colour()" />
     <erp-radio-group variant="swatch" label="Invalid" [options]="colours" [formControl]="requiredColour" />

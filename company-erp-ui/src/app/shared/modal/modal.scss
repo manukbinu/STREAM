@@ -63,6 +63,11 @@
   height: 100%;
 }
 
+// What is not blurred must not show through either, or the words and the figures of the first would stand among those of the second: it is the same glass over the plain page colour.
+.scrim[data-level='2'] .panel {
+  background: linear-gradient(var(--erp-glass-bg-solid), var(--erp-glass-bg-solid)) var(--erp-color-bg);
+}
+
 // --- header, body, footer ---------------------------------------------------------------------------------------------------
 
 .header,

@@ -219,13 +219,18 @@ internal sealed class RfqSettingsConfiguration : IEntityTypeConfiguration<RfqSet
         builder.ToTable("rfq_settings", table =>
         {
             table.HasCheckConstraint("ck_rfq_settings_quotation_roles_is_array", "jsonb_typeof(quotation_roles) = 'array'");
+            table.HasCheckConstraint("ck_rfq_settings_proposal_vat_percent", "proposal_vat_percent IS NULL OR proposal_vat_percent BETWEEN 0 AND 100");
         });
 
         // The roles are Identity's: only their ids and the names they had are kept, never a foreign key into another service's tables.
         builder.Property(settings => settings.ApproverRoleName).HasMaxLength(RfqSettings.MaxRoleName);
+        builder.Property(settings => settings.CostSheetApproverRoleName).HasMaxLength(RfqSettings.MaxRoleName);
         builder.Property(settings => settings.QuotationRolesJson).HasColumnName("quotation_roles").HasColumnType("jsonb").IsRequired().HasDefaultValueSql("'[]'::jsonb");
         builder.Property(settings => settings.EnquirySubject).HasMaxLength(Rfq.MaxEnquirySubject);
         builder.Property(settings => settings.EnquiryBody).HasMaxLength(Rfq.MaxEnquiryBody);
+        builder.Property(settings => settings.ProposalVatPercent).HasColumnType("numeric(6,3)");
+        builder.Property(settings => settings.ProposalSubject).HasMaxLength(ProposalRevision.MaxSubject);
+        builder.Property(settings => settings.ProposalBody).HasMaxLength(ProposalRevision.MaxBody);
 
         builder.HasIndex(settings => settings.CompanyId)
             .IsUnique()

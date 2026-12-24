@@ -66,3 +66,23 @@
   padding-inline: var(--erp-space-2);
   min-inline-size: 0;
 }
+
+// One among other lines: it starts where they do. What can be pressed is as wide as its words, and the tint under the pointer reaches a little over them.
+:host([data-plain]) {
+  .disclosure {
+    border-block-start: 0;
+  }
+
+  .summary {
+    gap: var(--erp-space-1);
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    margin-block-start: 0;
+    margin-inline: calc(var(--erp-space-1) * -1);
+    padding-inline: var(--erp-space-1) var(--erp-space-2);
+  }
+
+  .panel {
+    padding: var(--erp-space-1) 0 0;
+  }
+}

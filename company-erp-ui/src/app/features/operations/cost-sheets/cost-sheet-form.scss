@@ -1,0 +1,52 @@
+// Each part of the window: one under the other.
+.part {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+.message {
+  display: block;
+}
+
+.answer {
+  display: inline-block;
+  margin-block-start: var(--erp-space-3);
+}
+
+// The reason an approver wrote, with the lines they wrote it in.
+.words {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+// What is said about the table under it. The wait stands in a line that is there anyway, so nothing moves when it is said.
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--erp-space-1) var(--erp-space-4);
+  margin: var(--erp-space-2) 0 var(--erp-space-4);
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.late {
+  color: var(--erp-color-text);
+}
+
+.points {
+  margin: 0;
+  padding-inline-start: var(--erp-space-5);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

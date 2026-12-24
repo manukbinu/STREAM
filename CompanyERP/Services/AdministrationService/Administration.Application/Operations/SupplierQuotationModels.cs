@@ -546,6 +546,10 @@ internal static class QuotationErrorsOf
     public static Error SupplierHasOne(string supplierCode, string number) =>
         CommonErrors.ConflictOnField("supplier_quotation.supplier_has_one", "supplierId", $"Supplier {supplierCode} already has quotation {number} for this RFQ. The mails can be moved there.");
 
+    /// <summary>A price comparison was completed with its prices: what was decided there stands on this quotation.</summary>
+    public static Error UsedByComparison(string number, string comparison) =>
+        Error.Conflict("supplier_quotation.used_by_comparison", $"Quotation {number} cannot be deleted: price comparison {comparison} was completed with its prices.");
+
     /// <summary>A quotation that was only a place for mails nobody could tell the supplier of is empty once they have moved.</summary>
     public static Error MailsMoved(string number) =>
         Error.Conflict("supplier_quotation.mails_moved", $"The mails of quotation {number} were moved to the quotation of the supplier they are from, so there is nothing to bring back.");

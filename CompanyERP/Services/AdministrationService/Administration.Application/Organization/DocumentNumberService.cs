@@ -19,6 +19,15 @@ internal sealed class DocumentNumberService(IAdministrationDb db, IOrgContext or
     /// <summary>The next number of a supplier's quotation (<c>SQ-26-00001</c>), given the same way.</summary>
     public Task<string> NextSupplierQuotationNumberAsync(CancellationToken cancellationToken) => NextAsync(DocumentKinds.SupplierQuotation, DocumentNumbers.SupplierQuotation, cancellationToken);
 
+    /// <summary>The next number of a price comparison (<c>PC-26-00001</c>), given the same way.</summary>
+    public Task<string> NextPriceComparisonNumberAsync(CancellationToken cancellationToken) => NextAsync(DocumentKinds.PriceComparison, DocumentNumbers.PriceComparison, cancellationToken);
+
+    /// <summary>The next number of a cost sheet (<c>CS-26-00001</c>), given the same way.</summary>
+    public Task<string> NextCostSheetNumberAsync(CancellationToken cancellationToken) => NextAsync(DocumentKinds.CostSheet, DocumentNumbers.CostSheet, cancellationToken);
+
+    /// <summary>The next number of a proposal (<c>PRP-26-00001</c>), given the same way.</summary>
+    public Task<string> NextProposalNumberAsync(CancellationToken cancellationToken) => NextAsync(DocumentKinds.Proposal, DocumentNumbers.Proposal, cancellationToken);
+
     private async Task<string> NextAsync(string kind, Func<int, int, string> write, CancellationToken cancellationToken)
     {
         var company = org.CompanyId ?? throw new OrgContextNotSetException("A document number is taken in a company.");

@@ -23,11 +23,11 @@
   <erp-form-actions class="actions">
     <!-- What the feature marks `erpFormModalActions` (the life-cycle actions of a record): at the start of the footer, apart from Cancel and Save. -->
     <div class="extra"><ng-content select="[erpFormModalActions]" /></div>
-    @if (viewing) {
-      @if (canEdit()) {
+    @if (reading()) {
+      @if (viewing && canEdit()) {
         <erp-edit-button (action)="editRequested.emit()" />
       }
-      <erp-button variant="primary" (action)="modal.requestClose()">{{ text.close }}</erp-button>
+      <erp-button #close variant="primary" (action)="modal.requestClose()">{{ text.close }}</erp-button>
     } @else {
       <erp-cancel-button [disabled]="busy()" (action)="modal.requestClose()" />
       @if (offersSaveAndNew) {

@@ -1,0 +1,68 @@
+// What a table with many columns and sums has beside a plain one (docs/adr/0069): a second line under a header, cells of several lines, rows at its foot that sum it up, and a column that stays in place
+// while the others scroll under it.
+
+// What stays in place, one over the other: a column of the rows, the header over it, and over both the corner where they meet.
+.scroll {
+  --_column-layer: calc(var(--erp-z-sticky) - 1);
+  --_corner-layer: calc(var(--erp-z-sticky) + 1);
+}
+
+// Two lines need a little room over them, where one stands in the middle of its row.
+.head:has(> .head-note) {
+  padding-block-start: var(--erp-space-2);
+}
+
+// A second line under the header, in ordinary letters: it is read, where the header is glanced at.
+.head-note {
+  display: block;
+  padding-block-end: var(--erp-space-1);
+  font-weight: var(--erp-font-weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+}
+
+// Cells of several lines that are read across start on one line, with a little more room between one row and the next.
+tbody[data-cells-from='top'] .cell {
+  padding-block: var(--erp-space-3);
+  vertical-align: top;
+}
+
+// The rows that sum up stay in view at the foot of the box, as the header does at its top, unless the window is so low that nothing would be left between the two.
+@media (height >= 40rem) {
+  tfoot {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: var(--erp-z-sticky);
+  }
+}
+
+tfoot .cell {
+  background: var(--erp-data-table-header-bg);
+  font-weight: var(--erp-data-table-row-header-weight);
+}
+
+tfoot tr:first-child .cell {
+  border-block-start: var(--erp-border-width) solid var(--erp-data-table-header-border-color);
+}
+
+tfoot tr:last-child .cell {
+  border-block-end: 0;
+}
+
+// A column that stays in place while the others scroll under it. It is opaque: the tint of its row lies over the surface, and what is under it does not show.
+.cell[data-sticky],
+.head[data-sticky] {
+  position: sticky;
+  inset-inline-start: 0;
+  border-inline-end: var(--erp-border-width) solid var(--erp-data-table-row-border-color);
+}
+
+.cell[data-sticky] {
+  z-index: var(--_column-layer);
+  background: linear-gradient(var(--_row-tint, transparent), var(--_row-tint, transparent)), var(--erp-data-table-header-bg);
+}
+
+.head[data-sticky] {
+  z-index: var(--_corner-layer);
+}

@@ -76,6 +76,15 @@
   padding: 0;
 }
 
+// What has edges of its own (a table) reaches those of the card, and is cut to its corners. A heading then stands over the first column.
+.card[data-padding='none'] {
+  overflow: clip;
+}
+
+.card[data-padding='none'] .header {
+  padding-inline: var(--erp-data-table-cell-padding-x);
+}
+
 .footer {
   display: flex;
   flex-wrap: wrap;

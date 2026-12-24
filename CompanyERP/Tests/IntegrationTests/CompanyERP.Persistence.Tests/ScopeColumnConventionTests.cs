@@ -75,8 +75,8 @@ public sealed class ScopeColumnConventionTests(PersistenceFixture fixture) : IAs
 
         // A rule that finds nothing passes for the wrong reason.
         branch.ShouldBe([
-            "administration.customers", "administration.document_types", "administration.payment_schedules", "administration.rfq_imports", "administration.rfqs", "administration.supplier_quotations",
-            "administration.suppliers", "administration.terms_and_conditions",
+            "administration.cost_sheets", "administration.customers", "administration.document_types", "administration.payment_schedules", "administration.price_comparisons", "administration.proposals",
+            "administration.rfq_imports", "administration.rfqs", "administration.supplier_quotations", "administration.suppliers", "administration.terms_and_conditions",
             "infra_test.receipt_lines", "infra_test.receipts", "infra_test.tickets",
         ]);
         period.ShouldBe(["infra_test.receipt_lines", "infra_test.receipts", "infra_test.vouchers"]);

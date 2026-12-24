@@ -1,0 +1,126 @@
+@if (hasCompany()) {
+  <erp-list-page heading="Proposals" description="What your customers are offered for their RFQs, with every revision, their replies and how it ended.">
+    <erp-export-menu
+      erpListActions
+      [url]="address"
+      subject="proposals"
+      fileName="Proposals"
+      [params]="query.params"
+      [printPermission]="permissions.print"
+      [exportPermission]="permissions.export"
+    />
+    <erp-add-button erpListActions label="Add proposal" [permission]="permissions.create" (action)="add()" />
+
+    <erp-filter-bar
+      erpListFilters
+      label="Filter proposals"
+      searchLabel="Search proposals"
+      searchPlaceholder="Proposal, RFQ, customer or the customer's RFQ number"
+      [search]="query.search()"
+      (searchChange)="query.setSearch($event)"
+      [activeCount]="query.activeFilterCount()"
+      (clear)="query.clearFilters()"
+    >
+      <erp-select label="Status" size="sm" [options]="statusOptions" [value]="query.filters.status()" (valueChange)="query.setFilter('status', $event)" />
+      <erp-lookup
+        class="chooser"
+        ariaLabel="RFQ"
+        icon="scroll-text"
+        placeholder="Any RFQ"
+        size="sm"
+        [reserve]="false"
+        [search]="findRfqs"
+        [resolve]="rfqById"
+        [value]="rfqId()"
+        (valueChange)="filterByRfq($event)"
+      />
+      <erp-select label="Customer" size="sm" searchable [options]="customerOptions()" [value]="query.filters.customerId()" (valueChange)="query.setFilter('customerId', $event)" />
+    </erp-filter-bar>
+
+    <erp-data-table
+      label="Proposals"
+      [rows]="list.rows()"
+      [rowKey]="rowKey"
+      [rowTone]="tone"
+      [loading]="list.loading()"
+      [error]="list.error()?.message"
+      [sort]="query.sort()"
+      (sortChange)="query.setSort($event)"
+      (retry)="list.reload()"
+      [emptyTitle]="query.activeFilterCount() > 0 ? 'No proposal matches' : 'No proposals yet'"
+      [emptyDescription]="
+        query.activeFilterCount() > 0 ? 'Change the search or the filters, or clear them.' : emptyText('Add one for an RFQ as soon as its cost sheet is approved.')
+      "
+    >
+      <erp-column id="number" header="Proposal" sortable primary width="fit">
+        <ng-template erpCell let-row>
+          <erp-record-link [view]="row.id">{{ row.number }}</erp-record-link>
+          <span class="note">{{ versionName(row.revision) }}</span>
+        </ng-template>
+      </erp-column>
+      <erp-column id="rfq" header="RFQ" sortable>
+        <ng-template erpCell let-row>
+          <span class="figure">{{ row.rfqNumber }}</span>
+          @if (row.rfqTitle) {
+            <span class="note">{{ row.rfqTitle }}</span>
+          }
+        </ng-template>
+      </erp-column>
+      <!-- Not sortable: the server sorts by the numbers, the status and when it was made, and not by the customer or what is worked out. -->
+      <erp-column id="customer" header="Customer" hideBelow="sm">
+        <ng-template erpCell let-row>{{ row.customerCode }} — {{ row.customerName }}</ng-template>
+      </erp-column>
+      <erp-column id="customerRfqNumber" header="Customer's RFQ" sortable hideBelow="lg">
+        <ng-template erpCell let-row>{{ row.customerRfqNumber }}</ng-template>
+      </erp-column>
+      <erp-column id="total" header="Total" width="fit" align="end">
+        <ng-template erpCell let-row>
+          @if (total(row); as words) {
+            <span class="figure">{{ words }}</span>
+          } @else {
+            <span class="note">Not known yet</span>
+          }
+        </ng-template>
+      </erp-column>
+      <erp-column id="sentAt" header="Sent" sortable hideBelow="md" width="fit">
+        <ng-template erpCell let-row><span class="figure">{{ day(row.sentAt) }}</span></ng-template>
+      </erp-column>
+      <erp-column id="repliedAt" header="Customer replied" sortable hideBelow="lg" width="fit">
+        <ng-template erpCell let-row><span class="figure">{{ day(row.repliedAt) }}</span></ng-template>
+      </erp-column>
+      <erp-column id="status" header="Status" sortable width="fit">
+        <ng-template erpCell let-row>
+          <erp-status-badge [tone]="status(row).tone" [label]="status(row).label" />
+          @if (trouble(row); as words) {
+            <span class="note">{{ words }}</span>
+          }
+        </ng-template>
+      </erp-column>
+      <erp-column id="createdBy" header="Created by" hideBelow="xl">
+        <ng-template erpCell let-row>{{ row.createdByName }}</ng-template>
+      </erp-column>
+      <erp-column id="actions" header="Actions" headerHidden width="fit" align="end">
+        <ng-template erpCell let-row><erp-row-actions [actions]="actionsOf(row)" [context]="row.number" (action)="act($event, row)" /></ng-template>
+      </erp-column>
+
+      <erp-add-button erpTableEmpty label="Add proposal" [permission]="permissions.create" (action)="add()" />
+    </erp-data-table>
+
+    <erp-paginator
+      erpListFooter
+      label="Proposals"
+      [page]="query.page()"
+      [pageSize]="query.pageSize()"
+      [pageSizes]="query.pageSizes"
+      [total]="list.total()"
+      (pageChange)="query.setPage($event)"
+      (pageSizeChange)="query.setPageSize($event)"
+    />
+  </erp-list-page>
+} @else {
+  <erp-list-page heading="Proposals" description="What your customers are offered for their RFQs.">
+    <erp-empty-state icon="file-text" heading="Choose a company first" description="Proposals belong to a company. Choose the one you are working in.">
+      <erp-button erpEmptyStateActions variant="primary" (action)="context.requestSelection()">Choose a company</erp-button>
+    </erp-empty-state>
+  </erp-list-page>
+}

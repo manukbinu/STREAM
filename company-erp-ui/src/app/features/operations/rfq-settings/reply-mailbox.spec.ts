@@ -78,7 +78,7 @@ describe('ReplyMailboxState', () => {
     expect(textOf(await open({ ...READ, isReading: true }))).toContain('It is being read now.');
 
     const none = textOf(await open({ ...READ, address: null, lastReadAt: null, problem: { code: 'mail.not_configured', message: 'No mail is set up.' } }));
-    expect(none).toContain('No mail is set up. Until it can, answers are not put on a quotation by themselves.');
+    expect(none).toContain('No mail is set up. Until it can, answers are not put on a quotation or a proposal by themselves.');
     expect(none).toContain('No mailbox is set up yet.');
     expect(none).not.toContain('It has not been read yet');
   });
@@ -87,7 +87,7 @@ describe('ReplyMailboxState', () => {
     const element = await open(BROKEN);
 
     expect(textOf(element)).toContain('The mailbox cannot be read');
-    expect(textOf(element)).toContain('Microsoft 365 did not let the application read the mailbox. Until it can, answers are not put on a quotation by themselves. It has been so since 14 Dec 2026,');
+    expect(textOf(element)).toContain('Microsoft 365 did not let the application read the mailbox. Until it can, answers are not put on a quotation or a proposal by themselves. It has been so since 14 Dec 2026,');
     expect(buttonByName(element, 'Check now').disabled).toBe(false);
     await expectNoAxeViolations(element);
   });
@@ -142,7 +142,7 @@ describe('ReplyMailboxState', () => {
     const element = await open({ ...READ, unfiledCount: 3, lastUnfiledAt: '2026-12-13T10:00:00Z' });
 
     expect(textOf(element)).toContain('3 mails need somebody to look');
-    expect(textOf(element)).toContain("They may be suppliers' answers, and could not be put on a quotation. The last one came on 13 Dec 2026,");
+    expect(textOf(element)).toContain("They may be answers of suppliers or customers, and could not be put on a quotation or a proposal. The last one came on 13 Dec 2026,");
     await expectNoAxeViolations(element);
 
     buttonByName(element, 'I have looked').click();
@@ -155,7 +155,7 @@ describe('ReplyMailboxState', () => {
     const element = await open({ ...READ, unfiledCount: 1, lastUnfiledAt: '2026-12-13T10:00:00Z' });
 
     expect(textOf(element)).toContain('1 mail needs somebody to look');
-    expect(textOf(element)).toContain("It may be a supplier's answer, and could not be put on a quotation. It came on 13 Dec 2026,");
+    expect(textOf(element)).toContain("It may be an answer of a supplier or a customer, and could not be put on a quotation or a proposal. It came on 13 Dec 2026,");
   });
 
   it('says that another installation reads it, and has nothing to press', async () => {

@@ -96,6 +96,23 @@ describe('KitFormsSection', () => {
     expect(hint('Chosen: light')).toBeDefined();
   });
 
+  it('has single radio buttons that are one group, and follow the same choice as the list', async () => {
+    const { fixture, element } = await render();
+    const singles = () => [...element.querySelectorAll<HTMLInputElement>('erp-radio input')];
+    expect(singles().map((radio) => [radio.name, radio.checked])).toEqual([
+      ['kit-radio', false],
+      ['kit-radio', true],
+      ['kit-radio', false],
+      ['kit-radio', false],
+    ]);
+
+    singles()[0].click();
+    fixture.detectChanges();
+
+    expect(singles().map((radio) => radio.checked)).toEqual([true, false, false, false]);
+    expect([...element.querySelectorAll('.hint')].map((hint) => hint.textContent)).toContain('Chosen: email');
+  });
+
   describe('the multi-select demonstrations', () => {
     const chipsOf = (element: HTMLElement, label: string) => {
       const field = [...element.querySelectorAll('erp-multi-select')].find((candidate) => candidate.querySelector('label')?.textContent?.trim().startsWith(label));
@@ -371,7 +388,7 @@ describe('KitFormsSection', () => {
     it('opens each in a modal, with a form of fields in sections', async () => {
       const { demo } = await render();
 
-      for (const name of ['Add company', 'The server refuses', 'The server is away', 'Save and New', 'Another verb', 'A small one', 'Edit company', 'View company']) {
+      for (const name of ['Add company', 'The server refuses', 'The server is away', 'Save and New', 'Another verb', 'A small one', 'Edit company', 'Completed while it is open', 'View company']) {
         demo(name).click();
         await settle();
         expect(dialogs()).toHaveLength(1);
@@ -459,6 +476,23 @@ describe('KitFormsSection', () => {
       expect(dialogs()).toHaveLength(1);
       expect(inOverlay('Company name').value).toBe('');
       expect(overlay().querySelector('[role="radio"][aria-checked="true"]')?.textContent?.trim()).toBe('India');
+    });
+
+    it('has nothing left to save once it is completed, until it is changed again', async () => {
+      const { demo } = await render();
+      demo('Completed while it is open').click();
+      await settle();
+
+      footer('Complete').click();
+      await settle();
+      expect(footer('Save')).toBeUndefined();
+      expect(footer('Close')).toBeDefined();
+      expect(overlay().querySelector('.body input')).toBeNull();
+
+      footer('Change again').click();
+      await settle();
+      expect(footer('Save')).toBeDefined();
+      expect(inOverlay('Company name').value).toBe('Northwind Trading');
     });
 
     it('shows a record, and Edit opens the same record for editing', async () => {

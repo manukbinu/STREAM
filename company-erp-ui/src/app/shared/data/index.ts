@@ -6,10 +6,12 @@ export { DataTable, type RowTone } from './table/data-table';
 export {
   DataCell,
   DataColumn,
+  DataFooterCell,
   type CellContext,
   type ColumnAlign,
   type ColumnBreakpoint,
   type ColumnWidth,
+  type FooterCellContext,
 } from './table/column';
 export { Paginator } from './paginator/paginator';
 export { FilterBar } from './filter-bar/filter-bar';

@@ -23,6 +23,24 @@ export const OPERATIONS_ROUTES: Routes = [
     loadComponent: () => import('./supplier-quotations/quotation-list').then((module) => module.QuotationList),
   },
   {
+    path: 'price-comparisons',
+    title: 'Price comparisons',
+    canActivate: [permissionGuard(permissions.priceComparison.view)],
+    loadComponent: () => import('./price-comparisons/comparison-list').then((module) => module.ComparisonList),
+  },
+  {
+    path: 'cost-sheets',
+    title: 'Cost sheets',
+    canActivate: [permissionGuard(permissions.costSheet.view)],
+    loadComponent: () => import('./cost-sheets/cost-sheet-list').then((module) => module.CostSheetList),
+  },
+  {
+    path: 'proposals',
+    title: 'Proposals',
+    canActivate: [permissionGuard(permissions.proposal.view)],
+    loadComponent: () => import('./proposals/proposal-list').then((module) => module.ProposalList),
+  },
+  {
     path: 'customers',
     title: 'Customers',
     canActivate: [permissionGuard(permissions.customer.view)],
@@ -63,6 +81,12 @@ export const OPERATIONS_ROUTES: Routes = [
     title: 'RFQ types',
     canActivate: [permissionGuard(permissions.rfqType.view)],
     loadComponent: () => import('./rfq-types/rfq-type-list').then((module) => module.RfqTypeList),
+  },
+  {
+    path: 'charge-types',
+    title: 'Charge types',
+    canActivate: [permissionGuard(permissions.chargeType.view)],
+    loadComponent: () => import('./charge-types/charge-type-list').then((module) => module.ChargeTypeList),
   },
   {
     path: 'branch-settings',

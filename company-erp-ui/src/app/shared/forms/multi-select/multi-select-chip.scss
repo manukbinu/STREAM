@@ -39,8 +39,11 @@
   cursor: text;
 }
 
+// The padding and the negative margin leave the clip room for the tails of letters, as in the select.
 .label {
   min-width: 0;
+  margin-block: -0.2em;
+  padding-block: 0.2em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

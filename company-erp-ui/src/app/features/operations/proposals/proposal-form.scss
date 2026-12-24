@@ -1,0 +1,83 @@
+// Each part of the window: one under the other.
+.part {
+  display: block;
+  margin-block-end: var(--erp-space-4);
+}
+
+.after {
+  display: block;
+  margin-block-start: var(--erp-space-4);
+}
+
+.message {
+  display: block;
+}
+
+.answer {
+  display: inline-block;
+  margin-block-start: var(--erp-space-3);
+}
+
+// What a person wrote, with the lines they wrote it in.
+.words {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+// The version that is shown and where it stands, on one line where there is room.
+.version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--erp-space-2) var(--erp-space-4);
+  margin-block-end: var(--erp-space-4);
+}
+
+.standing {
+  flex: 1 1 calc(var(--erp-space-16) * 6);
+}
+
+.tab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--erp-space-4);
+  min-inline-size: 0;
+}
+
+.muted {
+  margin: 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+// What is said about the table under it. The wait stands in a line that is there anyway, so nothing moves when it is said.
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--erp-space-1) var(--erp-space-4);
+  margin: var(--erp-space-2) 0 0;
+  color: var(--erp-color-text-muted);
+  font-size: var(--erp-font-size-sm);
+}
+
+.late {
+  color: var(--erp-color-text);
+}
+
+.points {
+  margin: 0;
+  padding-inline-start: var(--erp-space-5);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

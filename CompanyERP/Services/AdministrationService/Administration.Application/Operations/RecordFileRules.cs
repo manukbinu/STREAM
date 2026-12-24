@@ -66,6 +66,9 @@ public sealed class RecordFileRules
     /// </summary>
     public static RecordFileRules SupplierQuotations { get; } = new("supplier_quotation_file", "supplier quotations", picturesAllowed: false, archivesAllowed: true);
 
+    /// <summary>What comes with a proposal (docs/adr/0071): what the customer sends with an answer, and what a person puts in, such as the customer's order. Judged like the files of a quotation.</summary>
+    public static RecordFileRules Proposals { get; } = new("proposal_file", "proposals", picturesAllowed: false, archivesAllowed: true);
+
     /// <summary>What a customer's list of product groups is sent in: an Excel sheet in either format. Nothing of it is kept; it is read, and what it says is saved.</summary>
     public static RecordFileRules ProductGroupLists { get; } = new(
         "product_group_import",

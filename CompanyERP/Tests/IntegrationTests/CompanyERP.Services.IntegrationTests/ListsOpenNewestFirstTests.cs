@@ -83,6 +83,7 @@ public sealed class ListsOpenNewestFirstTests(PlatformFixture platform)
                 .. Records(PermissionCodes.Operations.Basic.TermsAndConditions.Terms.Page),
                 .. Records(PermissionCodes.Operations.Basic.DocumentTypes.DocumentType.Page),
                 .. Records(PermissionCodes.Operations.Basic.RfqTypes.RfqType.Page),
+                .. Records(PermissionCodes.Operations.Basic.ChargeTypes.ChargeType.Page),
                 .. Records(PermissionCodes.Operations.Basic.SupplierCategories.SupplierCategory.Page),
             ]);
         var token = Token();
@@ -96,6 +97,7 @@ public sealed class ListsOpenNewestFirstTests(PlatformFixture platform)
             new("terms and conditions", "/api/v1/operations/terms-and-conditions", (n, t) => new { title = $"Terms {Marks[n]} {t}", body = "Be fair.", appliesTo = "both" }),
             new("document types", "/api/v1/operations/document-types", (n, t) => new { name = $"Type {Marks[n]} {t}" }),
             new("RFQ types", "/api/v1/operations/rfq-types", (n, t) => new { code = $"RT-{Marks[n]}", name = $"RFQ type {Marks[n]} {t}" }),
+            new("charge types", "/api/v1/operations/charge-types", (n, t) => new { code = $"CT-{Marks[n]}", name = $"Charge type {Marks[n]} {t}" }),
             new("supplier categories", "/api/v1/operations/supplier-categories", (n, t) => new { code = $"SC-{Marks[n]}", name = $"Category {Marks[n]} {t}" }),
         ];
 
@@ -152,6 +154,48 @@ public sealed class ListsOpenNewestFirstTests(PlatformFixture platform)
             world.Branch,
             new Case("supplier quotations", QuotationKit.Quotations, (n, _) => new { rfqId = quoted[n].Rfq.Id(), supplierId = quoted[n].Supplier.Id, lines = lines[n] }),
             Token());
+    }
+
+    [Fact]
+    public async Task The_price_comparisons_open_with_the_one_made_last_and_the_deleted_ones_with_the_one_deleted_last()
+    {
+        var world = await ComparisonKit.SetUpAsync(platform);
+        var rfqs = new List<JsonElement>();
+        foreach (var mark in Marks)
+        {
+            rfqs.Add(await QuotationKit.ApprovedRfqAsync(world, title: $"RFQ {mark}"));
+            await ComparisonKit.QuoteAsync(world, rfqs[^1], world.One, [new Answer(12.5m)]);
+        }
+
+        await CheckAsync(world.Buyer, world.Company, world.Branch, new Case("price comparisons", ComparisonKit.Comparisons, (n, _) => new { rfqId = rfqs[n].Id() }), Token());
+    }
+
+    [Fact]
+    public async Task The_cost_sheets_open_with_the_one_made_last_and_the_deleted_ones_with_the_one_deleted_last()
+    {
+        var world = await CostSheetKit.SetUpAsync(platform);
+        var rfqs = new List<JsonElement>();
+        foreach (var mark in Marks)
+        {
+            rfqs.Add(await QuotationKit.ApprovedRfqAsync(world.Quoted, title: $"RFQ {mark}"));
+            await ComparisonKit.QuoteAsync(world.Quoted, rfqs[^1], world.One, [new Answer(12.5m)]);
+            await ComparisonKit.CompleteAsync(world.Quoted, await ComparisonKit.CompareAsync(world.Quoted, rfqs[^1]));
+        }
+
+        await CheckAsync(world.Buyer, world.Company, world.Branch, new Case("cost sheets", CostSheetKit.Sheets, (n, _) => new { rfqId = rfqs[n].Id() }), Token());
+    }
+
+    [Fact]
+    public async Task The_proposals_open_with_the_one_made_last_and_the_deleted_ones_with_the_one_deleted_last()
+    {
+        var world = await ProposalKit.SetUpAsync(platform);
+        var rfqs = new List<JsonElement>();
+        foreach (var mark in Marks)
+        {
+            rfqs.Add((await ProposalKit.ApprovedAsync(world, $"RFQ {mark}")).Rfq);
+        }
+
+        await CheckAsync(world.Buyer, world.Company, world.Branch, new Case("proposals", ProposalKit.Proposals, (n, _) => new { rfqId = rfqs[n].Id() }), Token());
     }
 
     [Fact]

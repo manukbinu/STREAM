@@ -68,6 +68,17 @@ describe('RfqSettingsApi', () => {
     requests.forEach((request) => request.flush({}));
   });
 
+  it('sends the role that approves cost sheets only when it is that one that is saved: 0 is nobody', () => {
+    const rest = { approverRoleId: 4, enquirySubject: null, enquiryBody: null, version: 7 };
+    api.save({ ...rest, costSheetApproverRoleId: 9 }).subscribe();
+    api.save({ ...rest, costSheetApproverRoleId: 0 }).subscribe();
+    api.save(rest).subscribe();
+
+    const requests = http.match(URL);
+    expect(requests.map((request) => (request.request.body as { costSheetApproverRoleId?: unknown }).costSheetApproverRoleId)).toEqual([9, 0, undefined]);
+    requests.forEach((request) => request.flush({}));
+  });
+
   it('asks how the mailbox stands, has it read now, and says that somebody has looked', () => {
     const answer = vi.fn();
     api.mailbox().subscribe(answer);

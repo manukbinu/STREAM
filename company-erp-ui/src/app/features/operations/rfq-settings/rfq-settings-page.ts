@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal, untracked, type WritableSignal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild, type WritableSignal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, type ValidationErrors } from '@angular/forms';
 import { ApiError, WorkingContextStore } from '@erp/core';
@@ -29,8 +29,9 @@ import {
 } from '@erp/ui';
 import { Subject, concatMap, firstValueFrom, forkJoin, map, startWith } from 'rxjs';
 import { OPERATIONS_PERMISSIONS } from '../permissions';
+import { ProposalSettingsCard } from './proposal-settings';
 import { ReplyMailboxState } from './reply-mailbox';
-import { RfqSettingsApi, type RfqSettings, type RoleChoice } from './rfq-settings-api';
+import { RfqSettingsApi, type ProposalSettings, type ProposalSettingsInput, type RfqSettings, type RoleChoice, type SaveRfqSettingsInput } from './rfq-settings-api';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -50,6 +51,9 @@ const REPLY_BY = '{replyBy}';
 /** The subject of an enquiry holds the RFQ's number (a supplier's reply is found by it), whatever case it is written in. */
 const holdsNumber = (subject: string): boolean => subject.toLowerCase().includes(NUMBER.toLowerCase());
 
+/** The role that is saved for something, with the name it had when it was chosen; null while there is none. */
+const chosenRole = (id: number | null | undefined, name: string | null | undefined): RoleChoice | null => (id == null ? null : { id, name: name ?? '' });
+
 /** What was typed, or nothing when it is only blanks: the server treats a blank as "use the standard text". */
 const blankToNull = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 
@@ -62,11 +66,13 @@ const subjectNeedsNumber = (control: AbstractControl): ValidationErrors | null =
 };
 
 /**
- * Operations, RFQ settings: what the company has chosen about its RFQs, in three cards.
+ * Operations, RFQ settings: what the company has chosen about its RFQs, in five cards.
  *
  *  - **Who approves RFQs**: the role whose members decide. Everybody in the role is told when an RFQ is submitted, and any one of them can approve or return
  *    it; an RFQ keeps the role it was submitted to, so a change affects the RFQs submitted after it. The choice is saved as it is made, like the
  *    branch-wise settings, so there is nothing left unsaved to lose.
+ *  - **Who approves cost sheets**: the same for the cost sheets that are made from the prices (docs/adr/0070). To open one its members also need the right to see
+ *    cost sheets, which show what an item costs and the profit on it: a role does not give that by being chosen here.
  *  - **Supplier quotations**: the roles whose members are told when a supplier's quotation arrives (docs/adr/0066). They are ticked one after another, so they are saved
  *    with a button of their own. A role that was chosen and is switched off now is still shown, and stays until it is taken away. Below them stands how the reading of
  *    the mailbox goes that the quotations come from (`erp-reply-mailbox`).
@@ -74,9 +80,11 @@ const subjectNeedsNumber = (control: AbstractControl): ValidationErrors | null =
  *    typed. The subject must hold `{number}`; the message may hold `{number}` and `{replyBy}`. Left empty, the standard text is used (it is shown, as the
  *    placeholder and under "The standard text"), and "Use the standard text" empties both. What an RFQ says can still be changed on the RFQ itself.
  *
+ *  - **Proposals**: what a proposal to a customer starts with (`erp-proposal-settings`).
+ *
  * The server saves everything at once, so every save sends the whole of what is saved with the part that changed: saving the role sends the words as they
- * are saved (never what is typed and not saved yet), and saving the words sends the role as it is saved. The roles that are told are sent only when it is them
- * that are saved: left out, they stay. Saves wait for each other, each with the version the one before it was given. After each, a box the person has not
+ * are saved (never what is typed and not saved yet), and saving the words sends the role as it is saved. The role that approves cost sheets and the roles that are
+ * told are sent only when it is them that are saved: left out, they stay. Saves wait for each other, each with the version the one before it was given. After each, a box the person has not
  * touched shows what is saved, and one they have changed keeps what they put in it. Leaving with something that was not saved asks first.
  */
 @Component({
@@ -95,6 +103,7 @@ const subjectNeedsNumber = (control: AbstractControl): ValidationErrors | null =
     MultiSelect,
     Page,
     PageHeader,
+    ProposalSettingsCard,
     ReplyMailboxState,
     SaveButton,
     Select,
@@ -129,6 +138,8 @@ export class RfqSettingsPage {
   private readonly roles = signal<readonly RoleChoice[]>([]);
   /** The role in the box: its id, or `NO_ROLE`. */
   protected readonly choice = new FormControl(NO_ROLE, { nonNullable: true });
+  /** The same for the role that approves cost sheets. */
+  protected readonly costChoice = new FormControl(NO_ROLE, { nonNullable: true });
 
   /** The words of the enquiry, as they are typed. Empty is the standard text. */
   protected readonly text = new FormGroup({
@@ -160,21 +171,17 @@ export class RfqSettingsPage {
     return settings?.enquirySubject != null || settings?.enquiryBody != null ? 'This company uses its own words.' : 'This company uses the standard text.';
   });
 
-  /** The role that was chosen is no longer one that can be: it is switched off or gone. Its name is the one it had. */
-  protected readonly lostRole = computed(() => {
-    const settings = this.saved();
-    return settings?.approverRoleId != null && !this.roles().some((role) => role.id === settings.approverRoleId) ? (settings.approverRoleName ?? 'it') : null;
-  });
+  private readonly approver = computed(() => chosenRole(this.saved()?.approverRoleId, this.saved()?.approverRoleName));
+  private readonly costApprover = computed(() => chosenRole(this.saved()?.costSheetApproverRoleId, this.saved()?.costSheetApproverRoleName));
+  /** The server knows cost sheets, so somebody can be chosen to approve them. */
+  protected readonly hasCostSheets = computed(() => this.saved()?.costSheetApproverRoleId !== undefined);
 
-  protected readonly options = computed<readonly SelectOption<number>[]>(() => {
-    const options: SelectOption<number>[] = [{ value: NO_ROLE, label: 'No role chosen' }, ...this.roles().map((role) => ({ value: role.id, label: role.name }))];
-    const settings = this.saved();
-    // The role that is chosen is shown even when it can no longer be chosen again, so that the box says what is saved.
-    if (settings?.approverRoleId != null && this.lostRole() !== null) {
-      options.push({ value: settings.approverRoleId, label: settings.approverRoleName ?? 'A role that is gone', description: 'Switched off or gone' });
-    }
-    return options;
-  });
+  /** The name of a role that was chosen and can no longer be, because it is switched off or gone: the one it had. Null while it can. */
+  protected readonly lostRole = computed(() => this.lostName(this.approver()));
+  protected readonly lostCostRole = computed(() => this.lostName(this.costApprover()));
+
+  protected readonly options = computed(() => this.optionsWith(this.approver()));
+  protected readonly costOptions = computed(() => this.optionsWith(this.costApprover()));
 
   /** The roles that are told of a quotation, as they are ticked. */
   protected readonly told = new FormGroup({ quotationRoleIds: new FormControl<readonly number[]>([], { nonNullable: true }) });
@@ -210,6 +217,8 @@ export class RfqSettingsPage {
     ...this.lost().map((role) => ({ value: role.id, label: role.name, description: 'Switched off or gone' })),
   ]);
 
+  private readonly offering = viewChild(ProposalSettingsCard);
+
   /** Saves, one at a time: each starts from what the one before it saved, so its version is the current one. */
   private readonly queue = new Subject<() => Promise<void>>();
 
@@ -225,11 +234,22 @@ export class RfqSettingsPage {
     });
 
     this.queue.pipe(concatMap((job) => job()), takeUntilDestroyed()).subscribe();
-    this.choice.valueChanges.pipe(takeUntilDestroyed()).subscribe((role) => this.queue.next(() => this.saveRole(role)));
+    this.choice.valueChanges.pipe(takeUntilDestroyed()).subscribe((role) => this.queue.next(() => this.saveRole({ approverRoleId: role === NO_ROLE ? null : role })));
+    this.costChoice.valueChanges.pipe(takeUntilDestroyed()).subscribe((role) => this.queue.next(() => this.saveRole({ costSheetApproverRoleId: role })));
+  }
+
+  private lostName(role: RoleChoice | null): string | null {
+    return role !== null && !this.roles().some((one) => one.id === role.id) ? role.name || 'it' : null;
+  }
+
+  /** The roles that can be chosen, and the one that is, even when it can no longer be chosen again: the box says what is saved. */
+  private optionsWith(role: RoleChoice | null): readonly SelectOption<number>[] {
+    const options: SelectOption<number>[] = [{ value: NO_ROLE, label: 'No role chosen' }, ...this.roles().map((one) => ({ value: one.id, label: one.name }))];
+    return role === null || this.lostName(role) === null ? options : [...options, { value: role.id, label: role.name || 'A role that is gone', description: 'Switched off or gone' }];
   }
 
   hasUnsavedChanges(): boolean {
-    return this.status() === 'ready' && (this.dirty() || this.toldChanged());
+    return this.status() === 'ready' && (this.dirty() || this.toldChanged() || this.offering()?.dirty() === true);
   }
 
   protected async load(): Promise<void> {
@@ -292,7 +312,8 @@ export class RfqSettingsPage {
     this.queue.next(() => this.persistTold());
   }
 
-  private async saveRole(role: number): Promise<void> {
+  /** Saves the choice of one of the two roles that approve. */
+  private async saveRole(chosen: Pick<SaveRfqSettingsInput, 'approverRoleId'> | Pick<SaveRfqSettingsInput, 'costSheetApproverRoleId'>): Promise<void> {
     const current = this.saved();
     if (current === null) {
       return;
@@ -301,7 +322,7 @@ export class RfqSettingsPage {
     try {
       const saved = await firstValueFrom(
         // The words as they are saved: what is typed and not saved yet is not saved by the choice of a role.
-        this.api.save({ approverRoleId: role === NO_ROLE ? null : role, enquirySubject: current.enquirySubject, enquiryBody: current.enquiryBody, version: current.version }),
+        this.api.save({ approverRoleId: current.approverRoleId, enquirySubject: current.enquirySubject, enquiryBody: current.enquiryBody, version: current.version, ...chosen }),
       );
       this.saved.set(saved);
       this.notifications.success('Setting saved.');
@@ -361,6 +382,34 @@ export class RfqSettingsPage {
     }
   }
 
+  /** Saves what a proposal starts with, after whatever is being saved already. Null when somebody else saved the settings meanwhile: that is said, and what is saved now is read. */
+  protected readonly persistProposals = (proposals: ProposalSettingsInput): Promise<ProposalSettings | null> =>
+    new Promise((resolve, reject) =>
+      this.queue.next(async () => {
+        const current = this.saved();
+        if (current === null) {
+          resolve(null);
+          return;
+        }
+
+        const { approverRoleId, enquirySubject, enquiryBody, version } = current;
+        try {
+          const saved = await firstValueFrom(this.api.save({ approverRoleId, enquirySubject, enquiryBody, proposals, version }));
+          this.adopt(saved);
+          resolve(saved.proposals ?? null);
+        } catch (error) {
+          const refused = ApiError.from(error);
+          if (refused.status !== 409) {
+            reject(refused);
+            return;
+          }
+          this.notifications.error(refused.message);
+          await this.reload();
+          resolve(null);
+        }
+      }),
+    );
+
   /** A save of a form that was refused: what the server said stands beside its field, and what no field could take in `failure`. */
   private async refused(error: unknown, form: FormGroup, failure: WritableSignal<string | null>): Promise<void> {
     const refused = ApiError.from(error);
@@ -392,6 +441,7 @@ export class RfqSettingsPage {
     const [textIsTheirs, toldIsTheirs] = [this.dirty(), this.toldChanged()];
     this.saved.set(settings);
     this.choice.setValue(settings.approverRoleId ?? NO_ROLE, { emitEvent: false });
+    this.costChoice.setValue(settings.costSheetApproverRoleId ?? NO_ROLE, { emitEvent: false });
     if (!textIsTheirs) {
       this.adoptText(settings);
     }

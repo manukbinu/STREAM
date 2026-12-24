@@ -24,8 +24,8 @@ describe('the records of Procurement that can be brought back', () => {
   it('come after those of Operations and before the themes', () => {
     const keys = DELETED_TYPES.map((type) => type.key);
 
-    // The RFQs and what suppliers answer to them are the last of Operations' own.
-    expect(keys.slice(keys.indexOf('rfqs'), keys.indexOf('themes') + 1)).toEqual(['rfqs', 'supplier-quotations', 'items', 'product-groups', 'units-of-measure', 'product-certificates', 'themes']);
+    // The RFQs, what suppliers answer to them, how the answers compare and what the customer is asked are the last of Operations' own.
+    expect(keys.slice(keys.indexOf('rfqs'), keys.indexOf('themes') + 1)).toEqual(['rfqs', 'supplier-quotations', 'price-comparisons', 'cost-sheets', 'proposals', 'items', 'product-groups', 'units-of-measure', 'product-certificates', 'themes']);
   });
 
   it('are offered to a person for each kind they may view, and only those', () => {
@@ -314,5 +314,160 @@ describe('the supplier quotations that can be brought back', () => {
     const fields = fieldsOf('supplier-quotations', { ...quotation, status: 'new', latestRevision: 0, receivedAt: null, createdByName: 'Aisha Khan' });
 
     expect(fields).toMatchObject({ Status: 'New', Version: 'Original', Items: 4, 'Created by': 'Aisha Khan', Received: null });
+  });
+});
+
+describe('the price comparisons that can be brought back', () => {
+  const comparison = {
+    number: 'PC-26-00001',
+    revision: 0,
+    rfqNumber: 'RFQ-26-00001',
+    rfqTitle: 'Gaskets, valves and bolts',
+    customerCode: 'SED-C001',
+    customerName: 'Example Gas Operations',
+    status: 'completed',
+    createdAt: '2026-12-22T09:41:00Z',
+    createdByName: 'Ada Lovelace',
+    completedAt: '2026-12-23T08:15:00Z',
+    branchName: 'Stream Energy',
+  };
+  const figures = { itemCount: 9, offeredCount: 8, selectedTotal: 2430, currency: 'USD', decimals: 2 };
+
+  it('are asked of the Operations module, by the name the activity log knows them by, under the permissions of their own page', () => {
+    const type = typeOf('price-comparisons');
+
+    expect(type).toMatchObject({ module: 'operations', plural: 'Price comparisons', noun: 'price comparison', entity: 'PriceComparison', needsCompany: true, changesContext: false });
+    expect(type.permissions).toEqual({
+      view: 'operations.activity.price-comparisons.price-comparison.view',
+      restore: 'operations.activity.price-comparisons.price-comparison.restore',
+    });
+    expect(deletedTypesFor((code) => code === type.permissions.view).map((each) => each.key)).toEqual(['price-comparisons', 'themes']);
+  });
+
+  it('are listed by their number, with the RFQ and the customer beside it', () => {
+    const type = typeOf('price-comparisons');
+    const row = { ...comparison, ...figures } as unknown as DeletedRow;
+
+    expect(type.codeOf(row)).toBe('PC-26-00001');
+    expect(type.nameOf(row)).toBe('PC-26-00001');
+    expect(type.columns).toMatchObject({ first: 'Comparison number', second: 'RFQ and customer' });
+    expect(type.columns?.secondOf(row)).toBe('RFQ-26-00001 — Example Gas Operations');
+  });
+
+  it('say what one was when it was deleted, whether it is a row of the list or the whole of it, and name no supplier', () => {
+    const row = fieldsOf('price-comparisons', { ...comparison, ...figures });
+    const whole = fieldsOf('price-comparisons', { ...comparison, figures: { ...figures, suppliers: [{ code: 'SED-S003', name: 'Example Supplies LLC' }] } });
+
+    expect(row).toMatchObject({
+      'Comparison number': 'PC-26-00001',
+      RFQ: 'RFQ-26-00001',
+      'RFQ title': 'Gaskets, valves and bolts',
+      Customer: 'SED-C001 — Example Gas Operations',
+      Status: 'Completed',
+      Version: 'Original',
+      'Items priced': '8 of 9',
+      'Selected total': 'USD 2,430.00',
+      'Created by': 'Ada Lovelace',
+      Branch: 'Stream Energy',
+    });
+    expect(row['Completed']).toContain('23 December 2026');
+    expect(whole).toEqual(row);
+    expect(JSON.stringify(Object.entries(whole))).not.toMatch(/SED-S003|Example Supplies/);
+  });
+
+  it('have no total while the currency was still to be chosen, and the decimals of the currency when it was', () => {
+    const draft = { ...comparison, status: 'draft', revision: 2, completedAt: null };
+
+    expect(fieldsOf('price-comparisons', { ...draft, ...figures, currency: null, selectedTotal: null })).toMatchObject({ Status: 'Draft', Version: 'Revision 2', 'Selected total': null, Completed: null });
+    expect(fieldsOf('price-comparisons', { ...draft, ...figures, currency: 'JPY', decimals: 0, selectedTotal: 48900 })).toMatchObject({ 'Selected total': 'JPY 48,900' });
+  });
+});
+
+describe('the cost sheets that can be brought back', () => {
+  const sheet = {
+    number: 'CS-26-00001',
+    revision: 0,
+    rfqNumber: 'RFQ-26-00001',
+    rfqTitle: 'Gaskets, valves and bolts',
+    customerCode: 'SED-C001',
+    customerName: 'Example Gas Operations',
+    status: 'returned',
+    createdAt: '2026-12-22T09:41:00Z',
+    createdByName: 'Ada Lovelace',
+    branchName: 'Stream Energy',
+  };
+  const figures = { itemCount: 9, offeredCount: 8, cost: 2430, charges: 243, profit: 267.3, total: 2940.3, currency: 'USD', decimals: 2 };
+
+  it('are asked of the Operations module, by the name the activity log knows them by, under the permissions of their own page', () => {
+    const type = typeOf('cost-sheets');
+
+    expect(type).toMatchObject({ module: 'operations', plural: 'Cost sheets', noun: 'cost sheet', entity: 'CostSheet', needsCompany: true, changesContext: false });
+    expect(type.permissions).toEqual({ view: 'operations.activity.cost-sheets.cost-sheet.view', restore: 'operations.activity.cost-sheets.cost-sheet.restore' });
+    expect(deletedTypesFor((code) => code === type.permissions.view).map((each) => each.key)).toEqual(['cost-sheets', 'themes']);
+  });
+
+  it('are listed by their number, with the RFQ and the customer beside it', () => {
+    const type = typeOf('cost-sheets');
+    const row = { ...sheet, ...figures } as unknown as DeletedRow;
+
+    expect(type.codeOf(row)).toBe('CS-26-00001');
+    expect(type.nameOf(row)).toBe('CS-26-00001');
+    expect(type.columns).toMatchObject({ first: 'Cost sheet number', second: 'RFQ and customer' });
+    expect(type.columns?.secondOf(row)).toBe('RFQ-26-00001 — Example Gas Operations');
+  });
+
+  it('say what one was when it was deleted, whether it is a row of the list or the whole of it, and neither a cost nor the profit', () => {
+    const row = fieldsOf('cost-sheets', { ...sheet, ...figures });
+    const whole = fieldsOf('cost-sheets', { ...sheet, figures: { ...figures, profitPercent: 10, items: [{ supplierCode: 'SED-S003', supplierName: 'Example Supplies LLC' }] } });
+
+    expect(row).toMatchObject({
+      'Cost sheet number': 'CS-26-00001',
+      RFQ: 'RFQ-26-00001',
+      'RFQ title': 'Gaskets, valves and bolts',
+      Customer: 'SED-C001 — Example Gas Operations',
+      Status: 'Returned',
+      Version: 'Original',
+      'Items with a price': '8 of 9',
+      'Created by': 'Ada Lovelace',
+      Branch: 'Stream Energy',
+    });
+    expect(whole).toEqual(row);
+    expect(JSON.stringify(Object.entries(whole))).not.toMatch(/2,?430|243|267|2,?940|SED-S003|Example Supplies/);
+  });
+
+  it('say which version it was and where it stood, in the words of its own screen', () => {
+    expect(fieldsOf('cost-sheets', { ...sheet, ...figures, status: 'submitted', revision: 2 })).toMatchObject({ Status: 'Waiting for approval', Version: 'Revision 2' });
+    expect(fieldsOf('cost-sheets', { ...sheet, status: 'draft' })).toMatchObject({ Status: 'Draft', 'Items with a price': null });
+  });
+});
+
+describe('the deleted proposals', () => {
+  const proposal = {
+    id: 9,
+    number: 'PRP-26-00001',
+    rfqNumber: 'RFQ-26-00001',
+    rfqTitle: null,
+    customerCode: 'SED-C001',
+    customerName: 'Example Gas Operations',
+    customerRfqNumber: '6000012345',
+    status: 'draft',
+    createdAt: '2026-12-22T09:00:00Z',
+    createdByName: 'Ada Example',
+    branchName: 'Head Office',
+  };
+
+  it('are asked of the Operations module under the permissions of their own page, and say no amount', () => {
+    const type = typeOf('proposals');
+    expect(type).toMatchObject({ module: 'operations', noun: 'proposal', entity: 'Proposal', needsCompany: true });
+    expect(type.permissions).toEqual({ view: 'operations.activity.proposals.proposal.view', restore: 'operations.activity.proposals.proposal.restore' });
+
+    const fields = fieldsOf('proposals', { ...proposal, revision: 0, total: 2940.3 });
+    expect(fields).toMatchObject({ 'Proposal number': 'PRP-26-00001', "Customer's RFQ number": '6000012345', Version: 'Original' });
+    expect(JSON.stringify(fields)).not.toContain('2940');
+  });
+
+  it('say the version of a row and of the whole of one', () => {
+    expect(fieldsOf('proposals', { ...proposal, revision: 2 })).toMatchObject({ Version: 'Revision 2' });
+    expect(fieldsOf('proposals', { ...proposal, latestRevision: 1 })).toMatchObject({ Version: 'Revision 1' });
   });
 });

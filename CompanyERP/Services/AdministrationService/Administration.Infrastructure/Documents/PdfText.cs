@@ -53,6 +53,21 @@ internal static class PdfText
         }
     }
 
+    /// <summary>
+    /// A long text in pieces that each take at most so many lines in a cell of this width, cut between words. A row of a table is never broken over two pages, so a text that may be longer than a page is written
+    /// in several rows.
+    /// </summary>
+    /// <param name="cellWidth">The width of the cell in centimetres, for text written in <see cref="TableFontSize"/>.</param>
+    public static IReadOnlyList<string> Pieces(string? text, double cellWidth, int mostLines) =>
+        string.IsNullOrEmpty(text)
+            ? []
+            : [.. text.ReplaceLineEndings("\n").Split('\n')
+                .Select(Clean)
+                .SelectMany(line => Fitting(line, cellWidth, bold: false))
+                .SelectMany(line => Wrapped(line, cellWidth - CellPadding))
+                .Chunk(mostLines)
+                .Select(lines => string.Concat(lines.Select((line, place) => place == 0 ? line.Text : line.Begins ? $"\n{line.Text}" : $" {line.Text}")))];
+
     /// <summary>The page shared out among the columns of a table by their weights, with no column narrower than the longest word of its heading.</summary>
     /// <param name="columns">The headings, which are written in bold, and the weights.</param>
     /// <returns>The widths in centimetres. Together they are <see cref="PageWidth"/>.</returns>
@@ -105,6 +120,34 @@ internal static class PdfText
         }
 
         yield return line[start..];
+    }
+
+    /// <summary>The line as it goes over the lines of a cell: what stands in each, and whether it begins there.</summary>
+    private static IEnumerable<(string Text, bool Begins)> Wrapped(string line, double room)
+    {
+        var space = WidthOf(new Rune(' '), bold: false);
+        var (held, filled, begins) = (new StringBuilder(), 0d, true);
+        foreach (var word in line.Split(' '))
+        {
+            var wide = word.EnumerateRunes().Sum(letter => WidthOf(letter, bold: false));
+            if (held.Length > 0 && filled + space + wide > room)
+            {
+                yield return (held.ToString(), begins);
+                held.Clear();
+                (filled, begins) = (0, false);
+            }
+
+            if (held.Length > 0)
+            {
+                held.Append(' ');
+                filled += space;
+            }
+
+            held.Append(word);
+            filled += wide;
+        }
+
+        yield return (held.ToString(), begins);
     }
 
     private static double LongestWord(string text, bool bold)

@@ -17,7 +17,8 @@ internal sealed class SupplierReplyIntake(
     IPrivateFileStore store,
     SheetPrices prices,
     ReplyFactsLoader facts,
-    SupplierReplyFiling filing)
+    SupplierReplyFiling filing,
+    ProposalReplyFiling proposals)
 {
     /// <summary>The RFQs the mail is about, as far as that has been found out: whoever has to be told that it could not be filed is told by them.</summary>
     public IReadOnlyList<ReplyRfq> About { get; private set; } = [];
@@ -29,8 +30,9 @@ internal sealed class SupplierReplyIntake(
         ArgumentNullException.ThrowIfNull(message);
         org.SetSystem(SystemScopeReasons.SupplierReplies);
 
-        // One mail is kept once, whoever's it is, and one that is on a quotation that was deleted since stays there.
-        if (await db.SupplierQuotationMails.AnyAsync(mail => mail.MessageId == message.MessageId, cancellationToken))
+        // One mail is kept once, whoever's it is, with a quotation or with a proposal; and one that is on a quotation that was deleted since stays there.
+        if (await db.SupplierQuotationMails.AnyAsync(mail => mail.MessageId == message.MessageId, cancellationToken)
+            || await db.ProposalMails.AnyAsync(mail => mail.MessageId == message.MessageId, cancellationToken))
         {
             return ReplyOutcome.Kept;
         }
@@ -63,12 +65,14 @@ internal sealed class SupplierReplyIntake(
 
         About = [rfq];
         org.SetScoped(rfq.CompanyId, rfq.BranchId, financialPeriodId: null, BranchAccess.Only([rfq.BranchId]));
+        var isProposal = match.Place == ReplyPlace.Proposal;
         if (message.IsDeliveryFailure)
         {
-            return await filing.MarkUndeliveredAsync(message, match, last, cancellationToken);
+            return isProposal ? await proposals.MarkUndeliveredAsync(message, match, last, cancellationToken) : await filing.MarkUndeliveredAsync(message, match, last, cancellationToken);
         }
 
-        if (match.IsOurs && await filing.PlaceOwnAsync(message, match, last, cancellationToken) is { } settled)
+        if (match.IsOurs
+            && (isProposal ? await proposals.PlaceOwnAsync(message, match, last, cancellationToken) : await filing.PlaceOwnAsync(message, match, last, cancellationToken)) is { } settled)
         {
             return settled;
         }
@@ -79,7 +83,7 @@ internal sealed class SupplierReplyIntake(
             var kept = await parcel.KeepAsync(cancellationToken);
             if (kept.IsSuccess)
             {
-                outcome = await filing.KeepAsync(message, match, kept.Value, cancellationToken);
+                outcome = isProposal ? await proposals.KeepAsync(message, match, kept.Value, cancellationToken) : await filing.KeepAsync(message, match, kept.Value, cancellationToken);
             }
 
             return outcome;

@@ -102,6 +102,33 @@ internal sealed class RfqTypeConfiguration : IEntityTypeConfiguration<RfqType>
     }
 }
 
+internal sealed class ChargeTypeConfiguration : IEntityTypeConfiguration<ChargeType>
+{
+    public void Configure(EntityTypeBuilder<ChargeType> builder)
+    {
+        builder.ToTable("charge_types");
+
+        builder.Property(type => type.Code).HasMaxLength(ChargeType.MaxCode).IsRequired();
+        builder.Property(type => type.NormalizedCode).HasMaxLength(ChargeType.MaxCode).IsRequired();
+        builder.Property(type => type.Name).HasMaxLength(ChargeType.MaxName).IsRequired();
+        builder.Property(type => type.NormalizedName).HasMaxLength(ChargeType.MaxName).IsRequired();
+        builder.Property(type => type.Description).HasMaxLength(ChargeType.MaxDescription);
+        builder.Property(type => type.IsActive).IsRequired();
+
+        builder.HasAlternateKey(type => new { type.Id, type.CompanyId });
+
+        builder.HasIndex(type => new { type.CompanyId, type.NormalizedCode })
+            .IsUnique()
+            .HasDatabaseName("ux_charge_types_company_code")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(type => new { type.CompanyId, type.NormalizedName })
+            .IsUnique()
+            .HasDatabaseName("ux_charge_types_company_name")
+            .HasFilter("is_deleted = false");
+    }
+}
+
 internal sealed class SupplierCategoryConfiguration : IEntityTypeConfiguration<SupplierCategory>
 {
     public void Configure(EntityTypeBuilder<SupplierCategory> builder)

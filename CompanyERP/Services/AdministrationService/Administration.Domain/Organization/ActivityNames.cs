@@ -40,4 +40,38 @@ public static class ActivityNames
 
     /// <summary>A revision of an RFQ was sent to one supplier.</summary>
     public const string SendSupplierRevision = "SendSupplierRevision";
+
+    // From the suppliers' prices to the customer's answer (docs/adr/0069). No amount, rate or reason is said.
+
+    /// <summary>Somebody said of every item of an RFQ which supplier is selected for it, and the prices were kept as they stood.</summary>
+    public const string CompletePriceComparison = "CompletePriceComparison";
+
+    /// <summary>A completed price comparison was taken back, to be changed.</summary>
+    public const string ReopenPriceComparison = "ReopenPriceComparison";
+
+    // The life cycle of a cost sheet after it is written (docs/adr/0070). No amount, percentage or reason is said.
+    public const string SubmitCostSheet = "SubmitCostSheet";
+    public const string ApproveCostSheet = "ApproveCostSheet";
+    public const string ReturnCostSheet = "ReturnCostSheet";
+
+    /// <summary>A submitted or approved cost sheet was taken back, to be changed.</summary>
+    public const string ReopenCostSheet = "ReopenCostSheet";
+
+    // A proposal on its way to the customer and back, and how it ended (docs/adr/0071). No price, address, mail or reason is said.
+
+    /// <summary>A version of a proposal went to the customer, by mail or another way.</summary>
+    public const string SendProposal = "SendProposal";
+
+    /// <summary>The customer's reply to a proposal was read in the mailbox and filed.</summary>
+    public const string ReceiveProposalReply = "ReceiveProposalReply";
+
+    /// <summary>A new version of a proposal was started, with one of its price comparison and its cost sheet.</summary>
+    public const string ReviseProposal = "ReviseProposal";
+
+    public const string FinaliseProposal = "FinaliseProposal";
+
+    public const string NotAcceptProposal = "NotAcceptProposal";
+
+    /// <summary>A finalised or not accepted proposal was opened again.</summary>
+    public const string ReopenProposal = "ReopenProposal";
 }

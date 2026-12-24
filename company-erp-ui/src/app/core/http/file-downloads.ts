@@ -111,7 +111,8 @@ export class FileDownloads implements FileExporter {
     return this.show(blob, name);
   }
 
-  private show(blob: Blob, name: string): 'opened' | 'saved' {
+  /** Shows a file that is here already in a tab of its own: `opened`; or saves it when the browser does not let a tab open: `saved`. */
+  show(blob: Blob, name: string): 'opened' | 'saved' {
     const address = URL.createObjectURL(blob);
     const opened = this.document.defaultView?.open(address, '_blank');
     if (!opened) {
@@ -123,7 +124,8 @@ export class FileDownloads implements FileExporter {
     return 'opened';
   }
 
-  private keep(blob: Blob, fileName: string): void {
+  /** Saves a file that is here already to the person's computer: what was asked for with a call of its own, such as a document made from what is on screen. */
+  keep(blob: Blob, fileName: string): void {
     this.keepAddress(URL.createObjectURL(blob), fileName);
   }
 

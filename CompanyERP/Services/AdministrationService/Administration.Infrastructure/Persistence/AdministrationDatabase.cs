@@ -39,6 +39,7 @@ public static partial class AdministrationDatabase
             await SeedFirstFinancialYearsAsync(services, logger, cancellationToken: cancellationToken);
             await SeedRfqTypesAsync(services, logger, cancellationToken);
             await SeedSupplierCategoriesAsync(services, logger, cancellationToken);
+            await SeedChargeTypesAsync(services, logger, cancellationToken);
         }
     }
 
@@ -298,6 +299,40 @@ public static partial class AdministrationDatabase
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Gave {Count} companies the four RFQ types they start with.")]
     private static partial void LogRfqTypesGiven(ILogger logger, int count);
+
+    /// <summary>
+    /// Gives every company that has never had a charge type (deleted ones count) the six it starts with: Shipping, Handling, Customs duty, Insurance, Bank charges and Other. A company that has any, or deleted them all, keeps
+    /// what it has, so the seed is safe to run again and never brings back what somebody removed.
+    /// </summary>
+    /// <returns>How many companies were given the types.</returns>
+    public static async Task<int> SeedChargeTypesAsync(IServiceProvider services, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<OrgContext>().SetSystem(SystemScopeReasons.Migrator);
+        var db = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+
+        var withTypes = db.ChargeTypes.IgnoreQueryFilters([ErpFilters.Company, ErpFilters.SoftDelete]).Select(type => type.CompanyId).Distinct();
+        var lacking = await db.Companies.Where(company => !withTypes.Contains(company.Id)).OrderBy(company => company.Id).Select(company => company.Id).ToListAsync(cancellationToken);
+
+        foreach (var companyId in lacking)
+        {
+            foreach (var (code, name, description) in ChargeType.Defaults)
+            {
+                db.ChargeTypes.Add(ChargeType.CreateForCompany(companyId, code, name, description));
+            }
+        }
+
+        if (lacking.Count > 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            LogChargeTypesGiven(logger, lacking.Count);
+        }
+
+        return lacking.Count;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Gave {Count} companies the six charge types they start with.")]
+    private static partial void LogChargeTypesGiven(ILogger logger, int count);
 
     /// <summary>
     /// Gives every company that has never had a supplier category (deleted ones count) the five it starts with: Manufacturer, Exclusive, Stockist, Distributer and Local supplier. A company that has any, or deleted them all, keeps
