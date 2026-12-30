@@ -235,8 +235,9 @@ export class RfqsApi extends RecordsApi<RfqSummary, RfqDetail, RfqInput> {
     return `${this.base}/${rfqId}/enquiries`;
   }
 
-  /** Who an enquiry for the item goes to, by supplier ID and name, and where they were found. (The Item window asks a question of its own, which is answered by IDs only.) */
-  suppliersOfItem(itemId: number): Observable<SupplierResolution> {
-    return this.http.get<SupplierResolution>(`${this.base}/item-suppliers/${itemId}`);
+  /** Who a line with this item goes to, by supplier ID and name, and where they were found: what the line says of the manufacturer decides before the item does. */
+  suppliersOfItem(itemId: number, manufacturerName: string | null = null, manufacturerNumber: string | null = null): Observable<SupplierResolution> {
+    const params = { ...(manufacturerName === null ? {} : { manufacturerName }), ...(manufacturerNumber === null ? {} : { manufacturerNumber }) };
+    return this.http.get<SupplierResolution>(`${this.base}/item-suppliers/${itemId}`, { params });
   }
 }

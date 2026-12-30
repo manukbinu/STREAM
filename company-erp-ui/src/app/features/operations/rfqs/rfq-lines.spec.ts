@@ -300,10 +300,10 @@ describe('RfqLines', () => {
     it('says where they were found, to the eye and to a screen reader', () => {
       for (const [basis, words] of [
         ['item', 'Suppliers named on the item'],
-        ['manufacturer', "Suppliers found through the item's manufacturer"],
-        ['manufacturer_self', "The item's own manufacturers"],
-        ['sub_group', "Suppliers found through the item's sub group"],
-        ['main_group', "Suppliers found through the item's main group"],
+        ['manufacturer', 'Suppliers found through the manufacturer'],
+        ['manufacturer_self', 'The manufacturer itself'],
+        ['document', "The supplier named in the customer's document"],
+        ['several', 'Suppliers found through the manufacturer, the item or the document'],
       ] as const) {
         const { element } = render([line({ suppliers: { basis, suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] } })]);
 

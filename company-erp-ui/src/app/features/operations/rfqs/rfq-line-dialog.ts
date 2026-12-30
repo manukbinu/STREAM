@@ -27,7 +27,7 @@ import {
   type LookupSearch,
   type SelectOption,
 } from '@erp/ui';
-import { catchError, firstValueFrom, map, merge, of } from 'rxjs';
+import { catchError, debounceTime, filter, firstValueFrom, map, merge, of, tap } from 'rxjs';
 import { supplierLabel } from '../record-parts/supplier-name';
 import {
   BASIS_WORDS,
@@ -327,6 +327,8 @@ export class RfqLineDialog {
   private readonly known = new Map<number, Pick<ItemChoice, 'code' | 'name' | 'unitId' | 'unitCode'>>();
   private readonly asked = signal<Asked>(this.line?.suppliers ? { status: 'ready', found: this.line.suppliers } : { status: 'idle' });
   private requests = 0;
+  /** What the line says of the manufacturer has changed since it was asked who the line goes to. */
+  private stale = false;
   private pending: Promise<void> = Promise.resolve();
 
   /** Items that go with what was typed: the lookup asks the server, and remembers what it was told. */
@@ -357,7 +359,7 @@ export class RfqLineDialog {
     }
     const { basis, suppliers } = state.found;
     return suppliers.length === 0
-      ? 'No supplier found for this item'
+      ? 'No supplier found. Name one on the item, or name its manufacturer on this line.'
       : `Asked of: ${suppliers.map(supplierLabel).join('; ')}${basis === null ? '' : ` — ${BASIS_WORDS[basis]}`}`;
   });
 
@@ -381,6 +383,20 @@ export class RfqLineDialog {
 
     // Choosing an item says who is asked about it, and fills in what the line has not got.
     this.form.controls.itemId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => this.itemChosen(id));
+
+    // The manufacturer the line names decides who is asked before the item does, so a change of it asks again, once the person stops typing.
+    let named = this.namedManufacturer().join();
+    merge(this.form.controls.manufacturerName.valueChanges, this.details.valueChanges)
+      .pipe(
+        filter(() => this.namedManufacturer().join() !== named),
+        tap(() => {
+          named = this.namedManufacturer().join();
+          this.stale = this.form.controls.itemId.value !== null;
+        }),
+        debounceTime(400),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.askIfStale());
 
     this.form.controls.makeNewItem.valueChanges.pipe(takeUntilDestroyed()).subscribe((making) => this.newItemAsked(making, true));
     if (this.form.controls.makeNewItem.value) {
@@ -451,9 +467,23 @@ export class RfqLineDialog {
     }
   }
 
+  /** What the line says of the manufacturer: its name, and what its "Manufacturer number" detail says. */
+  private namedManufacturer(): readonly [string | null, string | null] {
+    const number = this.details.getRawValue().find((detail) => detail.label.trim().toLowerCase() === 'manufacturer number')?.value ?? '';
+    return [textOrNull(this.form.controls.manufacturerName.value), textOrNull(number)];
+  }
+
+  /** Asks again who the line goes to when what it says of the manufacturer has changed since. */
+  private askIfStale(): void {
+    if (this.stale) {
+      this.askAbout(this.form.controls.itemId.value);
+    }
+  }
+
   /** Who an enquiry for the item goes to. A newer question makes an older answer count for nothing. */
   private askAbout(itemId: number | null): void {
     const request = ++this.requests;
+    this.stale = false;
     if (itemId === null) {
       this.asked.set({ status: 'idle' });
       this.pending = Promise.resolve();
@@ -461,7 +491,7 @@ export class RfqLineDialog {
     }
 
     this.asked.set({ status: 'loading' });
-    this.pending = firstValueFrom(this.api.suppliersOfItem(itemId)).then(
+    this.pending = firstValueFrom(this.api.suppliersOfItem(itemId, ...this.namedManufacturer())).then(
       (found) => {
         if (request === this.requests) {
           this.asked.set({ status: 'ready', found: namesOnly(found) });
@@ -535,6 +565,7 @@ export class RfqLineDialog {
     }
 
     // What the item's suppliers are, as far as they are known by now, goes with the line, for the table to show.
+    this.askIfStale();
     await this.pending;
     // Changing what the line is about can take certificates off it: what is saved is what is chosen once that is done.
     await this.certificatesPending;

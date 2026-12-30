@@ -12,6 +12,7 @@ namespace CompanyERP.Administration.Application.Operations;
 internal sealed record SupplierFacts(long Id, string Code, string Name, bool IsActive, IReadOnlyList<string> Recipients);
 
 /// <summary>Everything about an RFQ that its enquiries are made from, read once.</summary>
+/// <param name="Resolved">Who each line that names an item is asked of, by the line's id.</param>
 internal sealed record EnquiryContext(
     Rfq Rfq,
     IReadOnlyList<RfqLine> Lines,
@@ -38,8 +39,8 @@ internal sealed record EnquiryContext(
 }
 
 /// <summary>
-/// Works out who an RFQ can be sent to and what each is sent: for every line, the suppliers that supply its item (the item's own manufacturers that can be written to, with the suppliers the item names,
-/// else the ones that deal in its manufacturers; only when that leaves nobody its sub group's, else its main group's, see <see cref="SupplierResolution"/>), grouped by supplier; merged with what has been saved, so that the person can leave items out, give a supplier its own words, and see what has been sent.
+/// Works out who an RFQ can be sent to and what each is sent: for every line, the manufacturer the customer's document names, whoever deals in it and the suppliers the item names (never those of a
+/// product group, see <see cref="SupplierResolution"/>), grouped by supplier; merged with what has been saved, so that the person can leave items out, give a supplier its own words, and see what has been sent.
 /// </summary>
 internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver resolver, BranchReach reach, EnquiryLetterhead letterhead, ICallerSecurity caller)
 {
@@ -59,7 +60,7 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
         var units = unitIds.Count == 0
             ? new Dictionary<long, string>()
             : await db.UnitsOfMeasureIncludingDeleted().AsNoTracking().Where(unit => unitIds.Contains(unit.Id)).ToDictionaryAsync(unit => unit.Id, unit => unit.Code, cancellationToken);
-        var resolved = await resolver.ResolveAsync(itemIds, cancellationToken);
+        var resolved = await resolver.ResolveLinesAsync(RfqReads.ToSupply(lines), cancellationToken);
         var certificates = await CertificatesAsync([.. lines.Select(line => line.Id)], cancellationToken);
 
         var enquiries = await db.RfqEnquiries.Where(enquiry => enquiry.RfqId == rfq.Id).OrderBy(enquiry => enquiry.Id).ToListAsync(cancellationToken);
@@ -197,7 +198,7 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
         var candidates = new Dictionary<long, List<RfqLine>>();
         foreach (var line in context.Lines)
         {
-            if (line.ItemId is not { } itemId || !context.Resolved.TryGetValue(itemId, out var resolution))
+            if (!context.Resolved.TryGetValue(line.Id, out var resolution))
             {
                 continue;
             }
@@ -239,11 +240,11 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
         var uncovered = new List<EnquiryUncoveredLine>();
         foreach (var line in context.Lines)
         {
-            if (line.ItemId is not { } itemId)
+            if (line.ItemId is null)
             {
                 uncovered.Add(new EnquiryUncoveredLine(line.Id, context.NumberOf(line), line.Description, "no_item"));
             }
-            else if (!context.Resolved.TryGetValue(itemId, out var resolution) || resolution.Suppliers.Count == 0)
+            else if (!context.Resolved.TryGetValue(line.Id, out var resolution) || resolution.Suppliers.Count == 0)
             {
                 uncovered.Add(new EnquiryUncoveredLine(line.Id, context.NumberOf(line), line.Description, "no_supplier"));
             }
@@ -277,9 +278,7 @@ internal sealed class EnquiryPlanner(IAdministrationDb db, SupplierResolver reso
         var lines = new List<EnquiryLinePlan>();
         foreach (var line in shown)
         {
-            var basis = line.ItemId is { } itemId && context.Resolved.TryGetValue(itemId, out var resolution) && resolution.Suppliers.Any(found => found.Id == supplierId)
-                ? (resolution.ManufacturerSupplierIds.Contains(supplierId) ? ItemSupplierBasis.ManufacturerSelf : resolution.Basis)
-                : null;
+            var basis = context.Resolved.TryGetValue(line.Id, out var resolution) && resolution.BasisOf.TryGetValue(supplierId, out var why) ? ItemSupplierBasis.Wire(why) : null;
             lines.Add(new EnquiryLinePlan(
                 line.Id,
                 context.NumberOf(line),

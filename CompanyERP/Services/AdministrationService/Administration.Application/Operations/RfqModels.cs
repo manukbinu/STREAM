@@ -232,8 +232,10 @@ public sealed record ListRfqsQuery(PageRequest Page, string? Status, long? Custo
 
 public sealed record GetRfqQuery(long Id, bool IncludeDeleted = false) : IQuery<RfqDetail>;
 
-/// <summary>The suppliers an enquiry for an item goes to, by ID and name, for a line whose item has just been chosen and not saved.</summary>
-public sealed record GetRfqItemSuppliersQuery(long ItemId) : IQuery<RfqLineSupply>;
+/// <summary>The suppliers an enquiry for a line goes to, by ID and name, for one whose item or manufacturer has just been chosen and not saved.</summary>
+/// <param name="ManufacturerName">The manufacturer the line names, as the customer's document writes it.</param>
+/// <param name="ManufacturerNumber">What the line's "Manufacturer number" detail says.</param>
+public sealed record GetRfqItemSuppliersQuery(long ItemId, string? ManufacturerName = null, string? ManufacturerNumber = null) : IQuery<RfqLineSupply>;
 
 public sealed record CreateRfqCommand : RfqInput, ICommand<RfqDetail>
 {

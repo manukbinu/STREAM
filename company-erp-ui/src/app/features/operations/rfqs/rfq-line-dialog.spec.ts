@@ -327,15 +327,15 @@ describe('RfqLineDialog', () => {
 
       await chooseItem('bolt', 'SED-I004');
 
-      await vi.waitFor(() => expect(asked()).toBe("Asked of: SED-S003 · Example Supplies LLC; SED-S008 · Sample Trading FZE — through the item's manufacturer"));
-      expect(suppliersOfItem).toHaveBeenCalledWith(4);
+      await vi.waitFor(() => expect(asked()).toBe('Asked of: SED-S003 · Example Supplies LLC; SED-S008 · Sample Trading FZE — through the manufacturer'));
+      expect(suppliersOfItem).toHaveBeenCalledWith(4, null, null);
     });
 
     it.each([
       ['item', 'named on the item'],
-      ['manufacturer_self', "the item's own manufacturer"],
-      ['sub_group', "through the item's sub group"],
-      ['main_group', "through the item's main group"],
+      ['manufacturer_self', 'the manufacturer itself'],
+      ['document', "named in the customer's document"],
+      ['several', 'through the manufacturer, the item or the document'],
     ] as const)('says when they are found %s', async (basis, words) => {
       suppliersOfItem.mockReturnValue(of({ basis, suppliers: [{ id: 3, code: 'SED-S003', name: 'Example Supplies LLC' }] }));
       await open();
@@ -351,7 +351,7 @@ describe('RfqLineDialog', () => {
 
       await chooseItem('bolt', 'SED-I004');
 
-      await vi.waitFor(() => expect(asked()).toBe('No supplier found for this item'));
+      await vi.waitFor(() => expect(asked()).toBe('No supplier found. Name one on the item, or name its manufacturer on this line.'));
     });
 
     it('says a supplier by its ID and name, and never how to reach it, whatever the server sends with it', async () => {
@@ -439,7 +439,7 @@ describe('RfqLineDialog', () => {
     it('lets the answer for the item chosen last count, not one that arrives late for an earlier one', async () => {
       const first = new Subject<SupplierResolution>();
       suppliersOfItem.mockImplementation((id: number) =>
-        id === 4 ? first : of({ basis: 'sub_group', suppliers: [{ id: 9, code: 'SED-S009', name: 'Ninth Supplies LLC' }] }),
+        id === 4 ? first : of({ basis: 'several', suppliers: [{ id: 9, code: 'SED-S009', name: 'Ninth Supplies LLC' }] }),
       );
       await open();
       await chooseItem('bolt', 'SED-I004');
@@ -447,20 +447,33 @@ describe('RfqLineDialog', () => {
 
       await chooseItem('nut', 'SED-I005');
       await vi.waitFor(() =>
-        expect(asked()).toBe("Asked of: SED-S009 · Ninth Supplies LLC — through the item's sub group"),
+        expect(asked()).toBe('Asked of: SED-S009 · Ninth Supplies LLC — through the manufacturer, the item or the document'),
       );
       first.next(SUPPLIERS);
       first.complete();
 
-      expect(asked()).toBe("Asked of: SED-S009 · Ninth Supplies LLC — through the item's sub group");
+      expect(asked()).toBe('Asked of: SED-S009 · Ninth Supplies LLC — through the manufacturer, the item or the document');
     });
 
     it('shows the item a line already has, and the suppliers it knows, without asking for them again', async () => {
       await open(LINE);
 
       expect(lookup().value).toBe('SED-I004 — Hex bolt M8');
-      expect(asked()).toBe("Asked of: SED-S003 · Example Supplies LLC; SED-S008 · Sample Trading FZE — through the item's manufacturer");
+      expect(asked()).toBe('Asked of: SED-S003 · Example Supplies LLC; SED-S008 · Sample Trading FZE — through the manufacturer');
       expect(suppliersOfItem).not.toHaveBeenCalled();
+    });
+
+    it('asks again, with what the line now says, when the manufacturer it names is changed, and saves the line with that answer', async () => {
+      const ref = await open(LINE);
+      suppliersOfItem.mockReturnValue(of({ basis: 'manufacturer', suppliers: [{ id: 9, code: 'SED-S009', name: 'Ninth Supplies LLC' }] }));
+
+      typeInto(field('Manufacturer'), 'Guided Example');
+      save();
+      const saved = await lastValueFrom(ref.closed);
+
+      expect(suppliersOfItem).toHaveBeenCalledTimes(1);
+      expect(suppliersOfItem.mock.calls[0].slice(0, 2)).toEqual([4, 'Guided Example']);
+      expect(saved?.suppliers?.suppliers.map((supplier) => supplier.code)).toEqual(['SED-S009']);
     });
 
     it('takes the item away, and the suppliers with it', async () => {

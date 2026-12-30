@@ -127,7 +127,7 @@
         <ng-container [formGroup]="form">
           <erp-form-section
             heading="What this supplier deals in"
-            description="An enquiry for an item goes to the item's own manufacturers that have an email address and to the suppliers named on the item; if it names none, to the ones that deal in its manufacturers; only if that leaves nobody, to the ones that deal in its sub group, then in its main group."
+            description="An enquiry for an item goes to the suppliers named on the item, to its manufacturers that have an email address and to the suppliers that deal in them. When the customer's document names a manufacturer you have, it goes to that one and its dealers instead of the item's manufacturers. The groups say what the supplier deals in; they never decide who is asked."
             columns="1"
           >
             <erp-multi-select

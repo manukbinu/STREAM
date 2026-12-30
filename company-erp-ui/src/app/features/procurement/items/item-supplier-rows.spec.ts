@@ -56,7 +56,7 @@ describe('ItemSupplierRows', () => {
 
       expect(textOf(element)).toContain('No supplier named');
       expect(textOf(element)).toContain(
-        'An item that names no supplier is asked of its own manufacturers that have an email address and of the suppliers that deal in them; if that leaves nobody, of those that deal in its sub group or main group.',
+        'An item that names no supplier is asked of its own manufacturers that have an email address and of the suppliers that deal in them. If there are none, nobody is asked.',
       );
     });
 

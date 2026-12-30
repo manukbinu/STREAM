@@ -11,10 +11,11 @@ import type { QuotationStatus } from '../supplier-quotations/quotation-models';
 export type EnquiryStatus = 'not_planned' | 'not_sent' | 'sending' | 'sent' | 'failed' | 'undelivered';
 
 /**
- * How the supplier came to be offered for a line: named on the item, one that deals in the item's manufacturers (`manufacturer`), the item's own manufacturer, asked directly
- * (`manufacturer_self`: a manufacturer is a supplier of the Manufacturer category, and it is asked once it has an email address), or one that deals in the item's sub group or main group.
+ * How the supplier came to be offered for a line (docs/adr/0075): named on the item, one that deals in the manufacturer (`manufacturer`), the manufacturer itself, asked directly
+ * (`manufacturer_self`: a manufacturer is a supplier of the Manufacturer category, and it is asked once it has an email address), or named in the customer's document (`document`). `several` is
+ * never said of one supplier.
  */
-export type EnquiryBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'sub_group' | 'main_group';
+export type EnquiryBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'document' | 'several';
 
 /** Why nobody can be asked about a line. */
 export type UncoveredReason = 'no_item' | 'no_supplier';
@@ -151,16 +152,16 @@ export function enquiryStatus(status: string): { readonly label: string; readonl
 export const BASIS_LABELS: Readonly<Record<EnquiryBasis, string>> = {
   item: 'Item',
   manufacturer: 'Manufacturer',
-  manufacturer_self: "The item's manufacturer",
-  sub_group: 'Sub group',
-  main_group: 'Main group',
+  manufacturer_self: 'The manufacturer',
+  document: 'Document',
+  several: 'Several ways',
 };
 export const BASIS_EXPLAINED: Readonly<Record<EnquiryBasis, string>> = {
   item: 'Named on the item',
-  manufacturer: "Found through the item's manufacturer",
-  manufacturer_self: "The item's own manufacturer, asked directly",
-  sub_group: "Found through the item's sub group",
-  main_group: "Found through the item's main group",
+  manufacturer: 'Deals in the manufacturer',
+  manufacturer_self: 'The manufacturer itself, asked directly',
+  document: "Named in the customer's document",
+  several: 'Found in more than one way',
 };
 
 /** Why nobody can be asked about a line, in words. */
@@ -169,7 +170,7 @@ export function uncoveredWords(reason: string): string {
     case 'no_item':
       return 'No item yet';
     case 'no_supplier':
-      return 'Nobody supplies it';
+      return 'No supplier: name one on the item';
     default:
       return reason;
   }

@@ -53,7 +53,7 @@ describe('ItemSuppliers', () => {
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
-    expect(textOf(element)).toContain('No supplier is named on this item, so these are the suppliers that deal in one of its manufacturers.');
+    expect(textOf(element)).toContain('These are the suppliers that deal in one of its manufacturers.');
   });
 
   it('says that the item\'s own manufacturers are asked as well when they are in the list beside the suppliers named on the item', async () => {
@@ -78,7 +78,7 @@ describe('ItemSuppliers', () => {
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-V921'));
     expect(textOf(element)).toContain(
-      'No supplier is named on this item and none deals in its manufacturers, so these are its own manufacturers, each asked directly because it has an email address.',
+      'These are its own manufacturers, each asked directly because it has an email address.',
     );
     expect([...element.querySelectorAll('li')].map((entry) => textOf(entry))).toEqual(['SED-V921 · COMEM S.p.A.']);
   });
@@ -94,24 +94,13 @@ describe('ItemSuppliers', () => {
     expect(element.innerHTML).not.toContain('sales@comem.test');
   });
 
-  it('says that the suppliers of the sub group are asked when neither the item nor its manufacturers have any', async () => {
-    answer({ basis: 'sub_group', suppliers: SUPPLIERS });
+  it('says that suppliers named on the item and dealers are asked together, and that a document that names a manufacturer decides first', async () => {
+    answer({ basis: 'several', suppliers: SUPPLIERS });
     const { element } = await render();
 
     await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
-    expect(textOf(element)).toContain(
-      'No supplier is named on this item or its manufacturers, so these are the suppliers that deal in its sub group.',
-    );
-  });
-
-  it('says that the suppliers of the main group are asked when nobody is named on the item, its manufacturers or its sub group', async () => {
-    answer({ basis: 'main_group', suppliers: SUPPLIERS });
-    const { element } = await render();
-
-    await vi.waitFor(() => expect(textOf(element)).toContain('SED-S003'));
-    expect(textOf(element)).toContain(
-      'No supplier is named on this item, its manufacturers or its sub group, so these are the suppliers that deal in its main group.',
-    );
+    expect(textOf(element)).toContain('These are the suppliers named on this item and those that deal in one of its manufacturers.');
+    expect(textOf(element)).toContain("When a customer's document names a manufacturer you have, the RFQ asks that one and its dealers");
   });
 
   it('says what to do when nobody is found, and lists nobody', async () => {
@@ -122,7 +111,7 @@ describe('ItemSuppliers', () => {
       expect(textOf(element)).toContain('No supplier is found for this item yet.'),
     );
     expect(textOf(element)).toContain(
-      'Name a supplier here, or link suppliers to the manufacturer or to a main group or sub group on the Supplier window.',
+      'Name a supplier here, or link suppliers to its manufacturer on the Supplier window.',
     );
     expect(element.querySelectorAll('li').length).toBe(0);
   });

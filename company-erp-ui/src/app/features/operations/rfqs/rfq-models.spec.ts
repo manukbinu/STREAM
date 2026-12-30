@@ -155,9 +155,9 @@ describe('the lines', () => {
   });
 
   it('keeps only the IDs and names of suppliers', () => {
-    const found = { basis: 'sub_group', suppliers: [{ id: 1, code: 'A', name: 'x', email: 'x@example.test', phone: '02 555 0100' }] } as unknown as SupplierResolution;
+    const found = { basis: 'several', suppliers: [{ id: 1, code: 'A', name: 'x', email: 'x@example.test', phone: '02 555 0100' }] } as unknown as SupplierResolution;
 
-    expect(namesOnly(found)).toEqual({ basis: 'sub_group', suppliers: [{ id: 1, code: 'A', name: 'x' }] });
+    expect(namesOnly(found)).toEqual({ basis: 'several', suppliers: [{ id: 1, code: 'A', name: 'x' }] });
   });
 });
 
@@ -165,13 +165,13 @@ describe('what the screens say', () => {
   it('says where suppliers were found in the same few words everywhere', () => {
     expect(BASIS_WORDS).toEqual({
       item: 'named on the item',
-      manufacturer: "through the item's manufacturer",
-      manufacturer_self: "the item's own manufacturer",
-      sub_group: "through the item's sub group",
-      main_group: "through the item's main group",
+      manufacturer: 'through the manufacturer',
+      manufacturer_self: 'the manufacturer itself',
+      document: "named in the customer's document",
+      several: 'through the manufacturer, the item or the document',
     });
     expect(BASIS_TITLES.item).toBe('Suppliers named on the item');
-    expect(BASIS_TITLES.manufacturer_self).toBe("The item's own manufacturers");
+    expect(BASIS_TITLES.manufacturer_self).toBe('The manufacturer itself');
   });
 
   it('writes a quantity with up to three decimals, and groups its thousands', () => {

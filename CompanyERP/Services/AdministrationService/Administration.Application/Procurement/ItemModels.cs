@@ -55,29 +55,26 @@ public sealed record ItemManufacturerDetail(
     string? AssemblyNumber);
 
 /// <summary>
-/// The suppliers an enquiry for an item goes to, and where they were found: <c>item</c> (the item names them), <c>manufacturer</c> (the item names none, so the ones that deal in its manufacturers),
-/// <c>manufacturer_self</c> (nor do any deal in them, so only the item's own manufacturers, which sell their own make), <c>sub_group</c> (nor can any of those be asked, so the ones that deal in its
-/// sub group), <c>main_group</c> (nor does its sub group, so the ones that deal in its main group), or null when nobody was found. The item's own manufacturers that can be written to are asked beside the
-/// first two levels; <c>ManufacturerSupplierIds</c> says which of <c>Suppliers</c> they are (by id).
+/// The suppliers an enquiry for an item goes to, and where they were found: <c>item</c> (the item names them), <c>manufacturer</c> (they deal in the manufacturer), <c>manufacturer_self</c> (only the
+/// manufacturers themselves, which sell their own make), <c>document</c> (a line of an RFQ only: the customer's document names the supplier), <c>several</c> (more than one of these), or null when nobody
+/// was found. <c>ManufacturerSupplierIds</c> says which of <c>Suppliers</c> are the manufacturers themselves (by id).
 /// </summary>
-public sealed record ItemSupplierResolution(string? Basis, IReadOnlyList<ItemSupplierDetail> Suppliers, IReadOnlyList<long> ManufacturerSupplierIds);
+public sealed record ItemSupplierResolution(string? Basis, IReadOnlyList<ItemSupplierDetail> Suppliers, IReadOnlyList<long> ManufacturerSupplierIds)
+{
+    /// <summary>Why each of them is asked, by supplier: for an RFQ's enquiry plan, and never part of an answer itself.</summary>
+    internal IReadOnlyDictionary<long, SupplyBasis> BasisOf { get; init; } = new Dictionary<long, SupplyBasis>();
+}
 
-/// <summary>The words by which an answer says where the suppliers of an item were found (<see cref="ItemSupplierResolution.Basis"/>, and the basis of a supplier on an RFQ's enquiry plan).</summary>
+/// <summary>The words by which an answer says where suppliers were found (<see cref="ItemSupplierResolution.Basis"/>, and the basis of a supplier on an RFQ's enquiry plan).</summary>
 internal static class ItemSupplierBasis
 {
-    public const string Item = "item";
-    public const string Manufacturer = "manufacturer";
-    public const string ManufacturerSelf = "manufacturer_self";
-    public const string SubGroup = "sub_group";
-    public const string MainGroup = "main_group";
-
     public static string? Wire(SupplyBasis? basis) => basis switch
     {
-        SupplyBasis.Item => Item,
-        SupplyBasis.Manufacturer => Manufacturer,
-        SupplyBasis.ManufacturerSelf => ManufacturerSelf,
-        SupplyBasis.SubGroup => SubGroup,
-        SupplyBasis.MainGroup => MainGroup,
+        SupplyBasis.Item => "item",
+        SupplyBasis.Manufacturer => "manufacturer",
+        SupplyBasis.ManufacturerSelf => "manufacturer_self",
+        SupplyBasis.Document => "document",
+        SupplyBasis.Several => "several",
         _ => null,
     };
 }

@@ -463,7 +463,7 @@ public sealed class ManufacturersAreSuppliersTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task The_items_own_manufacturers_that_have_an_address_are_asked_beside_the_suppliers_it_names_or_the_ones_that_deal_in_its_makes_and_the_groups_only_when_nobody_is_left()
+    public async Task The_items_own_manufacturers_that_have_an_address_are_asked_beside_the_suppliers_it_names_and_the_ones_that_deal_in_its_makes_and_its_groups_never_are()
     {
         var world = await SetUpAsync();
         var main = await CreateAsync(world, Groups, new { level = "main", number = "12", description = "Air conditioning" });
@@ -471,7 +471,7 @@ public sealed class ManufacturersAreSuppliersTests(PlatformFixture platform)
         var withMail = await MakerAsync(world, "Maker With Mail", email: "sales@maker.example");
         var withContact = await MakerAsync(world, "Maker With Contact", more: new { contacts = new[] { new { name = "Sales", email = "contact@maker-contact.example" } } });
         var silent = await MakerAsync(world, "Silent Maker");
-        var grouped = await SupplierAsync(world, "Group Supplier", more: new { productGroupIds = new[] { sub.Id() } });
+        await SupplierAsync(world, "Group Supplier", more: new { productGroupIds = new[] { sub.Id() } });
         var dealer = await SupplierAsync(world, "Dealer Of The Silent", more: new { manufacturerIds = new[] { silent.Id() } });
         var named = await SupplierAsync(world, "Named Supplier");
         string Code(JsonElement supplier) => supplier.Text("code")!;
@@ -494,18 +494,18 @@ public sealed class ManufacturersAreSuppliersTests(PlatformFixture platform)
         var mixed = await ItemAsync(world, "ITM-E", new { manufacturers = Makes(silent.Id(), withMail.Id()) });
         await AssertAskedAsync(world, mixed, "manufacturer", [Code(dealer), Code(withMail)], [withMail.Id()]);
 
-        // Nobody is left through the item, so its sub group is asked, and then its main group.
+        // Nobody is left through the item, so nobody is asked: not the suppliers of its group.
         var silentOnly = await ItemAsync(world, "ITM-F", new { productGroupId = sub.Id(), manufacturers = Makes(silent.Id()) });
         await AssertAskedAsync(world, silentOnly, "manufacturer", [Code(dealer)], []);
         await SaveSupplierAsync(world, dealer, new { manufacturerIds = Array.Empty<long>() });
-        await AssertAskedAsync(world, silentOnly, "sub_group", [Code(grouped)], []);
+        await AssertAskedAsync(world, silentOnly, null, [], []);
 
         // A manufacturer that has been switched off is not asked.
         var idle = await MakerAsync(world, "Idle Maker", email: "idle@maker.example");
         var ofIdle = await ItemAsync(world, "ITM-G", new { productGroupId = sub.Id(), manufacturers = Makes(idle.Id()) });
         await AssertAskedAsync(world, ofIdle, "manufacturer_self", [Code(idle)], [idle.Id()]);
         await MakerKit.DeactivateAsync(world.Person, world.Company, world.First, idle.Id());
-        await AssertAskedAsync(world, ofIdle, "sub_group", [Code(grouped)], []);
+        await AssertAskedAsync(world, ofIdle, null, [], []);
 
         // An item nobody can be found for says so.
         var lonely = await ItemAsync(world, "ITM-H", new { manufacturers = Makes(silent.Id()) });

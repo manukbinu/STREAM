@@ -53,7 +53,7 @@ describe('SupplierItems', () => {
 
     expect(textOf(element)).toContain('No items named');
     expect(textOf(element)).toContain(
-      'Items this supplier is not named for are asked of it through their manufacturer, sub group or main group.',
+      'Items this supplier is not named for are asked of it through their manufacturer only.',
     );
   });
 

@@ -922,7 +922,7 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
     }
 
     [Fact]
-    public async Task An_enquiry_for_an_item_goes_to_the_suppliers_named_on_it_then_to_its_manufacturers_then_to_its_sub_groups_then_to_its_main_groups_and_never_to_one_that_is_switched_off()
+    public async Task An_enquiry_for_an_item_goes_to_the_suppliers_named_on_it_and_those_of_its_manufacturers_and_never_to_those_of_its_groups_or_one_that_is_switched_off()
     {
         var world = await SetUpAsync();
         var manufacturer = await MakerAsync(world, "COMEM");
@@ -930,8 +930,8 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
         var sub = await SubGroupAsync(world, main);
         var named = await SupplierAsync(world, "Named Supplier");
         var viaManufacturer = await SupplierAsync(world, "Manufacturer Supplier", new { manufacturerIds = new[] { manufacturer.Id() } });
-        var viaSub = await SupplierAsync(world, "Sub Group Supplier", new { productGroupIds = new[] { sub.Id() } });
-        var viaMain = await SupplierAsync(world, "Main Group Supplier", new { productGroupIds = new[] { main.Id() } });
+        await SupplierAsync(world, "Sub Group Supplier", new { productGroupIds = new[] { sub.Id() } });
+        await SupplierAsync(world, "Main Group Supplier", new { productGroupIds = new[] { main.Id() } });
         var item = await CreateAsync(world, Items, new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturers = new[] { new { manufacturerId = manufacturer.Id() } } });
         var suppliersUrl = $"{At(Items, item.Id())}/suppliers";
 
@@ -944,26 +944,19 @@ public sealed class ProcurementMastersTests(PlatformFixture platform)
 
         await AskedAsync("manufacturer", viaManufacturer.StringProperty("code"));
 
-        // Naming a supplier on the item narrows the enquiry to it.
-        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), manufacturerIds = new[] { manufacturer.Id() }, supplierIds = new[] { named.Id() }, version = item.Version() });
-        await AskedAsync("item", named.StringProperty("code"));
+        // A supplier named on the item is asked beside them.
+        await SaveAsync(world, Items, item.Id(), new { code = "ITM-1", name = "Breather", productGroupId = sub.Id(), supplierIds = new[] { named.Id() }, version = item.Version() });
+        await AskedAsync("several", [.. new[] { named.StringProperty("code"), viaManufacturer.StringProperty("code") }.Order(StringComparer.OrdinalIgnoreCase)]);
 
-        // A supplier that is switched off is not asked, and the next level is.
+        // A supplier that is switched off is not asked.
         await DeactivateSupplierAsync(world, named.Id());
         await AskedAsync("manufacturer", viaManufacturer.StringProperty("code"));
 
+        // The groups are not looked at, however few are left: nobody is asked.
         await DeactivateSupplierAsync(world, viaManufacturer.Id());
-        await AskedAsync("sub_group", viaSub.StringProperty("code"));
-
-        // An item listed directly under a main group is asked of that group's suppliers.
-        var direct = await CreateAsync(world, Items, new { code = "ITM-2", name = "Direct", productGroupId = main.Id() });
-        (await ReadAsync(world, $"{At(Items, direct.Id())}/suppliers")).StringProperty("basis").ShouldBe("main_group");
-
-        await DeactivateSupplierAsync(world, viaSub.Id());
-        await AskedAsync("main_group", viaMain.StringProperty("code"));
-
-        await DeactivateSupplierAsync(world, viaMain.Id());
         await AskedAsync(null);
+        var direct = await CreateAsync(world, Items, new { code = "ITM-2", name = "Direct", productGroupId = main.Id() });
+        (await ReadAsync(world, $"{At(Items, direct.Id())}/suppliers")).GetProperty("suppliers").GetArrayLength().ShouldBe(0);
 
         using var missing = await world.Person.GetAsync($"{At(Items, 123_456_789L)}/suppliers", world.Company, world.Branch);
         await missing.ProblemAsync(HttpStatusCode.NotFound, "item.not_found");

@@ -710,8 +710,9 @@ public sealed class RfqsTests(PlatformFixture platform)
         var lines = Rows(rfq, "lines");
         lines[0].GetProperty("suppliers").Text("basis").ShouldBe("manufacturer");
         Rows(lines[0].GetProperty("suppliers"), "suppliers").Select(supplier => supplier.Text("code")).ShouldBe(["SED-S001"]);
-        lines[1].GetProperty("suppliers").Text("basis").ShouldBe("item");
-        Rows(lines[1].GetProperty("suppliers"), "suppliers").Select(supplier => supplier.Text("code")).ShouldBe(["SED-S002"]);
+        // The one the item names and the one that deals in its manufacturer are asked together.
+        lines[1].GetProperty("suppliers").Text("basis").ShouldBe("several");
+        Rows(lines[1].GetProperty("suppliers"), "suppliers").Select(supplier => supplier.Text("code")).ShouldBe(["SED-S001", "SED-S002"]);
         Nothing(lines[2].GetProperty("suppliers"), "basis").ShouldBeTrue();
         Rows(lines[2].GetProperty("suppliers"), "suppliers").ShouldBeEmpty();
         Nothing(lines[3], "suppliers").ShouldBeTrue();
@@ -719,7 +720,7 @@ public sealed class RfqsTests(PlatformFixture platform)
         // Each supplier is its ID and its name and nothing else, in the RFQ and in the list.
         Rows(lines[0].GetProperty("suppliers"), "suppliers").Single().PropertyNames().ShouldBe(["id", "code", "name"], ignoreOrder: true);
         Rows(lines[0].GetProperty("suppliers"), "suppliers").Single().Text("name").ShouldBe("Secret Trading LLC");
-        Rows(lines[1].GetProperty("suppliers"), "suppliers").Single().Text("name").ShouldBe("Hidden Supplies FZE");
+        Rows(lines[1].GetProperty("suppliers"), "suppliers")[1].Text("name").ShouldBe("Hidden Supplies FZE");
         var everything = rfq.GetRawText() + (await ReadAsync(world, Rfqs)).GetRawText() + (await GetRfqAsync(world, rfq.Id())).GetRawText();
         foreach (var secret in new[] { "secret-trading", "555 0100" })
         {

@@ -52,7 +52,7 @@ internal static class ManufacturerNames
     }
 
     /// <summary>The detail of a line in which a customer's form gives the manufacturer's number (a SAP form: "0020019327 -COMEM").</summary>
-    private const string NumberDetail = "Manufacturer number";
+    public const string NumberDetail = "Manufacturer number";
 
     /// <summary>
     /// The manufacturer ID a customer's line gives: the digits its "Manufacturer number" detail starts with, as written and without leading zeros. None when the line gives no number.

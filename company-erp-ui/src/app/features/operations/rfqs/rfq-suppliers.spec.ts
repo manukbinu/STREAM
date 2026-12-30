@@ -198,7 +198,7 @@ describe('RfqSuppliers', () => {
       expect(codes(element)).toEqual(['SED-S003 · Example Supplies LLC', 'SED-S008 · Sample Trading FZE']);
       expect(textOf(element)).toContain('Lines nobody can be asked about');
       expect(textOf(element)).toContain('Gasket 40 mm');
-      expect(textOf(element)).toContain('Nobody supplies it');
+      expect(textOf(element)).toContain('No supplier: name one on the item');
     });
 
     it('shows no uncovered lines card when every line can be asked about', async () => {

@@ -184,11 +184,10 @@ export interface ItemInput {
 }
 
 /**
- * Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer (the suppliers that deal in it), else through its sub group, else through its
- * main group; or, when nobody else is named, the item's own manufacturers (`manufacturer_self`: a manufacturer is a supplier of the Manufacturer category, and it is asked once it has
- * an email address).
+ * Where the suppliers an enquiry for an item goes to were found (docs/adr/0075): named on the item, dealing in one of its manufacturers, its manufacturers themselves (`manufacturer_self`: a
+ * manufacturer is a supplier of the Manufacturer category, asked once it has an email address), or more than one of these. `document` is said of a line of an RFQ only.
  */
-export type SupplyBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'sub_group' | 'main_group';
+export type SupplyBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'document' | 'several';
 
 /** Who an enquiry for an item goes to, and where they were found. `basis` is null when nobody was. */
 export interface ItemSupplierResolution {

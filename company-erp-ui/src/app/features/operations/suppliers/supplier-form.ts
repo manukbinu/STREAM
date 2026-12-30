@@ -216,7 +216,7 @@ export class SupplierForm {
   protected readonly canNameItems = computed(() => this.permissions.can(NAME_ITEMS_PERMISSION));
   protected readonly itemsDescription = computed(() => {
     const said =
-      "An item that names suppliers is asked of those suppliers, and of its own manufacturers that have an email address. What this supplier is approved for on each item is shown here and changed in the item's window.";
+      "An item is asked of the suppliers it names, beside its manufacturers and the suppliers that deal in them. What this supplier is approved for on each item is shown here and changed in the item's window.";
     if (!this.viewing && this.canNameItems()) {
       return `Saving puts this supplier on the Suppliers tab of each item listed here: it is the same list as the suppliers named in the item's window. ${said}`;
     }

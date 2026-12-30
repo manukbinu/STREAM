@@ -394,6 +394,14 @@ describe('RfqsApi', () => {
       expect(codes).toEqual(['SED-I002', null]);
     });
 
+    it('says what the line says of the manufacturer when it asks who the line goes to', () => {
+      api.suppliersOfItem(4, 'GUIDED & CO', '0029010420').subscribe();
+
+      const asked = http.expectOne((request) => request.url === '/api/v1/operations/rfqs/item-suppliers/4');
+      expect([asked.request.params.get('manufacturerName'), asked.request.params.get('manufacturerNumber')]).toEqual(['GUIDED & CO', '0029010420']);
+      asked.flush({ basis: null, suppliers: [] });
+    });
+
     it('asks who an enquiry for an item goes to, by supplier ID', () => {
       const answer = vi.fn();
       api.suppliersOfItem(4).subscribe(answer);

@@ -60,36 +60,35 @@ export interface RfqSummary {
 }
 
 /**
- * Where the suppliers an enquiry for an item goes to were found: on the item, else through its manufacturer (the suppliers that deal in it), else through its sub group, else through
- * its main group; or, when nobody else is named, the item's own manufacturers (`manufacturer_self`: a manufacturer is a supplier of the Manufacturer category, and it is asked once it
- * has an email address).
+ * Where the suppliers a line is asked of were found (docs/adr/0075): named on the item, dealing in the manufacturer, the manufacturer itself (`manufacturer_self`: asked once it has an email
+ * address), named in the customer's document, or more than one of these. The manufacturer is the one the customer's document names, else the item's own; the product group is never looked at.
  */
-export type SupplyBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'sub_group' | 'main_group';
+export type SupplyBasis = 'item' | 'manufacturer' | 'manufacturer_self' | 'document' | 'several';
 
 /** Who an enquiry for an item goes to, and where they were found. `basis` is null when nobody was. */
 export interface SupplierResolution {
   readonly basis: SupplyBasis | null;
   readonly suppliers: readonly NamedSupplier[];
-  /** Which of `suppliers` are the item's own manufacturers (they are asked beside the suppliers the item names), by id. The screens do not use it. */
+  /** Which of `suppliers` are the manufacturers themselves, by id. The screens do not use it. */
   readonly manufacturerSupplierIds?: readonly number[];
 }
 
-/** What is said of where the suppliers were found, as a short phrase that goes after a dash: "Asked of: SED-S001 · Example Supplies LLC — through the item's manufacturer". */
+/** What is said of where the suppliers were found, as a short phrase that goes after a dash: "Asked of: SED-S001 · Example Supplies LLC — through the manufacturer". */
 export const BASIS_WORDS: Readonly<Record<SupplyBasis, string>> = {
   item: 'named on the item',
-  manufacturer: "through the item's manufacturer",
-  manufacturer_self: "the item's own manufacturer",
-  sub_group: "through the item's sub group",
-  main_group: "through the item's main group",
+  manufacturer: 'through the manufacturer',
+  manufacturer_self: 'the manufacturer itself',
+  document: "named in the customer's document",
+  several: 'through the manufacturer, the item or the document',
 };
 
 /** The same as a title for the suppliers of a line: what a tooltip and a screen reader say of the suppliers beside it. */
 export const BASIS_TITLES: Readonly<Record<SupplyBasis, string>> = {
   item: 'Suppliers named on the item',
-  manufacturer: "Suppliers found through the item's manufacturer",
-  manufacturer_self: "The item's own manufacturers",
-  sub_group: "Suppliers found through the item's sub group",
-  main_group: "Suppliers found through the item's main group",
+  manufacturer: 'Suppliers found through the manufacturer',
+  manufacturer_self: 'The manufacturer itself',
+  document: "The supplier named in the customer's document",
+  several: 'Suppliers found through the manufacturer, the item or the document',
 };
 
 /** The suppliers as they are kept and shown: by ID and name and nothing else, whatever more the answer carries. */

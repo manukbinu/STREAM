@@ -419,7 +419,7 @@ describe('SupplierForm', () => {
       await open('edit', SUPPLIER);
 
       expect(textOf(dialog())).toContain(
-        "An enquiry for an item goes to the item's own manufacturers that have an email address and to the suppliers named on the item; if it names none, to the ones that deal in its manufacturers; only if that leaves nobody, to the ones that deal in its sub group, then in its main group.",
+        "An enquiry for an item goes to the suppliers named on the item, to its manufacturers that have an email address and to the suppliers that deal in them. When the customer's document names a manufacturer you have, it goes to that one and its dealers instead of the item's manufacturers. The groups say what the supplier deals in; they never decide who is asked.",
       );
       expect(chipsOf(dialog(), 'Manufacturers it deals in')).toEqual(['29010420 · Acme Fasteners']);
       expect(chipsOf(dialog(), 'Main groups and sub groups it deals in')).toEqual([
@@ -589,7 +589,7 @@ describe('SupplierForm', () => {
         await open('edit', SUPPLIER);
 
         expect(textOf(dialog())).toContain(
-          "Saving puts this supplier on the Suppliers tab of each item listed here: it is the same list as the suppliers named in the item's window. An item that names suppliers is asked of those suppliers, and of its own manufacturers that have an email address.",
+          "Saving puts this supplier on the Suppliers tab of each item listed here: it is the same list as the suppliers named in the item's window. An item is asked of the suppliers it names, beside its manufacturers and the suppliers that deal in them.",
         );
         expect(textOf(items())).toContain('ITM-00031');
         expect(textOf(items())).toContain('Hex bolt M8');

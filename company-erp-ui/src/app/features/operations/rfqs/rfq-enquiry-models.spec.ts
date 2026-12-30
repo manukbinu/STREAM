@@ -89,20 +89,19 @@ describe('the words', () => {
     expect(BASIS_LABELS).toEqual({
       item: 'Item',
       manufacturer: 'Manufacturer',
-      manufacturer_self: "The item's manufacturer",
-      sub_group: 'Sub group',
-      main_group: 'Main group',
+      manufacturer_self: 'The manufacturer',
+      document: 'Document',
+      several: 'Several ways',
     });
     expect(BASIS_EXPLAINED.item).toBe('Named on the item');
     expect(BASIS_EXPLAINED.manufacturer).toContain('manufacturer');
-    expect(BASIS_EXPLAINED.manufacturer_self).toBe("The item's own manufacturer, asked directly");
-    expect(BASIS_EXPLAINED.sub_group).toContain('sub group');
-    expect(BASIS_EXPLAINED.main_group).toContain('main group');
+    expect(BASIS_EXPLAINED.manufacturer_self).toBe('The manufacturer itself, asked directly');
+    expect(BASIS_EXPLAINED.document).toContain("customer's document");
   });
 
   it('says why nobody can be asked about a line', () => {
     expect(uncoveredWords('no_item')).toBe('No item yet');
-    expect(uncoveredWords('no_supplier')).toBe('Nobody supplies it');
+    expect(uncoveredWords('no_supplier')).toBe('No supplier: name one on the item');
     expect(uncoveredWords('something_new')).toBe('something_new');
   });
 

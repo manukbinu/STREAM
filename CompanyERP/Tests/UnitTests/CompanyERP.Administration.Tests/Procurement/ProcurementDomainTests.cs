@@ -318,94 +318,46 @@ public sealed class ProcurementDomainTests
     [InlineData(new[] { "ABC" }, null)]
     public void The_next_own_id_follows_the_companys_own_pattern_and_not_the_numbers_a_list_brought(string[] used, string? next) => RecordCodes.NextOwn(used).ShouldBe(next);
 
-    // ---- which suppliers an item is asked of -----------------------------------------------------------------------------------
+    // ---- which suppliers are asked ---------------------------------------------------------------------------------------------
 
     [Fact]
-    public void The_suppliers_named_on_the_item_win_over_those_of_its_manufacturer_and_groups()
+    public void The_manufacturer_whoever_deals_in_it_and_the_suppliers_the_item_names_are_asked_together_each_once_and_in_order()
     {
-        var supply = SupplierResolution.Resolve(ownManufacturers: [], own: [9, 4], viaManufacturer: [1, 2], viaSubGroup: [3], viaMainGroup: [5]);
+        var supply = SupplierResolution.Resolve(manufacturers: [7], document: [], own: [9, 4, 9], viaManufacturer: [2, 1, 2]);
 
-        supply.Basis.ShouldBe(SupplyBasis.Item);
-        supply.SupplierIds.ShouldBe([4, 9]);
-        supply.ManufacturerIds.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void An_item_that_names_none_is_asked_of_the_suppliers_that_deal_in_its_manufacturers()
-    {
-        var supply = SupplierResolution.Resolve(ownManufacturers: [], own: [], viaManufacturer: [2, 1, 2], viaSubGroup: [3], viaMainGroup: [5]);
-
-        supply.Basis.ShouldBe(SupplyBasis.Manufacturer);
-        supply.SupplierIds.ShouldBe([1, 2], "each once, in order");
-        supply.ManufacturerIds.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void The_items_own_manufacturers_that_can_be_asked_are_always_asked_beside_the_suppliers_it_names()
-    {
-        var supply = SupplierResolution.Resolve(ownManufacturers: [7, 3], own: [9, 4], viaManufacturer: [1, 2], viaSubGroup: [8], viaMainGroup: [5]);
-
-        supply.Basis.ShouldBe(SupplyBasis.Item, "the suppliers it names are the level that was found");
-        supply.SupplierIds.ShouldBe([3, 4, 7, 9]);
-        supply.ManufacturerIds.ShouldBe([3, 7]);
-    }
-
-    [Fact]
-    public void The_items_own_manufacturers_are_asked_beside_the_dealers_when_it_names_no_supplier()
-    {
-        var supply = SupplierResolution.Resolve(ownManufacturers: [7], own: [], viaManufacturer: [2, 1], viaSubGroup: [8], viaMainGroup: [5]);
-
-        supply.Basis.ShouldBe(SupplyBasis.Manufacturer);
-        supply.SupplierIds.ShouldBe([1, 2, 7]);
+        supply.Basis.ShouldBe(SupplyBasis.Several);
+        supply.SupplierIds.ShouldBe([1, 2, 4, 7, 9]);
         supply.ManufacturerIds.ShouldBe([7]);
+        supply.BasisOf[1].ShouldBe(SupplyBasis.Manufacturer);
+        supply.BasisOf[4].ShouldBe(SupplyBasis.Item);
+        supply.BasisOf[7].ShouldBe(SupplyBasis.ManufacturerSelf);
     }
 
     [Fact]
-    public void A_manufacturer_that_is_also_named_or_also_a_dealer_is_asked_once_and_is_still_one_of_the_items_manufacturers()
+    public void Where_they_were_found_is_said_of_the_others_when_manufacturers_are_asked_beside_them()
     {
-        var named = SupplierResolution.Resolve(ownManufacturers: [4], own: [4, 9], viaManufacturer: [], viaSubGroup: [], viaMainGroup: []);
-        named.SupplierIds.ShouldBe([4, 9]);
-        named.ManufacturerIds.ShouldBe([4]);
-
-        var dealer = SupplierResolution.Resolve(ownManufacturers: [2, 7], own: [], viaManufacturer: [2], viaSubGroup: [], viaMainGroup: []);
-        dealer.Basis.ShouldBe(SupplyBasis.Manufacturer);
-        dealer.SupplierIds.ShouldBe([2, 7]);
-        dealer.ManufacturerIds.ShouldBe([2, 7]);
+        SupplierResolution.Resolve(manufacturers: [7], document: [], own: [4], viaManufacturer: []).Basis.ShouldBe(SupplyBasis.Item);
+        SupplierResolution.Resolve(manufacturers: [7], document: [], own: [], viaManufacturer: [1]).Basis.ShouldBe(SupplyBasis.Manufacturer);
+        SupplierResolution.Resolve(manufacturers: [], document: [5], own: [], viaManufacturer: []).Basis.ShouldBe(SupplyBasis.Document);
+        SupplierResolution.Resolve(manufacturers: [], document: [5], own: [4], viaManufacturer: []).Basis.ShouldBe(SupplyBasis.Several);
+        SupplierResolution.Resolve(manufacturers: [7, 3], document: [], own: [], viaManufacturer: []).Basis.ShouldBe(SupplyBasis.ManufacturerSelf);
     }
 
     [Fact]
-    public void An_item_nobody_deals_for_is_asked_of_its_own_manufacturers_alone_and_never_of_its_groups()
+    public void One_that_is_found_in_several_ways_is_asked_once_for_the_first_of_them()
     {
-        var supply = SupplierResolution.Resolve(ownManufacturers: [7, 3, 7], own: [], viaManufacturer: [], viaSubGroup: [8], viaMainGroup: [5]);
+        var supply = SupplierResolution.Resolve(manufacturers: [4], document: [5], own: [4, 5, 9], viaManufacturer: [4, 9]);
 
-        supply.Basis.ShouldBe(SupplyBasis.ManufacturerSelf);
-        supply.SupplierIds.ShouldBe([3, 7]);
-        supply.ManufacturerIds.ShouldBe([3, 7]);
-    }
-
-    [Fact]
-    public void An_item_whose_manufacturers_cannot_be_asked_is_asked_of_the_suppliers_of_its_sub_group()
-    {
-        var supply = SupplierResolution.Resolve(ownManufacturers: [], own: [], viaManufacturer: [], viaSubGroup: [3, 8], viaMainGroup: [5]);
-
-        supply.Basis.ShouldBe(SupplyBasis.SubGroup);
-        supply.SupplierIds.ShouldBe([3, 8]);
-        supply.ManufacturerIds.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void An_item_whose_sub_group_has_none_is_asked_of_the_suppliers_of_its_main_group()
-    {
-        var supply = SupplierResolution.Resolve(ownManufacturers: [], own: [], viaManufacturer: [], viaSubGroup: [], viaMainGroup: [8, 5]);
-
-        supply.Basis.ShouldBe(SupplyBasis.MainGroup);
-        supply.SupplierIds.ShouldBe([5, 8]);
+        supply.SupplierIds.ShouldBe([4, 5, 9]);
+        supply.ManufacturerIds.ShouldBe([4]);
+        supply.BasisOf[5].ShouldBe(SupplyBasis.Document);
+        supply.BasisOf[9].ShouldBe(SupplyBasis.Item);
     }
 
     [Fact]
     public void An_item_nobody_is_found_for_is_asked_of_nobody_and_says_so()
     {
-        var supply = SupplierResolution.Resolve([], [], [], [], []);
+        var supply = SupplierResolution.Resolve([], [], [], []);
 
         supply.Basis.ShouldBeNull();
         supply.SupplierIds.ShouldBeEmpty();
@@ -414,10 +366,10 @@ public sealed class ProcurementDomainTests
     }
 
     [Fact]
-    public void A_missing_level_is_refused_loudly()
+    public void A_missing_list_is_refused_loudly()
     {
-        Should.Throw<ArgumentNullException>(() => SupplierResolution.Resolve(null!, [], [], [], []));
-        Should.Throw<ArgumentNullException>(() => SupplierResolution.Resolve([], [], [], [], null!));
+        Should.Throw<ArgumentNullException>(() => SupplierResolution.Resolve(null!, [], [], []));
+        Should.Throw<ArgumentNullException>(() => SupplierResolution.Resolve([], [], [], null!));
     }
 
     // ---- the normalized name of a supplier ---------------------------------------------------------------------------------------

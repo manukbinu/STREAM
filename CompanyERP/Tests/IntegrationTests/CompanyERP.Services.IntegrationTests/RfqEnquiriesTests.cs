@@ -58,6 +58,7 @@ public sealed class RfqEnquiriesTests(PlatformFixture platform) : IAsyncLifetime
         .. Records(PermissionCodes.Procurement.Basic.Items.Item.Page),
         .. Records(PermissionCodes.Procurement.Basic.UnitsOfMeasure.UnitOfMeasure.Page),
         .. Records(PermissionCodes.Procurement.Basic.ProductCertificates.ProductCertificate.Page),
+        .. Records(PermissionCodes.Procurement.Basic.ProductGroups.ProductGroup.Page),
     ];
 
     private static string[] Sending() =>
@@ -233,6 +234,96 @@ public sealed class RfqEnquiriesTests(PlatformFixture platform) : IAsyncLifetime
 
     /// <summary>What an RFQ never shows of a supplier: how to reach it, and who works there. Its ID and name are shown (docs/adr/0068).</summary>
     private static readonly string[] SecretWords = [SecretMail, HiddenContactMail, "secret-trading", "hidden-supplies", "Buyer Person"];
+
+    [Fact]
+    public async Task A_line_is_asked_of_the_manufacturer_or_supplier_its_document_names_and_the_items_own_suppliers_and_never_of_its_product_group()
+    {
+        var world = await SetUpAsync();
+        var main = await CreateAsync(world, "/api/v1/procurement/product-groups", new { level = "main", number = "34", description = "Instruments" });
+        var inGroup = await CreateAsync(world, Suppliers, new { code = AdminNames.Code("SUP"), name = "Group Only", activeFrom = "2026-01-01", email = "group@only.example", productGroupIds = new[] { main.Id() } });
+        var picked = await CreateAsync(world, Suppliers, new { code = AdminNames.Code("SUP"), name = "Picked By Hand", activeFrom = "2026-01-01", email = "picked@hand.example" });
+        var maker = await MakerKit.MakeAsync(world.Creator, world.Company, world.Branch, "Guided Example", code: "29010420", email: "sales@guided.example");
+        var dealer = await CreateAsync(world, Suppliers, new { code = AdminNames.Code("SUP"), name = "Guided Dealer", activeFrom = "2026-01-01", email = "dealer@guided.example", manufacturerIds = new[] { maker.Id() } });
+
+        // The item knows COMEM (the first supplier deals in it) and names one supplier itself.
+        var comem = (await ReadAsync(world.Creator, world, At(Items, world.ItemOne))).GetProperty("manufacturers")[0].Id();
+        var item = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Lamp", unitId = world.Unit, productGroupId = main.Id(), manufacturers = new[] { new { manufacturerId = comem } }, supplierIds = new[] { picked.Id() } });
+        var bare = await CreateAsync(world, Items, new { code = AdminNames.Code("ITM"), name = "Bare lamp", unitId = world.Unit, productGroupId = main.Id() });
+        object Line(string description, long itemId, string? manufacturerName = null, string? number = null) => new
+        {
+            description, quantity = 1, itemId, unitId = world.Unit, manufacturerName, details = number is null ? [] : new[] { new { label = "Manufacturer number", value = number } },
+        };
+
+        var rfq = await CreateAsync(world, Rfqs, new
+        {
+            customerId = world.Customer,
+            lines = new[]
+            {
+                Line("Named in the document", item.Id(), "guided  example"),
+                Line("Named by its number", item.Id(), "Written another way", $"00{maker.Text("code")} -GUIDED"),
+                Line("A supplier that makes nothing", item.Id(), "Guided Dealer"),
+                Line("A name nobody has", item.Id(), "Nobody We Know"),
+                Line("No name", item.Id()),
+                Line("No name and nobody on the item", bare.Id()),
+                Line("Only the document says who", bare.Id(), "Guided Example"),
+            },
+        });
+
+        string[] Codes(params string?[] codes) => [.. codes.Select(code => code!).Order(StringComparer.OrdinalIgnoreCase)];
+        var expected = new (string? Basis, string[] Codes)[]
+        {
+            ("several", Codes(maker.Text("code"), dealer.Text("code"), picked.Text("code"))),
+            ("several", Codes(maker.Text("code"), dealer.Text("code"), picked.Text("code"))),
+            ("several", Codes(dealer.Text("code"), picked.Text("code"))),
+            ("several", Codes(world.One.Code, picked.Text("code"))),
+            ("several", Codes(world.One.Code, picked.Text("code"))),
+            (null, []),
+            ("manufacturer", Codes(maker.Text("code"), dealer.Text("code"))),
+        };
+        var lines = rfq.GetProperty("lines").EnumerateArray().ToList();
+        for (var position = 0; position < expected.Length; position++)
+        {
+            var asked = lines[position].GetProperty("suppliers");
+            asked.Text("basis").ShouldBe(expected[position].Basis, lines[position].Text("description"));
+            asked.GetProperty("suppliers").EnumerateArray().Select(supplier => supplier.Text("code")!).ShouldBe(expected[position].Codes, lines[position].Text("description"));
+            asked.PropertyNames().Order(StringComparer.Ordinal).ShouldBe(["basis", "manufacturerSupplierIds", "suppliers"]);
+        }
+
+        // The window of a line that is not saved is told the same.
+        var chosen = await ReadAsync(world.Creator, world, $"{At($"{Rfqs}/item-suppliers", item.Id())}?manufacturerName=Guided%20Example");
+        chosen.GetProperty("suppliers").EnumerateArray().Select(supplier => supplier.Text("code")!).ShouldBe(expected[0].Codes);
+        var byNumber = await ReadAsync(world.Creator, world, $"{At($"{Rfqs}/item-suppliers", item.Id())}?manufacturerNumber={maker.Text("code")}");
+        byNumber.GetProperty("suppliers").EnumerateArray().Select(supplier => supplier.Text("code")!).ShouldBe(expected[0].Codes);
+
+        // And so is the plan the enquiries are sent from, line by line, each supplier with why it is asked.
+        using (var submitted = await world.Creator.PostAsync($"{At(Rfqs, rfq.Id())}/submit", new { version = rfq.Version() }, world.Company, world.Branch))
+        {
+            submitted.StatusCode.ShouldBe(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync(Ct));
+        }
+
+        using (var approved = await world.Approver.PostAsync($"{At(Rfqs, rfq.Id())}/approve", null, world.Company, world.Branch))
+        {
+            approved.StatusCode.ShouldBe(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync(Ct));
+        }
+
+        var plan = await ReadAsync(world.Creator, world, Enquiries(rfq.Id()));
+        plan.GetProperty("suppliers").EnumerateArray().ShouldNotContain(supplier => supplier.Text("supplierCode") == inGroup.Text("code"));
+        IEnumerable<(int, string?)> Why(string code) => SupplierOf(plan, code).GetProperty("lines").EnumerateArray().Select(line => (line.GetProperty("lineNumber").GetInt32(), line.Text("basis")));
+        Why(maker.Text("code")!).ShouldBe([(1, "manufacturer_self"), (2, "manufacturer_self"), (7, "manufacturer_self")]);
+        Why(dealer.Text("code")!).ShouldBe([(1, "manufacturer"), (2, "manufacturer"), (3, "document"), (7, "manufacturer")]);
+        Why(picked.Text("code")!).ShouldBe([(1, "item"), (2, "item"), (3, "item"), (4, "item"), (5, "item")]);
+        Why(world.One.Code).ShouldBe([(4, "manufacturer"), (5, "manufacturer")]);
+        plan.GetProperty("uncovered").EnumerateArray().Select(line => (line.GetProperty("lineNumber").GetInt32(), line.Text("reason"))).ShouldBe([(6, "no_supplier")]);
+
+        // The manufacturer the document names is still the one it names when it is switched off: it is not asked, its dealers are, and the item's own manufacturer does not take its place.
+        using (var off = await world.Creator.PostAsync($"{At(Suppliers, maker.Id())}/deactivate", new { reason = "Closed" }, world.Company, world.Branch))
+        {
+            off.StatusCode.ShouldBe(HttpStatusCode.OK, await off.Content.ReadAsStringAsync(Ct));
+        }
+
+        (await ReadAsync(world.Creator, world, At(Rfqs, rfq.Id()))).GetProperty("lines")[0].GetProperty("suppliers").GetProperty("suppliers").EnumerateArray()
+            .Select(supplier => supplier.Text("code")!).ShouldBe(Codes(dealer.Text("code"), picked.Text("code")));
+    }
 
     private const string Certificates = "/api/v1/procurement/product-certificates";
 

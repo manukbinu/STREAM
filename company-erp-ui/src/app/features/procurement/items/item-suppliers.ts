@@ -5,27 +5,25 @@ import { Alert, FormSection, Skeleton, StatusBadge } from '@erp/ui';
 import type { ItemSupplier, SupplyBasis } from './item-models';
 import { ItemsApi } from './items-api';
 
-/** Said after the sentence of a level when the item's own manufacturers are in the list as well. */
+/** Said after the sentence when the item's own manufacturers are in the list as well. */
 const MANUFACTURERS_TOO = "The item's own manufacturers that have an email address are asked as well, and are in this list.";
+
+/** Said last: an RFQ can ask others. */
+const DOCUMENT_FIRST = "When a customer's document names a manufacturer you have, the RFQ asks that one and its dealers instead of this item's manufacturers.";
 
 /** What is said of where the suppliers were found. Nobody found is `none`. */
 const BASIS_SENTENCES: Readonly<Record<SupplyBasis | 'none', string>> = {
   item: 'These are the suppliers named on this item.',
-  manufacturer:
-    'No supplier is named on this item, so these are the suppliers that deal in one of its manufacturers.',
-  manufacturer_self:
-    'No supplier is named on this item and none deals in its manufacturers, so these are its own manufacturers, each asked directly because it has an email address.',
-  sub_group:
-    'No supplier is named on this item or its manufacturers, so these are the suppliers that deal in its sub group.',
-  main_group:
-    'No supplier is named on this item, its manufacturers or its sub group, so these are the suppliers that deal in its main group.',
-  none: 'No supplier is found for this item yet. Name a supplier here, or link suppliers to the manufacturer or to a main group or sub group on the Supplier window.',
+  manufacturer: 'These are the suppliers that deal in one of its manufacturers.',
+  manufacturer_self: 'These are its own manufacturers, each asked directly because it has an email address.',
+  document: "These are the suppliers named in the customer's document.",
+  several: 'These are the suppliers named on this item and those that deal in one of its manufacturers.',
+  none: 'No supplier is found for this item yet. Name a supplier here, or link suppliers to its manufacturer on the Supplier window.',
 };
 
 /**
- * Who an enquiry for an item goes to, as the server works it out: the suppliers named on the item, else the ones that deal in its
- * manufacturer, else the ones that deal in its sub group, else the ones that deal in its main group; and, beside the suppliers named or the ones that deal in its manufacturers, the item's
- * own manufacturers (suppliers of the Manufacturer category) that have an email address, which are the only ones asked when nobody else is. It is read, not edited, and a supplier is shown
+ * Who an enquiry for an item goes to, as the server works it out: the suppliers named on the item, the ones that deal in its manufacturers, and its own manufacturers (suppliers of the Manufacturer
+ * category) that have an email address. The product group is never looked at. An RFQ whose document names a manufacturer asks that one and its dealers instead of the item's, which the description says. It is read, not edited, and a supplier is shown
  * by its ID and name. It is read from the saved item, so it is read again when `reload` changes (the item has just been saved).
  */
 @Component({
@@ -121,8 +119,8 @@ export class ItemSuppliers {
 
     const found = this.resolution.value();
     const sentence = BASIS_SENTENCES[found.basis ?? 'none'];
-    // The item's own manufacturers that have an email address are asked beside the suppliers found at the level the sentence names.
+    // The item's own manufacturers that have an email address are asked beside the suppliers the sentence names.
     const alsoItsManufacturers = found.basis !== null && found.basis !== 'manufacturer_self' && (found.manufacturerSupplierIds?.length ?? 0) > 0;
-    return alsoItsManufacturers ? `${sentence} ${MANUFACTURERS_TOO}` : sentence;
+    return [sentence, ...(alsoItsManufacturers ? [MANUFACTURERS_TOO] : []), DOCUMENT_FIRST].join(' ');
   });
 }

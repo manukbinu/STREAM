@@ -199,7 +199,7 @@ internal sealed class GetRfqHandler(IAdministrationDb db, RfqDetails details) : 
 
 internal sealed record CustomerRef(string Code, string Name);
 
-/// <summary>The suppliers an enquiry for an item goes to, for a line whose item has just been chosen: by ID and name, as the lines that are saved show them.</summary>
+/// <summary>The suppliers an enquiry for a line goes to, for one whose item or manufacturer has just been chosen: by ID and name, as the lines that are saved show them.</summary>
 internal sealed class GetRfqItemSuppliersHandler(IAdministrationDb db, SupplierResolver resolver) : IHandler<GetRfqItemSuppliersQuery, RfqLineSupply>
 {
     public async Task<Result<RfqLineSupply>> HandleAsync(GetRfqItemSuppliersQuery query, CancellationToken cancellationToken)
@@ -209,17 +209,22 @@ internal sealed class GetRfqItemSuppliersHandler(IAdministrationDb db, SupplierR
             return ItemErrors.NotFound;
         }
 
-        var supply = await RfqReads.SupplyAsync(db, resolver, [query.ItemId], cancellationToken);
+        IReadOnlyList<RfqLineExtra>? details = query.ManufacturerNumber is null ? null : [new RfqLineExtra(ManufacturerNames.NumberDetail, query.ManufacturerNumber)];
+        var supply = await RfqReads.SupplyAsync(db, resolver, [new LineToSupply(query.ItemId, query.ItemId, query.ManufacturerName, details)], cancellationToken);
         return supply.TryGetValue(query.ItemId, out var found) ? found : new RfqLineSupply(null, [], []);
     }
 }
 
 internal static class RfqReads
 {
-    /// <summary>The suppliers each of these items is asked of, by item, with their names. Who they are is <see cref="SupplierResolver"/>'s question; this only names them.</summary>
-    public static async Task<IReadOnlyDictionary<long, RfqLineSupply>> SupplyAsync(IAdministrationDb db, SupplierResolver resolver, IReadOnlyCollection<long> itemIds, CancellationToken cancellationToken)
+    /// <summary>The lines that name an item, as the question who each is asked of.</summary>
+    public static List<LineToSupply> ToSupply(IEnumerable<RfqLine> lines) =>
+        [.. lines.Where(line => line.ItemId is not null).Select(line => new LineToSupply(line.Id, line.ItemId!.Value, line.ManufacturerName, line.Extras()))];
+
+    /// <summary>The suppliers each of these lines is asked of, by line, with their names. Who they are is <see cref="SupplierResolver"/>'s question; this only names them.</summary>
+    public static async Task<IReadOnlyDictionary<long, RfqLineSupply>> SupplyAsync(IAdministrationDb db, SupplierResolver resolver, IReadOnlyCollection<LineToSupply> lines, CancellationToken cancellationToken)
     {
-        var resolved = await resolver.ResolveAsync(itemIds, cancellationToken);
+        var resolved = await resolver.ResolveLinesAsync(lines, cancellationToken);
         var suppliers = await SuppliersAsync(db, resolved.Values.SelectMany(resolution => resolution.Suppliers.Select(supplier => supplier.Id)), cancellationToken);
         return resolved.ToDictionary(
             entry => entry.Key,
@@ -302,7 +307,7 @@ internal static class RfqReads
             : await db.UnitsOfMeasureIncludingDeleted().AsNoTracking()
                 .Where(unit => unitIds.Contains(unit.Id))
                 .ToDictionaryAsync(unit => unit.Id, unit => (unit.Code, unit.Name), cancellationToken);
-        var resolved = await SupplyAsync(db, suppliers, itemIds, cancellationToken);
+        var resolved = await SupplyAsync(db, suppliers, ToSupply(lines), cancellationToken);
         var certificates = await LineCertificatesAsync(db, [.. lines.Select(line => line.Id)], cancellationToken);
 
         // A line that has no item yet is going to be given one, and the manufacturer its file names for it is what the item starts with: found here, in the words the company knows its
@@ -367,7 +372,7 @@ internal static class RfqReads
                 line.ManufacturerName,
                 line.PartNumber,
                 line.Extras(),
-                line.ItemId is { } resolvedItem ? resolved.GetValueOrDefault(resolvedItem) : null,
+                resolved.GetValueOrDefault(line.Id),
                 certificates.GetValueOrDefault(line.Id, []),
                 line.ItemId is null ? makers.Single(line.ManufacturerName, line.Extras()) : null))],
             files,

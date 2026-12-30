@@ -48,8 +48,8 @@ public sealed class RfqsController(
     /// <summary>The suppliers an enquiry for an item goes to, by ID and name, for a line whose item has just been chosen.</summary>
     [HttpGet("item-suppliers/{itemId:long}")]
     [HasPermission(PermissionCodes.Operations.Activity.Rfqs.Rfq.View)]
-    public async Task<IActionResult> ItemSuppliers(long itemId, CancellationToken cancellationToken) =>
-        FromResult(await itemSuppliers.HandleAsync(new GetRfqItemSuppliersQuery(itemId), cancellationToken));
+    public async Task<IActionResult> ItemSuppliers(long itemId, [FromQuery] string? manufacturerName, [FromQuery] string? manufacturerNumber, CancellationToken cancellationToken) =>
+        FromResult(await itemSuppliers.HandleAsync(new GetRfqItemSuppliersQuery(itemId, manufacturerName, manufacturerNumber), cancellationToken));
 
     /// <summary>The mailbox enquiries and revisions leave from, the organization's own, and whether anything can be sent from it now.</summary>
     [HttpGet("enquiry-sender")]

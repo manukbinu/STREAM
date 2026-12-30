@@ -256,9 +256,9 @@ describe('RfqSupplierCard', () => {
       const { element } = await render(enquirySupplier(3, { lines: [enquiryLine(1, { basis: 'manufacturer_self' }), enquiryLine(2, { basis: 'item' })] }));
 
       const rows = [...element.querySelectorAll('tbody tr')].map((row) => textOf(row));
-      expect(rows[0]).toContain("The item's manufacturer");
-      expect(rows[1]).not.toContain("The item's manufacturer");
-      const badge = [...element.querySelectorAll('erp-status-badge')].find((each) => textOf(each) === "The item's manufacturer");
+      expect(rows[0]).toContain('The manufacturer');
+      expect(rows[1]).not.toContain('The manufacturer');
+      const badge = [...element.querySelectorAll('erp-status-badge')].find((each) => textOf(each) === 'The manufacturer');
       expect(badge).toBeDefined();
     });
 
